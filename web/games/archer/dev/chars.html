@@ -59,7 +59,7 @@ function loop(now) {
       const c2 = closeCams[i], x = (i % gc) * W2, y = innerHeight - (Math.floor(i / gc) + 1) * H2;
       ch.root.updateMatrixWorld(true); ch.bones.head.getWorldPosition(_h);
       c2.aspect = W2 / H2; c2.updateProjectionMatrix();
-      c2.position.set(_h.x + 0.5, _h.y + 0.35, _h.z + 2.9); c2.lookAt(_h.x, _h.y + 0.12, _h.z);
+      c2.position.set(_h.x + +(q.get('cx') || 0.5), _h.y + 0.2, _h.z + +(q.get('cz') || 2.9)); c2.lookAt(_h.x, _h.y + 0.12, _h.z);
       r.setViewport(x, y, W2, H2); r.setScissor(x, y, W2, H2); r.render(s, c2);
     });
   }

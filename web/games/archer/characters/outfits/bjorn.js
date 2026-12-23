@@ -11,7 +11,7 @@ export default {
     id: 'bjorn_raider', char: 'bjorn', name: 'Fjord Raider', type: 'armor', price: 0,
     perkText: '+18 max HP, -25% knockback, -10% move', mods: { hp: 18, knockback: -0.25, move: -0.1 },
     colors: { top: 0x98a4b4, bottom: 0x6a4428, boots: 0x8a6a48, fur: 0x5a4436, leather: 0x5a3420, steel: 0xb4c0ce, shield: 0xd8323a, shield2: 0xf6ecd2, wrap: 0xd8c8a0, hatOn: 1 },
-    bow: { wood: 0x5a3a22, trim: 0xb4c0ce, grip: 0xd8323a },
+    bow: { wood: 0x34445c, trim: 0xb4c0ce, grip: 0x4a2a1a },
     build(ctx) {
       const { B, C } = ctx, chain = mail(C.top);
       ctx.torsoShell(0.84, 1.6, chain, 0.02, { metal: 0.7, rough: 0.38 });
@@ -42,7 +42,7 @@ export default {
     id: 'bjorn_skald', char: 'bjorn', name: 'Frost Skald', type: 'robes', price: 1100,
     perkText: '22% wind resistance, longer aim guide', mods: { windResist: 0.22, preview: 0.45 },
     colors: { top: 0x1f8a92, bottom: 0x1a5f72, boots: 0x6a4428, robe: 0x1f8a92, fur: 0xf2eee4, leather: 0x5a3420 },
-    bow: { wood: 0x2a4a5a, trim: GOLD, gem: 0x9ff6ff },
+    bow: { wood: 0x16585e, trim: GOLD, grip: 0xf2eee4, gem: 0x9ff6ff },
     build(ctx) {
       const { C } = ctx, coat = fabric(C.robe, 0.08);
       const knot = (x, y, z) => (z > 0.1 && Math.abs(x) < 0.035 ? (Math.sin(y * 120) > 0 ? GOLD : 0xc89a30) : coat(x, y, z));
@@ -62,8 +62,8 @@ export default {
   bjorn_beach: {
     id: 'bjorn_beach', char: 'bjorn', name: 'Longship Holiday', type: 'swimwear', price: 900,
     perkText: '+25% move gauge, faster turn recovery', mods: { move: 0.25, delay: -0.1 },
-    colors: { top: 0x23b8b0, bottom: 0x2a6ad0, boots: 0xf2b48c, shirt: 0x23b8b0, hatC: 0xe0303c, hatOn: 1 },
-    bow: { wood: 0x8a5a30, trim: 0xffd25a, grip: 0xe0303c },
+    colors: { top: 0x23b8b0, bottom: 0x2a6ad0, boots: 0xf2b48c, barefoot: 1, shirt: 0x23b8b0, hatC: 0xe0303c, hatOn: 1 },
+    bow: { wood: 0x18908a, trim: 0xffd25a, grip: 0xe0303c },
     build(ctx) {
       const { B, J, C } = ctx;
       // open Hawaiian shirt over a white tee

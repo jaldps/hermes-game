@@ -56,7 +56,7 @@ export default {
     id: 'kaito_oni', char: 'kaito', name: 'Oni Lacquer Armor', type: 'armor', price: 1300,
     perkText: '+20 max HP, -30% knockback, -12% move', mods: { hp: 20, knockback: -0.3, move: -0.12 },
     colors: { top: 0x1f2238, bottom: 0x1f2238, boots: 0x161828, lac: 0xc4222e, lac2: 0x7a1420, trim: GOLD, cord: 0x2a62d0, scarf: 0x2a62d0, scarf2: 0x5a9aff, hatOn: 1 },
-    bow: { wood: 0x161828, trim: GOLD, grip: 0xc4222e },
+    bow: { wood: 0xa81822, trim: GOLD, grip: 0x1c2ca8 },
     build(ctx) {
       const { B, J, C } = ctx, LQ = { metal: 0.25, rough: 0.22 };
       const lam = (p = 0.055) => (x, y, z) => { const f = ((y / p) % 1 + 1) % 1; return f < 0.14 ? C.cord : tint(Math.floor(y / p) % 2 ? C.lac : tint(C.lac, 0.86), 0.92 + 0.15 * Math.max(0, z) / 0.2); };
@@ -84,8 +84,8 @@ export default {
   kaito_monk: {
     id: 'kaito_monk', char: 'kaito', name: 'Wandering Monk', type: 'robes', price: 1000,
     perkText: '25% wind resistance, longer aim guide', mods: { windResist: 0.25, preview: 0.5 },
-    colors: { top: 0xf2901e, bottom: 0xf2901e, boots: 0xc8a070, robe2: 0x9a2a2a, strawC: 0xe8c878, beads: 0x6a3a1e, hatOn: 1 },
-    bow: { wood: 0x6a3a1e, trim: 0x9a2a2a, grip: 0xe8c878 },
+    colors: { top: 0xf2901e, bottom: 0xf2901e, boots: 0xc8a070, barefoot: 1, robe2: 0x9a2a2a, strawC: 0xe8c878, beads: 0x6a3a1e, hatOn: 1 },
+    bow: { wood: 0xe0601e, trim: 0xe8c878, grip: 0x5a1e1e },
     build(ctx) {
       const { B, C } = ctx, robe = fabric(C.top, 0.08);
       const sash = (x, y, z) => (Math.abs(x * 0.95 - (y - 1.4)) < 0.055 ? C.robe2 : robe(x, y, z));

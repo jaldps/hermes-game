@@ -15,7 +15,7 @@ function mk(key, w, h, fn, { repeat = true, srgb = true, mip = true } = {}) {
   cache.set(key, t);
   return t;
 }
-export const canvasTex = (w, h, fn, opts) => mk('u' + Math.random(), w, h, fn, opts);
+export const canvasTex = (w, h, fn, opts) => { const t = mk('once', w, h, fn, opts); cache.delete('once'); return t; };
 
 function wrapDraw(w, h, x, y, r, fn) {
   for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) {
@@ -154,8 +154,8 @@ export function trailTexture(b, id) {
     if (id === 'desert') {
       pebbles(g, w, h, R, ['#e8b890', '#a85a34', '#f0d0b0', '#8a4224', '#c47a4a'], 380, 1.5, 5);
     } else {
-      pebbles(g, w, h, R, b.rock, 420, 1.5, 6);
-      pebbles(g, w, h, R, b.rock, 18, 7, 12);
+      const st = b.dirt.map((c, i) => '#' + new THREE.Color(c).lerp(new THREE.Color(b.rock[i % b.rock.length]), 0.45).getHexString()); // stones share the colour of the soil
+      pebbles(g, w, h, R, st, 260, 1.2, 4); pebbles(g, w, h, R, st, 9, 5, 8);
     }
     // dry cracks
     g.strokeStyle = 'rgba(40,20,10,0.25)'; g.lineWidth = 1.2;
@@ -171,7 +171,7 @@ export function rockTexture(b, id) {
     if (id === 'desert') {
       // horizontal sandstone strata
       const N = makeNoise(9);
-      const img = g.createImageData(w, h), d = img.data; const P = ['#9a4626', '#b85a32', '#cf7444', '#e09a66', '#c4683a', '#a85030', '#d88a58', '#efb886'].map(rgb);
+      const img = g.createImageData(w, h), d = img.data; const P = ['#b87a55', '#cb8d66', '#dba27a', '#e8bd98', '#d29a72', '#bf8059', '#e2b088', '#f3d3b0'].map(rgb);
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         const warp = N.fbm(x / w * 3, y / h * 3, 3) * 18;
         const band = ((y + warp) / h * 9) % 1; const bi = Math.floor(((y + warp + h) / h * 9)) % P.length;
@@ -225,7 +225,7 @@ export function pineBranchTexture() {
     const R = mulberry(5);
     g.clearRect(0, 0, w, h);
     // branch drawn left->right (u along branch), centred on v=0.5
-    const cols = ['#1f3d1c', '#2a4f22', '#36602a', '#244a20', '#456e30'];
+    const cols = ['#33602c', '#427535', '#558a40', '#3a6b31', '#6a9c4a'];
     g.lineCap = 'round';
     const twig = (x0, y0, ang, len, wd, depth) => {
       const x1 = x0 + Math.cos(ang) * len, y1 = y0 + Math.sin(ang) * len;

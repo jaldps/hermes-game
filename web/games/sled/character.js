@@ -110,16 +110,16 @@ export function buildRider(def) {
     let cap = new THREE.SphereGeometry(capR, 22, 12, 0, Math.PI * 2, 0, Math.PI * 0.55).toNonIndexed();
     const a = C(def.hat), b = C(def.hat2);
     cap = paint(cap, (x, y) => hat === 'beanie' ? (Math.abs(((y / 0.07) % 1 + 1) % 1 - 0.5) < 0.18 ? [b.r, b.g, b.b] : [a.r, a.g, a.b]) : [a.r, a.g, a.b]);
-    cap.translate(0, r * 1.0, 0.0); H.addRaw('char', cap);
+    cap.rotateX(0.3); cap.translate(0, r * 1.2, 0.05); H.addRaw('char', cap);
     if (hat === 'beanie') {
-      H.add('char', G.tor(capR * 0.93, 0.07, 8, 22), def.hat2, [0, r * 1.02, 0.0], [Math.PI / 2 - 0.12, 0, 0]);
-      H.add('char', G.ico(0.13, 1), def.hat2, [0, r * 2.05, 0.05]);
+      H.add('char', G.tor(capR * 0.93, 0.07, 8, 22), def.hat2, [0, r * 1.24, 0.05], [Math.PI / 2 + 0.3, 0, 0]);
+      H.add('char', G.ico(0.13, 1), def.hat2, [0, r * 2.25, 0.2]);
     } else if (hat === 'dino') {
-      H.add('char', G.tor(capR * 0.93, 0.06, 8, 22), def.hat2, [0, r * 1.02, 0.0], [Math.PI / 2 - 0.12, 0, 0]);
-      for (let i = 0; i < 5; i++) { const ang = -0.6 + i * 0.45; H.add('char', G.cone(0.07, 0.16, 6), def.hat2, [0, r + Math.cos(ang) * capR * 1.02, Math.sin(ang) * capR * 1.02], [ang, 0, 0]); }
-      for (const s of [-1, 1]) { H.add('char', G.sph(0.06, 8, 6), '#fff', [s * 0.13, r * 1.55, -r * 0.82]); H.add('char', G.sph(0.03, 6, 5), '#111', [s * 0.13, r * 1.56, -r * 0.88]); }
+      H.add('char', G.tor(capR * 0.93, 0.05, 8, 22), def.hat2, [0, r * 1.24, 0.05], [Math.PI / 2 + 0.3, 0, 0]);
+      for (let i = 0; i < 5; i++) { const ang = -0.6 + i * 0.45; H.add('char', G.cone(0.07, 0.16, 6), def.hat2, [0, r * 1.2 + Math.cos(ang) * capR * 1.02, 0.05 + Math.sin(ang) * capR * 1.02], [ang, 0, 0]); }
+      for (const s of [-1, 1]) { H.add('char', G.sph(0.06, 8, 6), '#fff', [s * 0.13, r * 1.95, -r * 0.72]); H.add('char', G.sph(0.03, 6, 5), '#111', [s * 0.13, r * 1.96, -r * 0.8]); }
     } else {
-      for (const s of [-1, 1]) { H.add('char', G.cyl(0.07, 0.09, 0.42, 10), def.hat, [s * 0.13, r * 2.25, 0.05], [0.25, 0, s * -0.25], [1, 1, 0.6]); H.add('char', G.cyl(0.035, 0.05, 0.34, 8), def.hat2, [s * 0.135, r * 2.25, -0.0], [0.25, 0, s * -0.25], [1, 1, 0.5]); }
+      for (const s of [-1, 1]) { H.add('char', G.cyl(0.07, 0.09, 0.42, 10), def.hat, [s * 0.13, r * 2.4, 0.1], [0.25, 0, s * -0.25], [1, 1, 0.6]); H.add('char', G.cyl(0.035, 0.05, 0.34, 8), def.hat2, [s * 0.135, r * 2.4, 0.05], [0.25, 0, s * -0.25], [1, 1, 0.5]); }
     }
   } else if (hat === 'muffs') {
     H.add('char', G.tor(r * 1.05, 0.035, 6, 20, Math.PI), def.hat, [0, r * 1.0, 0], [0, Math.PI / 2, 0]);
@@ -127,11 +127,11 @@ export function buildRider(def) {
     H.add('char', G.sph(0.12, 10, 8), def.hair, [0, r * 1.25, 0.32]);  // bun
     H.add('char', G.cyl(0.07, 0.03, 0.4, 8), def.hair, [0, r * 0.95, 0.42], [0.5, 0, 0]);  // ponytail
   } else if (hat === 'aviator') {
-    let cap = new THREE.SphereGeometry(r * 1.07, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.58).toNonIndexed(); const a = C(def.hat); cap = paint(cap, () => [a.r, a.g, a.b]); cap.translate(0, r, 0); H.addRaw('char', cap);
+    let cap = new THREE.SphereGeometry(r * 1.07, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.55).toNonIndexed(); const a = C(def.hat); cap = paint(cap, () => [a.r, a.g, a.b]); cap.rotateX(0.3); cap.translate(0, r * 1.15, 0.04); H.addRaw('char', cap);
     for (const s of [-1, 1]) H.add('char', G.rbox(0.08, 0.26, 0.18, 0.04), def.hat2, [s * r * 1.02, r * 0.75, 0.02]);
-    H.add('char', G.tor(r * 0.98, 0.05, 6, 20), def.hat2, [0, r * 1.06, 0], [Math.PI / 2 - 0.25, 0, 0]);
-    H.add('char', G.tor(r * 1.0, 0.03, 6, 20), '#3a3a44', [0, r * 1.35, 0], [Math.PI / 2 + 0.3, 0, 0]);
-    for (const s of [-1, 1]) H.add('char', G.cyl(0.08, 0.08, 0.05, 12), '#7fd6ff', [s * 0.11, r * 1.5, -r * 0.82], [Math.PI / 2 + 0.6, 0, 0]);
+    H.add('char', G.tor(r * 0.98, 0.05, 6, 20), def.hat2, [0, r * 1.24, 0.04], [Math.PI / 2 + 0.3, 0, 0]);
+    H.add('char', G.tor(r * 1.0, 0.03, 6, 20), '#3a3a44', [0, r * 1.52, 0.04], [Math.PI / 2 + 0.3, 0, 0]);
+    for (const s of [-1, 1]) H.add('char', G.cyl(0.08, 0.08, 0.05, 12), '#7fd6ff', [s * 0.11, r * 1.78, -r * 0.82], [Math.PI / 2 + 0.6, 0, 0]);
   }
   rig.headMesh = mesh(H); head.add(rig.headMesh);
   // scarf wrap (on torso top) + dynamic tail

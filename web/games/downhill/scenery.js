@@ -36,7 +36,7 @@ export function planScenery(T, bio, biomeId, seed, quality = 'high') {
   const treeStep = (biomeId === 'desert' ? 6 : biomeId === 'village' ? 4.5 : 2.0) * (low ? 2.5 : 1);
   const bands = biomeId === 'desert' ? [[3, 10, 0.18], [10, 40, 0.3], [40, 90, 0.2]] :
     biomeId === 'village' ? [[9, 22, 0.25], [22, 60, 0.35]] :
-    [[2.2, 7, 0.5], [7, 20, 0.62], [20, 45, 0.7], [45, 85, 0.5]];
+    [[3.2, 8, 0.42], [8, 20, 0.55], [20, 45, 0.5], [45, 85, biomeId === 'autumn' ? 0.25 : 0.32]];
   for (let s = 0; s < T.N; s += treeStep) for (const side of [-1, 1]) for (const [a, b, pr] of bands) {
     if (R() > pr * (low ? 0.48 : 1)) continue;
     if (clearZone(s) && a < 6) continue;
@@ -107,13 +107,26 @@ export function planScenery(T, bio, biomeId, seed, quality = 'high') {
   return P;
 }
 
+/** stretches fenced with tape, shared by the drawing and the race rules */
+export function planTape(T, bio, seed) {
+  const R = mulberry(seed * 13 + 9), rr = (a, b) => a + (b - a) * R(), runs = []; if (bio.houses) return runs;
+  let s = 18;
+  while (s < T.N - 20) {
+    const len = rr(40, 110);
+    const curvy = Math.abs(lerpArr(T.K, s + len / 2)) > 1 / 60 || T.feats.some(f => f.s0 > s && f.s0 < s + len && f.type !== 'roots');
+    if (curvy || R() < 0.45) runs.push([s, Math.min(T.N - 20, s + len)]);
+    s += len + rr(10, 50);
+  }
+  return runs;
+}
+
 // ------------------------------------------------------------------ instancing helpers
 function inst(scene, geo, mat, items, mk, opts = {}) {
   if (!items.length || !geo) return null;
   const m = new THREE.InstancedMesh(geo, mat, items.length);
   items.forEach((p, k) => { mk(p, _m); m.setMatrixAt(k, _m); if (opts.color) { opts.color(p, _c); m.setColorAt(k, _c); } });
   m.castShadow = opts.shadow !== false; m.receiveShadow = opts.receive !== false;
-  m.computeBoundingSphere(); m.matrixAutoUpdate = false;
+  m.computeBoundingSphere(); m.matrixAutoUpdate = false; m.userData.small = !!opts.small;
   scene.add(m); return m;
 }
 const place = (p, sc, rot, sink = 0, m = _m) => { _p.set(p.x, p.y - sink, p.z); _qq.setFromEuler(_e.set(0, rot, 0)); _s.set(sc, sc, sc); return m.compose(_p, _qq, _s); };
@@ -125,33 +138,33 @@ export function buildScenery(scene, T, bio, biomeId, S, P, seed) {
   const tintAutumn = ['#e8741e', '#d0401a', '#f0b02a', '#c25a1c', '#e8962a', '#b8b03a', '#f2c84a'];
   for (let c = 0; c < nCh; c++) {
     const trees = by(P.trees, c);
-    for (let v = 0; v < S.trees.length; v++) {
-      const list = trees.filter(p => p.v % S.trees.length === v); const tg = S.trees[v];
+    // trees by the trail are detailed and cast shadows; the forest behind them uses a light version without shadows
+    for (const near of S.far ? [true, false] : [true]) for (let k = 0; k < (near ? 2 : 1); k++) { // two shapes per stretch by the trail, one behind
+      const v = (c + k) % S.trees.length;
+      const list = trees.filter(p => (!near || p.v % 2 === k) && (!S.far || (p.d < p.tw + 10) === near)), tg = (near ? S.trees : S.far)[v], so = near ? {} : { shadow: false };
       const tm = biomeId === 'desert' ? S.cactusMat : S.trunkMat;
       if (biomeId === 'autumn') {
-        const birch = list.filter(p => p.tint < 0.3), oak = list.filter(p => p.tint >= 0.3);
-        out.meshes.push(inst(scene, tg.trunk, S.birchMat, birch, p => place(p, p.sc, p.rot, 0.2)));
-        out.meshes.push(inst(scene, tg.trunk, tm, oak, p => place(p, p.sc, p.rot, 0.2)));
-      } else out.meshes.push(inst(scene, tg.trunk, tm, list, p => place(p, p.sc, p.rot, 0.15)));
-      if (tg.cards) out.meshes.push(inst(scene, tg.cards, S.cardMat, list, p => place(p, p.sc, p.rot, 0.15), {
+        out.meshes.push(inst(scene, tg.trunk, (near ? k === 1 : c % 3 === 0) ? S.birchMat : tm, list, p => place(p, p.sc, p.rot, 0.2), so));
+      } else out.meshes.push(inst(scene, tg.trunk, tm, list, p => place(p, p.sc, p.rot, 0.15), so));
+      if (tg.cards) out.meshes.push(inst(scene, tg.cards, S.cardMat, list, p => place(p, p.sc, p.rot, 0.15), { ...so,
         color: biomeId === 'autumn' ? (p, col) => col.set(tintAutumn[Math.floor(p.tint * 97) % tintAutumn.length]) : (p, col) => col.setScalar(0.85 + p.tint * 0.3),
       }));
     }
     if (S.pines) { const l = by(P.pines, c); out.meshes.push(inst(scene, S.pines[0].trunk, S.trunkMat, l, p => place(p, p.sc, p.rot, 0.15)), inst(scene, S.pines[0].cards, S.pineCard, l, p => place(p, p.sc, p.rot, 0.15))); }
     if (S.cypress) for (let v = 0; v < 2; v++) { const l = by(P.cypress, c).filter(p => p.v % 2 === v); out.meshes.push(inst(scene, S.cypress[v].trunk, S.trunkMat, l, p => place(p, p.sc, p.rot, 0.1)), inst(scene, S.cypress[v].cards, S.cypMat, l, p => place(p, p.sc, p.rot, 0.1))); }
     if (S.bougMat) out.meshes.push(inst(scene, S.bush.cards, S.bougMat, by(P.boug, c), p => place(p, p.sc * 1.3, p.rot, 0.1)));
-    out.meshes.push(inst(scene, S.bush.cards, S.bushMat, by(P.bushes, c), p => place(p, p.sc, p.rot, 0.1), {
+    out.meshes.push(inst(scene, S.bush.cards, S.bushMat, by(P.bushes, c), p => place(p, p.sc, p.rot, 0.1), { small: true,
       color: (p, col) => biomeId === 'desert' ? col.set(p.tint > 0.5 ? '#c8c088' : '#a8b080') : biomeId === 'autumn' ? col.set(p.tint > 0.5 ? '#e0a040' : '#b0a040') : col.setScalar(0.8 + p.tint * 0.4) }));
-    for (let v = 0; v < 3; v++) out.meshes.push(inst(scene, S.rocks[v], S.rockMat, by(P.rocks, c).filter(p => p.v === v), p => { place(p, 1, p.rot, p.sink * p.sc); _s.set(p.sc * 1.2, p.sc, p.sc); return _m.compose(_p, _qq, _s); }));
-    out.meshes.push(inst(scene, S.grass, S.grassMat, by(P.grass, c), p => place(p, p.sc, p.rot, 0.04), { shadow: false, color: (p, col) => col.setScalar(0.8 + (p.rot % 1) * 0.35) }));
+    out.meshes.push(inst(scene, S.rocks[c % 3], S.rockMat, by(P.rocks, c), p => { place(p, 1, p.rot, p.sink * p.sc); _s.set(p.sc * 1.2, p.sc, p.sc); return _m.compose(_p, _qq, _s); }, { small: true }));
+    out.meshes.push(inst(scene, S.grass, S.grassMat, by(P.grass, c), p => place(p, p.sc, p.rot, 0.04), { shadow: false, small: true, color: (p, col) => col.setScalar(0.8 + (p.rot % 1) * 0.35) }));
   }
   out.meshes = out.meshes.filter(Boolean);
-  buildProps(scene, T, bio, biomeId, P, R, out);
+  buildProps(scene, T, bio, biomeId, P, R, out, seed);
   return out;
 }
 
 // ------------------------------------------------------------------ props (merged per chunk per material)
-function buildProps(scene, T, bio, biomeId, P, R, out) {
+function buildProps(scene, T, bio, biomeId, P, R, out, seed) {
   const rr = (a, b) => a + (b - a) * R();
   const mats = {
     wood: new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.85 }),
@@ -180,16 +193,8 @@ function buildProps(scene, T, bio, biomeId, P, R, out) {
   const thAt = s => lerpArr(T.TH, s);
 
   // ---- tape lines with posts (not in village: there are walls) ----
-  const tapeRuns = [];
-  if (!bio.houses) {
-    let s = 18;
-    while (s < T.N - 20) {
-      const len = rr(40, 110);
-      const curvy = Math.abs(lerpArr(T.K, s + len / 2)) > 1 / 60 || T.feats.some(f => f.s0 > s && f.s0 < s + len && f.type !== 'roots');
-      if (curvy || R() < 0.45) tapeRuns.push([s, Math.min(T.N - 20, s + len)]);
-      s += len + rr(10, 50);
-    }
-  } else {
+  const tapeRuns = planTape(T, bio, seed);
+  if (bio.houses) {
     // low white walls along both edges
     for (let s = 20; s < T.N - 20; s += 2) for (const side of [-1, 1]) {
       const i = Math.round(s); const tw = T.W[i] * 0.5 + 0.25; const a = fr(s, side * tw), b = fr(s + 2, side * tw);
@@ -255,7 +260,7 @@ function buildProps(scene, T, bio, biomeId, P, R, out) {
       }
       // creek water across the dip
       const sm = (d0 + d1) / 2; const p = fr(sm, 0); const bottom = heightAt(p.x, p.z);
-      const wg = new THREE.PlaneGeometry(Math.max(6, (d1 - d0) * 0.55), 70); wg.rotateX(-Math.PI / 2); wg.rotateY(thAt(sm)); wg.translate(p.x, bottom + 0.35, p.z); add(sm, 'water', wg);
+      const wg = new THREE.PlaneGeometry(T.W[Math.round(sm)] + 13, Math.max(6, (d1 - d0) * 0.62)); wg.rotateX(-Math.PI / 2); wg.rotateY(thAt(sm)); wg.translate(p.x, bottom + 0.35, p.z); add(sm, 'water', wg);
       // stones along creek
     } else if (f.type === 'stairs') {
       const n = f.steps; const L = f.s1 - f.s0;
@@ -280,11 +285,11 @@ function buildProps(scene, T, bio, biomeId, P, R, out) {
   // ---- arches: start, checkpoints, finish ----
   const arch = (s, text, key, bannerBg) => {
     const i = Math.round(s); const tw = T.W[i] * 0.5 + 1.0; const th = thAt(s);
-    const isStart = text === 'START', rise = isStart ? 2.75 : 4.4, tube = isStart ? 0.24 : 0.42;
+    const isStart = text === 'START', rise = 4.6, tube = 0.42;
     const pts = []; for (let k = 0; k <= 16; k++) { const a = Math.PI * k / 16; const p = fr(s, -Math.cos(a) * tw); p.y = trackY(T, s) + Math.sin(a) * rise - 0.2; pts.push(p); }
     add(s, key, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, tube, 10));
-    const c = fr(s, 0); c.y = trackY(T, s) + (isStart ? 2.05 : 3.55);
-    const bannerH = isStart ? 0.62 : 0.85;
+    const c = fr(s, 0); c.y = trackY(T, s) + 3.7;
+    const bannerH = 0.85;
     const bm = new THREE.MeshStandardMaterial({ map: bannerTexture(text, bannerBg, '#ffffff', 512, 96), roughness: 0.6, side: THREE.DoubleSide });
     const bg = new THREE.PlaneGeometry(tw * 1.3, bannerH); bg.rotateY(th + Math.PI); bg.translate(c.x, c.y, c.z);
     const bmesh = new THREE.Mesh(bg, bm); bmesh.castShadow = true; scene.add(bmesh); out.meshes.push(bmesh);

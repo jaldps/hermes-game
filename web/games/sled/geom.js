@@ -95,9 +95,9 @@ export class Prefab {
     _e.set(rx, ry, rz); _q.setFromEuler(_e); _m.compose(_p.set(x, y, z), _q, _s.set(s, sy ?? s, s));
     for (const im of this.meshes) { im.setMatrixAt(slot, _m); im.instanceMatrix.needsUpdate = true; }
   }
-  set(h, x, y, z, ry = 0, s = 1, rx = 0, rz = 0, sy = null) { const slot = this.slotOf[h]; if (slot >= 0) this._write(slot, x, y, z, ry, s, rx, rz, sy); }
+  set(h, x, y, z, ry = 0, s = 1, rx = 0, rz = 0, sy = null) { const slot = h < 0 ? -1 : this.slotOf[h]; if (slot >= 0) this._write(slot, x, y, z, ry, s, rx, rz, sy); }
   remove(h) {
-    const slot = this.slotOf[h]; if (slot < 0) return;
+    const slot = h < 0 ? -1 : this.slotOf[h]; if (slot < 0) return;
     const last = --this.count;
     if (slot !== last) {
       const lh = this.handleAt[last];

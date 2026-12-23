@@ -3,26 +3,26 @@
 import { ball, blade, tube, xf, torus, tint } from '../parts.js';
 
 export default {
-  id: 'vela', name: 'Vela', title: 'Wildwood Huntress', gender: 'f', price: 0,
+  id: 'vela', name: 'Vela', naturalArms: true, title: 'Wildwood Huntress', gender: 'f', price: 0,
   blurb: 'Light on her feet and quick on the draw.',
   stats: { hp: 95, move: 1.08, windResist: 0.0, drawSpeed: 1.1 },
-  palette: { skin: 0xf3c19d, hair: 0xd23a1f, hair2: 0xff7a3a, eyes: 0x2fae66, lips: 0xd02a48, brow: 0x8a2716 },
+  palette: { skin: 0xf0cdb2, hair: 0xd23a1f, hair2: 0xff7a3a, eyes: 0x2fae66, lips: 0xd02a48, brow: 0x7a2a16, shadow: 0x8a3a4a },
   outfits: ['vela_leathers', 'vela_robes', 'vela_lagoon'],
   bow: { wood: 0x6b3f22, trim: 0xf4c35a, gem: 0x4dffa0 },
   body: {
-    legLen: 1.08, hipW: 0.105, thighLen: 0.5, shinLen: 0.5,
-    thighR: [0.138, 0.072], shinR: [0.074, 0.042],
+    legLen: 1.08, hipW: 0.112, thighLen: 0.5, shinLen: 0.5,
+    thighR: [0.154, 0.076], shinR: [0.08, 0.043],
     footL: 0.22, footW: 0.09, footH: 0.09,
     waistY: 1.32, shoulderY: 1.645, shoulderW: 0.225, neckY: 1.73, neckLen: 0.1, neckR: 0.052,
     upperArm: 0.3, foreArm: 0.28, upperArmR: [0.06, 0.046], foreArmR: [0.048, 0.033], deltR: 0.07, handR: 0.05,
-    shape: { bicep: 0.15, tricep: 0.1, fore: 0.25, quad: 0.3, ham: 0.35, calf: 0.6, knee: 0.16 },
-    headR: 0.235, bodyR: 0.2,
+    shape: { bicep: 0.15, tricep: 0.1, fore: 0.25, quad: 0.3, ham: 0.4, calf: 0.65, knee: 0.16 },
+    headR: 0.22, bodyR: 0.2,
     torso: [
-      [0.975, 0.07, 0.06, 0], [1.03, 0.2, 0.13, -0.012], [1.11, 0.226, 0.14, -0.014], [1.2, 0.188, 0.122, -0.004],
-      [1.29, 0.128, 0.094, 0.004], [1.34, 0.118, 0.09, 0.006], [1.41, 0.138, 0.1, 0.012], [1.47, 0.162, 0.118, 0.026],
-      [1.53, 0.178, 0.132, 0.034], [1.585, 0.186, 0.126, 0.026], [1.645, 0.174, 0.104, 0.0], [1.7, 0.13, 0.085, -0.01], [1.745, 0.06, 0.05, -0.005],
+      [0.975, 0.07, 0.06, 0], [1.03, 0.218, 0.14, -0.018], [1.11, 0.256, 0.158, -0.022], [1.19, 0.208, 0.13, -0.008],
+      [1.27, 0.134, 0.096, 0.002], [1.33, 0.106, 0.083, 0.006], [1.4, 0.128, 0.096, 0.014], [1.46, 0.162, 0.123, 0.034],
+      [1.525, 0.186, 0.147, 0.044], [1.585, 0.19, 0.133, 0.028], [1.645, 0.176, 0.104, 0.0], [1.7, 0.13, 0.085, -0.01], [1.745, 0.06, 0.05, -0.005],
     ],
-    // the chest is shaped by the torso loft itself (smooth, modest); only the hips get a little rounding at the back
+    // the chest is shaped by the torso loft itself (one smooth form); only the hips get a little rounding at the back
     extras: [
       ['torso', [0.085, 1.09, -0.06], [0.1, 0.1, 0.085], 'bottom'], ['torso', [-0.085, 1.09, -0.06], [0.1, 0.1, 0.085], 'bottom'],
     ],

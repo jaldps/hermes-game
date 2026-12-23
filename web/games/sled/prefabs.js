@@ -225,26 +225,26 @@ export function rock(seed = 1) {
 export function lampPost() {
   const B = new Builder(), bulbs = [];
   B.add('metal', G.cyl(0.2, 0.26, 0.4, 10), IRON, [0, 0.2, 0]);
-  B.add('metal', G.cyl(0.07, 0.09, 4.4, 8), IRON, [0, 2.4, 0]);
-  B.add('metal', G.sph(0.11, 8, 6), '#d9a93c', [0, 4.65, 0]);
-  B.add('metal', G.tube([[0, 4.1, 0], [0.3, 4.35, 0], [0.62, 4.3, 0], [0.75, 4.0, 0]], 0.035, 16, 5), IRON);
+  B.add('metal', G.cyl(0.07, 0.1, 6.5, 8), IRON, [0, 3.45, 0]);
+  B.add('metal', G.sph(0.11, 8, 6), '#d9a93c', [0, 6.75, 0]);
+  B.add('metal', G.tube([[0, 5.1, 0], [0.3, 5.35, 0], [0.62, 5.3, 0], [0.75, 5.0, 0]], 0.035, 16, 5), IRON);
   // lantern
-  B.add('metal', G.cone(0.26, 0.24, 4), IRON, [0.75, 3.88, 0], [0, Math.PI / 4, 0]);
-  B.add('lamp', G.cyl(0.13, 0.1, 0.36, 6), '#fff', [0.75, 3.58, 0]);
-  B.add('metal', G.cyl(0.14, 0.12, 0.06, 6), IRON, [0.75, 3.38, 0]);
-  B.add('snowV', G.sph(0.17, 8, 5), SNOW, [0.75, 4.0, 0], [0, 0, 0], [1, 0.5, 1]);
-  B.add('snowV', G.sph(0.12, 8, 5), SNOW, [0, 4.75, 0], [0, 0, 0], [1, 0.6, 1]);
+  B.add('metal', G.cone(0.26, 0.24, 4), IRON, [0.75, 4.88, 0], [0, Math.PI / 4, 0]);
+  B.add('lamp', G.cyl(0.13, 0.1, 0.36, 6), '#fff', [0.75, 4.58, 0]);
+  B.add('metal', G.cyl(0.14, 0.12, 0.06, 6), IRON, [0.75, 4.38, 0]);
+  B.add('snowV', G.sph(0.17, 8, 5), SNOW, [0.75, 5.0, 0], [0, 0, 0], [1, 0.5, 1]);
+  B.add('snowV', G.sph(0.12, 8, 5), SNOW, [0, 6.85, 0], [0, 0, 0], [1, 0.6, 1]);
   // candy-cane wrap ribbon + wreath
   B.add('pine', G.tor(0.22, 0.08, 6, 12), '#2c6a3e', [0.1, 2.6, 0], [0, Math.PI / 2, 0]);
   B.add('gloss', G.sph(0.07, 6, 5), '#d42a2a', [0.18, 2.4, 0]);
-  return { parts: B.build(), bulbs, halo: [[0.75, 3.58, 0]] };
+  return { parts: B.build(), bulbs, halo: [[0.75, 4.58, 0]] };
 }
 
 // wire spanning the track between two lamp posts at x=±XP, with bunting pennants
 export const XP = TRACK_HALF + 1.0;
 export function wireSpan() {
   const B = new Builder(), bulbs = [];
-  const top = 4.45, pts = [], pts2 = [];
+  const top = 6.6, pts = [], pts2 = [];
   for (let i = 0; i <= 16; i++) { const t = i / 16, x = -XP + 2 * XP * t; pts.push([x, top - Math.sin(t * Math.PI) * 0.75, 0]); pts2.push([x, top - 0.1 - Math.sin(t * Math.PI) * 1.05, 0.25]); }
   B.add('metal', G.tube(pts, 0.022, 32, 4), '#1d1f26');
   B.add('metal', G.tube(pts2, 0.02, 32, 4), '#1d1f26');
@@ -333,7 +333,7 @@ export function barrels() {
 function strip(xs, ys, segZ, mat, colorFn, uFn, vScale, B, noise) {
   const nx = xs.length, nz = segZ + 1, pos = [], uv = [], col = [], idx = [];
   for (let j = 0; j < nz; j++) { const z = -CHUNK * j / segZ; for (let i = 0; i < nx; i++) { const n = noise ? noise(xs[i], z) : 0; pos.push(xs[i], ys[i] + n, z); uv.push(uFn(xs[i]), -z / vScale); const c = colorFn(xs[i], ys[i] + n); col.push(c[0], c[1], c[2]); } }
-  for (let j = 0; j < segZ; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1; idx.push(a, c, b, b, c, d); }
+  for (let j = 0; j < segZ; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1; idx.push(a, b, c, b, d, c); }   // faces up
   let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
   g = g.toNonIndexed(); B.addRaw(mat, g);
 }

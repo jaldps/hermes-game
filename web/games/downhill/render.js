@@ -10,22 +10,22 @@ export function initRender(canvas, quality) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
   // Keep low-quality rendering GPU-bound work proportional to a small device
   // framebuffer. A quarter-pixel-count target is a large gain on mobile GPUs.
-  R.basePR = Math.min(window.devicePixelRatio || 1, quality === 'low' ? 0.45 : 2);
+  R.basePR = Math.min(window.devicePixelRatio || 1, quality === 'low' ? 0.8 : 2);
   renderer.setPixelRatio(R.basePR);
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = quality !== 'low';
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   R.renderer = renderer;
   R.scene = new THREE.Scene();
   R.camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.15, 5000);
   R.hemi = new THREE.HemisphereLight('#cfe4ff', '#5a6b3a', 1.0); R.scene.add(R.hemi);
   const sun = new THREE.DirectionalLight('#fff0d8', 3.4);
   sun.castShadow = quality !== 'low';
-  const sm = quality === 'low' ? 1024 : 2048; sun.shadow.mapSize.set(sm, sm);
+  const sm = quality === 'low' ? 1024 : 1536; sun.shadow.mapSize.set(sm, sm);
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.035; sun.shadow.radius = 2.5;
-  const sc = sun.shadow.camera; sc.near = 1; sc.far = 260; sc.left = -34; sc.right = 34; sc.top = 34; sc.bottom = -34;
+  const sc = sun.shadow.camera; sc.near = 1; sc.far = 260; sc.left = -26; sc.right = 26; sc.top = 26; sc.bottom = -26;
   R.scene.add(sun); R.scene.add(sun.target); R.sun = sun;
   setupPost();
   return R;
@@ -37,7 +37,7 @@ export function applyBiome(b, seed) {
   const fog = new THREE.Color(b.fog);
   s.fog = new THREE.Fog(fog, b.fogNear, b.fogFar);
   s.background = fog.clone();
-  R.hemi.color.set(b.hemiSky); R.hemi.groundColor.set(b.hemiGnd); R.hemi.intensity = b.hemiI;
+  R.hemi.color.set(b.hemiSky); R.hemi.groundColor.set(b.hemiGnd); R.hemi.intensity = b.hemiI * 1.45;
   R.sun.color.set(b.sun); R.sun.intensity = b.sunI;
   const el = THREE.MathUtils.degToRad(b.sunEl), az = THREE.MathUtils.degToRad(b.sunAz);
   R.sunDir.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).normalize();
@@ -48,8 +48,8 @@ export function applyBiome(b, seed) {
     const pm = new THREE.PMREMGenerator(R.renderer);
     const es = new THREE.Scene();
     es.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), skyMaterial(b, true)));
-    R.envRT = pm.fromScene(es, 0.03); s.environment = R.envRT.texture; s.environmentIntensity = 0.6; pm.dispose();
-  } else { s.environment = null; }
+    R.envRT = pm.fromScene(es, 0.03); R.env = R.envRT.texture; pm.dispose();
+  } else R.env = null;
   // Low quality keeps the fog-colored scene background instead of shading a
   // full-screen procedural sky and several horizon rings every frame.
   if (R.sky) { s.remove(R.sky); R.sky.geometry.dispose(); R.sky.material.dispose(); }
@@ -64,8 +64,8 @@ export function applyBiome(b, seed) {
   R.mountains.forEach(m => s.add(m));
   if (R.sea) { s.remove(R.sea); R.sea = null; }
   if (b.mountains === 'sea' && R.quality !== 'low') { R.sea = buildSea(b); s.add(R.sea); }
-  R.fx.sat = b.mountains === 'mesa' ? 1.1 : 1.14; R.fx.con = 1.07;
-  R.fx.warm.set(...(b.mountains === 'mesa' ? [1.05, 1.0, 0.93] : b.mountains === 'hills' ? [1.05, 1.0, 0.94] : b.mountains === 'sea' ? [1.0, 1.0, 1.01] : [1.02, 1.0, 0.98]));
+  R.fx.sat = b.mountains === 'mesa' ? 1.0 : 1.12; R.fx.con = 1.07;
+  R.fx.warm.set(...(b.mountains === 'mesa' ? [1.02, 1.0, 0.97] : b.mountains === 'hills' ? [1.05, 1.0, 0.94] : b.mountains === 'sea' ? [1.0, 1.0, 1.01] : [1.02, 1.0, 0.98]));
   if (R.post) { const u = R.post.mat.uniforms; u.uSat.value = R.fx.sat; u.uCon.value = R.fx.con; u.uWarm.value.copy(R.fx.warm); }
 }
 
@@ -184,7 +184,7 @@ export function updateSun(focus) {
 // ------------------------------------------------------------------ post: MSAA HDR target -> grade, vignette, speed lines, radial blur -> ACES -> sRGB
 function setupPost() {
   const sz = new THREE.Vector2(); R.renderer.getDrawingBufferSize(sz);
-  const rt = new THREE.WebGLRenderTarget(sz.x, sz.y, { type: THREE.HalfFloatType, samples: R.quality === 'low' ? 0 : 4 });
+  const rt = new THREE.WebGLRenderTarget(sz.x, sz.y, { type: THREE.HalfFloatType, samples: R.quality === 'low' ? 0 : 2 });
   const mat = new THREE.ShaderMaterial({
     uniforms: { tDiffuse: { value: rt.texture }, uSat: { value: 1.12 }, uCon: { value: 1.06 }, uWarm: { value: new THREE.Vector3(1.03, 1, 0.96) }, uVig: { value: 0.32 }, uSpeed: { value: 0 }, uBlur: { value: 0 }, uFlash: { value: 0 }, uTime: { value: 0 }, uAspect: { value: 1 }, uFlashCol: { value: new THREE.Color(1, 1, 1) } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
@@ -207,7 +207,7 @@ function setupPost() {
           vec2 p = dv * vec2(uAspect, 1.0); float ang = atan(p.y, p.x); float rad = length(p);
           float seg = floor(ang * 38.0); float rnd = h1(seg + floor(uTime * 14.0) * 7.13);
           float line = step(0.82, rnd) * smoothstep(0.32, 0.75, rad) * (1.0 - smoothstep(0.3, 0.5, abs(fract(ang * 38.0) - 0.5)));
-          c = mix(c, vec3(1.0), line * uSpeed * 0.32);
+          c = mix(c, vec3(1.0), line * uSpeed * 0.15);
         }
         float v = length(dv * vec2(uAspect * 0.9, 1.0));
         c *= 1.0 - uVig * smoothstep(0.35, 0.95, v);

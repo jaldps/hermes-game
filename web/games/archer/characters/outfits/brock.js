@@ -7,6 +7,7 @@ export default {
     id: 'brock_beach', char: 'brock', name: 'Beach Day', type: 'swimwear', price: 0,
     perkText: '+30% move gauge, faster turn recovery', mods: { move: 0.3, delay: -0.12 },
     colors: { top: 0xff7a2f, bottom: 0x18b3c4, boots: 0xf4f4f4, shorts2: 0xffe14a },
+    bow: { wood: 0x1490a4, trim: 0xf4f4f4, grip: 0xff5a2a },
     build(ctx) {
       const { B, J, C } = ctx;
       ctx.torsoShell(1.04, 1.6, fabric(C.top, 0.08), 0.012, { rough: 0.6 });   // tank top
@@ -14,7 +15,6 @@ export default {
       const shorts = (x, y, z) => (Math.sin(x * 46) * Math.sin(y * 52) * Math.sin(z * 49) > 0.72 ? C.shorts2 : C.bottom);
       ctx.torsoShell(0.85, 1.06, shorts, 0.016, { rough: 0.6 });
       ctx.limbShell('thigh', -0.16, 0.62, shorts, 0.022, { flare: 0.03, rough: 0.6 });
-      ctx.limbShell('thigh', 0.58, 0.64, 0xffffff, 0.052);
       for (const s of ['L', 'R']) {
         const f = J['foot' + s];
         ctx.add('foot' + s, xf(box(B.footW + 0.02, 0.035, B.footL + 0.02, 0.012), [f[0], f[1] - B.footH * 0.82, f[2] + B.footL * 0.28]), 0xe23b3b);
@@ -32,7 +32,7 @@ export default {
     id: 'brock_iron', char: 'brock', name: 'Iron Bulwark', type: 'armor', price: 1200,
     perkText: '+25 max HP, -35% knockback, -15% move', mods: { hp: 25, knockback: -0.35, move: -0.15 },
     colors: { top: 0x9aa7b8, bottom: 0x2b2f45, boots: 0x6c7788, steel: 0xaab6c8, trim: 0xe0b040, cloth: 0xb02a2a, hatOn: 1 },
-    bow: { wood: 0x2b2f45, trim: 0xe0b040, grip: 0xb02a2a },
+    bow: { wood: 0x4c5c74, trim: 0xe0a040, grip: 0x9a2a2a },
     build(ctx) {
       const { B, J, C } = ctx, M = METAL;
       ctx.torsoShell(0.86, 1.2, fabric(C.bottom), 0.012);

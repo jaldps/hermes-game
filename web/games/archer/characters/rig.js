@@ -19,6 +19,7 @@ const BI = Object.fromEntries(BONES.map((b, i) => [b, i]));
 
 /** Bind-pose joint positions (rig space) from body proportions B. */
 export function jointPositions(B) {
+  if (B.J) return B.J;                       // baked realistic body
   const ank = B.legLen - 0.02 - B.thighLen - B.shinLen;
   const J = {
     root: [0, 0, 0], hips: [0, B.legLen, 0], spine: [0, B.legLen + 0.08, 0], chest: [0, B.waistY, 0],
@@ -32,24 +33,66 @@ export function jointPositions(B) {
 
 // ---------------------------------------------------------------------------------------------
 // Material: standard PBR + per-vertex roughness/metalness/emissive (aPbr), fresnel rim and hit flash.
-export function createCharacterMaterial() {
+export function createCharacterMaterial(look = null) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 });
-  const u = { uRim: { value: new THREE.Color(0xfff2dd) }, uRimAmt: { value: 0.45 }, uFlash: { value: new THREE.Color(0xffffff) }, uFlashAmt: { value: 0 } };
+  const col = (h) => new THREE.Color(h ?? 0x000000), L = look ?? {};
+  const u = { uRim: { value: new THREE.Color(0xfff2dd) }, uRimAmt: { value: look ? 0.16 : 0.45 }, uFlash: { value: new THREE.Color(0xffffff) }, uFlashAmt: { value: 0 },
+    uEye: { value: new THREE.Vector3(...(L.eye ?? [0, 0, 0])) }, uIris: { value: col(L.iris) }, uLip: { value: col(L.lip) }, uBrow: { value: col(L.brow) }, uShadow: { value: col(L.shadow) }, uFem: { value: L.fem ? 1 : 0 }, uStub: { value: L.stubble ?? 0 },
+    uMouth: { value: new THREE.Vector3(...(L.mouth ?? [0, 0, 0])) }, uSmile: { value: 0 } };
   mat.userData.u = u;
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aPbr; varying vec3 vPbr;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPbr = aPbr;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPbr; uniform vec3 uRim; uniform float uRimAmt; uniform vec3 uFlash; uniform float uFlashAmt;')
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vPbr.x;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aPbr; attribute vec2 aFx; uniform vec3 uMouth, uEye; uniform float uSmile; varying vec3 vPbr; varying vec2 vFx; varying vec3 vBind;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvPbr = aPbr; vFx = aFx; vBind = position;
+      if (uSmile > 0. && aFx.x > .5 && aFx.x < 1.5) {            // smile: mouth corners out and up, cheeks lifted, lower lids raised
+        vec2 m = vec2(abs(position.x) - uMouth.x, position.y - uMouth.y); float sd = sign(position.x), f = uSmile * smoothstep(uMouth.z - .06, uMouth.z - .015, position.z);
+        vec2 c1 = m / vec2(.013, .013), c2 = (m - vec2(.012, .03)) / vec2(.018, .016), c3 = (vec2(abs(position.x) - uEye.x, position.y - uEye.y + .013)) / vec2(.018, .006);
+        float a = exp(-dot(c1, c1)) * f, b = exp(-dot(c2, c2)) * f, c = exp(-dot(c3, c3)) * f;
+        transformed += vec3(sd * (.0085 * a + .001 * b), .0095 * a + .003 * b + .0018 * c, -.0025 * a + .0035 * b);
+      }`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vPbr; varying vec2 vFx; varying vec3 vBind; uniform vec3 uMouth; uniform float uSmile; uniform vec3 uRim, uFlash, uEye, uIris, uLip, uBrow, uShadow; uniform float uRimAmt, uFlashAmt, uFem, uStub;
+float h31(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.-2.*f); return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      float fxR = 0., fxE = 0., skinK = 0.; int kd = int(vFx.x + .5);
+      if (kd == 1) {                                             // skin + painted make-up
+        skinK = 1.; vec2 e = vec2(abs(vBind.x) - uEye.x, vBind.y - uEye.y); float face = smoothstep(uEye.z - .03, uEye.z - .012, vBind.z);
+        diffuseColor.rgb *= .94 + .1 * n3(vBind * 55.) + .04 * n3(vBind * 260.);
+        float ck = exp(-dot((e - vec2(.016, -.043)) / vec2(.024, .017), (e - vec2(.016, -.043)) / vec2(.024, .017)));
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.04, .74, .7), ck * face * (.18 + .26 * uFem));
+        float lid = smoothstep(.034, .012, length((e - vec2(.003, .012)) / vec2(1.25, .8))) * step(-.004, e.y);
+        diffuseColor.rgb = mix(diffuseColor.rgb, uShadow, lid * face * .62 * uFem);
+        float ln = smoothstep(.0215, .0185, length(e / vec2(1.05, .62))) + smoothstep(.0035, .001, abs(e.y - .004 - (e.x - .017) * .55)) * smoothstep(.015, .019, e.x) * smoothstep(.032, .026, e.x);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.018, .01, .014), clamp(ln, 0., 1.) * face * (.25 + .65 * uFem));
+        float bx = (e.x + .022) / .056, by = mix(.027, .0365, uFem) + sin(clamp(bx, 0., 1.) * 2.5) * mix(.004, .009, uFem) - .004 * bx, bw = mix(.0055, .0034, uFem) * (1. - .65 * clamp(bx, 0., 1.));
+        float br = smoothstep(bw + .0018, bw - .001, abs(e.y - by)) * smoothstep(-.03, .06, bx) * smoothstep(1.04, .9, bx) * (.75 + .25 * sin((e.x * 1.4 + e.y) * 1900.));
+        diffuseColor.rgb = mix(diffuseColor.rgb, uBrow, br * face * .92);
+        float lp = smoothstep(.25, .55, vFx.y); diffuseColor.rgb = mix(diffuseColor.rgb, uFem > .5 ? uLip : diffuseColor.rgb * vec3(.92, .6, .58), lp * (.35 + .6 * uFem)); fxR = -.36 * lp * uFem;
+        if (uSmile > 0.) {                                       // teeth between the lips + a soft crease past the corners
+          float mx = abs(vBind.x) / uMouth.x, my = vBind.y - uMouth.y - .0008, hh = .0056 * (1. - mx * mx * 1.15);
+          float th = smoothstep(.0007, -.0004, abs(my) - hh) * step(mx, .92) * step(uMouth.z - .012, vBind.z) * uSmile, up = smoothstep(-.0022, -.0008, my);
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.62, .56, .53), vec3(.95, .93, .89), up), th); fxR = mix(fxR, -.2, th);
+          vec2 k = (vec2(abs(vBind.x), vBind.y) - uMouth.xy - vec2(.003, .001)) / vec2(.0035, .0045); diffuseColor.rgb *= 1. - .35 * uSmile * exp(-dot(k, k)) * face;
+        }
+        float jaw = smoothstep(uEye.y - .055, uEye.y - .085, vBind.y) * smoothstep(uEye.y - .19, uEye.y - .14, vBind.y) * step(abs(vBind.x), .11); diffuseColor.rgb = mix(diffuseColor.rgb, uBrow, jaw * uStub * (.4 + .6 * h31(floor(vBind * 700.))) * (1. - lp));
+      } else if (kd == 2) {                                      // eyeball
+        vec3 c = vec3(vBind.x > 0. ? uEye.x : -uEye.x, uEye.yz), d = normalize(vBind - c); float a = acos(clamp(d.z, -1., 1.)), th = atan(d.y, d.x);
+        vec3 w = vec3(.86, .85, .84) * (1. - .3 * smoothstep(.0, .5, d.y)); vec3 ir = uIris * (.65 + .8 * n3(vec3(th * 7., a * 6., 1.))) * mix(1.5, .75, smoothstep(-.35, .35, d.y)); ir *= smoothstep(.72, .6, a);
+        diffuseColor.rgb = mix(ir, w, smoothstep(.66, .72, a)) * mix(1., .35, smoothstep(.3, .62, d.y)); diffuseColor.rgb *= smoothstep(.27, .31, a);
+        fxE = smoothstep(.13, .09, length(d.xy - vec2(.16, .24))); fxR = -.45;
+      } else if (kd == 3) diffuseColor.rgb = vec3(.012, .008, .01);
+      else if (kd == 4) { float sx = vFx.y * 42.; diffuseColor.rgb *= .42 + .75 * n3(vec3(sx, vBind.y * 5., 0.)) + .4 * n3(vec3(sx * 3.1, vBind.y * 9., 4.)); fxR = .12 * n3(vec3(sx * 2., vBind.y * 7., 9.)); }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vPbr.x + fxR, .06, 1.);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vPbr.y;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vPbr.z;')
-      .replace('#include <opaque_fragment>', `float fr = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.6);
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vPbr.z + vec3(fxE) * 1.2;')
+      .replace('#include <opaque_fragment>', `float nv = saturate(dot(normal, normalize(vViewPosition))), fr = pow(1.0 - nv, 2.6);
         outgoingLight += uRim * fr * uRimAmt;
+        outgoingLight += skinK * diffuseColor.rgb * vec3(.09, .025, .012) * (1. - .5 * nv);      // cheap subsurface warmth
         outgoingLight = mix(outgoingLight, uFlash, uFlashAmt);
         #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'archer-char-v1';
+  mat.customProgramCacheKey = () => 'archer-char-v3';
   return mat;
 }
 
@@ -61,6 +104,14 @@ export function createOutlineMaterial(width, color) {
       .replace('#include <skinning_vertex>', '#include <skinning_vertex>\ntransformed += normalize(objectNormal) * uOutline * aOut;');
   };
   m.customProgramCacheKey = () => 'archer-outline-v2';
+  return m;
+}
+
+/** Translucent silk: same shading as the character (shares its uniforms); denser where the cloth turns away from the eye. */
+function sheerMaterial(base) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, transparent: true, depthWrite: false });
+  m.onBeforeCompile = (s) => { base.onBeforeCompile(s); s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'diffuseColor.a = clamp(mix(.4, .9, pow(1. - nv, 1.4)) + (.42 - vColor.r) * .9, .34, .94);\n#include <opaque_fragment>'); };
+  m.customProgramCacheKey = () => 'archer-sheer-v2';
   return m;
 }
 
@@ -96,8 +147,22 @@ export class RigBuilder {
     geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
     geo.setAttribute('aPbr', new THREE.BufferAttribute(pbr, 3));
     geo.setAttribute('aOut', new THREE.BufferAttribute(out, 1));
-    this.parts.push(geo.index ? geo : geo);
+    geo.setAttribute('aFx', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+    geo.userData.sheer = !!opts.sheer; this.parts.push(geo);
     return geo;
+  }
+  /** Part with its own 4-bone skinning. d: { pos, nor, idx, si, sw }; opts also: fx (kind, value per vertex), kind, out. */
+  addSkinned(d, color, opts = {}) {
+    const n = d.pos.length / 3, geo = new THREE.BufferGeometry(), col = new Float32Array(n * 3), pbr = new Float32Array(n * 3), fx = opts.fx ?? new Float32Array(n * 2), fn = typeof color === 'function' ? color : null; if (!fn) _c.set(color).convertSRGBToLinear();
+    for (let i = 0; i < n; i++) {
+      if (fn) _c.set(fn(d.pos[i * 3], d.pos[i * 3 + 1], d.pos[i * 3 + 2])).convertSRGBToLinear();
+      col[i * 3] = _c.r; col[i * 3 + 1] = _c.g; col[i * 3 + 2] = _c.b; pbr[i * 3] = opts.rough ?? 0.62; pbr[i * 3 + 1] = opts.metal ?? 0; pbr[i * 3 + 2] = opts.emissive ?? 0;
+      if (opts.kind) { fx[i * 2] = opts.kind; fx[i * 2 + 1] = d.pos[i * 3] * 14; }
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(d.pos), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(d.nor), 3)); geo.setIndex(new THREE.BufferAttribute(new Uint32Array(d.idx), 1));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(d.si), 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(new Float32Array(d.sw), 4));
+    geo.setAttribute('aPbr', new THREE.BufferAttribute(pbr, 3)); geo.setAttribute('aOut', new THREE.BufferAttribute(opts.out ?? new Float32Array(n).fill(opts.outline ?? 1), 1)); geo.setAttribute('aFx', new THREE.BufferAttribute(fx, 2));
+    this.parts.push(geo); return geo;
   }
   /** Same as add() for a geometry built relative to a bone joint (e.g. a hand mitten at the wrist). */
   addLocal(bone, geo, color, opts = {}) { return this.add(bone, geo, color, { ...opts, local: true }); }
@@ -107,7 +172,7 @@ export class RigBuilder {
     this.add(boneBase + 'L', geoL, color, opts); this.add(boneBase + 'R', g2, color, opts);
   }
   build(material) {
-    const indexed = this.parts.map((g) => (g.index ? g : indexify(g)));
+    const ready = (list) => list.map((g) => (g.index ? g : indexify(g))), sheer = this.parts.filter((g) => g.userData.sheer), indexed = ready(this.parts.filter((g) => !g.userData.sheer));
     const geo = mergeGeometries(indexed, false);
     geo.computeBoundingSphere();
     const bones = BONES.map((name) => { const b = new THREE.Bone(); b.name = name; return b; });
@@ -124,10 +189,19 @@ export class RigBuilder {
     mesh.bind(skeleton);
     mesh.castShadow = true; mesh.receiveShadow = false; mesh.frustumCulled = false;
     // toon outline: inverted hull sharing the skeleton (1 extra draw, no shadow)
-    const outline = new THREE.SkinnedMesh(geo, createOutlineMaterial(this.outline ?? 0.011, this.outlineColor ?? 0x1a1030));
+    // only parts that want a contour (hair and lashes do not) go in the hull: same buffers, shorter index
+    const oGeo = new THREE.BufferGeometry(), ix = geo.index.array, ao = geo.attributes.aOut.array, keep = []; for (let i = 0; i < ix.length; i += 3) if (ao[ix[i]] > 0) keep.push(ix[i], ix[i + 1], ix[i + 2]);
+    for (const k of ['position', 'normal', 'skinIndex', 'skinWeight', 'aOut']) oGeo.setAttribute(k, geo.attributes[k]); oGeo.setIndex(new THREE.BufferAttribute(new Uint32Array(keep), 1)); oGeo.boundingSphere = geo.boundingSphere;
+    const outline = new THREE.SkinnedMesh(oGeo, createOutlineMaterial(this.outline ?? (this.B.real ? 0.0028 : 0.011), this.outlineColor ?? 0x1a1030));
     outline.bind(skeleton, mesh.bindMatrix); outline.castShadow = false; outline.frustumCulled = false; outline.renderOrder = -1;
     mesh.add(outline);
-    return { mesh, bones, outline };
+    // see-through cloth: its own mesh on the same skeleton, drawn after the body (1 extra draw, only for outfits that use it)
+    let veil = null;
+    if (sheer.length) {
+      const vg = mergeGeometries(ready(sheer), false); vg.boundingSphere = geo.boundingSphere;
+      veil = new THREE.SkinnedMesh(vg, sheerMaterial(material)); veil.bind(skeleton, mesh.bindMatrix); veil.castShadow = false; veil.frustumCulled = false; veil.renderOrder = 1; mesh.add(veil);
+    }
+    return { mesh, bones, outline, veil };
   }
 }
 function flipWinding(g) {
@@ -140,9 +214,10 @@ function indexify(g) { const n = g.attributes.position.count, idx = new Uint32Ar
 // ---------------------------------------------------------------------------------------------
 // Runtime
 const ARM_BONES = ['upperArmL', 'foreArmL', 'upperArmR', 'foreArmR'];
-const ANIMS = ['idle', 'pose', 'walk', 'aim', 'release', 'hit', 'fall', 'victory', 'defeat', 'dead'];
+const ANIMS = ['idle', 'pose', 'walk', 'aim', 'release', 'hit', 'fall', 'victory', 'defeat', 'dead', 'cover'];
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _qa = new THREE.Quaternion(), _qc = new THREE.Quaternion();
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3(), _d = new THREE.Vector3(), _up = new THREE.Vector3(), _pole = new THREE.Vector3();
+const _q3 = new THREE.Quaternion();
 const DOWN = new THREE.Vector3(0, -1, 0), YAXIS = new THREE.Vector3(0, 1, 0), ZAXIS = new THREE.Vector3(0, 0, 1);
 
 export class Character {
@@ -156,7 +231,7 @@ export class Character {
     this.root = new THREE.Group(); this.root.name = 'character:' + def.id;
     this.tilt = new THREE.Group(); this.yawNode = new THREE.Group();
     this.root.add(this.tilt); this.tilt.add(this.yawNode);
-    this.mesh = parts.mesh; this.outline = parts.outline; this.bones = {}; parts.bones.forEach((b) => (this.bones[b.name] = b));
+    this.mesh = parts.mesh; this.outline = parts.outline; this.veil = parts.veil; this.bones = {}; parts.bones.forEach((b) => (this.bones[b.name] = b));
     this.yawNode.add(this.mesh);
     this.boneList = parts.bones; this.rest = parts.bones.map((b) => b.position.clone());
     this.rig = parts.bones.map(() => new THREE.Matrix4());
@@ -170,7 +245,7 @@ export class Character {
     this.yaw = 0.6; this.hitK = 0; this.flashT = 0; this.releaseT = 9; this.hipsDY = 0; this.hipsDX = 0; this.tiltZ = 0; this.tiltY = 0;
     this.readyBlend = 0;
     const S0 = def.scale ?? 1.2;
-    this.hitShapes = { hx: 0, hy: 0, hr: B.headR * 1.2 * S0, ax: 0, ay: 0, bx: 0, by: 0, br: (B.bodyR ?? 0.3) * S0 };
+    this.hitShapes = { hx: 0, hy: 0, hr: (B.hitR ?? B.headR) * 1.2 * S0, ax: 0, ay: 0, bx: 0, by: 0, br: (B.bodyR ?? 0.3) * S0 };
     this.height = (B.neckY + B.neckLen + B.headR * 2) * S0;
     this.material = this.mesh.material;
     this._t1 = new THREE.Vector3(); this._t2 = new THREE.Vector3(); this._pl = new THREE.Vector3(); this._S = new THREE.Vector3();
@@ -180,6 +255,8 @@ export class Character {
   setAnim(name) { if (name !== this.anim && ANIMS.includes(name)) { this.anim = name; this.animT = 0; if (name === 'release') this.releaseT = 0; } }
   /** Aim angle in WORLD radians (0 = +x, PI/2 = up); draw 0..1. */
   setAim(angle, draw) { this.aimAngle = angle; this.draw = clamp(draw, 0, 1); }
+  /** 0..1, realistic heads only */
+  setSmile(k) { const u = this.material.userData.u; if (u) u.uSmile.value = k; }
   setWalkSpeed(s) { this.walkSpeed = s; }
   hit(strength = 1) { this.hitK = Math.min(1.4, this.hitK + strength); this.flashT = 0.16; }
   /** Attach the arrow model shown on the string (or null). Model convention: tip at origin, shaft along -X. */
@@ -218,8 +295,20 @@ export class Character {
       this._set('thighL', -0.06, 0, 0.12); this._set('thighR', 0.04, 0, -0.16); this._set('shinL', 0.08, 0, 0);
       this._set('hips', 0, 0, 0.05); this._set('spine', 0.02 * br, 0, -0.04); this._set('chest', 0.02 * br, -0.1, 0.03);
       this._set('upperArmR', 0.15, 0, -0.62); this._set('foreArmR', -0.35, 0, 1.75);
+      if (B.natural) { this._set('upperArmR', 0.18, 0, -0.64); this._set('foreArmR', -0.22, 0, 1.4); }   // hand rests on the hip
       this._set('upperArmL', 0.1, 0, 0.18); this._set('foreArmL', -0.3, 0, 0);
       this._set('head', -0.06 + 0.03 * Math.sin(t * 0.9), -0.25 + 0.12 * Math.sin(t * 0.37), 0.08);
+      hipsDY = 0.006 * br;
+    } else if (a === 'cover') {                      // title-screen group: 0 = centre, 1 = screen left (waves), 2 = screen right, 3+ = back row
+      const cp = this.coverPose ?? 0, v = Math.min(cp, 2), sw = Math.sin(t * 0.9), h = 0.03 * Math.sin(t * 0.8);
+      yaw = (cp > 2 ? [0.2, -0.15, -0.35][cp - 3] : [-0.12, 0.3, -0.38][v]) + 0.03 * sw;
+      const s = v === 2 ? -1 : 1;                    // weight on one leg, the outer pair leans toward the centre
+      this._set('hips', 0, 0, 0.06 * s + 0.012 * sw); this._set('spine', 0.02 * br, 0, -0.05 * s); this._set('chest', -0.03 + 0.02 * br, 0, -0.03 * s);
+      this._set('thighL', -0.08, 0, 0.1 - 0.06 * s); this._set('thighR', -0.02, 0, -0.12 - 0.06 * s); this._set('shinL', 0.12, 0, 0); this._set('shinR', 0.05, 0, 0);
+      this._set('upperArmL', 0.1, 0, 0.16); this._set('foreArmL', -0.3, 0, 0);
+      if (v === 1) { this._set('upperArmR', -0.15, 0, -0.95); this._set('foreArmR', -0.3, 0, -2.0 + 0.22 * Math.sin(t * 4.2)); }
+      else { this._set('upperArmR', 0.18, 0, -0.64); this._set('foreArmR', -0.22, 0, 1.4); }
+      this._set('head', -0.05 + h, [0.08, -0.22, 0.28][v], [0.09, -0.08, 0.1][v] + 0.02 * sw);
       hipsDY = 0.006 * br;
     } else if (a === 'fall') {
       const f = Math.sin(t * 14);
@@ -259,6 +348,7 @@ export class Character {
       this._mix('hips', 0, 0.06 * sw2, -0.045 * sw, k);
       this._mix('spine', -0.03 + 0.045 * br, -0.05, 0.035 * sw, k); this._mix('chest', -0.02 + 0.04 * br, -0.07, 0.015 * sw, k);
       this._mix('neck', -0.02 * br, 0.08, -0.03 * sw, k);
+      if (B.real) { if (B.natural) { this._mix('upperArmR', -0.16, 0, -0.42 - 0.015 * br, k); this._mix('foreArmR', -1.05, 0, 0.15, k); } else if (B.heroine) { this._mix('upperArmR', 0.15, 0, -0.6, k); this._mix('foreArmR', -0.35, 0, 1.7, k); } else { this._mix('upperArmR', 0.22, 0, -0.16, k); this._mix('foreArmR', -0.35, 0, 0, k); } }   // string arm at rest
       this._mix('head', -0.05 + 0.03 * Math.sin(t * 0.9), 0.22 + 0.08 * Math.sin(t * 0.37), 0.04 * sw, k);
       hipsDY = lerp(hipsDY, -0.035 + 0.012 * br - 0.008 * Math.abs(sw), k); hipsDX = 0.03 * sw * k;
     }
@@ -322,13 +412,14 @@ export class Character {
     this._pose(dt);
     // damp current toward targets and write bone rotations
     const C = this.cur, T = this.tgt, L = this.boneList, k = 1 - Math.exp(-16 * dt);
+    const aw = this.B.armOut ?? 0;   // broad chests push the hanging arms outwards
     for (let i = 0; i < L.length; i++) {
       const o = i * 3; C[o] += (T[o] - C[o]) * k; C[o + 1] += (T[o + 1] - C[o + 1]) * k; C[o + 2] += (T[o + 2] - C[o + 2]) * k;
-      L[i].rotation.set(C[o], C[o + 1], C[o + 2]);
+      L[i].rotation.set(C[o], C[o + 1], C[o + 2] + (i === BI.upperArmL ? aw : i === BI.upperArmR ? -aw : 0));
     }
     L[BI.hips].position.y = this.rest[BI.hips].y + this.hipsDY;
     L[BI.hips].position.x = this.rest[BI.hips].x + this.hipsDX;
-    this.yawNode.rotation.y = this.yaw;
+    this.yawNode.rotation.y = this.yaw; this.yawNode.position.y = this.B.lift ?? 0;
     this.tilt.rotation.z = this.tiltZ; this.tilt.position.y = this.tiltY;
     this._rigMatrices();
 
@@ -344,17 +435,21 @@ export class Character {
     const ax = aimDir.x, ay = aimDir.y, az = aimDir.z;
     const S = this._S.setFromMatrixPosition(this.rig[BI.upperArmL]);
     if (kA > 0.01) {
+      const B0 = this.B;
       const reach = (this.rest[BI.foreArmL].length() + this.rest[BI.handL].length()) * reachK;
       const T1 = this._t1.set(S.x + ax * reach, S.y + ay * reach, S.z + az * reach);
+      if (B0.real) { _v4.set(T1.x - S.x, T1.y - S.y, T1.z - S.z + B0.chestZ * wAim).setLength(reach); T1.copy(S).add(_v4); }   // string passes in front of the chest
       this._pl.set(0, -1, -0.4);
       this._ik('upperArmL', 'foreArmL', T1, this._pl);
       const stringX = -0.1 - (this.bow.drawLen ?? 0.6) * drawEff;
-      const T2 = this._t2.set(T1.x + ax * stringX, T1.y + ay * stringX, T1.z + az * stringX + 0.05);
-      this._pl.set(-ax, 0.6 - ay * 0.3, -0.5);
+      const sX = stringX + (B0.grip ? B0.grip - 0.1 : 0), T2 = this._t2.set(T1.x + ax * sX, T1.y + ay * sX, T1.z + az * sX + (B0.grip ? 0.02 : 0.05));
+      if (B0.real) T2.z = Math.max(T2.z, lerp(T2.z, B0.front, wAim));   // never inside the chest
+      if (B0.real) this._pl.set(-ax, 0.35 - ay * 0.3, 0.1); else this._pl.set(-ax, 0.6 - ay * 0.3, -0.5);
       this._ik('upperArmR', 'foreArmR', T2, this._pl);
       // blend IK result with the FK pose by aimBlend
-      if (kA < 0.999) for (let q = 0; q < ARM_BONES.length; q++) { const n = ARM_BONES[q];
-        const b = this.boneList[BI[n]], o = BI[n] * 3; _qc.copy(b.quaternion); b.rotation.set(C[o], C[o + 1], C[o + 2]); b.quaternion.slerp(_qc, kA);
+      const kR = B0.real ? kA * THREE.MathUtils.smoothstep(drawEff, B0.heroine ? 0.02 : 0.16, B0.heroine ? 0.3 : 0.36) : kA;   // string arm hangs free until the draw starts (the men's broad hips need it fully at the side: half way it crosses the body)
+      if (Math.min(kA, kR) < 0.999) for (let q = 0; q < ARM_BONES.length; q++) { const n = ARM_BONES[q];
+        const b = this.boneList[BI[n]], o = BI[n] * 3; _qc.copy(b.quaternion); b.rotation.set(C[o], C[o + 1], C[o + 2] + (q === 0 ? aw : q === 2 ? -aw : 0)); b.quaternion.slerp(_qc, q > 1 ? kR : kA);
       }
       this._rigMatrices();
     }
@@ -364,7 +459,7 @@ export class Character {
     _q2.setFromAxisAngle(YAXIS, -Math.PI / 2); _qc.multiplyQuaternions(_q, _q2);
     _qa.setFromAxisAngle(ZAXIS, ang); _q.setFromAxisAngle(YAXIS, -yaw); _qa.premultiply(_q);
     this.bowNode.quaternion.copy(_qc).slerp(_qa, kA);
-    this.bowNode.position.copy(hand).addScaledVector(_d.set(ax, ay, az), 0.02 * kA);
+    this.bowNode.position.copy(hand).addScaledVector(_d.set(ax, ay, az), (this.B.grip ?? 0.02) * kA); if (this.B.grip && kA < 1) this.bowNode.position.addScaledVector(_d.set(0, -1, 0).applyQuaternion(_q3.setFromRotationMatrix(this.rig[BI.handL])), this.B.grip * (1 - kA));
     const sx = -0.1 - (this.bow.drawLen ?? 0.6) * drawEff * kA;
     this.bow.setString(sx + (this.releaseT < 0.25 ? Math.sin(this.releaseT * 60) * 0.04 * (1 - this.releaseT * 4) : 0));
     this.bow.setDraw?.(drawEff * kA);
@@ -383,7 +478,7 @@ export class Character {
   /** rig space -> world (uses the holder transform, avoids a full matrixWorld update). */
   _toWorld(p, out) {
     const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw);
-    const x1 = p.x * cy + p.z * sy, z1 = -p.x * sy + p.z * cy, y1 = p.y;
+    const x1 = p.x * cy + p.z * sy, z1 = -p.x * sy + p.z * cy, y1 = p.y + (this.B.lift ?? 0);
     const ct = Math.cos(this.tiltZ), st = Math.sin(this.tiltZ);
     const x2 = x1 * ct - y1 * st, y2 = x1 * st + y1 * ct + this.tiltY;
     const S = this.S;
@@ -397,5 +492,5 @@ export class Character {
     this._toWorld(_v.copy(this.bowNode.position).addScaledVector(_d, 0.3), _v3);
     out.x = _v3.x; out.y = _v3.y; return out;
   }
-  dispose() { this.mesh.geometry.dispose(); this.material.dispose(); this.outline?.material.dispose(); this.bow.dispose?.(); }
+  dispose() { this.mesh.geometry.dispose(); this.material.dispose(); this.outline?.material.dispose(); this.veil?.geometry.dispose(); this.veil?.material.dispose(); this.bow.dispose?.(); }
 }

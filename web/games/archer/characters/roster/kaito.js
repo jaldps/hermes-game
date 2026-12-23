@@ -11,18 +11,21 @@ export default {
   bow: { wood: 0x1d1f2e, trim: 0xe0303c, grip: 0xd8d2c4, length: 0.62 },
   body: {
     legLen: 1.04, hipW: 0.11, thighLen: 0.48, shinLen: 0.48,
-    thighR: [0.118, 0.07], shinR: [0.074, 0.045],
+    thighR: [0.138, 0.08], shinR: [0.086, 0.049],
     footL: 0.24, footW: 0.1, footH: 0.095,
-    waistY: 1.3, shoulderY: 1.6, shoulderW: 0.26, neckY: 1.69, neckLen: 0.09, neckR: 0.066,
-    upperArm: 0.31, foreArm: 0.29, upperArmR: [0.07, 0.052], foreArmR: [0.06, 0.04], deltR: 0.088, handR: 0.056,
-    shape: { bicep: 0.55, tricep: 0.4, fore: 0.6, quad: 0.5, ham: 0.35, calf: 0.6, knee: 0.18 },   // lean, wiry, defined
-    headR: 0.225, bodyR: 0.22,
+    waistY: 1.3, shoulderY: 1.6, shoulderW: 0.32, neckY: 1.69, neckLen: 0.09, neckR: 0.082,
+    upperArm: 0.31, foreArm: 0.29, upperArmR: [0.09, 0.066], foreArmR: [0.08, 0.048], deltR: 0.118, handR: 0.056,
+    shape: { bicep: 0.55, tricep: 0.4, fore: 0.6, quad: 0.5, ham: 0.35, calf: 0.6, knee: 0.18 },   // broad V-taper, wasp waist
+    headR: 0.215, bodyR: 0.22,
     torso: [
       [0.94, 0.08, 0.07, 0], [1.0, 0.16, 0.12, 0], [1.08, 0.17, 0.122, 0], [1.18, 0.155, 0.115, 0.005],
-      [1.28, 0.15, 0.112, 0.01], [1.38, 0.178, 0.12, 0.015], [1.47, 0.22, 0.135, 0.015], [1.54, 0.24, 0.136, 0.01],
-      [1.6, 0.22, 0.12, 0], [1.65, 0.15, 0.1, -0.01], [1.71, 0.07, 0.066, -0.005],
+      [1.28, 0.156, 0.116, 0.01], [1.38, 0.218, 0.138, 0.018], [1.47, 0.282, 0.158, 0.02], [1.54, 0.306, 0.158, 0.012],
+      [1.6, 0.28, 0.14, 0], [1.65, 0.18, 0.112, -0.01], [1.71, 0.07, 0.066, -0.005],
     ],
-    extras: [['torso', [0.085, 1.47, 0.09], [0.1, 0.07, 0.05], 'top'], ['torso', [-0.085, 1.47, 0.09], [0.1, 0.07, 0.05], 'top']],
+    extras: [
+      ['torso', [0.105, 1.475, 0.1], [0.13, 0.09, 0.065], 'top', [0, 0.15, 0.08], 0.9], ['torso', [-0.105, 1.475, 0.1], [0.13, 0.09, 0.065], 'top', [0, -0.15, -0.08], 0.9],
+      ['torso', [0.11, 1.62, -0.02], [0.12, 0.065, 0.09], 'top', [0, 0, 0.3]], ['torso', [-0.11, 1.62, -0.02], [0.12, 0.065, 0.09], 'top', [0, 0, -0.3]],
+    ],
   },
   face: { eyeSize: 0.23, eyeTall: 0.9, eyeSpread: 0.37, eyeY: 0.04, browThick: 0.55, browY: 1.3, browTilt: -0.36, jawX: 0.68, jawY: 0.55, jawZ: 0.72, chin: true, mouthW: 0.36, smirk: 0.3, nose: 1.05 },
   build(ctx) {

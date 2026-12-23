@@ -39,8 +39,10 @@ export function createMeta(app) {
   // picked once per session.
   const menuMap = MAPS[Math.floor(app.rng() * MAPS.length)].id;
   const MENU_VIEW = { mapId: menuMap, offset: 3.4, zoom: 6.4, feet: 0.66 };
-  const backdrop = () => {
-    app.showcase(profile.equipped.char, profile.equipped.outfit[profile.equipped.char], MENU_VIEW);
+  // title cover: the three heroines (centre, left, right) with the three men behind
+  const COVER_VIEW = { mapId: menuMap, offset: 1.03, zoom: 3.1, feet: 1.12, cover: [['vela', 'vela_robes'], ['sahra', 'sahra_nomad'], ['nyx', 'nyx_robes'], ['brock'], ['kaito'], ['bjorn']] };
+  const backdrop = (view = MENU_VIEW) => {
+    app.showcase(profile.equipped.char, profile.equipped.outfit[profile.equipped.char], view);
     app.hud(false); app.audio.playMusic('menu');
   };
   const showcase = (c, o) => { app.showcase(c, o, { mapId: menuMap }); app.audio.playMusic('menu'); };
@@ -115,7 +117,7 @@ export function createMeta(app) {
   const api = {
     showMenu() {
       hideHandover();
-      backdrop();
+      backdrop(COVER_VIEW);
       mount(menuScreen({
         quick: () => { sfx('ui_click'); api.showSetup('quick'); },
         campaign: () => { sfx('ui_click'); api.showCampaign(); },

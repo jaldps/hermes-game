@@ -1,64 +1,68 @@
 // Nyx's outfits (owner: Characters specialist).
 import { ball, box, cone, torus, blade, xf, fabric, tint, drape } from '../parts.js';
 import { GOLD, METAL, skirt, latheAt, hatProfile } from './kit.js';
+import { shorts, panel, bodice, halter, tallBoots } from './fem.js';
 
 
 export default {
-  nyx_robes: {
-    id: 'nyx_robes', char: 'nyx', name: 'Starfall Gown', type: 'robes', price: 0,
+  nyx_robes: {   // id kept so existing saves still work
+    id: 'nyx_robes', char: 'nyx', name: 'Gothic Allure', type: 'robes', price: 0,
     perkText: '25% wind resistance, much longer aim guide', mods: { windResist: 0.25, preview: 0.7 },
-    colors: { top: 0x6a32c0, bottom: 0x3a1a78, boots: 0x24123e, robe: 0x6a32c0, robe2: 0x2c145e, hat: 0x4a2a96, band: 0x5ff2e0, hatOn: 1 },
-    bow: { wood: 0x2a1648, trim: GOLD, gem: 0x5ff2e0 },
+    colors: { top: 0x17151b, bottom: 0x141217, boots: 0x1a181d, robe: 0x1c1a20, silver: 0xe2e6ee, lips: 0x1a1016, shadow: 0x2a2230, platform: 0.085, sole: 0x0e0d10, heel: 0x1a181d },
+    hair: { style: 'gothpony', colors: { hair: 0x141218, hair2: 0x2a2632, streak: 0x3a3546 } },
+    bow: { wood: 0x17151b, trim: 0xc4c8d2, grip: 0x2a2630, gem: 0xe2e6ee },
     build(ctx) {
-      const { B, C } = ctx;
-      const bod = fabric(C.robe, 0.07);
-      ctx.torsoShell(1.18, 1.72, (x, y, z) => (Math.abs(y - 1.2) < 0.015 || (z > 0.06 && Math.abs(x) < 0.012 && y < 1.5) ? GOLD : bod(x, y, z)), 0.012, { rough: 0.5 });
-      ctx.torsoShell(1.29, 1.35, GOLD, 0.022, METAL);
-      // floor-length gown with a starry hem
-      skirt(ctx, 1.25, 0.03, [0.2, 0.15], [0.48, 0.4], (x, y, z) => (y < 0.1 ? GOLD : y < 0.16 ? C.robe2 : tint(C.robe, 0.62 + 0.42 * Math.min(1, (y - 0.03) / 1.1))), { n: 12, pow: 1.25, rough: 0.5, back: 0.06 });
-      ctx.limbShell('thigh', -0.16, 1.0, tint(C.robe, 0.95), 0.012);                                   // leggings under the gown
-      ctx.limbShell('shin', 0.0, 1.0, C.boots, 0.014);
-      // bell sleeves
-      ctx.limbShell('upperArm', 0.1, 1.0, bod, 0.012, { rough: 0.5 });
-      ctx.limbShell('foreArm', 0.0, 0.9, C.robe2, 0.014, { flare: 0.08, rough: 0.5 });
-      ctx.limbShell('foreArm', 0.86, 0.92, GOLD, 0.095, METAL);
-      // standing collar + cape
-      ctx.add('chest', xf(drape(0.3, 0.46, 0.26, 0.02, 0.55, 0), [0, 1.69, -0.08], [-0.3, 0, Math.PI]), (x, y) => (y > 1.9 ? GOLD : C.robe2), { rough: 0.5 });
-      ctx.add('chest', xf(drape(0.4, 0.78, 1.6, 0.03, 0.32, 0.2), [0, 1.7, -0.14], [0.08, 0, 0]), (x, y) => (y < 0.22 ? GOLD : tint(C.robe2, 0.8 + 0.25 * (y - 0.2))), { rough: 0.55 });
-      ctx.add('chest', xf(ball(0.035, 0.035, 0.02, 8), [0, 1.66, 0.13]), C.band, { emissive: 0.9, rough: 0.2 });
-      // the hat: huge brim, tall crown with a bent tip, glowing band + buckle
-      const [hx, hy, hz] = ctx.headPos(), R = B.headR, y0 = hy + R * 0.72;
-      const H = R * 2.6, cr = R * 1.08, bw = R * 2.2;
-      const g = latheAt([[0, -0.004], [bw, -0.004], [bw * 1.01, 0.016], [bw * 0.9, 0.03], [cr * 1.04, 0.04], [cr, 0.07], [cr * 0.62, H * 0.42], [cr * 0.3, H * 0.75], [cr * 0.1, H * 0.95], [0, H]], [0, 0, 0], [0, 0, 0], 30);
-      const p = g.attributes.position, yb = R * 1.0;
-      for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y > yb) { const t = (y - yb) / (R * 1.6); p.setZ(i, p.getZ(i) - t * t * R * 1.2); p.setY(i, y - t * t * R * 0.35); } }
-      g.computeVertexNormals(); xf(g, [hx, y0, hz - R * 0.08], [-0.14, 0, 0.1]);
-      ctx.add('head', g, (x, y) => (y < y0 + 0.03 ? tint(C.hat, 0.8) : tint(C.hat, 0.9 + 0.35 * Math.min(1, (y - y0) / (R * 2.2)))), { rough: 0.5 });
-      ctx.add('head', xf(torus(R * 1.09, R * 0.1, 30, 6), [hx, y0 + R * 0.13, hz - R * 0.08], [Math.PI / 2 - 0.14, 0.1, 0]), C.band, { emissive: 0.35, rough: 0.4 });
-      ctx.add('head', xf(box(R * 0.32, R * 0.3, R * 0.08, 0.015), [hx, y0 + R * 0.14, hz + R * 1.04], [-0.14, 0, 0]), GOLD, METAL);
+      const { B, C } = ctx, SM = { metal: 0.35, rough: 0.3 }, R = ctx.real;
+      // sweetheart halter top and fitted shorts, bare midriff
+      bodice(ctx, 1.375, 1.64, C.top, C.robe, { lace: false, neck: 0.09, rough: 0.2, even: 0.045 });
+      halter(ctx, 1.64, C.robe, 0.009);
+      shorts(ctx, C.bottom, 0.2, { top: 1.25, rough: 0.2 });
+      // silver hip chains
+      for (const s of [1, -1]) for (let i = -1; i < 11; i++) {
+        const a = (20 + i * 13) * Math.PI / 180;
+        ctx.add('hips', xf(torus(0.017, 0.0048, 12, 6), [s * Math.sin(a) * 0.238, 1.165 + 0.04 * Math.sin(Math.max(0, Math.min(1, i / 6)) * Math.PI / 2), Math.cos(a) * 0.172 - 0.012], [i % 2 ? 0.9 : 0, s * a, 0]), C.silver, SM);
+      }
+      // sheer stockings: dark tint of her own skin, double garter band
+      const sheer = 0x75696b;
+      ctx.limbShell('thigh', 0.58, 1.03, sheer, 0.004, { rough: 0.5 });
+      ctx.limbShell('shin', 0, 0.75, sheer, 0.004, { rough: 0.5 });
+      ctx.limbShell('thigh', 0.55, 0.61, C.top, 0.01, { rough: 0.5 });
+      ctx.limbShell('thigh', 0.44, 0.48, C.top, 0.008, { rough: 0.5 });
+      ctx.limbShell('shin', 0.62, 1.0, C.boots, 0.016, { rough: 0.2 });
+      // choker with a silver drop, black wrist bands
+      ctx.add('neck', xf(torus(B.neckR * 1.1, 0.012, 24, 8), [0, B.neckY + 0.03, -0.005], [Math.PI / 2, 0, 0]), C.top, { rough: 0.5 });
+      ctx.add('neck', xf(ball(0.013, 0.02, 0.008, 8), [0, B.neckY + 0.008, 0.066]), C.silver, SM);
+      ctx.limbShell('foreArm', 0.84, 0.94, C.top, 0.01, { rough: 0.4 });
     },
   },
-  nyx_shadow: {
-    id: 'nyx_shadow', char: 'nyx', name: 'Shadow Weaver', type: 'leathers', price: 1100,
+  nyx_shadow: {   // id kept so existing saves still work
+    id: 'nyx_shadow', char: 'nyx', name: 'Silk Weaver', type: 'leathers', price: 1100,
     perkText: '+20% headshot, +30% direct-hit damage', mods: { headshot: 0.2, direct: 0.3 },
-    colors: { top: 0x2a1e40, bottom: 0x1e162e, boots: 0x140e20, leather: 0x2a1e40, rune: 0x5ff2e0, corset: 0x7a3cd0, gloves: 0x140e20, handsGloved: 1 },
-    bow: { wood: 0x140e20, trim: 0x5ff2e0, gem: 0x5ff2e0 },
+    colors: { top: 0xf6f3f4, bottom: 0xf6f3f4, boots: 0xf4f1f3, silk: 0xf8f5f6, trim: 0xd5d9e6, sheer: 0xf3dcd4, rune: 0x5ff2e0, heel: 0xd5d9e6 },
+    bow: { wood: 0xe9e6ee, trim: 0xd5d9e6, grip: 0xf3dcd4, gem: 0x5ff2e0 },
     build(ctx) {
-      const { B, C } = ctx;
-      const lea = (x, y, z) => (z > 0.05 && Math.abs(Math.abs(x) - 0.07) < 0.008 && y > 1.45 ? C.rune : tint(C.leather, 0.88 + 0.3 * Math.max(0, z) / 0.15));
-      ctx.torsoShell(1.2, 1.74, lea, 0.013, { rough: 0.3 });
-      ctx.torsoShell(1.27, 1.43, (x, y, z) => (z > 0.07 && Math.abs(x) < 0.025 && Math.sin(y * 160) > 0 ? 0xe0d0ff : tint(C.corset, 0.9 + 0.2 * Math.max(0, z) / 0.12)), 0.026, { rough: 0.35 });
-      ctx.torsoShell(1.0, 1.28, fabric(C.bottom, 0.05), 0.012, { rough: 0.4 });
-      ctx.limbShell('thigh', -0.16, 1.0, fabric(C.bottom, 0.05), 0.012, { rough: 0.4 });
-      ctx.limbShell('shin', 0.0, 1.0, C.boots, 0.016, { rough: 0.25 });
-      ctx.limbShell('thigh', 0.45, 1.02, C.boots, 0.02, { rough: 0.25 });
-      ctx.limbShell('thigh', 0.43, 0.48, C.rune, 0.026, { emissive: 0.6 });
-      ctx.limbShell('upperArm', -0.05, 1.0, lea, 0.012, { rough: 0.3 });
-      ctx.limbShell('foreArm', 0.0, 1.0, C.leather, 0.014, { rough: 0.3 });
-      ctx.limbShell('foreArm', 0.55, 0.6, C.rune, 0.022, { emissive: 0.7 });
-      // hooded capelet (hood down)
-      ctx.add('chest', xf(drape(0.36, 0.5, 0.62, 0.025, 0.4, 0.12), [0, 1.73, -0.12], [0.1, 0, 0]), (x, y) => (y < 1.16 ? C.rune : tint(C.leather, 0.9)), { rough: 0.4 });
-      ctx.add('chest', xf(ball(0.17, 0.11, 0.1, 14), [0, 1.74, -0.17]), tint(C.leather, 0.85), { rough: 0.4 });
+      const { B, C } = ctx, SILK = { rough: 0.24 }, SM = { metal: 0.4, rough: 0.25 };
+      // strapless V-cut silk top + very low-rise bottom (both opaque, full seat); silver piping on the edges
+      if (ctx.garment) {
+        const { P, J, rows } = ctx.real, x = (i) => Math.abs(P[i * 3]), y = (i) => P[i * 3 + 1], z = (i) => P[i * 3 + 2], arm = ctx.armShare;
+        let by = 0, m = -9; for (const r of rows) if (r[0] > J.hips[1] + 0.2 && r[0] < J.upperArmL[1] - 0.03 && r[4] > m) { m = r[4]; by = r[0]; }
+        const top = J.upperArmL[1] - 0.075, low = J.hips[1] - 0.175, sleeve = (i) => (0.42 - arm(i)) * 0.12;
+        const cut = (i) => 0.5 + 0.5 * Math.min(1, Math.max(0, (z(i) + 0.06) / 0.12));
+        const bust = [(i) => y(i) - by + 0.115, (i) => top - y(i), (i) => (z(i) > 0 ? x(i) - 0.042 * Math.min(1, Math.max(-1, (y(i) - by + 0.075) / 0.1)) : 1)];
+        const brief = [(i) => y(i) - low - cut(i) * Math.max(0, x(i) - 0.035), (i) => J.hips[1] - 0.03 + 0.3 * x(i) - y(i)];
+        for (const F of [bust, brief]) {
+          ctx.garment([...F, sleeve], 0.008, C.silk, SILK);
+          ctx.garment([...F, sleeve, (i) => 0.007 - Math.min(...F.map((f) => f(i)))], 0.011, C.trim, { ...SM, cut: false });
+        }
+      }
+      // semi-sheer silk sleeves and stockings (skin tone showing through white)
+      ctx.limbShell('upperArm', 0.5, 1.0, C.sheer, 0.008, SILK);
+      ctx.limbShell('foreArm', 0.0, 0.95, C.sheer, 0.01, { ...SILK, flare: 0.03 });
+      ctx.limbShell('upperArm', 0.47, 0.52, C.silk, 0.014, SILK);
+      ctx.limbShell('foreArm', 0.92, 0.97, C.silk, 0.036, SILK);
+      ctx.limbShell('thigh', 0.5, 1.03, C.sheer, 0.005, SILK);
+      ctx.limbShell('shin', 0, 1.0, C.sheer, 0.005, SILK);
+      ctx.limbShell('thigh', 0.47, 0.54, C.silk, 0.012, SILK);
       // rune circlet
       const [hx, hy, hz] = ctx.headPos(), R = B.headR;
       ctx.add('head', xf(torus(R * 1.04, R * 0.035, 28, 6), [hx, hy + R * 0.48, hz], [Math.PI / 2 - 0.3, 0, 0]), 0xc8c0e0, METAL);
@@ -67,30 +71,26 @@ export default {
   },
   nyx_crystal: {
     id: 'nyx_crystal', char: 'nyx', name: 'Amethyst Aegis', type: 'armor', price: 1300,
+    hair: { style: 'winepony', colors: { hair: 0x5c2036, hair2: 0x9c3a5a, streak: 0xe0a0b0, brow: 0x3a1420, lips: 0x8a1c3c, shadow: 0x7a2440 } },   // burgundy, matching the outfit
     perkText: '+22 max HP, -30% knockback, -12% move', mods: { hp: 22, knockback: -0.3, move: -0.12 },
-    colors: { top: 0x9a6ae0, bottom: 0x2a1a48, boots: 0x7a4ac8, plate: 0x9a6ae0, plate2: 0x5a2aa8, crystal: 0xd8b8ff, silver: 0xe8ecff },
-    bow: { wood: 0x5a2aa8, trim: 0xe8ecff, gem: 0xd8b8ff },
+    colors: { top: 0x9c3a62, bottom: 0x74284a, boots: 0x8c3458, plate: 0x9c3a62, plate2: 0x8a3056, crystal: 0xd06a88, silver: 0xe8ecff },
+    bow: { wood: 0x6a1832, trim: 0xe8ecff, grip: 0x34101c, gem: 0xd8284c },
     build(ctx) {
       const { B, J, C } = ctx, PM = { metal: 0.75, rough: 0.22 };
       const facet = (base) => (x, y, z) => tint(base, 0.82 + 0.32 * (Math.sin(Math.atan2(x, z) * 5) > 0 ? 1 : 0.55) * (0.7 + 0.3 * Math.max(0, z) / 0.15));
-      ctx.torsoShell(1.0, 1.74, fabric(C.bottom, 0.05), 0.011);
-      ctx.torsoShell(1.36, 1.7, facet(C.plate), 0.024, PM);
-      ctx.torsoShell(1.2, 1.37, (x, y) => (Math.abs(((y * 25) % 1)) < 0.2 ? C.silver : C.plate2), 0.02, PM);
-      skirt(ctx, 1.22, 0.86, [0.225, 0.155], [0.29, 0.22], (x, y, z) => (y < 0.9 ? C.silver : facet(C.plate2)(x, y, z)), { n: 6, metal: 0.75, rough: 0.22 });
-      ctx.limbShell('thigh', -0.16, 1.0, fabric(C.bottom, 0.05), 0.012);
-      ctx.limbShell('shin', 0.0, 1.0, facet(C.plate), 0.02, PM);
+      // ultra low shorts with thong straps over the hips, navel piercing
+      if (ctx.lowShorts) { ctx.lowShorts(C.bottom, null, 0.2, { rough: 0.5 }); ctx.thongStraps(C.plate); ctx.navelRing(C.silver, C.crystal); }
+      else shorts(ctx, C.bottom, 0.2, { top: 1.24 });
+      // two stick-on cups joined by a fine silver chain, bare midriff
+      if (ctx.cups) { ctx.cups(C.plate, 0.05, { y: 0.326, h: 0.096, end: 0.245, back: 0.035, even: 0, dome: [0.115, 0.345, 0.085], relax: 60, metal: 0.4, rough: 0.46 }); ctx.cupChain(C.silver, 0.05, 0.335); }
+      else ctx.torsoShell(1.375, 1.65, C.plate, 0.018, PM);
+      ctx.limbShell('thigh', 0.55, 1.0, facet(C.plate), 0.016, PM);
+      ctx.limbShell('thigh', 0.53, 0.58, C.silver, 0.024, PM);
+      ctx.limbShell('shin', 0.0, 1.0, facet(C.plate), 0.018, PM);
       ctx.limbShell('foreArm', 0.15, 0.95, facet(C.plate), 0.016, { ...PM, flare: 0.015 });
-      for (const s of ['L', 'R']) {                       // crystal pauldrons + knee gems
-        const p = J['upperArm' + s], sg = s === 'L' ? 1 : -1;
-        ctx.add('upperArm' + s, xf(ball(0.1, 0.075, 0.1, 14), [p[0] + sg * 0.03, p[1] + 0.02, p[2]], [0, 0, -sg * 0.4]), C.plate2, PM);
-        for (let i = 0; i < 3; i++) ctx.add('upperArm' + s, xf(cone(0.03 - i * 0.004, 0.16 - i * 0.03, 5), [p[0] + sg * (0.06 + i * 0.03), p[1] + 0.08, p[2] + (i - 1) * 0.05], [(i - 1) * 0.3, 0, -sg * (0.5 + i * 0.25)]), C.crystal, { emissive: 0.35, rough: 0.15, metal: 0.2 });
-        const k = J['shin' + s]; ctx.add('shin' + s, xf(cone(0.035, 0.1, 5), [k[0], k[1] + 0.02, k[2] + 0.075], [0.4, 0, 0]), C.crystal, { emissive: 0.35, rough: 0.15 });
+      for (const s of ['L', 'R']) {                       // knee gems
+        const k = J['shin' + s]; ctx.add('shin' + s, xf(cone(0.035, 0.1, 5), [k[0], k[1] + 0.02, k[2] + 0.1], [0.4, 0, 0]), C.crystal, { emissive: 0.35, rough: 0.15 });
       }
-      ctx.add('chest', xf(cone(0.04, 0.11, 5), [0, 1.59, 0.16], [Math.PI, 0, 0]), C.crystal, { emissive: 0.5, rough: 0.15 });
-      // crystal tiara
-      const [hx, hy, hz] = ctx.headPos(), R = B.headR;
-      ctx.add('head', xf(torus(R * 1.06, R * 0.05, 28, 6), [hx, hy + R * 0.5, hz], [Math.PI / 2 - 0.3, 0, 0]), C.silver, METAL);
-      for (let i = -2; i <= 2; i++) ctx.add('head', xf(cone(R * 0.11, R * (0.75 - Math.abs(i) * 0.18), 5), [hx + i * R * 0.3, hy + R * (0.9 - Math.abs(i) * 0.06), hz + R * (0.9 - Math.abs(i) * 0.1)], [-0.35, 0, -i * 0.25]), C.crystal, { emissive: 0.45, rough: 0.15 });
     },
   },
 };

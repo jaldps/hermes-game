@@ -2,8 +2,8 @@
 // AI brain, and the visual bike + rider posing (IK, lean, pump, tricks, tumble).
 import * as THREE from 'three';
 import { TUNE } from './config.js';
-import { clamp, lerp, damp, smoothstep } from './rng.js';
-import { frameAt, trackY, lerpArr, propOffset } from './track.js';
+import { clamp, lerp, damp, smoothstep, rand } from './rng.js';
+import { nearest, frameAt, trackY, lerpArr, propOffset } from './track.js';
 import { heightAt } from './terrain.js';
 import { buildBike, buildRider, poseBike, pedalPos, gripPos, aimBone, ik2, RL, BIKE } from './rig.js';
 
@@ -17,6 +17,7 @@ const TRICKS = [
   { name: 'BACKFLIP', dur: 0.95, pw: 1.4 },
 ];
 export { TRICKS };
+const _nq = { i: 0, s: 0, u: 0, d: 0 };
 const _f = { x: 0, z: 0, y: 0, th: 0, k: 0, bank: 0, w: 0 }, _po = { kind: 0, wall: 0 };
 const V = () => new THREE.Vector3();
 
@@ -25,15 +26,17 @@ export class Racer {
     this.quality = o.quality || 'high';
     this.T = T; this.name = o.name; this.isPlayer = !!o.isPlayer; this.skill = o.skill ?? 1; this.idx = o.idx ?? 0;
     this.kit = o.kit; this.paint = o.paint; this.up = o.up || { speed: 0, grip: 0, armor: 0, boost: 0 };
-    this.bike = buildBike(o.paint, this.quality); this.rider = buildRider(o.kit, this.quality);
-    this.bikeRoot = new THREE.Group(); this.riderRoot = new THREE.Group();
-    this.bikeRoot.add(this.bike.mesh); this.riderRoot.add(this.rider.mesh);
-    scene.add(this.bikeRoot); scene.add(this.riderRoot);
+    this.bikeRoot = new THREE.Group(); this.riderRoot = new THREE.Group(); this.pace = 1; this.draft = 0;
+    if (scene) { // without a scene the racer is pure simulation (used by the balance test)
+      this.bike = buildBike(o.paint, this.quality); this.rider = buildRider(o.kit, this.quality);
+      this.bikeRoot.add(this.bike.mesh); this.riderRoot.add(this.rider.mesh);
+      scene.add(this.bikeRoot); scene.add(this.riderRoot);
+    }
     this.events = [];
     this.reset(o.s ?? T.start, o.u ?? 0);
     // visual state
     this.spinF = 0; this.spinR = 0; this.crank = 0; this.lean = 0; this.pitch = 0; this.vsteer = 0; this.crouch = 0.4; this.bob = 0; this.landT = 0; this.yawRateS = 0; this.prevPhi = null; this.pumpT = 0;
-    this.ai = { tu: 0, kick: Math.random() < 0.65, err: 0, mistake: 0, think: 0 };
+    this.ai = { tu: 0, kick: rand() < 0.65, err: 0, mistake: 0, think: 0 };
     this.world = V(); this.vel = V();
   }
   reset(s, u) {
@@ -58,7 +61,8 @@ export class Racer {
   step(dt, input, race) {
     const T = this.T;
     if (this.finished && !this.isPlayer) input = { steer: 0, brake: this.v > 6, jump: false, boost: false };
-    if (this.crashT > 0) { this.updateCrash(dt); return; }
+    if (this.crashT > 0) { if (input.jump && this.rag.t > 0.7) this.crashT = Math.min(this.crashT, dt); this.updateCrash(dt); return; }
+    if (!race.go) { this.steerIn = 0; this.y = this.groundAt(this.s, this.u); return; }
     if (this.ghostT > 0) this.ghostT -= dt;
     frameAt(T, this.s, _f);
     const k = _f.k, tw = _f.w * 0.5, bank = _f.bank;
@@ -79,14 +83,15 @@ export class Racer {
     // ---- speed ----
     const gy0 = this.groundAt(this.s + 0.6, this.u), gy1 = this.groundAt(this.s - 0.6, this.u);
     const slope = (gy0 - gy1) / 1.2;
-    const dragK = TUNE.drag * (1 - this.up.speed * 0.045) * (this.boostT > 0 ? 1 / (TUNE.boostV * TUNE.boostV) : 1);
+    const uPrev = this.u;
+    const dragK = TUNE.drag * (1 - this.up.speed * 0.04) * (1 - this.draft * 0.22) / (this.pace * this.pace) * (this.boostT > 0 ? 1 / (TUNE.boostV * TUNE.boostV) : 1);
     let a = -dragK * this.v * this.v;
     this.offTrail = Math.abs(this.u) > tw + 0.35;
     this.pedaling = false;
     if (!this.air) {
       a += -G * slope * 0.93 - TUNE.roll;
       if (this.offTrail) a -= TUNE.offTrailA * clamp(this.v / 4, 0.2, 1);
-      if (this.skid > 0) a -= this.skid * 2.5;
+      if (this.skid > 0) a -= this.skid * 5.5;
       if (race.go && !this.braking && this.v < TUNE.pedalV + (this.isPlayer ? 0 : 0.5)) { a += TUNE.pedalA * (1 - this.v / (TUNE.pedalV + 2)); this.pedaling = true; }
       if (this.braking) a -= TUNE.brakeA * clamp(this.v / 3, 0.3, 1);
     }
@@ -97,7 +102,7 @@ export class Racer {
     this.s += sdot * dt; this.u += -this.v * Math.sin(this.psi) * dt;
     // ---- boundaries ----
     const tapeU = tw + 1.25;
-    if (race.tapeAt && race.tapeAt(this.s) && Math.abs(this.u) > tapeU) this.bounce(Math.sign(this.u) * tapeU, 0.86, 'tape');
+    if (race.tapeAt && race.tapeAt(this.s) && Math.abs(this.u) > tapeU) this.bounce(Math.sign(this.u) * tapeU, 0.8, 'tape');
     if (race.walls && Math.abs(this.u) > tw + 0.02) { const hard = Math.abs(this.psi) > 0.42 && this.v > 13 && this.ghostT <= 0; if (hard) { this.crash('wall'); return; } this.bounce(Math.sign(this.u) * (tw + 0.02), 0.82, 'wall'); }
     propOffset(T, this.s, this.u, _po);
     if (_po.wall > 0 && Math.abs(this.u) > _po.wall) this.bounce(Math.sign(this.u) * _po.wall, 0.9, 'rail');
@@ -115,17 +120,21 @@ export class Racer {
       }
     }
     // ---- vertical ----
-    const gy = this.groundAt(this.s, this.u);
+    let gy = this.groundAt(this.s, this.u);
+    if (!this.air && gy > this.y + 0.3 + this.v * dt * 0.9) { // the side of a ramp is a wall, not a launch pad
+      this.u = uPrev; this.psi *= -0.2; gy = this.groundAt(this.s, this.u);
+    }
     propOffset(T, this.s, this.u, _po); this.surfaceKind = _po.kind;
     if (!this.air) {
       const vyG = (gy - this.y) / dt;
-      if ((vyG < this.vy - G * dt * 1.2 && this.v > 4) || gy < this.y - 0.3) { this.takeoff(); }
-      else { this.y = gy; this.vy = clamp(vyG, -25, 25); }
+      const lim = this.v * 0.6 + 0.5; // tyres follow the ground until it really falls away
+      if ((vyG < this.vy - G * dt - 0.9 && this.v > 4) || gy < this.y - 0.3) { this.takeoff(); }
+      else { this.y = gy; this.vy = clamp(vyG, -lim * 2, lim); }
       if (input.jump && race.go && !this.air) {
         const fi = T.FI[Math.floor(this.s)]; const f = fi >= 0 ? T.feats[fi] : null;
         let perfect = false;
         if (f && f.lip !== undefined) { const dl = f.lip - this.s; if (dl > -0.4 && dl < 3.2 && (f.type !== 'kicker' || Math.abs(this.u - f.u0) < f.half + 0.1)) perfect = true; }
-        this.vy = Math.max(this.vy, 0) + TUNE.hop + (perfect ? TUNE.pop : 0);
+        this.vy = Math.max(this.vy, perfect ? 0 : this.v * slope) + TUNE.hop + (perfect ? TUNE.pop : 0); // a hop is measured from the slope, only a ramp gives real height
         this.pumpT = 0.25;
         this.takeoff();
         if (perfect) { this.gain(0.5); this.events.push({ t: 'pop' }); } else this.events.push({ t: 'hop' });
@@ -144,7 +153,7 @@ export class Racer {
     this.u = uLim; this.psi = -this.psi * 0.3 + Math.sign(uLim) * 0.08; this.v *= keep;
     if (this.lastTape <= 0) { this.events.push({ t: kind }); this.lastTape = 0.4; }
   }
-  takeoff() { this.air = true; this.airT = 0; this.events.push({ t: 'air' }); }
+  takeoff() { this.air = true; this.airT = 0; }
   land(gy, slope) {
     this.air = false; const groundVy = this.v * slope; const impact = groundVy - this.vy; this.y = gy;
     if (this.trick) {
@@ -152,15 +161,18 @@ export class Racer {
       this.completeTrick();
     }
     this.vy = groundVy;
+    if (this.airT < 0.16) { this.landT = Math.max(this.landT, clamp(impact / 12, 0, 0.3)); return; }
     this.landT = clamp(impact / 9, 0.25, 1);
     if (impact > 9.5) { this.v *= 0.9; this.events.push({ t: 'hard', impact }); }
     else this.events.push({ t: 'land', impact, air: this.airT });
     if (this.airT > 0.75) { this.gain(0.25); this.events.push({ t: 'bigair', air: this.airT }); }
   }
   startTrick(pick) {
-    const air = this.predictAir();
-    let list = TRICKS.filter(t => t.name !== 'BACKFLIP' || air > 1.2);
-    const tr = pick != null ? TRICKS[pick % TRICKS.length] : list[Math.floor(Math.random() * list.length)];
+    // only tricks that fit in the remaining flight, the biggest ones first
+    const air = this.predictAir(), fit = air < 0.6 ? [] : TRICKS.filter(t => t.dur < air + 0.02).sort((a, b) => b.pw - a.pw);
+    if (!fit.length) return;
+    const list = fit.slice(0, 3);
+    const tr = list[Math.floor(rand() * list.length)];
     this.trick = { ...tr, t: 0 }; this.events.push({ t: 'trickStart', name: tr.name });
   }
   completeTrick() {
@@ -176,7 +188,7 @@ export class Racer {
     return t;
   }
   crash(kind) {
-    this.crashT = 2.1; this.crashes++; this.trick = null; this.combo = 0; this.boostT = 0;
+    this.crashT = 1.8; this.crashes++; this.trick = null; this.combo = 0; this.boostT = 0;
     const dmg = kind === 'trick' ? 28 : 34; this.hp = Math.max(0, this.hp - dmg * (1 - this.up.armor * 0.12));
     this.events.push({ t: 'crash', kind });
     // tumble state: rider & bike get world velocities + spins
@@ -184,36 +196,38 @@ export class Racer {
     const fx = Math.sin(th), fz = Math.cos(th); const sp = Math.max(4, this.v);
     this.rag = {
       t: 0,
-      rp: this.world.clone().add(new THREE.Vector3(0, 1.0, 0)), rv: new THREE.Vector3(fx * sp * 0.75, 3.2 + Math.random() * 1.5, fz * sp * 0.75),
-      rq: this.riderRoot.quaternion.clone(), rw: new THREE.Vector3(6 + Math.random() * 4, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6),
+      rp: this.world.clone().add(new THREE.Vector3(0, 1.0, 0)), rv: new THREE.Vector3(fx * sp * 0.75, 3.2 + rand() * 1.5, fz * sp * 0.75),
+      rq: this.riderRoot.quaternion.clone(), rw: new THREE.Vector3(6 + rand() * 4, (rand() - 0.5) * 6, (rand() - 0.5) * 6),
       bp: this.world.clone().add(new THREE.Vector3(0, 0.4, 0)), bv: new THREE.Vector3(fx * sp * 0.55, 2.0, fz * sp * 0.55),
-      bq: this.bikeRoot.quaternion.clone(), bw: new THREE.Vector3((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 10, 8 + Math.random() * 4),
+      bq: this.bikeRoot.quaternion.clone(), bw: new THREE.Vector3((rand() - 0.5) * 8, (rand() - 0.5) * 10, 8 + rand() * 4),
       sCrash: this.s,
     };
     this.v = 0; this.air = false;
   }
+  /** ground under any point, bridge decks and ramps included */
+  floorAt(x, z) { return nearest(this.T, x, z, 14, _nq) ? this.groundAt(_nq.s, _nq.u) : heightAt(x, z); }
   updateCrash(dt) {
     const r = this.rag; r.t += dt; this.crashT -= dt;
     const tumble = (p, v, q, w, rad) => {
       v.y -= G * dt; p.addScaledVector(v, dt);
-      const gy = heightAt(p.x, p.z) + rad;
+      const gy = this.floorAt(p.x, p.z) + rad;
       if (p.y < gy) { p.y = gy; if (v.y < 0) v.y = -v.y * 0.35; v.x *= 0.82; v.z *= 0.82; w.multiplyScalar(0.8); }
       const ang = w.length() * dt; if (ang > 1e-5) { _qq.setFromAxisAngle(_ax.copy(w).normalize(), ang); q.premultiply(_qq); }
     };
     tumble(r.rp, r.rv, r.rq, r.rw, 0.25); tumble(r.bp, r.bv, r.bq, r.bw, 0.3);
     if (this.crashT <= 0) {
-      if (this.hp <= 0 && this.isPlayer) { this.dnf = true; this.crashT = 0.0001; return; }
+      if (this.hp <= 0 && this.isPlayer) { this.dnf = true; this.crashT = 1e9; return; }
       const T = this.T; frameAt(T, r.sCrash, _f);
       this.s = Math.max(T.start, r.sCrash - 1.5); this.u = clamp(this.u, -_f.w * 0.5 + 0.6, _f.w * 0.5 - 0.6);
       if (Math.abs(this.u) > 1.2) this.u *= 0.5;
-      this.psi = 0; this.v = 5; this.y = this.groundAt(this.s, this.u); this.vy = 0; this.ghostT = 1.6; this.rag = null; this.crashT = 0; this.prevPhi = null;
+      this.psi = 0; this.v = 6; this.y = this.groundAt(this.s, this.u); this.vy = 0; this.ghostT = 1.8; this.rag = null; this.crashT = 0; this.prevPhi = null;
       this.events.push({ t: 'respawn' });
     }
   }
 
   // ------------------------------------------------------------------ AI
   think(dt, race, player) {
-    const T = this.T, A = this.ai; const look = 6 + this.v * 0.45;
+    this.inRocks = 0; const T = this.T, A = this.ai; const look = 6 + this.v * 0.45;
     frameAt(T, this.s, _f); const tw = _f.w * 0.5;
     let target = lerpArr(T.LINE, this.s + look) * 0.85 + A.err;
     // obstacles ahead
@@ -224,8 +238,10 @@ export class Racer {
     }
     // kickers: hit them (for power) or avoid
     for (const f of T.feats) if (f.type === 'kicker' && f.s0 > this.s && f.s0 < this.s + 25) { target = A.kick ? f.u0 : (Math.abs(target - f.u0) < f.half + 0.4 ? f.u0 - Math.sign(f.u0 || 1) * (f.half + 0.6) : target); }
+    // rock gardens: line up with the clear lane early
+    for (const f of T.feats) if (f.type === 'rocks' && f.s0 < this.s + 26 && f.s1 > this.s) { target = f.lane + A.err * 0.45; this.inRocks = 1; }
     // racers ahead: pass on the other side
-    for (const o of race.racers) if (o !== this && o.s > this.s && o.s < this.s + 4 && Math.abs(o.u - this.u) < 1.0) target = o.u + (o.u > 0 ? -1.3 : 1.3);
+    for (const o of race.racers) if (!this.inRocks && o !== this && o.s > this.s && o.s < this.s + 4 && Math.abs(o.u - this.u) < 1.0) target = o.u + (o.u > 0 ? -1.3 : 1.3);
     target = clamp(target, -tw + 0.45, tw - 0.45);
     // speed target
     let skill = this.skill * race.rivalSkill;
@@ -245,12 +261,12 @@ export class Racer {
     // jumps
     let jump = false;
     const fi = T.FI[Math.floor(this.s + 1)]; const f = fi >= 0 ? T.feats[fi] : null;
-    if (!this.air && f && f.lip !== undefined) { const dl = f.lip - this.s; if (dl > 0.2 && dl < 1.4 && Math.random() < 0.5 * skill * dt * 60 * 0.2) jump = true; }
-    if (this.air && !this.trick && this.airT > 0.08) { const rem = this.predictAir(); if (rem > 0.7 && Math.random() < 0.06 * skill) jump = true; }
+    if (!this.air && f && f.lip !== undefined) { const dl = f.lip - this.s; if (dl > 0.2 && dl < 1.4 && rand() < 0.5 * skill * dt * 60 * 0.2) jump = true; }
+    if (this.air && !this.trick && this.airT > 0.08) { const rem = this.predictAir(); if (rem > 0.7 && rand() < 0.06 * skill) jump = true; }
     // occasional mistakes
     A.mistake -= dt; A.think -= dt;
-    if (A.think <= 0) { A.think = 1.5 + Math.random() * 2; A.err = (Math.random() - 0.5) * 0.8; if (Math.random() < (1.08 - skill) * 0.25) A.mistake = 1.2; if (Math.random() < 0.3) A.kick = Math.random() < 0.65; }
-    const boost = this.power >= 1 && Math.abs(lerpArr(T.K, this.s + 25)) < 0.02 && this.v < vt * 0.92 && !this.air && Math.random() < 0.02;
+    if (A.think <= 0) { A.think = 1.5 + rand() * 2; A.err = (rand() - 0.5) * 0.8; if (rand() < (1.08 - skill) * 0.25) A.mistake = 1.2; if (rand() < 0.3) A.kick = rand() < 0.65; }
+    const boost = this.power >= 1 && Math.abs(lerpArr(T.K, this.s + 25)) < 0.02 && this.v < vt * 0.92 && !this.air && rand() < 0.02;
     return { steer, brake, jump, boost, trickPick: null };
   }
 
@@ -261,7 +277,7 @@ export class Racer {
     frameAt(T, this.s, _f);
     const th = _f.th, phi = th + this.psi;
     const x = _f.x - Math.cos(th) * this.u, z = _f.z + Math.sin(th) * this.u;
-    this.world.set(x, this.y, z);
+    this.world.set(x, this.y, z); this.phi = phi;
     // heading rate -> lean
     if (this.prevPhi === null) this.prevPhi = phi;
     let dphi = phi - this.prevPhi; this.prevPhi = phi;
@@ -329,7 +345,7 @@ export class Racer {
       const grip = gripPos(this.vsteer, side, _grip);
       let wrist = _wr.copy(grip).add(_tmp2.set(-side * 0.02, -0.01, -0.05));
       if (name === 'NO-HANDER') wrist.lerp(_tmp2.copy(sh).add(_tmp3.set(side * 0.52, 0.28, -0.08)), tw);
-      const elbow = ik2(sh, wrist, RL.uarm, RL.farm, _tmp3.set(side * 1, 0.15, -0.45), _el);
+      const elbow = ik2(sh, wrist, RL.uarm, RL.farm, _tmp3.set(side * 0.8, -0.6, -0.5), _el);
       const ub = side < 0 ? 3 : 6;
       aimBone(b[ub], sh, elbow, _fwd); aimBone(b[ub + 1], elbow, wrist, _fwd);
       aimBone(b[ub + 2], wrist, _tmp.copy(wrist).lerp(grip, 1).addScaledVector(_tmp2.copy(grip).sub(wrist).normalize(), 0.02), _tmp3.set(0, -0.3, 1));
@@ -369,6 +385,11 @@ export class Racer {
       aimBone(b[tb], hip, kn, _fwd); aimBone(b[tb + 1], kn, an, _fwd); aimBone(b[tb + 2], an, _tmp.copy(an).add(_upV), _fwd);
     }
     this.bikeRoot.visible = this.riderRoot.visible = true;
+  }
+  /** rivals between the lens and the player turn see-through */
+  setFade(o) {
+    if (this.fade === o) return; this.fade = o;
+    for (const m of [...this.bike.mats, ...this.rider.mats]) { m.opacity = o; const t = o < 1; if (m.transparent !== t) { m.transparent = t; m.needsUpdate = true; } }
   }
   dispose(scene) {
     scene.remove(this.bikeRoot); scene.remove(this.riderRoot);

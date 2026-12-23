@@ -7,17 +7,17 @@ const dy = 0.04;
 const shift = (rows, k = 1) => rows.map(([y, rx, rz, zo]) => [y + dy, rx * k, rz * k, zo]);
 
 export default {
-  id: 'nyx', name: 'Nyx', title: 'Starfall Witch', gender: 'f', price: 1600,
+  id: 'nyx', name: 'Nyx', naturalArms: true, title: 'Starfall Witch', gender: 'f', price: 1600,
   blurb: 'Reads the wind like a spellbook.',
   stats: { hp: 92, move: 1.0, windResist: 0.12, drawSpeed: 1.0 },
-  palette: { skin: 0xf7d2bc, hair: 0x2c1850, hair2: 0x6a3cc0, streak: 0xe8ecff, eyes: 0xb04aff, lips: 0xa01e5e, brow: 0x2c1850, glow: 0x5ff2e0 },
+  palette: { skin: 0xf7d2bc, hair: 0x2c1850, hair2: 0x6a3cc0, streak: 0xe8ecff, eyes: 0xb04aff, lips: 0xa01e5e, brow: 0x22143a, shadow: 0x6a2aa8, glow: 0x5ff2e0 },
   outfits: ['nyx_robes', 'nyx_shadow', 'nyx_crystal'],
   bow: { wood: 0x2a1648, trim: 0xd8c0ff, grip: 0x5ff2e0, gem: 0x5ff2e0, length: 0.62 },
   body: {
     ...vela.body,
     legLen: 1.12, thighLen: 0.52, shinLen: 0.52,
-    thighR: [0.13, 0.068], shinR: [0.07, 0.04], upperArmR: [0.056, 0.043], foreArmR: [0.045, 0.031], shoulderW: 0.215,
-    shape: { ...vela.body.shape, quad: 0.25, calf: 0.5 }, headR: 0.228,
+    thighR: [0.148, 0.072], shinR: [0.076, 0.041], upperArmR: [0.056, 0.043], foreArmR: [0.045, 0.031], shoulderW: 0.215,
+    shape: { ...vela.body.shape, quad: 0.25, calf: 0.5 }, headR: 0.215,
     waistY: 1.36, shoulderY: 1.685, neckY: 1.77,
     torso: shift(vela.body.torso),
     extras: vela.body.extras.map(([b, p, r, c]) => [b, [p[0], p[1] + dy, p[2]], r, c]),

@@ -172,13 +172,13 @@ export class Obstacles {
       cart: new Prefab(scene, artCart(false), 50, { shadow: true, tint: ['plaster'] }),
       loco: new Prefab(scene, artCart(true), 12, { shadow: true, tint: ['plaster'] }),
       ramp: new Prefab(scene, artRamp(), 20, { shadow: true }),
-      coin: new Prefab(scene, artCoin(), 260, { shadow: false }),
+      coin: new Prefab(scene, artCoin(), 420, { shadow: false }),
     };
     this.list = []; this.coins = []; this.powers = [];
     this.powerPool = {}; for (const k of KINDS) this.powerPool[k] = [];
   }
   reset() {
-    for (const o of this.list) this.pf[o.art].remove(o.h);
+    for (const o of this.list) this.remove(o);
     for (const c of this.coins) if (c.h >= 0) this.pf.coin.remove(c.h);
     for (const p of this.powers) { p.mesh.visible = false; this.powerPool[p.kind].push(p.mesh); }
     this.list = []; this.coins = []; this.powers = [];
@@ -192,13 +192,13 @@ export class Obstacles {
       ice:     { art: 'ice', h: 1.9, len: 0.95, w: 1.8, pass: 'none' },
       cart:    { art: 'cart', h: CART_TOP, len: CART_L, w: 1.86, pass: 'top', top: CART_TOP },
       loco:    { art: 'loco', h: CART_TOP, len: CART_L, w: 1.9, pass: 'top', top: CART_TOP },
-      ramp:    { art: 'ramp', h: CART_TOP, len: 4.6, w: 1.82, pass: 'ramp' },
+      ramp:    { art: 'ramp', h: CART_TOP, len: 4.6, w: 1.82, pass: 'ramp', top: CART_TOP },
     }[type];
     const o = { type, lane, x: LANES[lane], z, ...D, vz: 0, ...extra };
     // z is the FRONT edge (nearest the player); the obstacle extends to z - len
     const cz = (o.art === 'cart' || o.art === 'loco') ? z - o.len / 2 : (o.art === 'ramp' ? z - o.len : z - o.len / 2);
-    o.h = o.h; o.handle = this.pf[o.art].add(o.x, 0, cz, o.art === 'ramp' ? 0 : 0, 1, extra.tint || null);
-    o.h_ = o.handle; o.h = D.h; o.hId = o.handle;
+    o.handle = this.pf[o.art].add(o.x, 0, cz, o.art === 'ramp' ? 0 : 0, 1, extra.tint || null);
+    o.hId = o.handle;
     this.list.push(o); return o;
   }
   remove(o) { this.pf[o.art].remove(o.hId); }
@@ -211,7 +211,7 @@ export class Obstacles {
   }
   /** remove everything behind the player */
   cull(pz) {
-    for (let i = this.list.length - 1; i >= 0; i--) { const o = this.list[i]; if (o.z - o.len > pz + 12) { this.remove(o); this.list.splice(i, 1); } }
+    for (let i = this.list.length - 1; i >= 0; i--) { const o = this.list[i]; if (o.z - o.len > pz + 12 || (o.knock && o.knock.t > 1.1)) { this.remove(o); this.list.splice(i, 1); } }
     for (let i = this.coins.length - 1; i >= 0; i--) { const c = this.coins[i]; if (c.z > pz + 10 || (c.taken && c.t > 0.5)) { if (c.h >= 0) this.pf.coin.remove(c.h); this.coins.splice(i, 1); } }
     for (let i = this.powers.length - 1; i >= 0; i--) { const p = this.powers[i]; if (p.z > pz + 10 || p.taken) { p.mesh.visible = false; this.powerPool[p.kind].push(p.mesh); this.powers.splice(i, 1); } }
   }
@@ -224,7 +224,7 @@ export class Obstacles {
     this.pf.low.shift(dz); this.pf.log.shift(dz); this.pf.high.shift(dz); this.pf.snowman.shift(dz); this.pf.ice.shift(dz); this.pf.cart.shift(dz); this.pf.loco.shift(dz); this.pf.ramp.shift(dz); this.pf.coin.shift(dz);
   }
   /** animate coins (spin, magnet pull, pickup pop) and moving sledges */
-  update(dt, t, P, magnet) {
+  update(dt, t, P, magnet, onStart) {
     const cp = this.pf.coin;
     for (const c of this.coins) {
       if (c.taken) { c.t += dt; if (c.h >= 0) { const s = Math.max(0.01, 1 - c.t * 3); cp.set(c.h, c.x, c.y + c.t * 3, c.z, t * 12, s); if (c.t > 0.33) { cp.remove(c.h); c.h = -1; } } continue; }
@@ -236,8 +236,11 @@ export class Obstacles {
     }
     for (const p of this.powers) { p.mesh.rotation.y = t * 2.2; p.mesh.position.y = p.y + Math.sin(t * 3 + p.z) * 0.12; }
     for (const o of this.list) {
-      if (o.moving) {
-        if (!o.active && P.z - o.zm < o.actDist) o.active = true;
+      if (o.knock) {                                   // sent flying by the player
+        const k = o.knock; k.t += dt; k.y += k.vy * dt; k.vy -= 24 * dt; o.kx = (o.kx ?? o.x) + k.vx * dt; o.kz = (o.kz ?? o.z - o.len / 2) + k.vz * dt;
+        this.pf[o.art].set(o.hId, o.kx, Math.max(-3, k.y), o.kz, k.t * 5, Math.max(0.01, 1 - k.t * 0.9), k.t * -7, k.t * 4);
+      } else if (o.moving) {
+        if (!o.active && P.z - o.z < o.actDist) { o.active = true; onStart?.(o); }
         if (o.active) { o.z += o.vz * dt; this.pf[o.art].set(o.hId, o.x, 0, o.z - o.len / 2); }
       }
     }

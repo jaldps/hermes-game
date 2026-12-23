@@ -145,10 +145,11 @@ function tryBuild(course, bio, seed) {
       feats.push({ type: 'kicker', s0, s1: s0 + 4, lip: s0 + 4, H: rr(1.0, 1.25), len: 4, u0, half });
     });
     else if (f === 'rocks') place(20, 0.03, s0 => {
-      const rocks = []; const n = 2 + Math.floor(R() * 2);
-      for (let k = 0; k < n; k++) { const s = s0 + 3 + k * (14 / n) + rr(-1, 1); const u = rr(-tw(s0) + 0.7, tw(s0) - 0.7); rocks.push({ s, u, r: rr(0.45, 0.6) }); }
+      // a clear lane about 2.4 m wide always leads through; the rocks sit on either side of it
+      const rocks = []; const n = 3 + Math.floor(R() * 2), half = tw(s0), lane = rr(-0.35, 0.35) * half; let sd = R() < 0.5 ? -1 : 1;
+      for (let k = 0; k < n; k++, sd = -sd) { const s = s0 + 3 + k * (14 / n) + rr(-1, 1), r = rr(0.4, 0.58), u = lane + sd * (1.2 + r + rr(0, 0.35)); if (Math.abs(u) < half + 0.2) rocks.push({ s, u, r }); }
       for (let u = 0; u < 20; u++) GOFF[s0 + u] += 0.06 * Math.sin(u * 2.3) * Math.sin(u * 0.7);
-      feats.push({ type: 'rocks', s0, s1: s0 + 20, rocks });
+      feats.push({ type: 'rocks', s0, s1: s0 + 20, rocks, lane });
     });
     else if (f === 'roots') place(16, 0.035, s0 => {
       const bars = []; for (let u = 1; u < 16; u += rr(1.4, 3)) bars.push({ s: s0 + u, a: rr(-0.5, 0.5) });

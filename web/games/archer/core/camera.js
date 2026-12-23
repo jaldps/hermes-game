@@ -14,6 +14,7 @@ export const cam = {
   shake: 0, punch: 0, panX: 0, panY: 0,    // panX/Y = player free-look offset
   minY: -10, maxY: 30, minX: FIELD.x0 + 6, maxX: FIELD.x0 + FIELD.width - 6,
   menuDrift: false,
+  close: false,          // title cover: allow a tight shot, hardly any drift
 };
 
 export function setBounds(minX, maxX, minY, maxY) { cam.minX = minX; cam.maxX = maxX; cam.minY = minY; cam.maxY = maxY; }
@@ -54,7 +55,7 @@ const tmp = new THREE.Vector3();
 export function updateCamera(dt) {
   t += dt;
   const aspect = R.camera.aspect;
-  const H = clamp(cam.th, 8, 50), W = H * aspect;
+  const H = clamp(cam.th, cam.close ? 2.6 : 8, 50), W = H * aspect;
   let tx = cam.tx + cam.panX, ty = cam.ty + cam.panY;
   tx = clamp(tx, cam.minX + W * 0.5, cam.maxX - W * 0.5);
   if (cam.maxX - cam.minX < W) tx = (cam.minX + cam.maxX) / 2;
@@ -71,7 +72,7 @@ export function updateCamera(dt) {
     cam.shake = Math.max(0, cam.shake - dt * 2.2);
   }
   let ox = 0;
-  if (cam.menuDrift) ox = Math.sin(t * 0.13) * 3;
+  if (cam.menuDrift) ox = Math.sin(t * 0.13) * (cam.close ? 0.1 : 3);
   R.camera.position.set(cam.x + sx + ox, cam.y + sy + Math.sin(PITCH) * d, Math.cos(PITCH) * d);
   tmp.set(cam.x + sx + ox, cam.y + sy, 0); R.camera.lookAt(tmp);
   R.camera.near = Math.max(1, d * 0.3); R.camera.far = d + 700; R.camera.updateProjectionMatrix();

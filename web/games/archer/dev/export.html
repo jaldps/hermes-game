@@ -1,0 +1,40 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Export to Blender (dev)</title><link rel="icon" href="data:,">
+<script type="importmap">{"imports":{"three":"../../../lib/three.module.js","three/addons/":"../../../lib/addons/"}}</script></head><body style="font:15px sans-serif;margin:24px"><h3>Exportar personaje a .glb</h3><ul id="list"></ul>
+<script type="module">
+// Dev-only: every outfit as a rigged .glb: mannequin body (underwear modelled on) + each garment as its own mesh + skeleton.
+// ?char=vela  [&post=http://localhost:8099/]  (post: send the files to a local receiver instead of clicking the links)
+import * as THREE from 'three'; import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'; import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RigBuilder, BONES } from '../characters/rig.js'; import { createCharacter, getCharacter, outfitsFor } from '../characters/index.js'; import { bodyOf, scalp } from '../characters/realbody.js';
+const q = new URLSearchParams(location.search), def = getCharacter(q.get('char') || 'vela'), N = scalp.N, R = bodyOf(def.id); window.__done = [];
+let parts = null; const build = RigBuilder.prototype.build; RigBuilder.prototype.build = function (m) { parts = this.parts.map((g) => g.clone()); return build.call(this, m); };
+const buf = await (await fetch('../characters/bodies/bodies.bin')).arrayBuffer(), M = await (await fetch('../characters/bodies/bodies.json')).json(), TRI = new Uint16Array(buf, 0, M.tris * 3);
+const keepOnly = (g) => { const o = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'color', 'skinIndex', 'skinWeight']) o.setAttribute(k, g.attributes[k]); if (g.index) o.setIndex(g.index); else o.setIndex([...Array(g.attributes.position.count).keys()]); return o; };
+function mannequin(skin) {
+  const { P, N: Nn, D, J } = R, pos = P.slice(), col = new Float32Array(skin.attributes.color.array), cloth = new THREE.Color(0x3a4a7a), fem = def.gender === 'f';
+  for (let i = 0; i < N; i++) {
+    const x = Math.abs(P[i * 3]), y = P[i * 3 + 1], a = J.upperArmL, hip = y > J.hips[1] - 0.2 && y < J.hips[1] + 0.02 && scalp.KIND[i] === 1 && x < 0.32, bust = fem && scalp.KIND[i] === 1 && y < a[1] - 0.03 && y > a[1] - 0.4 && P[i * 3 + 2] > -0.06 && x < a[0] * 1.8;
+    let arm = 0; for (let k = 0; k < 4; k++) if (/Arm|hand/.test(BONES[skin.attributes.skinIndex.array[i * 4 + k]])) arm += skin.attributes.skinWeight.array[i * 4 + k];
+    if ((hip || bust) && arm < 0.45) { for (let k = 0; k < 3; k++) pos[i * 3 + k] += Nn[i * 3 + k] * (D[i] + 0.004); col.set([cloth.r, cloth.g, cloth.b], i * 3); }
+  }
+  const g = keepOnly(skin); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(TRI), 1)); g.computeVertexNormals(); return g;
+}
+for (const o of outfitsFor(def.id)) {
+  const ch = createCharacter(def, o), root = new THREE.Group(); root.name = o.id;
+  const bones = BONES.map((n) => { const b = new THREE.Bone(); b.name = n; return b; }), J = ch.B.J;
+  BONES.forEach((n, i) => { const par = ch.boneList?.[i]?.parent?.isBone ? ch.boneList[i].parent.name : null, a = J[n], b = par ? J[par] : [0, 0, 0]; bones[i].position.set(a[0] - b[0], a[1] - b[1], a[2] - b[2]); if (par) bones[BONES.indexOf(par)].add(bones[i]); });
+  root.add(bones[0]); root.updateMatrixWorld(true); const sk = new THREE.Skeleton(bones);
+  const put = (g, name, pbr) => { const m = new THREE.SkinnedMesh(g, new THREE.MeshStandardMaterial({ name, vertexColors: true, roughness: pbr?.[0] ?? 0.55, metalness: pbr?.[1] ?? 0, side: THREE.DoubleSide })); m.name = name; root.add(m); m.bind(sk, new THREE.Matrix4()); };
+  const hair = []; let n = 0, names = [];
+  for (const g of parts) {
+    const nv = g.attributes.position.count; if (nv === N) { put(mannequin(g), 'cuerpo'); names.push('cuerpo'); continue; }
+    if (g.attributes.aOut.array[0] === 0 && g.attributes.aFx.array[0] > 0) { hair.push(keepOnly(g)); continue; }
+    const w = {}, si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array; for (let i = 0; i < nv * 4; i++) w[si[i]] = (w[si[i]] ?? 0) + sw[i];
+    const b = BONES[+Object.entries(w).sort((A, B) => B[1] - A[1])[0][0]], name = `prenda_${String(++n).padStart(2, '0')}_${b}`; names.push(name); const k = g.attributes.aPbr.array; put(keepOnly(g), name, [k[0], k[1]]);
+  }
+  if (hair.length) { for (const h of hair) for (const k in h.attributes) { const a = h.attributes[k], T = k === 'skinIndex' ? Uint16Array : Float32Array; if (!(a.array instanceof T)) h.setAttribute(k, new THREE.BufferAttribute(T.from(a.array), a.itemSize)); } put(mergeGeometries(hair), 'pelo'); names.push('pelo'); }
+  const glb = await new GLTFExporter().parseAsync(root, { binary: true, onlyVisible: false }), file = `${o.id}.glb`;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([glb])); a.download = file; a.textContent = `${o.name} — ${file} (${(glb.byteLength / 1e6).toFixed(1)} MB, ${names.length} mallas)`; const li = document.createElement('li'); li.append(a); list.append(li);
+  if (q.get('post')) await fetch(q.get('post') + file, { method: 'POST', body: glb }); window.__done.push([file, glb.byteLength, names]);
+}
+document.title = 'listo';
+</script></body></html>

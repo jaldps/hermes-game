@@ -59,7 +59,7 @@ GAMES.forEach(async (g, i) => {
   let ok = false; try { ok = (await fetch(`games/${g.id}/index.html`, {method:'GET', cache:'no-store'})).ok; } catch (e) {}
   if (meta) { if (meta.title) a.querySelector('h2').textContent = meta.title; if (meta.tagline) a.querySelector('p').textContent = meta.tagline;
     if (meta.thumb) { const art = a.querySelector('.art'); const img = document.createElement('img'); img.src = `games/${g.id}/${meta.thumb}`; img.alt = `${meta.title || g.title} gameplay screenshot`; img.onerror = () => { art.classList.add('thumb-error'); img.remove(); }; art.appendChild(img); }
-    if (meta.bestKey) { try { const b = localStorage.getItem(meta.bestKey); if (b) a.insertAdjacentHTML('beforeend', `<div class="best">★ ${b}</div>`); } catch (e) {} } }
+    if (meta.bestKey) { try { const b = localStorage.getItem(meta.bestKey); if (b) a.insertAdjacentHTML('beforeend', `<div class="best">★ ${Number.isFinite(+b) ? Math.floor(+b).toLocaleString('en-US') : b}</div>`); } catch (e) {} } }
   if (!ok) a.classList.add('locked');
   a.onclick = () => { if (ok) location.href = `games/${g.id}/index.html`; };
 });

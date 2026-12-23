@@ -7,7 +7,7 @@ export default {
   id: 'brock', name: 'Brock', title: 'Gym-Bro Marksman', gender: 'm', price: 0,
   blurb: 'Never skips arm day. Shrugs off hits.',
   stats: { hp: 112, move: 0.92, windResist: 0.12, drawSpeed: 0.95 },
-  palette: { skin: 0xc98a64, hair: 0x2b1a10, hair2: 0x5a3820, eyes: 0x3a78d8, brow: 0x24150c, stubble: 0x8a5a40 },
+  palette: { skin: 0xc79a78, hair: 0x2b1a10, hair2: 0x5a3820, eyes: 0x3a78d8, brow: 0x24150c, stubble: 0x8a5a40 },
   outfits: ['brock_beach', 'brock_iron', 'brock_brawler'],
   bow: { wood: 0x3b2a22, trim: 0xd8dde6, grip: 0xc23b2b, length: 0.64 },
   body: {

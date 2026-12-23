@@ -50,8 +50,8 @@ export const TODS = {
   },
   golden: {
     top: '#3c5ea8', mid: '#e98a7b', hor: '#ffc988', fog: '#f6c9a2', fogN: 60, fogF: 220,
-    sun: '#ffb873', sunI: 2.15, sunDir: [-0.65, 0.55, 0.45], sunSky: [0.25, 0.12, -0.96],
-    hemiS: '#ffd9bf', hemiG: '#7d7fb8', hemiI: 1.0, glow: 1.0, exp: 0.92, stars: 0, moon: 0, sunDisc: 1.6, aur: 0,
+    sun: '#ffd2a6', sunI: 2.1, sunDir: [-0.65, 0.55, 0.45], sunSky: [0.25, 0.12, -0.96],
+    hemiS: '#e2dcff', hemiG: '#8f93c8', hemiI: 1.15, glow: 1.0, exp: 0.92, stars: 0, moon: 0, sunDisc: 1.6, aur: 0,
     mtn: '#a77fa6', mtn2: '#e4a9a0', snowTint: '#fff4ea',
   },
   night: {
@@ -74,7 +74,7 @@ export function initRender(canvas, quality) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = quality !== 'low';
-  renderer.shadowMap.type = quality === 'low' ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = quality === 'low' ? THREE.PCFShadowMap : THREE.PCFShadowMap;
   R.renderer = renderer;
   const scene = new THREE.Scene(); R.scene = scene;
   scene.fog = new THREE.Fog('#ffffff', 60, 220);
@@ -161,17 +161,17 @@ function buildMountains(scene) {
   g.setIndex(idx);
   const m = new THREE.ShaderMaterial({
     depthWrite: false, fog: false, transparent: false,
-    uniforms: { cA: { value: new THREE.Color() }, cB: { value: new THREE.Color() }, fog: { value: new THREE.Color() }, sunCol: { value: new THREE.Color() } },
+    uniforms: { cA: { value: new THREE.Color() }, cB: { value: new THREE.Color() }, fog: { value: new THREE.Color() }, sunCol: { value: new THREE.Color() }, cap: { value: 1 } },
     vertexShader: 'attribute vec3 color; varying vec3 vC; varying vec3 vP; void main(){ vC = color; vP = position; vec4 p = projectionMatrix*modelViewMatrix*vec4(position,1.0); gl_Position = p.xyww; gl_Position.z = gl_Position.w*0.99999; }',
-    fragmentShader: `uniform vec3 cA, cB, fog, sunCol; varying vec3 vC; varying vec3 vP;
+    fragmentShader: `uniform vec3 cA, cB, fog, sunCol; uniform float cap; varying vec3 vC; varying vec3 vP;
       void main(){
         float layer = vC.x, t = vC.y;
         vec3 base = mix(cA, cB, layer*0.0 + 0.0);
         vec3 c = mix(cB, cA, layer);
         // snowcaps near the top of each ridge + streaks
-        float cap = smoothstep(0.78, 0.95, t) ;
+        float top = smoothstep(0.78, 0.95, t);
         float streak = smoothstep(0.55, 0.9, t) * (0.5 + 0.5*sin(vP.x*0.09 + vP.z*0.05));
-        c = mix(c, mix(vec3(1.0), sunCol, 0.25), clamp(cap + streak*0.35, 0.0, 1.0) * (0.55 + 0.3*layer));
+        c = mix(c, mix(vec3(1.0), sunCol, 0.25) * cap, clamp(top + streak*0.35, 0.0, 1.0) * (0.55 + 0.3*layer));
         // haze toward the base
         c = mix(fog, c, smoothstep(0.0, 0.85, t) * (0.55 + 0.35*layer));
         gl_FragColor = vec4(c, 1.0);
@@ -187,14 +187,14 @@ export function applyTod(name) {
   const u = sky.material.uniforms;
   u.top.value.set(T.top); u.mid.value.set(T.mid); u.hor.value.set(T.hor); u.sunDir.value.set(...T.sunSky).normalize(); u.sunCol.value.set(T.sun);
   u.sunDisc.value = T.sunDisc; u.stars.value = T.stars; u.moon.value = T.moon; u.aur.value = T.aur;
-  const mu = mtn.material.uniforms; mu.cA.value.set(T.mtn); mu.cB.value.set(T.mtn2); mu.fog.value.set(T.fog); mu.sunCol.value.set(T.sun);
+  const mu = mtn.material.uniforms; mu.cA.value.set(T.mtn); mu.cB.value.set(T.mtn2); mu.fog.value.set(T.fog); mu.sunCol.value.set(T.sun); mu.cap.value = name === 'night' ? 0.32 : 0.85;
   R.scene.fog.color.set(T.fog); R.scene.fog.near = T.fogN; R.scene.fog.far = T.fogF;
   R.scene.background = new THREE.Color(T.hor);
   R.sun.color.set(T.sun); R.sun.intensity = T.sunI;
   R.hemi.color.set(T.hemiS); R.hemi.groundColor.set(T.hemiG); R.hemi.intensity = T.hemiI;
   R.renderer.toneMappingExposure = T.exp;
   GLOW.value = T.glow;
-  if (bloomPass) { bloomPass.strength = name === 'night' ? 0.75 : name === 'golden' ? 0.34 : 0.32; bloomPass.threshold = name === 'night' ? 0.62 : name === 'golden' ? 0.9 : 0.86; }
+  if (bloomPass) { bloomPass.strength = name === 'night' ? 0.55 : 0.28; bloomPass.threshold = name === 'night' ? 0.8 : 1.35; }
   if (gradePass) { gradePass.uniforms.uWarm.value = name === 'golden' ? 0.05 : name === 'night' ? -0.02 : 0.0; gradePass.uniforms.uSat.value = name === 'night' ? 1.12 : 1.18; }
   // environment map from the sky palette for glossy materials (ice, coins)
   const pm = new THREE.PMREMGenerator(R.renderer); const es = new THREE.Scene();
@@ -242,7 +242,7 @@ export function setQuality(q) {
   R.quality = q;
   R.pr = Math.min(window.devicePixelRatio || 1, q === 'low' ? 1 : 2);
   R.renderer.shadowMap.enabled = q !== 'low';
-  R.renderer.shadowMap.type = q === 'low' ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+  R.renderer.shadowMap.type = q === 'low' ? THREE.PCFShadowMap : THREE.PCFShadowMap;
   R.renderer.setPixelRatio(R.pr);
   const sm = q === 'low' ? 1024 : 2048;
   if (R.sun && R.sun.shadow && R.sun.shadow.mapSize.x !== sm) { R.sun.shadow.mapSize.set(sm, sm); if (R.sun.shadow.map) { R.sun.shadow.map.dispose(); R.sun.shadow.map = null; } }

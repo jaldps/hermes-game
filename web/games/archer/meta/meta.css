@@ -348,3 +348,6 @@
   .ladder { height: 130px; } .node { width: 52px; height: 52px; } .stage-card .map-thumb.wide { width: 130px; }
   .mt .map-thumb { height: 52px; } .res-title { font-size: 42px; }
 }
+
+/* the cover group stands behind the plate: keep it small on the title */
+.menu .hero-plate { padding: 5px 8px 5px 5px; } .menu .hero-plate .plate small, .menu .hero-plate .perk { display: none; } .menu .hero-plate .chev { height: 34px; }

@@ -8,20 +8,20 @@ const dy = 0.02;
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 export default {
-  id: 'sahra', name: 'Sahra', title: 'Dune Ranger', gender: 'f', price: 1400,
+  id: 'sahra', name: 'Sahra', naturalArms: true, title: 'Dune Ranger', gender: 'f', price: 1400,
   blurb: 'Crosses a desert before lunch. Never lost the trail.',
   stats: { hp: 100, move: 1.12, windResist: 0.1, drawSpeed: 1.0 },
-  palette: { skin: 0xb8764a, hair: 0x23140e, hair2: 0x5a3220, eyes: 0x22c0a8, lips: 0xb0343e, brow: 0x23140e, gold: 0xf2c14e, brass: 0xc8923a },
+  palette: { skin: 0xb98a66, hair: 0xb9803a, hair2: 0xf0cf86, eyes: 0x22c0a8, lips: 0xb0343e, brow: 0x5a3a1c, shadow: 0x9a5a28, gold: 0xf2c14e, brass: 0xc8923a },
   outfits: ['sahra_ranger', 'sahra_nomad', 'sahra_oasis'],
   bow: { wood: 0x8a5a30, trim: 0x18a7a0, grip: 0x3a2418, gem: 0x3ff0d0, length: 0.62 },
   body: {
     ...vela.body,
     legLen: 1.1, thighLen: 0.51, shinLen: 0.51,
-    thighR: [0.14, 0.076], shinR: [0.078, 0.045],
+    thighR: [0.158, 0.082], shinR: [0.086, 0.047],
     waistY: 1.34, shoulderY: 1.665, shoulderW: 0.235, neckY: 1.75,
     upperArmR: [0.064, 0.048], foreArmR: [0.052, 0.035], deltR: 0.078,
     shape: { bicep: 0.4, tricep: 0.25, fore: 0.45, quad: 0.55, ham: 0.4, calf: 0.7, knee: 0.16 },   // athletic: toned arms, strong legs
-    headR: 0.228,
+    headR: 0.215,
     torso: vela.body.torso.map(([y, rx, rz, zo]) => [y + dy, rx * (y > 1.4 ? 1.07 : y > 1.25 ? 1.04 : 1), rz, zo]),
     extras: vela.body.extras.map(([b, p, r, c]) => [b, [p[0], p[1] + dy, p[2]], r, c]),
   },

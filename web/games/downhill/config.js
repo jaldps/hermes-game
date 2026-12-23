@@ -4,16 +4,16 @@ export const BIOMES = {
   pine: {
     name: 'Alpine Pines', trail: 'dirt', width: 5.0,
     skyTop: '#3f7fd0', skyHor: '#cfe2ea', skyGround: '#8a9a80', fog: '#c6dae0', fogNear: 45, fogFar: 340,
-    sun: '#fff0d8', sunI: 3.4, sunEl: 34, sunAz: 40, hemiSky: '#d4e8ff', hemiGnd: '#56663a', hemiI: 1.05, exposure: 1.0,
+    sun: '#fff0d8', sunI: 3.4, sunEl: 34, sunAz: 128, hemiSky: '#d4e8ff', hemiGnd: '#56663a', hemiI: 1.7, exposure: 1.22,
     hills: 16, wall: 4, clouds: 0.55, mountains: 'alpine', grade: [-0.13, -0.2],
     grass: ['#5e7e2e', '#4f6c26', '#6f8c38', '#80943f', '#3f5a20'], blade: ['#87aa45', '#a2c058', '#4b6a25', '#6c8f35', '#b5c46a'],
-    dirt: ['#8a6440', '#7a5534', '#9a7048', '#6e4a2c', '#a47c52'], rock: ['#8d8c86', '#7a7a76', '#a3a29b', '#68686a'],
+    dirt: ['#a57f55', '#967148', '#b48d61', '#87623f', '#c09a6c'], rock: ['#8d8c86', '#7a7a76', '#a3a29b', '#68686a'],
     trees: 'pine', grassTuft: 'green', flowers: true,
   },
   village: {
     name: 'Cliff Village', trail: 'cobble', width: 4.4,
     skyTop: '#2f7ee0', skyHor: '#d6ecf6', skyGround: '#c8d4d8', fog: '#d4e8f2', fogNear: 60, fogFar: 420,
-    sun: '#fff6e6', sunI: 3.7, sunEl: 48, sunAz: -35, hemiSky: '#dbeeff', hemiGnd: '#b7a58a', hemiI: 1.15, exposure: 1.0,
+    sun: '#fff6e6', sunI: 3.7, sunEl: 48, sunAz: -122, hemiSky: '#dbeeff', hemiGnd: '#b7a58a', hemiI: 1.35, exposure: 1.05,
     hills: 6, wall: 0, clouds: 0.25, mountains: 'sea', grade: [-0.12, -0.18],
     grass: ['#9a9a5a', '#86884c', '#aaa468', '#b3a273', '#7a7e44'], blade: ['#a8a85c', '#c2b86e', '#8a9248', '#d0c27c'],
     dirt: ['#cfc8bc', '#bdb5a8', '#ddd6ca', '#aaa294'], rock: ['#d8cdb8', '#c4b8a0', '#e6dcc8', '#b0a48c'],
@@ -22,32 +22,32 @@ export const BIOMES = {
   desert: {
     name: 'Red Canyon', trail: 'sand', width: 5.4,
     skyTop: '#2c6bc4', skyHor: '#f2cfa6', skyGround: '#b07050', fog: '#e9c39c', fogNear: 50, fogFar: 380,
-    sun: '#ffd9a8', sunI: 3.6, sunEl: 26, sunAz: 60, hemiSky: '#cfe0ff', hemiGnd: '#a85a34', hemiI: 0.95, exposure: 1.02,
+    sun: '#ffd9a8', sunI: 3.6, sunEl: 26, sunAz: 112, hemiSky: '#cfe0ff', hemiGnd: '#a85a34', hemiI: 1.4, exposure: 1.15,
     hills: 10, wall: 26, clouds: 0.18, mountains: 'mesa', grade: [-0.12, -0.19],
-    grass: ['#c0703e', '#b0623a', '#cf8250', '#a85a34', '#d69460'], blade: ['#a29452', '#b8a25e', '#86803f', '#c9b070'],
-    dirt: ['#c9784a', '#b86a40', '#d68a58', '#a85c36', '#e09a66'], rock: ['#b45a34', '#c8703e', '#9c4a2a', '#d88a56'],
+    grass: ['#cf9668', '#c2875a', '#dba97c', '#b67b52', '#e3b88f'], blade: ['#a29452', '#b8a25e', '#86803f', '#c9b070'],
+    dirt: ['#dcaa7c', '#cf9b6e', '#e8bb90', '#c08b60', '#f0cba4'], rock: ['#c07c56', '#cf8f68', '#ac6b48', '#dfa882'],
     trees: 'cactus', grassTuft: 'sage', flowers: false,
   },
   autumn: {
     name: 'Autumn Woods', trail: 'dirt', width: 4.8,
     skyTop: '#5b8fcf', skyHor: '#f0dcbc', skyGround: '#8a6a4a', fog: '#dcc7a6', fogNear: 35, fogFar: 300,
-    sun: '#ffd8a0', sunI: 3.3, sunEl: 24, sunAz: -50, hemiSky: '#e8dcc8', hemiGnd: '#6a4a2a', hemiI: 1.0, exposure: 1.02,
+    sun: '#ffd8a0', sunI: 3.3, sunEl: 24, sunAz: -108, hemiSky: '#e8dcc8', hemiGnd: '#6a4a2a', hemiI: 1.7, exposure: 1.25,
     hills: 14, wall: 3, clouds: 0.45, mountains: 'hills', grade: [-0.12, -0.19],
     grass: ['#8a6a2e', '#9a5a26', '#7a6a30', '#b0702a', '#6a5a2a'], blade: ['#a69a48', '#b8a452', '#7f8a3a', '#c48a3a', '#d0a040'],
-    dirt: ['#6e4c30', '#5f4028', '#7d583a', '#4e3420', '#8a6442'], rock: ['#7f7a70', '#6d6a62', '#938d80', '#5a5852'],
+    dirt: ['#94704e', '#846142', '#a47e58', '#745236', '#b08b64'], rock: ['#7f7a70', '#6d6a62', '#938d80', '#5a5852'],
     trees: 'autumn', grassTuft: 'fern', flowers: false, leaves: true,
   },
 };
 
 export const COURSES = [
-  { id: 'pine1', biome: 'pine', name: 'Pine Ridge', sub: 'Alpine singletrack', seed: 11, len: 1450, skill: 0.84, feat: 1.0 },
-  { id: 'cliff1', biome: 'village', name: 'Whitecliff Steps', sub: 'Cobbles & stairs', seed: 23, len: 1350, skill: 0.87, feat: 1.0 },
-  { id: 'canyon1', biome: 'desert', name: 'Red Canyon', sub: 'Desert slickrock', seed: 37, len: 1550, skill: 0.9, feat: 1.1 },
-  { id: 'ember1', biome: 'autumn', name: 'Ember Woods', sub: 'Roots & berms', seed: 41, len: 1550, skill: 0.92, feat: 1.1 },
-  { id: 'pine2', biome: 'pine', name: 'Glacier Line', sub: 'Pro · alpine', seed: 53, len: 1750, skill: 0.95, feat: 1.25 },
-  { id: 'cliff2', biome: 'village', name: 'Harbor Plunge', sub: 'Pro · cliff village', seed: 67, len: 1600, skill: 0.97, feat: 1.25 },
-  { id: 'canyon2', biome: 'desert', name: 'Mesa Drop', sub: 'Pro · canyon', seed: 71, len: 1800, skill: 0.99, feat: 1.35 },
-  { id: 'ember2', biome: 'autumn', name: 'Hollow Falls', sub: 'Pro · woods', seed: 83, len: 1800, skill: 1.01, feat: 1.35 },
+  { id: 'pine1', biome: 'pine', name: 'Pine Ridge', sub: 'Alpine singletrack', seed: 11, len: 1450, skill: 0.84, pace: 0.890, feat: 1.0 },
+  { id: 'cliff1', biome: 'village', name: 'Whitecliff Steps', sub: 'Cobbles & stairs', seed: 23, len: 1350, skill: 0.87, pace: 0.925, feat: 1.0 },
+  { id: 'canyon1', biome: 'desert', name: 'Red Canyon', sub: 'Desert slickrock', seed: 37, len: 1550, skill: 0.9, pace: 0.955, feat: 1.1 },
+  { id: 'ember1', biome: 'autumn', name: 'Ember Woods', sub: 'Roots & berms', seed: 41, len: 1550, skill: 0.92, pace: 0.980, feat: 1.1 },
+  { id: 'pine2', biome: 'pine', name: 'Glacier Line', sub: 'Pro · alpine', seed: 53, len: 1750, skill: 0.95, pace: 1.010, feat: 1.25 },
+  { id: 'cliff2', biome: 'village', name: 'Harbor Plunge', sub: 'Pro · cliff village', seed: 67, len: 1600, skill: 0.97, pace: 1.035, feat: 1.25 },
+  { id: 'canyon2', biome: 'desert', name: 'Mesa Drop', sub: 'Pro · canyon', seed: 71, len: 1800, skill: 0.99, pace: 1.060, feat: 1.35 },
+  { id: 'ember2', biome: 'autumn', name: 'Hollow Falls', sub: 'Pro · woods', seed: 83, len: 1800, skill: 1.01, pace: 1.083, feat: 1.35 },
 ];
 
 export const UPGRADES = [
@@ -96,7 +96,7 @@ export const TUNE = {
   yawRate: 2.1,         // steering yaw rate rad/s at full input
   assist: 0.86,         // automatic curvature following
   offTrailA: 3.2,
-  hop: 3.4, pop: 2.6,
+  hop: 2.7, pop: 3.1,
   trickT: 0.62,
 };
 

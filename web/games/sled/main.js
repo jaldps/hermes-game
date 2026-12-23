@@ -1,357 +1,181 @@
-// Frostline Dash — orchestration
+// Frostline Dash — ties the rules (game.js) to world, characters, camera, effects, sound and interface.
 import * as THREE from 'three';
-import { setOrientation, onBack, onPauseResume, goHome, params, vibrate as hostVibrate } from '../../shared/platform.js';
-import { initRender, renderFrame, R, applyTod, followShadow, CURVE, setQuality } from './render.js';
+import { setOrientation, onBack, onPauseResume, goHome, params, vibrate } from '../../shared/platform.js';
+import { initRender, renderFrame, R, CURVE, applyTod, followShadow, setQuality, resize, flash } from './render.js';
 import { initMaterials, updateGlow } from './materials.js';
 import { World } from './world.js';
-import { Obstacles, KINDS } from './obstacles.js';
+import { Obstacles } from './obstacles.js';
 import { buildRider, buildSled, poseRider, buildYeti, poseYeti } from './character.js';
-import { CHARACTERS, SLEDS, MISSIONS, LANE_W, LANES, SPEED0, SPEEDMAX, SPEED_TAU, GRAV, JUMP_V, SUPER_JUMP_V, DUCK_TIME, POWER_TIME, KITE_Y, REBASE } from './config.js';
-import { makeRng } from './rng.js';
-import { load, save, S, persist } from './store.js';
+import { CHARACTERS, SLEDS, MISSIONS, LANES, POWER_TIME, DUCK_TIME, REBASE, SPEED0, SPEEDMAX } from './config.js';
+import { Game } from './game.js';
+import { FX, SNOW, GOLD, ICE } from './fx.js';
+import * as A from './audio.js';
+import * as UI from './ui.js';
+import { S, persist, noSave } from './store.js';
 
-const Q = { autoplay: params.get('autoplay') === '1', scene: params.get('scene'), seed: parseInt(params.get('seed') || '0', 10) || (Date.now() % 100000), fixed: params.get('fixedstep') === '1', warp: parseFloat(params.get('warp') || '0') || 0, tod: params.get('tod') || 'golden' };
+const Q = { auto: params.get('autoplay') === '1', scene: params.get('scene'), seed: params.has('seed') ? parseInt(params.get('seed'), 10) || 1 : null, fixed: params.get('fixedstep') === '1', warp: parseFloat(params.get('warp') || '0') || 0, tod: params.get('tod') };
+if (Q.auto || Q.scene) noSave();
 setOrientation('portrait');
+await document.fonts.ready;
+initRender(document.getElementById('gl'), S.quality || 'high'); initMaterials();
+const scene = R.scene, world = new World(scene), obstacles = new Obstacles(scene), fx = new FX(scene);
+const lerp = (a, b, k) => a + (b - a) * k, damp = (a, b, r, dt) => lerp(a, b, 1 - Math.exp(-r * dt));
+let paused = false, resumeT = 0, uiT = 0, shake = 0, slow = 1, banked = 0, tab = 'rider', view = { rider: 0, sled: 0 }, horn = null, wasBest = 0, tNow = 0, lean = 0;
 
-initRender(document.getElementById('gl'), S.quality || 'high');
-initMaterials();
-applyTod(Q.tod); updateGlow();
-
-const world = new World(R.scene);
-const obstacles = new Obstacles(R.scene);
-
-let charIdx = Math.max(0, CHARACTERS.findIndex(c => c.id === S.char)); if (charIdx < 0) charIdx = 0;
-let sledIdx = Math.max(0, SLEDS.findIndex(s => s.id === S.sled)); if (sledIdx < 0) sledIdx = 0;
-const playerRig = buildRider(CHARACTERS[charIdx]);
-const playerSled = buildSled(SLEDS[sledIdx]);
-const player = new THREE.Group(); player.add(playerSled, playerRig.root);
-R.scene.add(player);
-const yeti = buildYeti(); R.scene.add(yeti.root);
-
-const hud = document.createElement('div');
-hud.id = 'hud';
-hud.style.cssText = 'position:fixed;inset:0;pointer-events:none;font-family:Lilita One,sans-serif;color:#fff;text-shadow:0 2px 6px #0008;';
-document.body.appendChild(hud);
-const mk = (css) => { const d = document.createElement('div'); d.style.cssText = css; hud.appendChild(d); return d; };
-const scoreEl = mk('position:absolute;top:12px;left:12px;font-size:28px;');
-const coinEl = mk('position:absolute;top:12px;right:12px;font-size:20px;');
-const multEl = mk('position:absolute;top:44px;left:12px;font-size:16px;color:#ffd23f;');
-const powerEl = mk('position:absolute;bottom:90px;left:50%;transform:translateX(-50%);font-size:18px;display:flex;gap:6px;');
-const menuEl = mk('position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;pointer-events:auto;background:rgba(5,10,30,.55);');
-const overEl = mk('position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;pointer-events:auto;background:rgba(5,10,30,.7);');
-
-const pauseEl = mk('position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;pointer-events:auto;background:rgba(5,10,30,.7);');
-const pauseTitle = document.createElement('h1'); pauseTitle.style.cssText='font-size:34px;margin:0;color:#fff;'; pauseTitle.textContent='PAUSED';
-const btnResume = btn('RESUME', () => closePause());
-const btnSound = btn('SOUND: ON', () => { S.mute = !S.mute; persist(); syncPause(); });
-const btnQuality = btn('QUALITY: HIGH', () => { S.quality = S.quality === 'high' ? 'low' : 'high'; persist(); setQuality(S.quality); syncPause(); });
-const btnQuit = btn('QUIT TO MENU', () => { pauseEl.style.display='none'; G.paused=false; showMenu(); });
-pauseEl.append(pauseTitle, btnResume, btnSound, btnQuality, btnQuit);
-
-const pauseBtn = document.createElement('button');
-pauseBtn.textContent = '⏸';
-pauseBtn.style.cssText = 'position:absolute;top:8px;left:50%;transform:translateX(-50%);padding:6px 12px;font-size:18px;border:none;border-radius:10px;background:rgba(255,255,255,.25);color:#fff;cursor:pointer;pointer-events:auto;';
-pauseBtn.onclick = () => { if (G.mode === 'play') openPause(); };
-hud.appendChild(pauseBtn);
-
-function syncPause() {
-  btnSound.textContent = 'SOUND: ' + (S.mute ? 'OFF' : 'ON');
-  btnQuality.textContent = 'QUALITY: ' + (S.quality || 'high').toUpperCase();
+// ---- rider ----
+const player = new THREE.Group(); scene.add(player); let rig, sled;
+function dress(ci, si) {
+  if (rig) { player.remove(rig.root, sled); for (const o of [rig.root, sled]) o.traverse((m) => m.geometry?.dispose()); }
+  rig = buildRider(CHARACTERS[ci]); sled = buildSled(SLEDS[si]); player.add(sled, rig.root); poseRider(rig, { t: 0, lean: 0, speed: 0, idle: true, reset: true }, 0.016);
 }
-function openPause(settingsOnly = false) {
-  if (G.mode === 'play') G.paused = true;
-  pauseTitle.textContent = settingsOnly ? 'SETTINGS' : 'PAUSED';
-  btnResume.textContent = settingsOnly ? 'CLOSE' : 'RESUME';
-  btnQuit.style.display = settingsOnly ? 'none' : '';
-  syncPause();
-  pauseEl.style.display = 'flex';
+const idx = (list, id) => Math.max(0, list.findIndex((c) => c.id === id));
+const wear = () => { view = { rider: idx(CHARACTERS, S.char), sled: idx(SLEDS, S.sled) }; dress(view.rider, view.sled); };
+const yeti = buildYeti(); scene.add(yeti.root); const Y = { x: 0, d: 9 };
+
+// ---- missions: three at a time; every three completed raise the permanent score multiplier ----
+if (!S.missions) S.missions = {}; for (const m of MISSIONS) S.missions[m.k] ??= { i: 0, v: 0 };
+const ONE_RUN = { coins: (g) => g.coins, dist: (g) => g.dist, score: (g) => g.score }, active = () => MISSIONS.filter((m) => S.missions[m.k].i < m.n.length).sort((a, b) => S.missions[a.k].i - S.missions[b.k].i).slice(0, 3);
+const baseMult = () => 1 + Math.floor((S.multLevel || 0) / 3), label = (m, n) => m.t.replace('{n}', n.toLocaleString('en-US')).replace(/ 1 times/, ' once');
+const seen = {};
+function missions() {
+  for (const m of active()) {
+    const s = S.missions[m.k], n = m.n[s.i]; if (ONE_RUN[m.k]) s.v = Math.floor(ONE_RUN[m.k](game)); else { const c = game.stats[m.k]; s.v += c - (seen[m.k] || 0); seen[m.k] = c; }
+    if (s.v >= n) { const pay = 60 * (s.i + 1); s.i++; s.v = 0; S.coins += pay; const b = baseMult(); S.multLevel = (S.multLevel || 0) + 1; game.base = baseMult(); persist(); UI.toast(label(m, n), baseMult() > b ? `+${pay} coins, multiplier now x${baseMult()}` : `+${pay} coins`); A.sfx('buy'); }
+  }
+  for (const k in game.stats) seen[k] = game.stats[k];
 }
-function closePause() { pauseEl.style.display = 'none'; G.paused = false; }
+const missionList = () => active().map((m) => ({ t: label(m, m.n[S.missions[m.k].i]), v: S.missions[m.k].v, n: m.n[S.missions[m.k].i] }));
 
-function btn(text, cb) { const b = document.createElement('button'); b.textContent = text; b.style.cssText = 'padding:12px 22px;font-size:18px;border:none;border-radius:14px;background:#ffcf3d;color:#3a2a0a;font-family:Lilita One;cursor:pointer;'; b.onclick = cb; return b; }
-
-const G = { mode: 'menu', paused: false, time: 0, score: 0, coinsRun: 0, mult: 1, speed: SPEED0, lane: 1, x: 0, z: 0, y: 0, vy: 0, duck: 0, air: false, shield: false, magnet: 0, kite: 0, x2: 0, boots: 0, stumble: 0, crashed: false, revived: false, spawnCursor: -40, rng: makeRng(Q.seed), best: S.best || 0, autoplay: Q.autoplay };
-
-function laneX(i) { return LANES[i]; }
-
-let audioCtx = null;
-function unlockAudio() { if (audioCtx) return; try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
-function beep(freq, dur, type = 'square', gain = 0.08) { if (!audioCtx || S.mute) return; const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = type; o.frequency.value = freq; g.gain.value = gain; o.connect(g); g.connect(audioCtx.destination); o.start(); g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur); o.stop(audioCtx.currentTime + dur); }
-window.addEventListener('pointerdown', unlockAudio, { once: true });
-
-let swipeStart = null;
-const onPointerDown = (e) => { swipeStart = { x: e.clientX, y: e.clientY }; };
-const onPointerUp = (e) => {
-  if (!swipeStart) return; const dx = e.clientX - swipeStart.x, dy = e.clientY - swipeStart.y; const adx = Math.abs(dx), ady = Math.abs(dy);
-  if (adx < 25 && ady < 25) { swipeStart = null; return; }
-  if (G.mode !== 'play' || G.paused) { swipeStart = null; return; }
-  if (adx > ady) { if (dx < 0) moveLane(-1); else moveLane(1); }
-  else { if (dy < 0) jump(); else duck(); }
-  swipeStart = null;
+// ---- what the rules report ----
+const at = (o, y = 1) => [o.x, y, o.z];
+const EV = {
+  lane: () => { A.sfx('lane'); UI.hint(null); }, jump: (b) => { A.sfx('jump', b); UI.hint(null); fx.burst(game.x, game.y + 0.1, game.z + 0.4, b ? 16 : 8, b ? ICE : SNOW, 2.4, 0.16, 0.4, -game.speed * 0.5); }, duck: () => { A.sfx('duck'); UI.hint(null); },
+  land: (v) => { A.sfx('land'); fx.burst(game.x, game.y + 0.1, game.z, v < -12 ? 18 : 9, SNOW, 2.8, 0.2, 0.45, -game.speed * 0.6); if (v < -15) shake = Math.max(shake, 0.12); squash = 1; },
+  coin: (c) => { A.sfx('coin', game.chain - 1); fx.burst(c.x, c.y, c.z - 0.6, 4, GOLD, 2.6, 0.12, 0.3, -game.speed * 0.8); if (game.chain === 25) UI.pop('Coin streak!', '#ffcb3d'); },
+  power: (p) => { A.sfx('power'); fx.burst(...at(p, p.y), 22, ICE, 5, 0.2, 0.5, -game.speed * 0.8); UI.pop({ magnet: 'Magnet!', kite: 'Kite glide!', x2: 'Double score!', shield: 'Ice shield!', boots: 'Super jump!' }[p.kind], '#bfeaff'); buzz(25); },
+  under() {}, kiteEnd() {}, horn: (o) => { A.sfx('horn'); horn = o; }, hint: (k) => { UI.hint(k); hintT = 2.6; },
+  stumble: (o) => { A.sfx('stumble'); A.sfx('roar'); shake = 0.5; slow = 0.45; buzz(60); fx.burst(o.x, 1, Math.min(o.z, game.z) - 0.4, 34, SNOW, 6, 0.3, 0.7, -game.speed * 0.5); UI.hint(null); UI.pop('Watch out!', '#ff8a78'); if (game.tutorial) game.stumbleT = 0; },
+  shieldBreak: (o) => { A.sfx('shield'); shake = 0.3; buzz(40); fx.burst(game.x, 1.2, game.z, 40, ICE, 6, 0.24, 0.7, -game.speed * 0.6); fx.burst(o.x, 1, game.z - 1, 20, SNOW, 5, 0.28, 0.6, -game.speed * 0.5); UI.pop('Saved!', '#8fe3ff'); },
+  crash: () => { UI.hint(null); A.sfx('crash'); A.music(false); A.slide(0); shake = 0.9; slow = 0.35; buzz(160); fx.burst(game.x, 0.8, game.z - 0.6, 60, SNOW, 7, 0.34, 0.9); },
+  over: finish,
 };
-window.addEventListener('pointerdown', onPointerDown);
-window.addEventListener('pointerup', onPointerUp);
-window.addEventListener('keydown', (e) => {
-  if (G.mode !== 'play') return;
-  if (e.key === 'ArrowLeft') moveLane(-1);
-  if (e.key === 'ArrowRight') moveLane(1);
-  if (e.key === 'ArrowUp') jump();
-  if (e.key === 'ArrowDown') duck();
-  if (e.key === 'Escape') togglePause();
+let squash = 0, hintT = 0, silent = false; const buzz = (ms) => { if (!Q.auto) vibrate(ms); };
+const inTunnel = (z) => world.biomeAt(z) === 'tunnel' || world.biomeAt(z - 6) === 'tunnel' || world.biomeAt(z + 3) === 'tunnel';
+const game = new Game(obstacles, (e, d) => { if (!silent) EV[e]?.(d); else if (e === 'over') silentOver = true; }, inTunnel); let silentOver = false;
+
+// ---- flow ----
+const TOD = ['golden', 'day', 'night'];
+function start() {
+  const seed = Q.seed ?? (Math.random() * 1e6 | 0), first = !S.tutorial && !Q.auto; if (view.rider !== idx(CHARACTERS, S.char) || view.sled !== idx(SLEDS, S.sled)) wear();
+  setTod(Q.tod || TOD[(S.runs || 0) % 3]); world.reset(seed); world.update(0); game.reset(seed, first, baseMult());
+  UI.hint(null); S.runs = (S.runs || 0) + 1; persist(); for (const k in seen) delete seen[k];
+  banked = 0; wasBest = S.best || 0; paused = false; resumeT = 0; shake = 0; slow = 1; horn = null; Y.d = 3; Y.x = 0; lean = 0; player.rotation.set(0, 0, 0); rig.root.position.set(0, 0, 0); rig.root.rotation.set(0, 0, 0); sled.position.set(0, 0, 0); sled.rotation.set(0, 0, 0);
+  R.camera.position.set(0, 4.4, 6.4); UI.show(null); UI.hud(true); A.music(true, 126);
+}
+let todNow = ''; function setTod(n) { if (todNow === n) return; todNow = n; applyTod(n); updateGlow(); }
+function bank() { S.coins = (S.coins || 0) + game.coins - banked; banked = game.coins; S.best = Math.max(S.best || 0, Math.floor(game.score)); persist(); }
+const cost = () => 50 * 2 ** game.revives;
+function finish() {
+  missions(); bank(); if (Q.auto && Q.scene !== 'over') { start(); return; }
+  if (game.dist > 160 && game.tutorial) { S.tutorial = 1; persist(); }
+  UI.hud(false); UI.over({ score: game.score, dist: game.dist, coins: game.coins, best: S.best, newBest: game.score > wasBest && wasBest > 0, missions: missionList(), canRevive: S.coins >= cost() && game.revives < 3, cost: cost() }); UI.show('over');
+}
+function toMenu() { game.mode = 'menu'; paused = false; obstacles.reset(); setTod(Q.tod || 'golden'); world.reset(4); world.update(-6); wear(); tab = 'rider'; UI.hud(false); drawMenu(); UI.show('menu'); A.music(true, 108); A.slide(0); player.position.set(0, 0, -6); rig.root.position.set(0, 0, 0); }
+function drawMenu() { const L = tab === 'sled' ? SLEDS : CHARACTERS, it = L[view[tab] ?? 0]; UI.menu({ tab, coins: S.coins || 0, best: S.best || 0, mult: baseMult(), missions: missionList(), item: { ...it, owned: it.price === 0 || S.owned.includes(it.id) } }); }
+function setPause(on) { if (on) { if (game.mode !== 'play' && game.mode !== 'crash') return; paused = true; resumeT = 0; UI.pause(S, true); UI.show('pause'); A.music(false); A.slide(0); } else { UI.show(null); resumeT = 1.5; A.music(true); } }
+const inRun = () => game.mode === 'play' || game.mode === 'crash';
+UI.initUI((a, v) => {
+  A.unlock(); A.sfx('click');
+  if (a === 'play') start();
+  else if (a === 'pause') setPause(true);
+  else if (a === 'resume') { if (inRun()) setPause(false); else { drawMenu(); UI.show('menu'); } }
+  else if (a === 'settings') { UI.pause(S, false); UI.show('pause'); }
+  else if (a === 'mute' || a === 'music' || a === 'quality') { if (a === 'mute') S.mute = !S.mute; else if (a === 'music') S.music = S.music === false; else { S.quality = S.quality === 'low' ? 'high' : 'low'; S.autoQ = false; setQuality(S.quality); updateGlow(); } A.apply(); persist(); UI.pause(S, inRun()); }
+  else if (a === 'menu') { if (inRun()) { missions(); bank(); } toMenu(); }
+  else if (a === 'home') goHome();
+  else if (a === 'tab') { tab = v; drawMenu(); }
+  else if (a === 'step') { const L = tab === 'sled' ? SLEDS : CHARACTERS; view[tab] = (view[tab] + +v + L.length) % L.length; const it = L[view[tab]]; if (it.price === 0 || S.owned.includes(it.id)) { S[tab === 'sled' ? 'sled' : 'char'] = it.id; persist(); } dress(view.rider, view.sled); spin = 0.9; drawMenu(); }
+  else if (a === 'buy') { const L = tab === 'sled' ? SLEDS : CHARACTERS, it = L[view[tab]]; if (S.coins >= it.price && !S.owned.includes(it.id)) { S.coins -= it.price; S.owned.push(it.id); S[tab === 'sled' ? 'sled' : 'char'] = it.id; persist(); A.sfx('buy'); fx.burst(0, 1.4, -6, 50, GOLD, 6, 0.2, 0.9); drawMenu(); } }
+  else if (a === 'revive' && S.coins >= cost()) { S.coins -= cost(); persist(); game.revive(); player.rotation.set(0, 0, 0); rig.root.position.set(0, 0, 0); rig.root.rotation.set(0, 0, 0); sled.rotation.set(0, 0, 0); sled.position.set(0, 0, 0); Y.d = 9; slow = 1; UI.show(null); UI.hud(true); A.music(true, 126); }
 });
+let spin = 0;
 
-function moveLane(dir) { if (G.crashed) return; const nl = G.lane + dir; if (nl < 0 || nl > 2) return; G.lane = nl; beep(440, 0.06, 'square', 0.05); }
-function jump() { if (G.crashed || G.air) return; const v = G.boots > 0 ? SUPER_JUMP_V : JUMP_V; G.vy = v; G.air = true; beep(660, 0.08, 'sine', 0.07); }
-function duck() { if (G.crashed) return; G.duck = DUCK_TIME; beep(330, 0.06, 'square', 0.05); }
-function togglePause() { if (G.mode !== 'play') return; if (pauseEl.style.display === 'flex') closePause(); else openPause(); }
-onBack(() => { if (pauseEl.style.display === 'flex') { closePause(); return true; } if (G.mode === 'play') { openPause(); return true; } return false; });
+// ---- input: a swipe fires as soon as it is long enough, and one drag can chain several ----
+let sw = null; const TH = 24;
+addEventListener('pointerdown', (e) => { A.unlock(); sw = { x: e.clientX, y: e.clientY, id: e.pointerId }; });
+addEventListener('pointermove', (e) => {
+  if (!sw || e.pointerId !== sw.id || !live()) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y; if (Math.max(Math.abs(dx), Math.abs(dy)) < TH) return;
+  if (Math.abs(dx) > Math.abs(dy)) game.move(Math.sign(dx)); else if (dy < 0) game.jump(); else game.dive(); sw.x = e.clientX; sw.y = e.clientY;
+});
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { sw = null; });
+const live = () => game.mode === 'play' && !paused;
+addEventListener('keydown', (e) => {
+  if (e.repeat) return; A.unlock(); const k = e.key;
+  if (k === 'Escape' || k === 'p') { if (paused) setPause(false); else setPause(true); return; }
+  if ((k === 'Enter' || k === ' ') && (game.mode === 'menu' || game.mode === 'over') && document.activeElement?.tagName !== 'BUTTON') { start(); return; }
+  if (!live()) return; if (k === 'ArrowLeft' || k === 'a') game.move(-1); else if (k === 'ArrowRight' || k === 'd') game.move(1); else if (k === 'ArrowUp' || k === 'w' || k === ' ') game.jump(); else if (k === 'ArrowDown' || k === 's') game.dive();
+});
+onBack(() => { if (paused) { setPause(false); return true; } if (inRun()) { setPause(true); return true; } if (document.querySelector('#pause.on')) { drawMenu(); UI.show('menu'); return true; } if (game.mode === 'over') { toMenu(); return true; } return false; });
+onPauseResume(() => { if (!paused && inRun() && !Q.auto) setPause(true); A.suspend(true); }, () => A.suspend(false));
+addEventListener('resize', resize);
 
-if (!S.missions) { S.missions = {}; for (const m of MISSIONS) S.missions[m.k] = { i: 0, v: 0 }; persist(); }
-
-function resetRun() {
-  G.mode = 'play'; G.time = 0; G.score = 0; G.coinsRun = 0; G.mult = 1; G.speed = SPEED0; G.lane = 1; G.x = 0; G.z = 0; G.y = 0; G.vy = 0; G.duck = 0; G.air = false; G.shield = false; G.magnet = 0; G.kite = 0; G.x2 = 0; G.boots = 0; G.stumble = 0; G.crashed = false; G.revived = false; G.spawnCursor = -40;
-  G.rng = makeRng(Q.seed + (S.runs || 0));
-  world.reset(Q.seed + (S.runs || 0));
-  obstacles.reset();
-  player.position.set(0, 0, 0);
-  yeti.root.position.set(-2.1, 0, 2.5);
-  applyTod(Q.tod); updateGlow();
-  S.runs = (S.runs || 0) + 1; persist();
+// ---- frame ----
+const cam = R.camera, look = new THREE.Vector3(), v3 = new THREE.Vector3();
+function rebase() { if (game.z > -REBASE) return; const d = REBASE; game.z += d; game.pat.cursor += d; for (const h of game.pat.hints) h.z += d; for (const k in world.pf) world.pf[k].shift(d); world.shift(d); obstacles.shift(d); for (const o of obstacles.list) if (o.kz !== undefined) o.kz += d; fx.shift(d); cam.position.z += d; for (const p of rig.tailPts) p.z += d; }
+function simulate(dt) { if (Q.auto) for (let t = dt; t > 1e-6; t -= 1 / 60) { game.bot(); game.tick(Math.min(t, 1 / 60)); } else game.tick(dt); if (inRun()) { world.update(game.z); rebase(); } }
+function drawRun(dt) {
+  const g = game, crash = g.mode !== 'play', tx = LANES[g.lane]; if (paused) dt = 0;
+  lean = damp(lean, Math.max(-1, Math.min(1, (tx - g.x) * 0.9)), 14, dt); squash = damp(squash, 0, 9, dt);
+  player.position.set(g.x, g.y + (g.air ? 0 : Math.sin(tNow * 31) * 0.012), g.z);
+  if (!crash) { player.rotation.set(g.air ? Math.max(-0.3, Math.min(0.32, g.vy * 0.028)) : ramp() , -lean * 0.3, -lean * 0.2); player.scale.set(1 + squash * 0.12, 1 - squash * 0.16, 1 + squash * 0.06); }
+  else { const k = g.crashT; rig.root.position.set(0.5 * k, Math.max(0, 3.6 * k - 5.5 * k * k), -2.4 * Math.min(1, k)); rig.root.rotation.set(-Math.min(1, k * 1.6) * 5.6, 0, k * 0.6); sled.position.set(-0.6 * Math.min(1, k), 0, 0.5 * Math.min(1, k)); sled.rotation.set(0, k * 1.6, Math.min(0.5, k)); }
+  rig.root.visible = sled.visible = !(g.invuln > 0 && g.kite <= 0 && !crash && Math.sin(tNow * 34) > 0.55);
+  poseRider(rig, { t: tNow, lean, air: g.air, vy: g.vy, duck: Math.min(1, g.duck / DUCK_TIME * 2.2), speed: g.speed, kite: g.kite > 0, stumble: g.bumpT > 0 || crash }, dt);
+  // pursuer: on your heels at the start and after a stumble, otherwise out of frame behind the camera
+  const near = crash ? 1.3 : g.stumbleT > 0 ? 2.1 + (1 - Math.min(1, g.stumbleT / 2.5)) * 5 : g.time < 1.8 ? 2.3 : 10; Y.d = damp(Y.d, near, near < Y.d ? 5 : 1.3, dt); Y.x = damp(Y.x, g.x + (g.x > 0.5 ? -1.9 : 1.9) * (crash ? 0.45 : 1), 4, dt);
+  yeti.root.visible = Y.d < 7; yeti.root.position.set(Y.x, 0, g.z + Y.d); poseYeti(yeti, { t: tNow * 0.9, run: crash ? 0.35 : 1, grab: crash, roar: crash || g.stumbleT > 6.6 }, dt);
+  // camera
+  shake = damp(shake, 0, 6, dt); const sp = (g.speed - SPEED0) / (SPEEDMAX - SPEED0), tun = inTunnel(g.z + 5), kite = g.kite > 0, k = Math.min(1, dt * 7), ty = tun ? 4.35 : Math.max(4.4 + g.y * 0.62, kite ? g.y + 2 : 0);
+  cam.position.x += (g.x * 0.62 - cam.position.x) * k; cam.position.y += (ty - cam.position.y) * Math.min(1, dt * 5); cam.position.z = g.z + 6.4 - (crash ? Math.min(1.4, g.crashT * 1.8) : 0);
+  look.set(g.x * 0.72, 0.9 + g.y * 0.55, g.z - 7); const sx = (Math.random() - 0.5) * shake * 0.5, sy = (Math.random() - 0.5) * shake * 0.5; cam.position.x += sx; cam.position.y += sy; cam.lookAt(look); cam.rotation.z += -lean * 0.012;
+  const fov = R.baseFov + sp * 7 + (kite ? 4 : 0); if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = damp(cam.fov, fov, 3, dt); cam.updateProjectionMatrix(); }
+  CURVE.uCurve.value.x = Math.sin(g.dist * 0.0042) * 0.00055;
+  followShadow(g.x, g.z);
+  const gy = g.ground(); fx.blob.visible = !tun || true; fx.blob.position.set(g.x, gy + 0.05, g.z); fx.blob.material.opacity = Math.max(0.12, (R.quality === 'low' ? 0.9 : 0.5) - (g.y - gy) * 0.14); if (gy > 0) fx.blob.position.y += 0.12;
+  fx.shield.visible = g.shield; fx.shield.position.set(g.x, g.y + 0.95, g.z); fx.kite.visible = kite; fx.kite.position.set(g.x + Math.sin(tNow * 2) * 0.15, g.y + 2.75, g.z - 0.5); fx.kite.rotation.set(-0.9, 0, Math.sin(tNow * 2.4) * 0.15);
+  if (!g.air && !crash && !paused) fx.spray(g.x, g.y, g.z, lean, g.speed, dt);
+  // oncoming locomotive warning, pinned to its lane
+  if (horn && (horn.z > g.z - 12 || horn.dead || crash)) horn = null; if (horn && !paused) { const d = Math.max(0, cam.position.z - horn.z); v3.set(horn.x + d * d * CURVE.uCurve.value.x, 3.9 - d * d * CURVE.uCurve.value.y, horn.z).project(cam); UI.warn((v3.x * 0.5 + 0.5) * innerWidth, Math.max(120, (0.5 - v3.y * 0.5) * innerHeight)); } else UI.warn(null);
+  if (hintT > 0 && (hintT -= dt) <= 0) UI.hint(null);
+  if (!paused && !crash) { A.slide(g.speed, !g.air); A.setTempo(126 + sp * 26); UI.hudUpdate(g, POWER_TIME); if ((uiT += dt) > 0.4) { uiT = 0; missions(); if (g.tutorial && g.dist > 175) { g.tutorial = false; S.tutorial = 1; persist(); UI.pop("You're off!", '#ffcb3d'); } } }
 }
-
-function spawnPattern(z) {
-  const r = G.rng;
-  const type = r();
-  if (type < 0.25) {
-    const lane = r.int(0, 2);
-    const kind = r.pick(['low', 'log', 'snowman', 'ice']);
-    obstacles.add(kind, lane, z);
-    if (r.chance(0.5)) obstacles.coinLine((lane + 1) % 3, z - 2, 5);
-  } else if (type < 0.45) {
-    const safe = r.int(0, 2);
-    for (let l = 0; l < 3; l++) if (l !== safe) obstacles.add(r.pick(['low', 'high']), l, z);
-    obstacles.coinLine(safe, z - 1, 6);
-  } else if (type < 0.6) {
-    for (let l = 0; l < 3; l++) obstacles.add('high', l, z);
-    obstacles.coinArc(1, z - 2, 5, 0.9, 2.4);
-  } else if (type < 0.75) {
-    const lane = r.int(0, 2);
-    obstacles.add('cart', lane, z);
-    obstacles.add('ramp', (lane + 1) % 3, z - 2);
-    obstacles.coinLine((lane + 2) % 3, z - 1, 4);
-  } else if (type < 0.88) {
-    const lane = r.int(0, 2);
-    const o = obstacles.add('loco', lane, z);
-    o.moving = true; o.active = false; o.vz = -(6 + G.speed * 0.2); o.actDist = 40; o.zm = z;
-    obstacles.coinLine((lane + 1) % 3, z - 1, 5);
-  } else {
-    const kind = r.pick(KINDS);
-    const lane = r.int(0, 2);
-    obstacles.power(kind, lane, z - 1, 1.3);
-    obstacles.coinArc(lane, z - 3, 6);
-  }
-  if (r.chance(0.4)) obstacles.coinLine(r.int(0, 2), z - 6, 4);
-  if (r.chance(0.12)) obstacles.power(r.pick(KINDS), r.int(0, 2), z - 8, 1.3);
+function ramp() { for (const o of obstacles.list) if (o.pass === 'ramp' && Math.abs(o.x - game.x) < 1 && game.z < o.z && game.z > o.z - o.len && game.y > 0.05) return 0.42; return 0; }
+function drawMenuScene(dt) {
+  const narrow = innerWidth < innerHeight; spin = damp(spin, 0, 4, dt); player.scale.setScalar(1); player.position.set(0, 0, -6); player.rotation.set(0, Math.PI - 0.55 + Math.sin(tNow * 0.5) * 0.12 + spin * 6.28, 0); rig.root.visible = sled.visible = true;
+  poseRider(rig, { t: tNow, lean: 0, speed: 3, idle: true, wave: Math.sin(tNow * 0.8) > 0.55 }, dt || 0.016); yeti.root.visible = false; fx.shield.visible = fx.kite.visible = false; fx.blob.visible = true; fx.blob.position.set(0, 0.05, -6); fx.blob.material.opacity = 0.6;
+  cam.fov = 42; cam.updateProjectionMatrix(); cam.position.set(Math.sin(tNow * 0.22) * 0.35, 1.9, narrow ? 1.1 : -0.4); cam.lookAt(0, narrow ? 0.75 : 1.1, -6); CURVE.uCurve.value.x = 0; followShadow(0, -2);
 }
-
-function spawnAhead() {
-  while (G.spawnCursor > G.z - 180) {
-    spawnPattern(G.spawnCursor);
-    G.spawnCursor -= 10 + G.rng.range(0, 7);
-  }
-}
-
-function handleCollisions() {
-  const px = G.x, pz = G.z, py = G.y;
-  for (const o of obstacles.list) {
-    if (Math.abs(o.x - px) > 1.0) continue;
-    const cz = o.z - o.len / 2;
-    if (Math.abs(cz - pz) > o.len / 2 + 0.7) continue;
-    let hit = false;
-    if (o.pass === 'jump') { if (!G.air && !(G.duck > 0)) hit = true; }
-    else if (o.pass === 'duck') { if (!(G.duck > 0) && py < o.under) hit = true; }
-    else if (o.pass === 'none') { if (py < o.h - 0.2) hit = true; }
-    else if (o.pass === 'top') { if (G.air && py > o.top - 0.5 && py < o.top + 1) { G.y = o.top + 0.05; G.vy = 0; } else if (py < o.h - 0.2) hit = true; }
-    else if (o.pass === 'ramp') { if (py < 0.5) { G.vy = 12; G.air = true; } }
-    if (hit) {
-      if (G.shield) { G.shield = false; beep(220, 0.2, 'sawtooth', 0.1); }
-      else crash();
-      return;
-    }
-  }
-  for (const c of obstacles.coins) {
-    if (c.taken) continue;
-    if (Math.hypot(c.x - px, c.y - (py + 0.9), c.z - pz) < 1.1) {
-      c.taken = true; G.coinsRun++; G.score += 10 * G.mult; beep(880, 0.05, 'sine', 0.06);
-    }
-  }
-  for (const p of obstacles.powers) {
-    if (p.taken) continue;
-    if (Math.hypot(p.x - px, p.y - (py + 0.9), p.z - pz) < 1.3) {
-      p.taken = true; p.mesh.visible = false;
-      if (p.kind === 'magnet') G.magnet = POWER_TIME.magnet;
-      if (p.kind === 'kite') { G.kite = POWER_TIME.kite; G.y = KITE_Y; G.vy = 0; G.air = true; }
-      if (p.kind === 'x2') { G.x2 = POWER_TIME.x2; G.mult = 2; }
-      if (p.kind === 'shield') { G.shield = true; }
-      if (p.kind === 'boots') { G.boots = POWER_TIME.boots; }
-      G.score += 50; beep(520, 0.12, 'triangle', 0.08);
-    }
-  }
-}
-
-function crash() {
-  if (G.crashed) return;
-  G.crashed = true; G.stumble++;
-  beep(150, 0.3, 'sawtooth', 0.15);
-  if (G.stumble >= 2) {
-    setTimeout(() => { if (G.crashed) gameOver(); }, 900);
-  } else {
-    setTimeout(() => { G.crashed = false; }, 600);
-  }
-}
-function gameOver() {
-  G.mode = 'over';
-  S.coins = (S.coins || 0) + G.coinsRun;
-  S.best = Math.max(S.best || 0, G.score);
-  persist();
-  overEl.style.display = 'flex';
-  overEl.innerHTML = `<h1 style="font-size:34px;margin:0">Crash!</h1><p>Score ${Math.floor(G.score)}</p><p>Coins ${G.coinsRun}</p>`;
-  const reviveBtn = btn('Revive (50 coins)', () => {
-    if ((S.coins || 0) < 50) return;
-    S.coins -= 50; persist();
-    G.crashed = false; G.revived = true; G.stumble = 0; G.mode = 'play';
-    overEl.style.display = 'none';
-  });
-  const menuBtn = btn('Menu', () => { overEl.style.display = 'none'; showMenu(); });
-  overEl.appendChild(reviveBtn); overEl.appendChild(menuBtn);
-}
-
-function showMenu() {
-  G.mode = 'menu';
-  menuEl.style.display = 'flex';
-  menuEl.innerHTML = `<h1 style="font-size:40px;margin:0">Frostline Dash</h1>`;
-  menuEl.appendChild(btn('Play', () => { menuEl.style.display = 'none'; resetRun(); }));
-  menuEl.appendChild(btn('Settings', () => openPause(true)));
-}
-
-function botControl() {
-  if (!Q.autoplay) return;
-  let danger = null, minD = 1e9;
-  for (const o of obstacles.list) {
-    const cz = o.z - o.len / 2;
-    const d = G.z - cz;
-    if (d < -5) continue;
-    if (d < minD) { minD = d; danger = o; }
-  }
-  if (danger && minD < 14) {
-    if (danger.pass === 'jump') jump();
-    else if (danger.pass === 'duck') duck();
-    else if (danger.pass === 'none' || danger.pass === 'top') {
-      if (G.lane === danger.lane) moveLane(danger.lane > 1 ? -1 : 1);
-    }
-  }
-}
-
-let last = performance.now();
+// adaptive resolution: drop pixels first, then effects, and only if the player has not chosen a quality
+const perf = { t: 0, n: 0, skip: 90 };
+function adapt(ms) { if (Q.auto || Q.fixed || document.hidden || paused) return; if (perf.skip > 0) { perf.skip--; return; } perf.t += ms; if (++perf.n < 75) return; const avg = perf.t / perf.n; perf.t = perf.n = 0; if (avg < 21) return; if (R.pr > 1.05) { R.pr = Math.max(1, R.pr - 0.35); R.renderer.setPixelRatio(R.pr); resize(); perf.skip = 40; } else if (R.quality !== 'low' && S.autoQ !== false && avg > 24) { S.quality = 'low'; persist(); setQuality('low'); updateGlow(); perf.skip = 120; } }
+let last = performance.now(), fpsN = 0, fpsT = 0;
 function frame(now) {
-  requestAnimationFrame(frame);
-  let dt = (now - last) / 1000; last = now;
-  // Clamp both ends: browsers may deliver an RAF timestamp behind the page clock
-  // after startup/resume, and negative dt reverses distance and score progression.
-  if (dt > 0.25) dt = 0.25;
-  if (Q.fixed) dt = 1 / 60;
-  dt = Math.max(0, Math.min(dt, 1 / 30));
-  if (Q.warp > 0) { let w = Q.warp; Q.warp = 0; while (w > 0) { const s = Math.min(w, 0.1); update(s, false); w -= s; } }
-  update(dt, true);
+  requestAnimationFrame(frame); const raw = Math.max(0, now - last); last = now; fpsN++; fpsT += raw; if (fpsT > 1000) { window.__fps = Math.round(fpsN * 1000 / fpsT); fpsN = fpsT = 0; }
+  adapt(raw); advance(Q.fixed ? 1 / 60 : Math.min(raw / 1000, 1 / 20), true);
 }
-function update(dt, fx) {
-  if (G.mode === 'menu') {
-    R.camera.position.set(0, 4.4, 6.4); R.camera.lookAt(0, 0.9, -7);
-    renderFrame(dt); return;
-  }
-  if (G.paused) { renderFrame(0); return; }
-  if (G.mode === 'over') { renderFrame(dt); return; }
-
-  if (Q.autoplay) botControl();
-
-  if (G.magnet > 0) G.magnet -= dt;
-  if (G.kite > 0) G.kite -= dt;
-  if (G.x2 > 0) { G.x2 -= dt; if (G.x2 <= 0) { G.mult = 1; } }
-  if (G.boots > 0) G.boots -= dt;
-  if (G.duck > 0) G.duck = Math.max(0, G.duck - dt);
-
-  G.time += dt;
-  G.speed = SPEED0 + (SPEEDMAX - SPEED0) * (1 - Math.exp(-G.time / SPEED_TAU));
-
-  const targetX = laneX(G.lane);
-  G.x += (targetX - G.x) * Math.min(1, dt * 12);
-  if (G.kite > 0) {
-    G.y = KITE_Y + Math.sin(G.time * 2) * 0.4;
-    G.vy = 0; G.air = true;
-  } else {
-    G.vy -= GRAV * dt;
-    G.y += G.vy * dt;
-    if (G.y <= 0) { G.y = 0; G.vy = 0; G.air = false; }
-  }
-  if (!G.crashed) G.z -= G.speed * dt;
-
-  spawnAhead();
-  world.update(G.z);
-  obstacles.cull(G.z);
-  obstacles.update(dt, G.time, { x: G.x, y: G.y, z: G.z }, G.magnet > 0);
-  handleCollisions();
-
-  G.score += G.speed * dt * 0.5 * G.mult;
-  if (G.kite > 0) G.score += dt * 20;
-
-  const st = { t: G.time, lean: (G.x - targetX) * -0.6, air: G.air, vy: G.vy, duck: G.duck / DUCK_TIME, speed: G.speed, idle: false, kite: G.kite > 0, stumble: G.crashed, crash: G.crashed };
-  poseRider(playerRig, st, dt);
-
-  const yetiZ = G.z + (G.crashed ? 1.5 : 3.5);
-  yeti.root.position.set(G.x * 0.3 - 2.1, 0, yetiZ);
-  poseYeti(yeti, { t: G.time, run: G.crashed ? 1.6 : 1.0 }, dt);
-
-  player.position.set(G.x, G.y, G.z);
-
-  const cam = R.camera;
-  const camZ = G.z + 6.4;
-  const camY = 4.4 + (G.air ? 0.6 : 0);
-  cam.position.x += (G.x * 0.35 - cam.position.x) * Math.min(1, dt * 6);
-  cam.position.y += (camY - cam.position.y) * Math.min(1, dt * 6);
-  cam.position.z += (camZ - cam.position.z) * Math.min(1, dt * 6);
-  cam.lookAt(G.x * 0.5, G.y + 0.9, G.z - 7);
-  followShadow(G.x, G.z);
-
-  if (fx) {
-    scoreEl.textContent = Math.floor(G.score);
-    coinEl.textContent = '🪙 ' + (S.coins + G.coinsRun);
-    multEl.textContent = 'x' + G.mult + (G.x2 > 0 ? ' (2X)' : '');
-    powerEl.textContent = [G.magnet > 0 ? '🧲' : '', G.kite > 0 ? '🪁' : '', G.shield ? '🛡️' : '', G.boots > 0 ? '👢' : ''].join(' ');
-  }
-  const renderStart = performance.now();
-  renderFrame(dt);
-  const renderMs = performance.now() - renderStart;
-  const info = R.renderer.info;
-  window.__game = { mode: G.mode, score: G.score, z: G.z, lane: G.lane, speed: G.speed, rafMs: dt * 1000, renderMs, sceneObjects: R.scene.children.length, drawCalls: info.render.calls, triangles: info.render.triangles };
+function advance(dt, draw) {
+  if (paused) { if (resumeT > 0) { const b = Math.ceil(resumeT * 2); resumeT -= dt; const a = Math.ceil(resumeT * 2); if (b !== a || !resumeT0) { resumeT0 = true; if (resumeT > 0) { UI.pop(String(Math.max(1, a))); A.sfx('tick'); } } if (resumeT <= 0) { paused = false; resumeT0 = false; } } }
+  if (!paused) { slow = damp(slow, 1, 3, dt); tNow += dt * slow; if (inRun()) simulate(dt * slow); }
+  if (game.mode === 'menu') drawMenuScene(dt); else if (game.mode !== 'over') drawRun(paused ? 0 : dt * slow);
+  fx.update(paused ? 0 : dt, cam); if (draw) renderFrame(paused ? 0 : dt);
 }
-
-if (Q.scene === 'menu') showMenu();
-else if (Q.scene === 'over') { G.mode = 'over'; showMenu(); }
-else { showMenu(); }
-
-async function doWarp() {
-  if (Q.warp > 0) {
-    let w = Q.warp; Q.warp = 0;
-    while (w > 0) {
-      const s = Math.min(w, 0.25);
-      update(s, false);
-      w -= s;
-      await new Promise(r => setTimeout(r, 0));
-    }
-  }
-  requestAnimationFrame(frame);
-}
-if (Q.autoplay) { menuEl.style.display = 'none'; resetRun(); }
-doWarp().catch(()=>{ requestAnimationFrame(frame); });
-if (!Q.autoplay) requestAnimationFrame(frame);
+let resumeT0 = false;
+window.__game = { /** dev: run frames without waiting for the screen, until `sec` pass or test() is true */
+  run(sec, test) { for (let t = 0; t < sec; t += 1 / 60) { advance(1 / 60, false); if (test?.()) return true; } return false; },
+  draw() { renderFrame(0); }, get mode() { return game.mode; }, get score() { return game.score; }, get z() { return game.z; }, get speed() { return game.speed; }, get lane() { return game.lane; }, game, R, world, obstacles, start, toMenu,
+  /** dev: play `runs` whole games with the bot and no drawing; reports how far it gets */
+  fairness(runs = 20, secs = 180) { const out = []; silent = true; for (let i = 0; i < runs; i++) { world.reset(i + 1); world.update(0); game.reset(i * 77 + 5, false); let hits = 0, prev = 0, why = []; for (let t = 0; t < secs && game.mode === 'play'; t += 1 / 60) { game.bot(); game.tick(1 / 60); world.update(game.z); if (game.stumbleT > prev) { hits++; why.push(+game.time.toFixed(1)); } prev = game.stumbleT; } out.push({ seed: i * 77 + 5, t: Math.round(game.time), hits, why, over: game.mode !== 'play' }); } silent = false; toMenu(); return out; } };
 window.__fps = 60;
+toMenu();
+if (Q.auto || Q.scene === 'play' || Q.scene === 'over') { start(); if (Q.warp || Q.scene === 'over') { silent = true; const a = Q.auto; Q.auto = true; for (let t = 0; t < (Q.warp || 40); t += 1 / 20) { simulate(1 / 20); if (!inRun()) { silentOver = false; world.reset(9); world.update(0); game.reset(9 + t | 0, false, baseMult()); } } Q.auto = a; silent = false; cam.position.set(game.x, 4.4 + game.y * 0.6, game.z + 6.4); Y.d = 9; if (Q.scene === 'over') { game.mode = 'over'; finish(); } } }
+requestAnimationFrame((t) => { last = t; frame(t); });

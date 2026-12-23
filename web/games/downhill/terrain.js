@@ -83,7 +83,7 @@ export function heightAt(x, z, dip = false, info = null) {
   let h = surf + (base - surf) * t;
   if (u * bank > 0) { const e = (d - tw - 0.9) / 1.5; h += Math.abs(bank) * 2.4 * Math.exp(-e * e); }
   const e2 = (d - tw - 0.35) / 0.45; h += 0.1 * Math.exp(-e2 * e2);
-  if (dip) h -= 0.28 * (1 - smoothstep(tw - 0.2, tw + 1.0, d));
+  if (dip) h -= 0.8 * (1 - smoothstep(tw + 0.9, tw + 3.2, d)); // the ribbon covers this strip
   if (info) { info.s = s; info.u = u; info.d = d; info.tw = tw; }
   return h;
 }
@@ -120,7 +120,7 @@ export function makeTerrainMaterial(bio, id, quality = 'high') {
   // cheaper and keeps the race responsive.
   if (quality === 'low') return new THREE.MeshLambertMaterial({ map: ground, vertexColors: true });
   const rock = rockTexture(bio, id), noise = noiseTexture();
-  const m = new THREE.MeshStandardMaterial({ map: ground, bumpMap: ground, bumpScale: 1.6, roughness: 1, metalness: 0, vertexColors: true });
+  const m = new THREE.MeshLambertMaterial({ map: ground, bumpMap: ground, bumpScale: 0.9, vertexColors: true });
   const tint2 = new THREE.Color(id === 'desert' ? '#e0a070' : id === 'autumn' ? '#d08a40' : id === 'village' ? '#c8b880' : '#a8b860');
   m.onBeforeCompile = sh => {
     commonUniforms(sh, { tRock: { value: rock }, tNoise: { value: noise }, uTint2: { value: tint2 }, uRockA: { value: id === 'desert' ? 0.22 : 0.3 }, uRockB: { value: id === 'desert' ? 0.4 : 0.5 } });
@@ -135,7 +135,7 @@ export function makeTrailMaterial(bio, id, quality = 'high') {
   const trail = trailTexture(bio, id);
   if (quality === 'low') return new THREE.MeshLambertMaterial({ map: trail, vertexColors: true });
   const ground = groundTexture(bio, id), rock = rockTexture(bio, id), noise = noiseTexture();
-  const m = new THREE.MeshStandardMaterial({ map: trail, bumpMap: trail, bumpScale: bio.trail === 'cobble' ? 3 : 1.6, roughness: bio.trail === 'cobble' ? 0.8 : 1, metalness: 0, vertexColors: true });
+  const m = new THREE.MeshLambertMaterial({ map: trail, bumpMap: trail, bumpScale: bio.trail === 'cobble' ? 2 : 0.9, vertexColors: true });
   const cobble = bio.trail === 'cobble';
   const tint2 = new THREE.Color(id === 'desert' ? '#e0a070' : id === 'autumn' ? '#d08a40' : id === 'village' ? '#c8b880' : '#a8b860');
   m.onBeforeCompile = sh => {
@@ -198,7 +198,7 @@ export function buildTerrain(scene, mat, quality = 'high') {
   const meshes = [];
   for (const key of tiles) {
     const [tx, tz] = key.split(',').map(Number);
-    const geo = tileGeometry(tx * TILE, tz * TILE, TILE, quality === 'low' ? 12 : 32, quality !== 'low');
+    const geo = tileGeometry(tx * TILE, tz * TILE, TILE, quality === 'low' ? 32 : 48, quality !== 'low');
     const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.matrixAutoUpdate = false;
     scene.add(m); meshes.push(m);
   }
@@ -236,7 +236,7 @@ function tileGeometry(x0, z0, size, seg, detailed) {
 function farGeometry(tiles, st = 34) {
   const M = 1700;
   const x0 = T.minX - M, z0 = T.minZ - M, nx = Math.ceil((T.maxX - T.minX + 2 * M) / st) + 1, nz = Math.ceil((T.maxZ - T.minZ + 2 * M) / st) + 1;
-  const pos = new Float32Array(nx * nz * 3), uv = new Float32Array(nx * nz * 2), col = new Float32Array(nx * nz * 3);
+  const inside = new Uint8Array(nx * nz), pos = new Float32Array(nx * nz * 3), uv = new Float32Array(nx * nz * 2), col = new Float32Array(nx * nz * 3);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const k = j * nx + i, x = x0 + i * st, z = z0 + j * st;
     const inTile = tiles.has(Math.floor(x / TILE) + ',' + Math.floor(z / TILE));
@@ -246,15 +246,15 @@ function farGeometry(tiles, st = 34) {
     // big far ridges rising away from the course
     const dist = ok ? _q.d : 200;
     y += smoothstep(140, 900, dist) * (40 + 70 * NZ.ridge(x * 0.0016, z * 0.0016, 4)) * (T.biome === 'village' ? 0.35 : 1);
-    if (inTile) y -= 5;
+    if (inTile) y -= 8; inside[k] = inTile ? 1 : 0;
     pos[k * 3] = x; pos[k * 3 + 1] = y; pos[k * 3 + 2] = z; uv[k * 2] = x * 0.25; uv[k * 2 + 1] = z * 0.25;
     col[k * 3] = col[k * 3 + 1] = col[k * 3 + 2] = 0.92;
   }
   const idx = new Uint32Array((nx - 1) * (nz - 1) * 6); let p = 0;
-  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1; idx[p++] = a; idx[p++] = c; idx[p++] = b; idx[p++] = b; idx[p++] = c; idx[p++] = d; }
+  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1; if (inside[a] && inside[b] && inside[c] && inside[d]) continue; idx[p++] = a; idx[p++] = c; idx[p++] = b; idx[p++] = b; idx[p++] = c; idx[p++] = d; }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+  g.setIndex(new THREE.BufferAttribute(idx.slice(0, p), 1)); g.computeVertexNormals(); g.computeBoundingSphere();
   return g;
 }
 
@@ -262,20 +262,20 @@ function farGeometry(tiles, st = 34) {
 export function buildTrail(scene, mat) {
   const CH = 200, meshes = [];
   const LAT = [-1.0, -0.8, -0.55, -0.3, -0.1, 0.1, 0.3, 0.55, 0.8, 1.0]; // fractions of (tw) inside, extended below
-  const EXT = 2.8; // grass margin beyond trail edge
+  const EXT = 3.6; // grass margin beyond trail edge
   for (let c0 = 0; c0 < T.N - 1; c0 += CH) {
     const c1 = Math.min(T.N - 1, c0 + CH);
-    const rows = c1 - c0 + 1, cols = LAT.length + 4;
+    const rows = c1 - c0 + 1, cols = LAT.length + 6;
     const pos = new Float32Array(rows * cols * 3), uv = new Float32Array(rows * cols * 2), at = new Float32Array(rows * cols * 3), col = new Float32Array(rows * cols * 3);
     for (let r = 0; r < rows; r++) {
       const i = c0 + r; const th = T.TH[i]; const rx = -Math.cos(th), rz = Math.sin(th); const tw = T.W[i] * 0.5;
-      const lat = [-(tw + EXT), -(tw + 1.2), ...LAT.map(f => f * tw), tw + 1.2, tw + EXT];
+      const lat = [-(tw + EXT), -(tw + 2.3), -(tw + 1.1), ...LAT.map(f => f * tw), tw + 1.1, tw + 2.3, tw + EXT];
       for (let c = 0; c < cols; c++) {
         const u = lat[c], k = r * cols + c;
         const x = T.X[i] + rx * u, z = T.Z[i] + rz * u;
-        const y = heightAt(x, z) + 0.02;
+        const y = heightAt(x, z) + (c === 0 || c === cols - 1 ? -0.35 : 0.02); // outer edge dives under the grass
         pos[k * 3] = x; pos[k * 3 + 1] = y; pos[k * 3 + 2] = z;
-        uv[k * 2] = u * 0.25; uv[k * 2 + 1] = i * 0.25;
+        uv[k * 2] = u * 0.4; uv[k * 2 + 1] = i * 0.4;
         at[k * 3] = u; at[k * 3 + 1] = tw; at[k * 3 + 2] = i;
         const ao = aoAt(x, z); col[k * 3] = col[k * 3 + 1] = col[k * 3 + 2] = ao;
       }

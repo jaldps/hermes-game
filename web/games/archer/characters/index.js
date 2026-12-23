@@ -14,6 +14,8 @@ import { OUTFITS } from './outfits.js';
 import { PERK_TYPES, computeStats } from './perks.js';
 import { RigBuilder, Character, createCharacterMaterial } from './rig.js';
 import { makeCtx, buildBody, buildHead, buildBow } from './body.js';
+import { bodyOf, realProps, makeRealCtx, buildFootwear, buildSkin, mouthOf } from './realbody.js';
+import { buildHair } from './hair.js';
 
 export const CHARACTERS = [vela, brock, nyx, kaito, sahra, bjorn];   // 3 female, 3 male; order = menu/shop order
 export { OUTFITS, PERK_TYPES, computeStats };
@@ -25,16 +27,25 @@ export const defaultOutfit = (charId) => outfitsFor(charId)[0] ?? null;
 /** Build a fully rigged, animated character. outfit may be null (defaults to the character's first outfit). */
 export function createCharacter(def, outfit = null) {
   outfit = outfit ?? defaultOutfit(def.id);
-  const colors = { ...def.palette, ...(outfit?.colors ?? {}) };
-  const rig = new RigBuilder(def.body);
-  const ctx = makeCtx(rig, def, colors);
-  buildBody(ctx);
-  buildHead(ctx, { ...def.face, lips: def.face?.lips ?? (def.gender === 'f' ? colors.lips : undefined) });
-  def.build?.(ctx);
-  outfit?.build?.(ctx);
-  const parts = rig.build(createCharacterMaterial());
+  const hair = outfit?.hair, colors = { ...def.palette, ...(outfit?.colors ?? {}), ...(hair?.colors ?? {}) };
+  const real = bodyOf(def.id), B = real ? realProps(def) : def.body, rig = new RigBuilder(B);
+  if (real && def.gender === 'f') colors.platform = Math.max(colors.platform ?? 0, 0.085);   // every heroine wears high platform stilettos
+  let look = null; if (colors.platform) B.lift = colors.platform;
+  if (real) {
+    const ctx = makeRealCtx(rig, def, colors);
+    outfit?.build?.(ctx); buildFootwear(ctx); buildHair(ctx, hair?.style); buildSkin(ctx);
+    look = { eye: real.J.eyeL, mouth: mouthOf(def.id), iris: colors.eyes, lip: colors.lips, brow: colors.brow ?? colors.hair, shadow: colors.shadow ?? colors.lips, fem: def.gender === 'f', stubble: colors.stubble ? 0.4 : 0 };
+  } else {
+    const ctx = makeCtx(rig, def, colors);
+    buildBody(ctx);
+    buildHead(ctx, { ...def.face, lips: def.face?.lips ?? (def.gender === 'f' ? colors.lips : undefined) });
+    def.build?.(ctx);
+    outfit?.build?.(ctx);
+  }
+  const parts = rig.build(createCharacterMaterial(look));
   const bow = buildBow({ ...(def.bow ?? {}), ...(outfit?.bow ?? {}) });
-  const ch = new Character(parts, def.body, bow, def);
+  if (real) { bow.drawLen = 0.66; bow.arrowLen = 1.35; }   // longer real arms: full draw reaches the chest
+  const ch = new Character(parts, B, bow, def);
   ch.outfit = outfit;
   return ch;
 }

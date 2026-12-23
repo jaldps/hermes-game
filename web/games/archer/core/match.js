@@ -101,7 +101,19 @@ export class Match {
     let outfit = getOutfit(outfitId); if (!outfit || outfit.char !== def.id) outfit = defaultOutfit(def.id);
     this.root.remove(a.character.root); a.character.dispose();
     a.character = createCharacter(def, outfit); a.charDef = def; a.outfitDef = outfit; a.stats = computeStats(def, outfit);
-    a.hitShapes = a.character.hitShapes; a.root = a.character.root; this.root.add(a.root); a._sync();
+    a.root.visible = true; a.character.root.visible = !this.cover; a.hitShapes = a.character.hitShapes; a.root = a.character.root; this.root.add(a.root); a._sync();
+  }
+
+  /** Title cover: a smiling group instead of the single hero. list: [[charId, outfitId], ...] = centre, left, right, then the back row; null removes it. */
+  setCover(list) {
+    if (list && this.cover) return;
+    for (const c of this.cover ?? []) { this.root.remove(c.root); c.dispose(); }
+    const a = this.actors[0]; this.cover = null; a.character.root.visible = !list; if (!list) return;
+    this.cover = list.map(([id, o], i) => {
+      const c = createCharacter(getCharacter(id), getOutfit(o)), x = a.x + [0, -0.95, 0.95, -0.5, 0.5, 1.5][i], g = this.terrain.groundBelow(x, a.y + 0.6);
+      c.root.position.set(x, Math.abs(g - a.y) < 0.3 ? g : a.y, [0.25, -0.3, -0.3, -1.2, -1.2, -1.3][i]); c.coverPose = i; c.setSmile(i < 3 ? 1 : 0.6); c.setAnim('cover'); this.root.add(c.root); return c;
+    });
+    this._showcaseCam(true);
   }
 
   _makeApi() {
@@ -329,6 +341,7 @@ export class Match {
   }
   _updateActors(dt) {
     const T = this.terrain;
+    if (this.cover) for (const c of this.cover) c.update(dt);
     for (const a of this.actors) {
       const ch = a.character;
       if (this.phase === 'showcase') { ch.setAnim('pose'); a.update(dt, T, this.killY, this.fx, this); continue; }
@@ -481,6 +494,7 @@ export class Match {
     return best;
   }
   _showcaseCam(snapNow) {
+    cam.close = !!this.cover;
     setInset(false);
     const a = this.actors[0]; if (!a) return;
     const aspect = window.innerWidth / Math.max(1, window.innerHeight);
@@ -519,8 +533,10 @@ export class Match {
     };
   }
   dispose() {
+    cam.close = false;
     setInset(false);
     this.projectiles.clear(); if (!this.cfg.thumb) this.fx.clear(); this.props.dispose();
+    for (const c of this.cover ?? []) { this.root.remove(c.root); c.dispose(); }
     for (const a of this.actors) { this.root.remove(a.character.root); a.character.dispose(); }
     for (const m of this.terrainMesh.meshes) m.geometry.dispose();
     this.root.traverse((o) => { if (o.isMesh || o.isPoints) { o.geometry?.dispose(); } });

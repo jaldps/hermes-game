@@ -1,0 +1,14 @@
+<!doctype html><html><head><meta charset="utf-8"><title>GLB viewer (dev)</title>
+<script type="importmap">{"imports":{"three":"../../../lib/three.module.js","three/addons/":"../../../lib/addons/"}}</script>
+<style>html,body{margin:0;height:100%;overflow:hidden}canvas{width:100%;height:100%;display:block}</style></head><body><canvas id="c"></canvas><script type="module">
+// Dev-only: shows a local .glb from several sides.  ?f=_import/x.glb&y0=-1&y1=1
+import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const q = new URLSearchParams(location.search), r = new THREE.WebGLRenderer({ canvas: c, antialias: true }); r.setSize(innerWidth, innerHeight, false);
+const s = new THREE.Scene(); s.background = new THREE.Color(0x9aa5b0); s.add(new THREE.HemisphereLight(0xffffff, 0x99908a, 2.2)); const d = new THREE.DirectionalLight(0xffffff, 2); d.position.set(1, 2, 3); s.add(d);
+const g = await new GLTFLoader().loadAsync(q.get('f') || '_import/gothic.glb'); window.__g = g;
+const box = new THREE.Box3().setFromObject(g.scene), C = box.getCenter(new THREE.Vector3()), H = box.max.y - box.min.y; window.__box = box;
+s.add(g.scene); const y0 = +(q.get('y0') || 0), y1 = +(q.get('y1') || 1), views = (q.get('v') || '0,90,180,270').split(',').map(Number), h = (y1 - y0) * H * 1.05, w = innerWidth / views.length;
+r.setScissorTest(true); r.setAnimationLoop(() =>
+views.forEach((a, i) => { const cam = new THREE.OrthographicCamera(-h / 2 * w / innerHeight, h / 2 * w / innerHeight, h / 2, -h / 2, .01, 50), cy = box.min.y + (y0 + y1) / 2 * H, t = a * Math.PI / 180, R = H * 3; cam.position.set(C.x + Math.sin(t) * R, cy, C.z + Math.cos(t) * R); cam.lookAt(C.x, cy, C.z); d.position.copy(cam.position).add(new THREE.Vector3(0, H, 0)); r.setViewport(i * w, 0, w, innerHeight); r.setScissor(i * w, 0, w, innerHeight); r.render(s, cam); }));
+document.title = 'ready';
+</script></body></html>

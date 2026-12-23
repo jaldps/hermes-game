@@ -9,7 +9,7 @@ import { U } from './terrain.js';
 // ------------------------------------------------------------------ materials
 const NOFLIP_NORMAL = THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', '');
 export function windMaterial(params, { sway = 0.05, flutter = 0.03, card = false, fade = 2.6, key = 'w' } = {}) {
-  const m = new THREE.MeshStandardMaterial(params);
+  delete params.roughness; const m = new THREE.MeshLambertMaterial(params); // leaves and grass need no reflections
   m.onBeforeCompile = sh => {
     sh.uniforms.uTime = U.uTime;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;')
@@ -75,16 +75,16 @@ function trunkGeo(rb, rt, h, seg, bend = 0) {
 }
 
 // ------------------------------------------------------------------ PINE (alpha branch cards around a trunk + opaque core)
-export function makePine(variant = 0) {
+export function makePine(variant = 0, far = false) {
   const R = mulberry(100 + variant);
   const H = 9 + variant * 2.2;
-  const trunk = gradientColor(trunkGeo(0.34, 0.08, H * 0.98, 8, 0.15), 0, 3, [0.55, 0.55, 0.55], [1, 1, 1]);
+  const trunk = gradientColor(trunkGeo(0.34, 0.06, H * 0.84, 8, 0.15), 0, 3, [0.55, 0.55, 0.55], [1, 1, 1]);
   const b = newBuf(); const center = new THREE.Vector3(0, H * 0.45, 0);
-  const tiers = 13 + variant * 2; const y0 = 1.6;
+  const tiers = far ? 7 : 13 + variant * 2; const y0 = 1.6;
   for (let t = 0; t < tiers; t++) {
     const f = t / (tiers - 1); const y = y0 + f * (H - y0 - 0.3);
     const L = (1 - f) * (2.7 + variant * 0.4) + 0.35;
-    const nb = f > 0.85 ? 4 : 7;
+    const nb = far ? (f > 0.7 ? 3 : 4) : f > 0.85 ? 4 : 6;
     for (let k = 0; k < nb; k++) {
       const a = k / nb * Math.PI * 2 + t * 0.73 + R() * 0.4;
       const droop = 0.25 + R() * 0.2 + (1 - f) * 0.15;
@@ -93,7 +93,7 @@ export function makePine(variant = 0) {
       const tilt = (R() - 0.5) * 0.8; const up = new THREE.Vector3().crossVectors(side, dir).normalize();
       const wv = side.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(up, Math.sin(tilt));
       const shade = 0.55 + 0.45 * f + R() * 0.1;
-      quad(new THREE.Vector3(0, y, 0), dir, wv, L * 0.62, L * (1.0 + R() * 0.15), [0.1, 0.0], [1, 1], center, b, [shade, shade, shade * 0.95]);
+      quad(new THREE.Vector3(0, y, 0), dir, wv, L * (far ? 0.95 : 0.66), L * (1.0 + R() * 0.15), [0.1, 0.0], [1, 1], center, b, [shade, shade, shade * 0.95]);
     }
   }
   // tip
@@ -102,12 +102,12 @@ export function makePine(variant = 0) {
   // opaque core cone (UVs into solid atlas corner)
   const core = new THREE.ConeGeometry(1.25 + variant * 0.2, H - 2.2, 8, 3, true); core.translate(0, (H - 2.2) / 2 + 1.7, 0);
   const cu = core.attributes.uv; for (let i = 0; i < cu.count; i++) cu.setXY(i, 0.04 + cu.getX(i) * 0.04, 0.04 + cu.getY(i) * 0.04);
-  gradientColor(core, 1.5, H, [0.35, 0.35, 0.35], [0.7, 0.7, 0.7]);
+  gradientColor(core, 1.5, H, [0.55, 0.55, 0.55], [0.85, 0.85, 0.85]);
   return { trunk: strip(trunk), cards: mergeGeometries([cards, strip(core)]), h: H };
 }
 
 // ------------------------------------------------------------------ deciduous (autumn), olive, bush
-export function makeLeafy(kind, variant = 0) {
+export function makeLeafy(kind, variant = 0, far = false) {
   const R = mulberry(300 + variant * 17 + kind.length);
   let H, crownR, nClusters, trunkR, crownY;
   if (kind === 'autumn') { H = 6 + variant * 1.5; crownR = 2.6 + variant * 0.5; nClusters = 9; trunkR = 0.26; crownY = H * 0.72; }
@@ -130,11 +130,11 @@ export function makeLeafy(kind, variant = 0) {
   }
   for (const p of cl) {
     const cr = crownR * (0.55 + R() * 0.25);
-    const nq = kind === 'bush' ? 7 : 11;
+    const nq = far ? 4 : kind === 'bush' ? 7 : 12;
     for (let q = 0; q < nq; q++) {
       const dir = new THREE.Vector3(R() - 0.5, R() - 0.5, R() - 0.5).normalize();
       const side = new THREE.Vector3(R() - 0.5, R() - 0.5, R() - 0.5).cross(dir).normalize();
-      const s = cr * (1.1 + R() * 0.5);
+      const s = cr * (far ? 1.7 : 1.25 + R() * 0.55);
       const p0 = p.clone().addScaledVector(dir, -s * 0.5);
       const up = (p.y - crownY + crownR) / (2 * crownR);
       const shade = 0.6 + 0.5 * Math.max(0, Math.min(1, up)) + R() * 0.1;
@@ -144,9 +144,9 @@ export function makeLeafy(kind, variant = 0) {
   const cards = bufGeo(b);
   // core blobs
   const cores = cl.slice(0, Math.min(5, cl.length)).map((p, i) => {
-    const s = new THREE.IcosahedronGeometry(crownR * (0.5 + (i === 0 ? 0.15 : 0)), 1); s.translate(p.x, p.y, p.z);
+    const s = new THREE.IcosahedronGeometry(crownR * (0.34 + (i === 0 ? 0.12 : 0)), far ? 0 : 1); s.translate(p.x, p.y, p.z);
     const u = s.attributes.uv; for (let k = 0; k < u.count; k++) u.setXY(k, 0.03 + u.getX(k) * 0.03, 0.03 + u.getY(k) * 0.03);
-    return gradientColor(strip(s), crownY - crownR, crownY + crownR, [0.35, 0.35, 0.35], [0.75, 0.75, 0.75]);
+    return gradientColor(strip(s), crownY - crownR, crownY + crownR, [0.3, 0.3, 0.3], [0.55, 0.55, 0.55]);
   });
   return { trunk, cards: mergeGeometries([cards, ...cores]), h: H + crownR };
 }
@@ -236,18 +236,18 @@ export function foliageSet(biomeId, bio) {
   };
   if (biomeId === 'pine') {
     const pt = pineBranchTexture();
-    S.cardMat = card(pt, 'pine', { core: '#223f1c', sway: 0.018 });
-    S.trees = [makePine(0), makePine(1), makePine(2)];
+    S.cardMat = card(pt, 'pine', { core: '#35602c', sway: 0.018 });
+    S.trees = [makePine(0), makePine(1), makePine(2)]; S.far = [makePine(0, true), makePine(1, true), makePine(2, true)];
   } else if (biomeId === 'autumn') {
     const lt = leafClusterTexture('autumn');
     S.cardMat = card(lt, 'autumn', { core: '#d8d8d8', sway: 0.02, flutter: 0.05 });
-    S.trees = [makeLeafy('autumn', 0), makeLeafy('autumn', 1), makeLeafy('autumn', 2)];
-    S.pineCard = card(pineBranchTexture(), 'pine2', { core: '#223f1c', sway: 0.018 });
+    S.trees = [makeLeafy('autumn', 0), makeLeafy('autumn', 1), makeLeafy('autumn', 2)]; S.far = [0, 1, 2].map(v => makeLeafy('autumn', v, true));
+    S.pineCard = card(pineBranchTexture(), 'pine2', { core: '#35602c', sway: 0.018 });
     S.pines = [makePine(1)];
   } else if (biomeId === 'village') {
     S.cardMat = card(leafClusterTexture('olive'), 'olive', { core: '#5e6e40', sway: 0.02 });
     S.trees = [makeLeafy('olive', 0), makeLeafy('olive', 1)];
-    S.cypMat = card(pineBranchTexture(), 'cyp', { core: '#223f1c', sway: 0.012 });
+    S.cypMat = card(pineBranchTexture(), 'cyp', { core: '#35602c', sway: 0.012 });
     S.cypress = [makeCypress(0), makeCypress(1)];
     S.bougMat = card(leafClusterTexture('bougain'), 'boug', { core: '#c01a62', sway: 0.01 });
   } else {
@@ -259,7 +259,7 @@ export function foliageSet(biomeId, bio) {
   const gk = bio.grassTuft;
   S.grassMat = windMaterial({ map: grassCardTexture(gk), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.95, vertexColors: true }, { sway: 0.12, flutter: 0.02, card: true, fade: 0, key: 'grass' + gk });
   S.grass = makeGrassTuft(1);
-  S.rockMat = new THREE.MeshStandardMaterial({ map: rockTexture(bio, biomeId), bumpMap: rockTexture(bio, biomeId), bumpScale: 2, roughness: 0.92, vertexColors: true });
+  S.rockMat = new THREE.MeshLambertMaterial({ map: rockTexture(bio, biomeId), bumpMap: rockTexture(bio, biomeId), bumpScale: 2, vertexColors: true });
   S.rocks = [makeRock(0), makeRock(1), makeRock(2)];
   return S;
 }

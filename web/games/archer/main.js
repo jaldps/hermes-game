@@ -38,9 +38,9 @@ const app = {
   /** Live 3D hero on the menu backdrop. view: { mapId?, offset?, zoom?, feet? (screen fraction of the feet) }. */
   showcase(charId, outfitId, view = {}) {
     const apply = (cfg) => { cfg.showcaseOffset = view.offset; cfg.showcaseZoom = view.zoom; cfg.showcaseFeet = view.feet; };
-    if (match?.cfg.showcase) { apply(match.cfg); match.restyle(0, charId, outfitId); return; }
+    if (match?.cfg.showcase) { apply(match.cfg); match.restyle(0, charId, outfitId); match.setCover(view.cover ?? null); return; }
     const cfg = { mode: 'showcase', showcase: true, mapId: P.map || view.mapId || 'sunspire', seed: 7, players: [{ charId, outfitId, controller: 'none', team: 0 }] };
-    apply(cfg); startMatch(cfg);
+    apply(cfg); startMatch(cfg); if (view.cover) match.setCover(view.cover);
   },
   mapThumb: (id) => thumbs.get(id) ?? null,
   /** Render one small frame of every map (one per animation frame) for the arena pickers; cb runs as each lands. */
