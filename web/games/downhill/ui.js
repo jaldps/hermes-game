@@ -21,20 +21,21 @@ export function initUI(handler) {
   act = handler;
   root.innerHTML = `<div class="vig" id="vig"></div><div id="hud">
   <div class="top"><button class="ib" data-a="pause" aria-label="Pause">${ICON.pause}</button><div class="spd"><b id="speed">0</b><small>km/h</small></div><div class="place"><b id="place">1</b><small id="of">/5</small></div></div>
-  <div class="row"><div class="bars"><div class="bar hp">${ICON.heart}<i><u id="hp"></u></i></div><div class="bar pw">${ICON.bolt}<i><u id="pw"></u><s></s></i></div></div><div class="time" id="time">0:00.00</div></div>
+  <div class="row"><div class="bars"><div class="bar hp">${ICON.heart}<i><u id="hp"></u></i></div><div class="bar pw">${ICON.bolt}<i><u id="pw"></u><s></s></i></div></div><div class="rt"><div class="time" id="time">0:00.00</div><div class="cn">${ICON.coin}<b id="coins">0</b></div><div class="mu" id="mult"></div></div></div>
   <canvas id="map" width="200" height="200"></canvas>
-  <div class="turn" id="turn">${ICON.turn}</div><div class="pop" id="pop"></div><div class="big" id="count"></div><div class="hint" id="hint"></div>
+  <div class="turn" id="turn">${ICON.turn}</div><div class="pop" id="pop"></div><div class="big" id="count"></div><div class="hint" id="hint"></div><div class="goal" id="goal"></div><div class="line" id="line"></div>
   <div class="pad" id="pad"><i id="knob"></i></div>
   <button class="cb brake" id="bBrake">${ICON.brake}<span>Brake</span></button><button class="cb boost" id="bBoost">${ICON.bolt}<span>Boost</span></button><button class="cb jump" id="bJump">${ICON.jump}<span id="jl">Jump</span></button></div>
   <div class="scr" id="menu"></div><div class="scr dim" id="pause"></div><div class="scr dim" id="over"></div><div class="veil" id="veil"><b>Ridgeline</b><small>Building the trail…</small></div>`;
   root.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b.dataset.v); });
+  root.addEventListener('change', (e) => { if (e.target.dataset.k) act('slide', e.target.dataset.k + ':' + e.target.value); });
 }
 export const el = (id) => $('#' + id);
 export function show(n) { for (const k of ['menu', 'pause', 'over']) $('#' + k).classList.toggle('on', k === n); }
-export function hud(on) { $('#hud').classList.toggle('on', on); if (!on) { hint(null); turn(0); $('#vig').style.opacity = 0; } }
+export function hud(on, mode = 'race') { $('#hud').classList.toggle('on', on); $('#hud').classList.toggle('show', mode === 'show'); if (!on) { hint(null); turn(0); $('#vig').style.opacity = 0; } }
 export function veil(on) { $('#veil').classList.toggle('on', on); }
 export function hudUpdate(race) {
-  const p = race.player; set('speed', String(Math.round(p.speedKmh))); set('place', String(race.place)); set('time', clock(race.time));
+  const p = race.player; set('speed', String(Math.round(p.speedKmh))); const show = race.mode === 'show'; set('place', show ? fmt(race.score) : String(race.place)); set('of', show ? 'points' : '/' + race.racers.filter((r) => !r.out).length); set('coins', String(race.stats.coins)); set('mult', race.mult > 1 ? 'x' + race.mult : ''); goal(race); set('time', clock(race.time));
   css('hp', 'width', Math.round(p.hp) + '%'); css('hp', 'background', p.hp > 50 ? '#3fdc7a' : p.hp > 25 ? '#ffc933' : '#ff4a3d'); css('pw', 'width', Math.round(p.power * 20) + '%');
   $('#bBoost').classList.toggle('ready', p.power >= 1); set('jl', p.air ? 'Trick' : 'Jump'); $('#bJump').classList.toggle('air', p.air);
 }
@@ -42,6 +43,10 @@ export function turn(dir, hot) { const e = $('#turn'), k = dir ? (dir < 0 ? 'on 
 export function pop(t, sub = '', col = '#fff') { const e = $('#pop'); e.innerHTML = `${t}${sub && `<small>${sub}</small>`}`; e.style.color = col; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
 export function count(t) { const e = $('#count'); e.textContent = t; e.classList.remove('on'); void e.offsetWidth; if (t) e.classList.add('on'); }
 export function hint(t, side) { const e = $('#hint'); if (last.hint === t) return; last.hint = t; e.className = 'hint' + (t ? ' on ' + (side || '') : ''); if (t) e.innerHTML = (side === 'steer' ? ICON.hand : '') + `<span>${t}</span>`; for (const [k, b] of [['jump', 'bJump'], ['boost', 'bBoost'], ['brake', 'bBrake']]) $('#' + b).classList.toggle('call', !!t && side === k); }
+/** the side goal of this race, with its count */
+export function goal(race) { const g = race.goal, n = Math.min(g.n, g.get(race)), t = race.goalDone ? '\u2713 ' + g.name : g.n > 1 ? `${g.name} ${n}/${g.n}` : g.name; set('goal', t); if (last.gd !== race.goalDone) { last.gd = race.goalDone; $('#goal').classList.toggle('ok', race.goalDone); } }
+/** names on the grid before the start */
+export function lineup(race) { const e = $('#line'); e.classList.toggle('on', !!race); $('#hud').classList.toggle('pre', !!race); if (race) e.innerHTML = `<small>${race.racers.length > 1 ? 'Today against' : 'Trick show'}</small>${race.racers.length > 1 ? race.racers.slice(1).map((r) => `<b><i style="background:${r.col}"></i>${r.name}</b>`).join('') : ''}<span>Goal: ${race.goal.name}</span>`; }
 export function hurt() { const v = $('#vig'); v.style.transition = 'none'; v.style.opacity = 1; void v.offsetWidth; v.style.transition = 'opacity .7s'; v.style.opacity = 0; }
 export function pad(x, y, v) { const e = $('#pad'); if (x == null) { e.classList.remove('on'); return; } e.classList.add('on'); e.style.left = x + 'px'; e.style.top = y + 'px'; $('#knob').style.transform = `translateX(${v * 44}px)`; }
 // ---- minimap: the course is drawn once, only the riders move ----
@@ -55,28 +60,48 @@ export function buildMap(T) {
 }
 export function mapUpdate(race) {
   const g = $('#map').getContext('2d'); g.clearRect(0, 0, 200, 200); g.drawImage(base, 0, 0);
-  for (const r of [...race.racers].reverse()) { const [x, y] = M(r.s); g.beginPath(); g.arc(x, y, r.isPlayer ? 11 : 8, 0, 7); g.fillStyle = r.isPlayer ? '#ff6a1a' : r.kit.jersey; g.fill(); g.lineWidth = 3; g.strokeStyle = r.isPlayer ? '#fff' : '#101a2c'; g.stroke(); }
+  for (const r of [...race.racers].reverse()) { if (r.out) continue; const [x, y] = M(r.s); g.beginPath(); g.arc(x, y, r.isPlayer ? 11 : 8, 0, 7); g.fillStyle = r.isPlayer ? '#ff6a1a' : r.col; g.fill(); g.lineWidth = 3; g.strokeStyle = r.isPlayer ? '#fff' : '#101a2c'; g.stroke(); }
 }
 // ---- screens ----
-const TABS = [['race', 'Race'], ['rider', 'Rider'], ['bike', 'Bike'], ['up', 'Upgrades']];
-export function menu(s) {
-  const c = s.course; let body = '';
-  const picker = (inner) => `<div class="sel"><button class="ib" data-a="step" data-v="-1" aria-label="Previous">${ICON.left}</button><div class="n">${inner}</div><button class="ib" data-a="step" data-v="1" aria-label="Next">${ICON.right}</button></div>`;
-  if (s.tab === 'race') body = picker(`<b>${c.name}</b><small>${c.locked ? `Finish top 3 on ${c.prev} to unlock` : `${c.sub} · ${(c.len / 1000).toFixed(1)} km`}</small>${c.locked ? '' : stars(c.stars)}<small>${c.best ? 'Best ' + clock(c.best) : '&nbsp;'}</small>`) + `<div class="dots">${s.dots.map((d) => `<i class="${d}"></i>`).join('')}</div>`;
-  else if (s.tab === 'up') body = `<div class="ups">${UPGRADES.map((u) => { const l = s.up[u.id], full = l >= UP_MAX; return `<div><span><b>${u.name}</b><small>${u.desc}</small></span><em>${[0, 1, 2, 3, 4].map((i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</em><button class="btn sm ${full || s.coins < UP_COST[l] ? 'off' : ''}" data-a="upgrade" data-v="${u.id}" ${full ? 'disabled' : ''}>${full ? 'Max' : ICON.coin + UP_COST[l]}</button></div>`; }).join('')}</div>`;
-  else body = picker(`<b>${s.item.name}</b>${s.item.owned ? '<small>Equipped</small>' : `<button class="btn sm ${s.coins < s.item.cost ? 'off' : ''}" data-a="buy">${ICON.coin}${fmt(s.item.cost)}</button>`}`);
-  $('#menu').innerHTML = `<div class="mbar"><div><button class="ib" data-a="home" aria-label="All games">${ICON.home}</button><button class="ib" data-a="settings" aria-label="Settings">${ICON.gear}</button></div><div><span class="pill stp">${ICON.star}${s.stars}/24</span><span class="pill">${ICON.coin}${fmt(s.coins)}</span></div></div>
-  <div class="logo">RIDGE<em>LINE</em></div><div class="gap"></div>
-  <div class="panel"><div class="tabs">${TABS.map(([k, n]) => `<button data-a="tab" data-v="${k}" class="${s.tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>${body}</div>
-  <button class="btn go" data-a="play" ${c.locked ? 'disabled' : ''}>${c.locked ? ICON.lock + 'Locked' : 'Race'}</button>`;
+const TABS = [['race', 'Race'], ['body', 'Body'], ['wear', 'Wear'], ['bike', 'Bike'], ['up', 'Tune']];
+const hex = (c) => '#' + c.toString(16).padStart(6, '0');
+const chips = (a, list, cur) => `<div class="chips">${list.map(([k, n]) => `<button data-a="${a}" data-v="${k}" class="${cur === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+const strip = (id, inner) => `<div class="strip" id="${id}">${inner}</div>`;
+function bodyPanel(b) {
+  const top = `<div class="gen">${[['f', 'Woman'], ['m', 'Man']].map(([k, n]) => `<button data-a="gender" data-v="${k}" class="${b.g === k ? 'on' : ''}">${n}</button>`).join('')}${[['shape', 'Shape'], ['hair', 'Hair'], ['face', 'Face']].map(([k, n]) => `<button data-a="part" data-v="${k}" class="pt ${b.part === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+  const dots = (a, list, cur) => strip('s-' + a, list.map((c, i) => `<button class="dot ${cur === i ? 'on' : ''}" data-a="${a}" data-v="${i}" style="background:${Array.isArray(c) ? `linear-gradient(135deg,${hex(c[1])} 45%,${hex(c[2])} 55%)` : hex(c)}" aria-label="${Array.isArray(c) ? c[0] : 'Skin ' + (i + 1)}"></button>`).join(''));
+  if (b.part === 'hair') return top + strip('s-hair', b.hairs.map((n, i) => `<button class="opt ${b.hair === i ? 'on' : ''}" data-a="hair" data-v="${i}">${n}</button>`).join('')) + dots('color', b.colors, b.color);
+  if (b.part === 'face') return top + strip('s-face', Array.from({ length: b.faces }, (_, i) => `<button class="opt ${b.face === i ? 'on' : ''}" data-a="face" data-v="${i}">Face ${i + 1}</button>`).join('')) + dots('skin', b.skins, b.skin);
+  return top + `<div class="sl">${b.sliders.map(([k, n, v]) => `<label><span>${n}</span><input type="range" min="0" max="1.4" step="0.05" value="${v}" data-k="${k}"></label>`).join('')}</div><div class="chips lo"><button data-a="shape" data-v="0">Natural</button><button data-a="shape" data-v="1">Default</button><button data-a="shape" data-v="1.4">Maximum</button></div>`;
 }
+function wearPanel(w, coins) {
+  return chips('part', w.slots, w.slot) + strip('s-' + w.slot, w.list.map((p) => `<button class="it ${p.on ? 'on' : ''}" data-a="try" data-v="${p.id}"><i style="background:linear-gradient(135deg,${hex(p.sw[0])} 50%,${hex(p.sw[1])} 50%)"></i><b>${p.name}</b><small class="${p.kind}">${p.tag}</small><em>${p.owned ? (p.on ? 'Wearing' : 'Owned') : ICON.coin + fmt(p.cost)}</em></button>`).join(''))
+    + (w.pay ? `<button class="btn sm buy ${coins < w.pay ? 'off' : ''}" data-a="pay">${coins < w.pay ? 'You need ' : 'Buy what you try on '}${ICON.coin}${fmt(w.pay)}</button>` : '<p class="tip">Tap to try on. Drag the rider to turn.</p>');
+}
+export function menu(s) {
+  const c = s.course; let body = ''; const keep = {}; for (const e of root.querySelectorAll('#menu .strip')) keep[e.id] = e.scrollLeft;
+  const picker = (inner) => `<div class="sel"><button class="ib" data-a="step" data-v="-1" aria-label="Previous">${ICON.left}</button><div class="n">${inner}</div><button class="ib" data-a="step" data-v="1" aria-label="Next">${ICON.right}</button></div>`;
+  if (s.tab === 'race') body = chips('mode', s.modes.map((m) => [m.id, m.name]), s.mode) + picker(`<b>${c.name}</b><small>${c.locked ? `Finish top 3 on ${c.prev} to unlock` : `${s.modes.find((m) => m.id === s.mode).sub}`}</small>${c.locked ? '' : stars(c.stars)}<small>${c.best ? 'Best ' + clock(c.best) : `${c.sub} · ${(c.len / 1000).toFixed(1)} km`}</small>`) + `<div class="dots">${s.dots.map((d) => `<i class="${d}"></i>`).join('')}</div>`;
+  else if (s.tab === 'up') body = `<div class="ups">${UPGRADES.map((u) => { const l = s.up[u.id], full = l >= UP_MAX; return `<div><span><b>${u.name}</b><small>${u.desc}</small></span><em>${[0, 1, 2, 3, 4].map((i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</em><button class="btn sm ${full || s.coins < UP_COST[l] ? 'off' : ''}" data-a="upgrade" data-v="${u.id}" ${full ? 'disabled' : ''}>${full ? 'Max' : ICON.coin + UP_COST[l]}</button></div>`; }).join('')}</div>`;
+  else if (s.tab === 'body') body = bodyPanel(s.body); else if (s.tab === 'wear') body = wearPanel(s.wear, s.coins);
+  else body = picker(`<b>${s.item.name}</b>${s.item.owned ? '<small>Equipped</small>' : `<button class="btn sm ${s.coins < s.item.cost ? 'off' : ''}" data-a="buy">${ICON.coin}${fmt(s.item.cost)}</button>`}`);
+  const dressing = s.tab === 'body' || s.tab === 'wear';
+  $('#menu').innerHTML = `<div class="mbar"><div><button class="ib" data-a="home" aria-label="All games">${ICON.home}</button><button class="ib" data-a="settings" aria-label="Settings">${ICON.gear}</button></div><div><span class="pill stp">${ICON.star}${s.stars}/24</span><span class="pill">${ICON.coin}${fmt(s.coins)}</span></div></div>
+  ${dressing ? '' : '<div class="logo">RIDGE<em>LINE</em></div>'}<div class="gap"></div>
+  <div class="panel"><div class="tabs">${TABS.map(([k, n]) => `<button data-a="tab" data-v="${k}" class="${s.tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>${body}</div>
+  <button class="btn go ${dressing ? 'mini' : ''}" data-a="play" ${c.locked ? 'disabled' : ''}>${c.locked ? ICON.lock + 'Locked' : 'Race'}</button>`;
+  for (const e of root.querySelectorAll('#menu .strip')) { if (keep[e.id] != null) e.scrollLeft = keep[e.id]; else e.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }
+}
+const STEER = ['calm', 'normal', 'quick'];
 export function pause(s, inRace) {
-  $('#pause').innerHTML = `<div class="card"><h1>${inRace ? 'Paused' : 'Settings'}</h1><button class="btn go" data-a="resume">${inRace ? 'Resume' : 'Done'}</button><div class="two"><button class="btn ${s.sound ? '' : 'off'}" data-a="sound">Sound ${s.sound ? 'on' : 'off'}</button><button class="btn ${s.music ? '' : 'off'}" data-a="music">Music ${s.music ? 'on' : 'off'}</button></div><button class="btn" data-a="quality">Graphics: ${s.quality === 'low' ? 'light' : 'full'}</button>${inRace ? '<div class="two"><button class="btn" data-a="play">Restart</button><button class="btn red" data-a="menu">Quit</button></div>' : ''}</div>`;
+  $('#pause').innerHTML = `<div class="card"><h1>${inRace ? 'Paused' : 'Settings'}</h1><button class="btn go" data-a="resume">${inRace ? 'Resume' : 'Done'}</button><div class="two"><button class="btn ${s.sound ? '' : 'off'}" data-a="sound">Sound ${s.sound ? 'on' : 'off'}</button><button class="btn ${s.music ? '' : 'off'}" data-a="music">Music ${s.music ? 'on' : 'off'}</button></div><button class="btn" data-a="steer">Steering: ${STEER[s.steer] ?? STEER[1]}</button><button class="btn" data-a="quality">Graphics: ${s.quality === 'low' ? 'light' : 'full'}</button>${inRace ? '<div class="two"><button class="btn" data-a="play">Restart</button><button class="btn red" data-a="menu">Quit</button></div>' : ''}</div>`;
 }
 export function over(s) {
-  $('#over').innerHTML = `<div class="card"><h1>${s.wrecked ? 'Bike wrecked' : s.place === 1 ? 'You win!' : POS_NAMES[s.place - 1].toLowerCase() + ' place'}</h1>${s.wrecked ? '<p>Too many crashes. Checkpoints repair the bike.</p>' : stars(s.stars, 'lg')}
-  ${s.record ? '<div class="nb">New best time</div>' : ''}${s.unlocked ? `<div class="nb un">Unlocked: ${s.unlocked}</div>` : ''}
-  ${s.wrecked ? '' : `<ol>${s.table.map((r) => `<li class="${r.me ? 'me' : ''}"><i style="background:${r.col}"></i><b>${r.name}</b><span>${r.t}</span></li>`).join('')}</ol>`}
-  <div class="st"><div><b>${s.top}</b>Top km/h</div><div><b>${s.tricks}</b>Tricks</div><div><b>${s.crashes}</b>Crashes</div></div><div class="earn">${ICON.coin}+${s.coins}</div>
-  ${s.next ? '<button class="btn go" data-a="next">Next race</button>' : ''}<button class="btn ${s.next ? '' : 'go'}" data-a="play">${s.wrecked ? 'Try again' : 'Race again'}</button><button class="btn off" data-a="menu">Menu</button></div>`;
+  const title = s.wrecked ? 'Bike wrecked' : s.out ? 'Knocked out' : s.show ? fmt(s.score) + ' points' : s.place === 1 ? 'You win!' : POS_NAMES[s.place - 1].toLowerCase() + ' place';
+  $('#over').innerHTML = `<div class="card"><h1>${title}</h1>${s.wrecked ? '<p>Too many crashes. Checkpoints repair the bike.</p>' : s.out ? '<p>You were last through the checkpoint.</p>' : stars(s.stars, 'lg')}
+  ${s.show && !s.wrecked && s.stars < 3 ? `<p>Next star at ${fmt(s.need[s.stars])}</p>` : ''}${s.record ? '<div class="nb">New best time</div>' : ''}${s.unlocked ? `<div class="nb un">Unlocked: ${s.unlocked}</div>` : ''}
+  ${s.wrecked || s.show ? '' : `<ol>${s.table.map((r) => `<li class="${r.me ? 'me' : ''}"><i style="background:${r.col}"></i><b>${r.name}</b><span>${r.t}</span></li>`).join('')}</ol>`}
+  <div class="gr ${s.goal.done ? 'ok' : ''}">${ICON.star}<span>${s.goal.name}</span><b>${s.goal.done ? '+' + s.goal.pay : 'Missed'}</b></div>
+  <div class="st"><div><b>${s.picked}</b>Coins</div><div><b>${s.tricks}</b>Tricks</div>${s.show ? '' : `<div><b>${s.downs}</b>Rivals down</div>`}<div><b>${s.crashes}</b>Crashes</div></div><div class="earn">${ICON.coin}+${s.coins}</div>
+  ${s.next ? '<button class="btn go" data-a="next">Next race</button>' : ''}<button class="btn ${s.next ? '' : 'go'}" data-a="play">${s.wrecked || s.out ? 'Try again' : 'Race again'}</button><button class="btn off" data-a="menu">Menu</button></div>`;
 }

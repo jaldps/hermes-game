@@ -59,15 +59,6 @@ export const UPGRADES = [
 export const UP_COST = [120, 260, 450, 700, 1000];
 export const UP_MAX = 5;
 
-// Rider kits: jersey, jersey accent, pants, helmet, helmet accent, skin
-export const KITS = [
-  { name: 'Ember', cost: 0, jersey: '#ff6a1a', acc: '#1d2230', pants: '#2b313d', helmet: '#f2f2f2', hacc: '#ff6a1a', num: 7 },
-  { name: 'Glacier', cost: 300, jersey: '#2aa7ff', acc: '#ffffff', pants: '#1c2a44', helmet: '#16243a', hacc: '#2aa7ff', num: 21 },
-  { name: 'Venom', cost: 450, jersey: '#b7ff2a', acc: '#151515', pants: '#151515', helmet: '#151515', hacc: '#b7ff2a', num: 13 },
-  { name: 'Royal', cost: 600, jersey: '#7b3cff', acc: '#ffd23a', pants: '#2a1f44', helmet: '#ffd23a', hacc: '#7b3cff', num: 1 },
-  { name: 'Rally', cost: 800, jersey: '#e8203a', acc: '#ffffff', pants: '#f0f0f0', helmet: '#e8203a', hacc: '#ffffff', num: 33 },
-  { name: 'Stealth', cost: 1100, jersey: '#2a2d33', acc: '#ff3b8d', pants: '#1a1b1f', helmet: '#2a2d33', hacc: '#ff3b8d', num: 99 },
-];
 export const PAINTS = [
   { name: 'Lava', cost: 0, frame: '#e53b1e', acc: '#1a1a1a', fork: '#f2b632', rim: '#1a1a1a' },
   { name: 'Ice', cost: 250, frame: '#e9eef2', acc: '#2aa7ff', fork: '#2aa7ff', rim: '#2aa7ff' },
@@ -77,12 +68,26 @@ export const PAINTS = [
   { name: 'Carbon', cost: 1000, frame: '#26282c', acc: '#f2c230', fork: '#f2c230', rim: '#f2c230' },
 ];
 
-export const RIVALS = [
-  { name: 'Kai', kit: { jersey: '#20c4b0', acc: '#103a3a', pants: '#1d2a2a', helmet: '#20c4b0', hacc: '#ffffff', num: 4 }, paint: { frame: '#1aa894', acc: '#fff', fork: '#222', rim: '#222' }, skill: 1.0 },
-  { name: 'Mila', kit: { jersey: '#ffd12a', acc: '#222', pants: '#2a2a2a', helmet: '#222222', hacc: '#ffd12a', num: 18 }, paint: { frame: '#ffd12a', acc: '#222', fork: '#222', rim: '#222' }, skill: 0.98 },
-  { name: 'Jonas', kit: { jersey: '#3b6cff', acc: '#fff', pants: '#1b2240', helmet: '#ffffff', hacc: '#3b6cff', num: 26 }, paint: { frame: '#3b6cff', acc: '#fff', fork: '#ddd', rim: '#222' }, skill: 0.96 },
-  { name: 'Rita', kit: { jersey: '#ff3d6e', acc: '#fff', pants: '#2b1b24', helmet: '#ff3d6e', hacc: '#222', num: 9 }, paint: { frame: '#f2f2f2', acc: '#ff3d6e', fork: '#ff3d6e', rim: '#222' }, skill: 0.94 },
+/** the four rivals' form; who they are is decided at the start line (riders/lineup.js) */
+export const RIVALS = [{ name: 'A', skill: 1.0 }, { name: 'B', skill: 0.98 }, { name: 'C', skill: 0.96 }, { name: 'D', skill: 0.94 }];
+
+/** one side goal per race, worth extra coins */
+export const GOALS = [
+  { name: 'Collect 70 coins', pay: 60, n: 70, get: (r) => r.stats.coins },
+  { name: 'Land 4 tricks', pay: 80, n: 4, get: (r) => r.stats.tricks },
+  { name: 'Knock 1 rival off', pay: 90, n: 1, get: (r) => r.stats.downs, race: true },
+  { name: 'Ride 3 berms', pay: 70, n: 3, get: (r) => r.stats.berms },
+  { name: '3 perfect jumps', pay: 80, n: 3, get: (r) => r.stats.pops },
+  { name: 'Finish without crashing', pay: 90, n: 1, get: (r) => (r.player.finished && !r.player.crashes ? 1 : 0) },
 ];
+GOALS.forEach((g) => { g.test = (r) => g.get(r) >= g.n; });
+export const MODES = [
+  { id: 'race', name: 'Race', sub: 'First to the finish' },
+  { id: 'out', name: 'Knockout', sub: 'Last at each checkpoint is out' },
+  { id: 'show', name: 'Trick show', sub: 'Alone, for points' },
+];
+/** trick show: points for 1, 2 and 3 stars, per kilometre */
+export const SHOW = [2500, 6000, 11000];
 
 export const TUNE = {
   G: 9.81,
@@ -93,8 +98,9 @@ export const TUNE = {
   brakeA: 8.5,
   boostA: 6.5, boostT: 2.3, boostV: 1.32,
   latAcc: 8.2,          // grip limit (m/s^2) before drifting wide
-  yawRate: 2.1,         // steering yaw rate rad/s at full input
-  assist: 0.86,         // automatic curvature following
+  latV0: 2.2, latV: 0.11, // sideways speed at full lean: base + share of the speed
+  leanK: 6.5, turnK: 6,  // how fast the bike leans in, and how fast it changes line
+  slide: 6.5,           // outward drift when a corner is taken too fast
   offTrailA: 3.2,
   hop: 2.7, pop: 3.1,
   trickT: 0.62,

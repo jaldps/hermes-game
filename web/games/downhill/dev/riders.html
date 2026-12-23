@@ -1,0 +1,29 @@
+<!doctype html><meta charset="utf-8"><title>Riders bench</title><style>body{margin:0;background:#8aa}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"../../../lib/three.module.js","three/addons/":"../../../lib/addons/"}}</script>
+<script type="module">
+// Bench: __show([looks], {w, h, bike, yaw, cy, h2}) renders a line-up. Not part of the game.
+import * as THREE from 'three'; import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { buildRider } from '../riders/rider.js'; import * as W from '../riders/wardrobe.js'; import * as H from '../riders/hair.js'; import { buildBike, poseBike, gripPos, pedalPos } from '../rig.js';
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); document.body.append(r.domElement); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.2;
+const sc = new THREE.Scene(); sc.background = new THREE.Color(0xa9bccb); sc.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture; sc.environmentIntensity = 0.35;
+const L = new THREE.DirectionalLight(0xfff0d8, 3.2); L.position.set(2, 4, 4); sc.add(L, new THREE.HemisphereLight(0xd4e8ff, 0x56663a, 1.6)); let G = null;
+const body = (k = 1) => ({ bust: k, waist: k, hips: k, glutes: k, thighs: k, muscle: k, shoulders: k, arms: k, legs: k });
+export const L0 = (o = {}) => ({ g: 'f', body: body(o.k ?? 1), face: 0, skin: 1, hair: 0, color: 0, top: 'sprint', bottom: 'cycle', shoes: 'runner', set: null, ...o });
+window.__W = W; window.__H = H; window.__THREE = THREE;
+window.__show = (looks, o = {}) => {
+  if (G) { sc.remove(G); G.userData.r.forEach((x) => x.dispose()); } G = new THREE.Group(); G.userData.r = []; sc.add(G); const info = [], gap = o.gap ?? 1, w = o.w ?? 1300, h = o.h ?? 760; r.setSize(w, h);
+  looks.forEach((k, i) => { const t = performance.now(), x = buildRider(L0(k), 'b' + i, { outline: o.outline }); info.push([Math.round(performance.now() - t), x.tris, x.farTris]); G.userData.r.push(x); const n = new THREE.Group(); n.add(x.mesh); if (o.far) x.setLod(o.far); n.position.x = (i - (looks.length - 1) / 2) * gap; n.rotation.y = (o.yaw ?? 0) + (o.turn ?? 0) * i;
+    if (o.bike) { const b = buildBike({ frame: '#e53b1e', acc: '#1a1a1a', fork: '#f2b632', rim: '#1a1a1a' }); poseBike(b, 0, 0, 0, o.crank ?? 0.3); n.add(b.mesh); const c = o.c ?? 0.5, pel = new THREE.Vector3(0, 1.07 - 0.18 * c, -0.31 - 0.07 * c), V = () => new THREE.Vector3(); x.ride({ pel, ta: 0.72 + 0.28 * c, grip: [gripPos(0, -1, V()), gripPos(0, 1, V())], pedal: [pedalPos(o.crank ?? 0.3, -1, V()), pedalPos(o.crank ?? 0.3, 1, V())] }); x.wind(0.25, 0.03, 1); } else x.stand(1); G.add(n); });
+  const cam = new THREE.PerspectiveCamera(20, w / h, 0.1, 50), H2 = o.H ?? 2.1; cam.position.set(0, (o.cy ?? 0.95) + (o.up ?? 0.1), H2 / 2 / Math.tan(Math.PI / 18)); cam.lookAt(0, o.cy ?? 0.95, 0); r.render(sc, cam); return JSON.stringify(info);
+};
+window.__one = (l, o) => r.domElement && __show([l], o);
+window.__save = async (n) => { const b = await new Promise((k) => r.domElement.toBlob(k, 'image/jpeg', 0.9)); await fetch('http://localhost:8081/' + n, { method: 'POST', body: await b.arrayBuffer() }); return b.size; };
+window.__ready = 1;
+</script>
+<script type="module">
+import * as RB from '../../archer/characters/realbody.js'; import * as BD from '../riders/body.js'; import * as RR from '../riders/rider.js'; import { RigBuilder } from '../../archer/characters/rig.js';
+window.__prof = () => { const t = (n, f) => { const a = performance.now(); const r = f(); o[n] = Math.round(performance.now() - a); return r; }, o = {}, body = { bust: 1, waist: 1, hips: 1, glutes: 1, thighs: 1 };
+  const bb = RigBuilder.prototype.build, tm = {}; RigBuilder.prototype.build = function (...a) { const s = performance.now(), r = bb.apply(this, a); o.rigBuild = Math.round(performance.now() - s); return r; };
+  for (let k = 0; k < 3; k++) t('body' + k, () => BD.makeBody('prof', 'f', body, 0, false)); const L = { g: 'f', body, face: 0, skin: 1, hair: 0, color: 0, top: 'sprint', bottom: 'cycle', shoes: 'runner' };
+  for (let k = 0; k < 3; k++) t('rider' + k, () => RR.buildRider(L, 'prof')); t('hair8', () => RR.buildRider({ ...L, hair: 7 }, 'prof')); t('heels', () => RR.buildRider({ ...L, shoes: 'thigh' }, 'prof')); RigBuilder.prototype.build = bb; return JSON.stringify(o); };
+</script>

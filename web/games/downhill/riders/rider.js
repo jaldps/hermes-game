@@ -1,0 +1,136 @@
+// A rider: body + face + hair + clothes in one skinned mesh, and the poses (on the bike, standing in the menu, tumbling).
+import * as THREE from 'three';
+import { RigBuilder, createCharacterMaterial, BONES } from '../../archer/characters/rig.js';
+import { makeRealCtx, realProps, buildSkin, buildFootwear, mouthOf, bodyOf } from '../../archer/characters/realbody.js';
+import { getCharacter, getOutfit } from '../../archer/characters/index.js';
+import { buildHair } from '../../archer/characters/hair.js';
+import { makeBody, cutBody, FACES } from './body.js';
+import { transfer } from './transfer.js';
+import { buildStyle, HAIR_COLORS, SKINS } from './hair.js';
+import { pieceOf, setOf, coverChest } from './wardrobe.js';
+
+const BI = Object.fromEntries(BONES.map((b, i) => [b, i])), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Qn = () => new THREE.Quaternion();
+/** Loose skirts and coat tails hang from the hips; on a bike the part below the hip joint has to follow the legs. */
+/** the shared material darkens colours; the new clothes should look like their swatch */
+const up = (c) => { let r = 0; for (const s of [16, 8, 0]) r |= Math.round(255 * Math.pow(((c >> s) & 255) / 255, 0.5)) << s; return r; }, exact = (c) => (typeof c === 'function' ? (...a) => up(c(...a)) : up(c));
+class RideRig extends RigBuilder {
+  addSkinned(d, color, o) { const r = super.addSkinned(d, this.exact ? exact(color) : color, o); if (d.src) { r.userData.src = d.src; r.userData.hem = d.hem; r.userData.rim = d.rim; } return r; }
+  add(bone, geo, color, o = {}) {
+    if (this.exact && !o.seen) return this.add(bone, geo, exact(color), { ...o, seen: 1 });
+    if (bone === 'hips' && !o.bind) { geo.computeBoundingBox(); const T = this.J.thighL[1]; if (geo.boundingBox.min.y < T - 0.12) return super.add(bone, geo, color, { ...o, bind: (x, y) => { const w = Math.min(1, Math.max(0, (T + 0.02 - y) / 0.16)), side = Math.min(1, Math.abs(x) / 0.05); return ['hips', x >= 0 ? 'thighL' : 'thighR', w * (0.55 + 0.45 * side)]; } }); }
+    return super.add(bone, geo, color, o);
+  }
+}
+/** Coarser index over the same vertices (one vertex stands for each small cell of one body part and colour): cheap detail levels for riders further away. */
+function coarse(geo, cell) {
+  const p = geo.attributes.position.array, c = geo.attributes.color.array, si = geo.attributes.skinIndex.array, sw = geo.attributes.skinWeight.array, nn = geo.attributes.normal.array, fx = geo.attributes.aFx.array, ix = geo.index.array, map = new Map(), n = p.length / 3, rep = new Uint32Array(n), out = [];
+  for (let i = 0; i < n; i++) {
+    let b = 0; for (let k = 1; k < 4; k++) if (sw[i * 4 + k] > sw[i * 4 + b]) b = k; b = si[i * 4 + b];
+    const k = 1 / (cell * (b === HEAD && fx[i * 2] < 3.5 ? 0.45 : 1)), q = (v) => (Math.round(v * k) + 512) & 1023, col = ((c[i * 3] * 15) | 0) * 256 + ((c[i * 3 + 1] * 15) | 0) * 16 + ((c[i * 3 + 2] * 15) | 0);
+    const lo = q(p[i * 3]) * 1048576 + q(p[i * 3 + 1]) * 1024 + q(p[i * 3 + 2]), hi = ((((col & 4095) * 32 + b) * 8 + (fx[i * 2] & 7)) * 2 + (nn[i * 3 + 2] > 0 ? 1 : 0)) & 1048575, key = lo * 1048576 * 2 + hi;
+    const r = map.get(key); if (r === undefined) { map.set(key, i); rep[i] = i; } else rep[i] = r;
+  }
+  for (let i = 0; i < ix.length; i += 3) { const x = rep[ix[i]], y = rep[ix[i + 1]], z = rep[ix[i + 2]]; if (x !== y && y !== z && x !== z) out.push(x, y, z); }
+  return new THREE.BufferAttribute(new Uint32Array(out), 1);
+}
+const HEAD = BONES.indexOf('head'), CELLS = [0, 0.013, 0.028];
+function riderMaterial(look) {
+  const m = createCharacterMaterial(look), base = m.onBeforeCompile, w = m.userData.w = { uWind: { value: new THREE.Vector3() }, uSeen: { value: 1 } };
+  m.onBeforeCompile = (s) => {
+    base(s); Object.assign(s.uniforms, w);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uWind;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      if (aFx.x > 3.5) { float hd = max(0., uEye.y - .02 - position.y), hs = uWind.y * hd * sin(uWind.z * 7. + position.y * 9. + position.x * 5.); transformed.z -= uWind.x * hd * hd; transformed.x += hs; transformed.z += hs * .5; }`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSeen;').replace('#include <color_fragment>', 'if (uSeen < 1. && fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584)))) > uSeen) discard;\n#include <color_fragment>');
+  };
+  m.customProgramCacheKey = () => 'ridge-rider-v1'; return m;
+}
+
+/** look: { g, body, face, skin, hair, color, top, bottom, shoes, set } or { hero, set } for a Bowbrawl character as she / he is. */
+export function buildRider(look, slot = 'p', o = {}) {
+  const hero = look.hero ? getCharacter(look.hero) : null, g = hero ? hero.gender : look.g, set = hero ? { outfit: getOutfit(look.set), char: hero.id } : look.set ? setOf(g, look.set) : null;
+  const top = !set && pieceOf(g, 'top', look.top), bottom = !set && pieceOf(g, 'bottom', look.bottom), shoes = !set && pieceOf(g, 'shoes', look.shoes);
+  const src = hero ?? getCharacter(set ? set.char : g === 'f' ? 'vela' : 'brock'), id = hero ? hero.id : 'rider:' + slot;
+  if (!hero) makeBody(id, g, look.body, look.face, !set && shoes.flat);
+  const real = bodyOf(id), face = getCharacter(FACES[g][look.face] ?? src.id).palette, hc = HAIR_COLORS[look.color] ?? HAIR_COLORS[0], out = set?.outfit;
+  const colors = hero ? { ...hero.palette, ...out.colors, ...(out.hair?.colors ?? {}) } : { ...src.palette, ...(out?.colors ?? {}), skin: SKINS[look.skin] ?? face.skin, eyes: face.eyes, lips: face.lips ?? 0xc04050, shadow: face.shadow ?? face.lips ?? 0x8a3a4a, hair: hc[1], hair2: hc[2], streak: 0, brow: hc[3], gold: 0xf2c14e, stubble: g === 'm' ? face.stubble : 0 };
+  if (g === 'f' && set) colors.platform = Math.max(colors.platform ?? 0, 0.085);
+  const def = { ...src, id, gender: g }, B = realProps(def), rig = new RideRig(B), ctx = makeRealCtx(rig, def, colors);
+  if (hero) { out.build(ctx); buildFootwear(ctx); } else {
+    const slim = g === 'f' && (look.body.bust ?? 1) < 0.7, cut = slim ? id : cutBody(g, set?.char, !set && shoes.flat),   // a small chest is far from the design body: cut straight on the rider
+      cr = new RideRig(realProps({ ...def, id: cut })), cx = makeRealCtx(cr, { ...def, id: cut }, colors); cx.track = true;
+    if (top.id === 'corset' || (look.body.bust ?? 1) > 1.15) cx.navelRing = () => {};   // hidden by the corset, or under a very full chest
+    if (set) { out.build(cx); buildFootwear(cx); } else { cr.exact = true; cx.bottomId = bottom.id; bottom.build(cx); top.build(cx); shoes.build(cx); if (shoes.flat || g === 'm') colors.platform = 0.024; }
+    rig.parts.push(...transfer(cr.parts, cx.real, real, g === 'f')); ctx.covered.set(cx.covered);
+  }
+  if (g === 'f') coverChest(ctx, set ? colors.top : top.sw[0]);
+  if (hero) buildHair(ctx, out.hair?.style); else if (!(colors.hatOn && g === 'f')) buildStyle(ctx, g, colors.hatOn && look.hair !== 2 && look.hair !== 3 ? 0 : look.hair);
+  buildSkin(ctx);
+  const mat = riderMaterial({ eye: real.J.eyeL, mouth: mouthOf(id), iris: colors.eyes, lip: colors.lips, brow: colors.brow ?? colors.hair, shadow: colors.shadow ?? colors.lips, fem: g === 'f', stubble: colors.stubble ? 0.4 : 0 });
+  return new Rider(rig.build(mat), real, colors.platform ?? 0, g, o);
+}
+
+const _a = V(), _b = V(), _c = V(), _d = V(), _x = V(), _y = V(), _z = V(), _m = new THREE.Matrix4(), _q = Qn(), _e = new THREE.Euler();
+const PAR = { spine: 'hips', chest: 'spine', neck: 'chest', head: 'neck' };
+export class Rider {
+  constructor(parts, real, lift, g, o) {
+    this.g = g; this.mesh = parts.mesh; this.bones = parts.bones; this.outline = parts.outline; this.veil = parts.veil; this.J = real.J; this.lift = lift; this.mats = [parts.mesh.material, ...(parts.veil ? [parts.veil.material] : [])];
+    const J = real.J, d = (a, b) => Math.hypot(J[a][0] - J[b][0], J[a][1] - J[b][1], J[a][2] - J[b][2]); this.L = { ua: d('upperArmL', 'foreArmL'), fa: d('foreArmL', 'handL'), th: d('thighL', 'shinL'), sh: d('shinL', 'footL') };
+    this.s = 0.89 / (this.L.th + this.L.sh); this.mesh.scale.setScalar(this.s);
+    this.rest = this.bones.map((b) => b.position.clone()); this.Q = BONES.map(Qn); this.P = BONES.map(() => V());
+    this.ankle = J.footL[1] + lift; this.ball = 0.105; this.w = this.mesh.material.userData.w; this.u = this.mesh.material.userData.u; this.u.uSmile.value = o.smile ?? 0.8; this.u.uRimAmt.value = 0.1;
+    this.fine = this.mesh.geometry.index; this.lods = [this.fine]; this.lod = 0; if (this.outline) { this.outline.visible = !!o.outline; }
+    this.tris = this.fine.count / 3;
+    this.mesh.castShadow = true;
+  }
+  setLod(k) { if (k !== this.lod) { this.lod = k; this.mesh.geometry.setIndex(this.lods[k] ??= coarse(this.mesh.geometry, CELLS[k])); } }
+  setSeen(k) { this.w.uSeen.value = k; if (this.veil) this.veil.visible = k === 1; }
+  wind(back, sway, t) { this.w.uWind.value.set(back, sway, t); }
+  // ---- solver: global rotations per bone, limbs by two-bone IK. Everything below is in rig units (bike space / this.s) ----
+  _spine(pel, rot) {
+    this.P[1].copy(pel); for (const b of ['hips', 'spine', 'chest', 'neck', 'head']) { const i = BI[b], [rx, ry, rz] = rot[b]; this.Q[i].setFromEuler(_e.set(rx, ry, rz, 'YXZ')); if (PAR[b]) { const p = BI[PAR[b]]; this.P[i].copy(this.rest[i]).applyQuaternion(this.Q[p]).add(this.P[p]); } }
+  }
+  _joint(name, parent) { const i = BI[name], p = BI[parent]; return this.P[i].copy(this.rest[i]).applyQuaternion(this.Q[p]).add(this.P[p]); }
+  /** bone whose rest direction is straight down: aim it along dir, local +Z toward front */
+  _aim(name, dir, front) { _y.copy(dir).normalize().negate(); _z.copy(front).addScaledVector(_y, -front.dot(_y)); if (_z.lengthSq() < 1e-6) _z.set(0, 0, 1).addScaledVector(_y, -_y.z); _z.normalize(); _x.crossVectors(_y, _z).normalize(); this.Q[BI[name]].setFromRotationMatrix(_m.makeBasis(_x, _y, _z)); }
+  /** two-bone limb from `from` to target; pole = side the joint bends to; fU / fL = front hints of the two bones */
+  _limb(up, lo, end, parent, target, pole, l1, l2, fU, fL) {
+    const A = this._joint(up, parent), D = _a.copy(target).sub(A), len = Math.min(D.length(), (l1 + l2) * 0.998); D.normalize();
+    const x = (l1 * l1 - l2 * l2 + len * len) / (2 * len), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)); _b.copy(pole).addScaledVector(D, -pole.dot(D)).normalize();
+    const K = this.P[BI[lo]].copy(A).addScaledVector(D, x).addScaledVector(_b, h), E = this.P[BI[end]].copy(A).addScaledVector(D, len);
+    this._aim(up, _c.copy(K).sub(A), fU); this._aim(lo, _c.copy(E).sub(K), fL);
+  }
+  _write() {
+    const par = { hips: null, spine: 'hips', chest: 'spine', neck: 'chest', head: 'neck', upperArmL: 'chest', foreArmL: 'upperArmL', handL: 'foreArmL', upperArmR: 'chest', foreArmR: 'upperArmR', handR: 'foreArmR', thighL: 'hips', shinL: 'thighL', footL: 'shinL', thighR: 'hips', shinR: 'thighR', footR: 'shinR' };
+    for (const b in par) { const i = BI[b]; if (par[b]) this.bones[i].quaternion.copy(_q.copy(this.Q[BI[par[b]]]).invert()).multiply(this.Q[i]); else { this.bones[i].quaternion.copy(this.Q[i]); this.bones[i].position.copy(this.P[i]); } }
+  }
+  /** r: { pel, ta (torso angle), lean, look, grip[2], pedal[2], hand[2] / foot[2] optional overrides 0..1 toward a free target } in bike space, index 0 = rider's right (-x) */
+  ride(r) {
+    const s = 1 / this.s, ta = r.ta, L = r.lean ?? 0; this._spine(_d.copy(r.pel).multiplyScalar(s), { hips: [ta * 0.62, 0, 0], spine: [ta * 0.92, 0, L * 0.25], chest: [ta * 1.06, 0, L * 0.4], neck: [ta * 0.5, (r.look ?? 0) * 0.5, L * 0.2], head: [ta * 0.16 + (r.nod ?? 0), r.look ?? 0, -L * 0.15] });
+    for (let k = 0; k < 2; k++) {
+      const n = k ? 'L' : 'R', sd = k ? 1 : -1;
+      const w = _T.copy(r.grip[k]).multiplyScalar(s); w.y += 0.045; w.z -= 0.075; w.x -= sd * 0.01; if (r.hand) w.lerp(_U.copy(r.hand[k]).multiplyScalar(s), r.handK);
+      this._limb('upperArm' + n, 'foreArm' + n, 'hand' + n, 'chest', w, _pole.set(sd * 0.95, -0.35, -0.45), this.L.ua, this.L.fa, _f1.set(-sd * 0.35, 0.2, 1), _f2.set(-sd * 0.8, 0.5, 0.5));
+      if (r.hand && r.handK > 0.5) this._aim('hand' + n, _c.set(sd, 0.4, 0), _f1.set(0, 0, 1)); else this._aim('hand' + n, _c.set(-sd * 0.05, -0.42, 1), _f1.set(-sd, 0.1, 0));
+      const a = _T.copy(r.pedal[k]).multiplyScalar(s); a.y += this.ankle + 0.005; a.z -= this.ball; if (r.foot) a.lerp(_U.copy(r.foot[k]).multiplyScalar(s), r.footK[k]);
+      this._limb('thigh' + n, 'shin' + n, 'foot' + n, 'hips', a, _pole.set(sd * 0.3, 0.12, 1), this.L.th, this.L.sh, _f1.set(sd * 0.12, 0.3, 1), _f2.set(sd * 0.1, 0, 1));
+      const fk = r.foot ? r.footK[k] : 0; this.Q[BI['foot' + n]].setFromEuler(_e.set(0.06 + fk * 1.1, sd * 0.1, 0));
+    }
+    this._write();
+  }
+  _euler(e) { for (const b of BONES) { const v = e[b] ?? ZERO; this.bones[BI[b]].rotation.set(v[0], v[1], v[2], 'YXZ'); } }
+  /** menu: standing, weight on one leg, hand on the hip */
+  stand(t) {
+    const br = Math.sin(t * 2.1), f = this.g === 'f', aw = f ? 0.16 : 0.2, sw = Math.sin(t * 0.8);
+    this._euler({ hips: [0, 0, 0.05 + 0.01 * sw], spine: [0.02 * br, 0, -0.04], chest: [0.02 * br, -0.06, -0.02], neck: [0, 0, 0], head: [-0.04 + 0.03 * Math.sin(t * 0.9), 0.1 * Math.sin(t * 0.37), 0.06],
+      upperArmR: f ? [0.18, 0, -0.64 - aw] : [0.1, 0, -0.1 - aw], foreArmR: f ? [-0.22, 0, 1.4] : [-0.3, 0, 0], upperArmL: [0.08, 0, 0.16 + aw], foreArmL: [-0.3, 0, 0], thighL: [-0.1, 0, 0.09], thighR: [0.02, 0, -0.14], shinL: [0.12, 0, 0], shinR: [0.03, 0, 0], footL: [-0.02, 0, 0] });
+    this.bones[1].position.copy(this.rest[1]); this.bones[1].position.y += this.lift - 0.012 + 0.004 * br;
+  }
+  /** crash: loose limbs; t = seconds since the fall */
+  tumble(t) {
+    const k = Math.max(0.12, 1 - t * 0.45), s = (a, b) => Math.sin(t * a + b) * k;
+    this._euler({ spine: [0.25 + 0.2 * s(9, 0), 0, 0.15 * s(7, 1)], chest: [0.15, 0.2 * s(8, 2), 0], head: [0.2 * s(10, 0), 0.2 * s(7, 3), 0], upperArmL: [-0.7 + 0.5 * s(11, 0), 0, 1.1 + 0.5 * s(9, 1)], upperArmR: [-0.6 + 0.5 * s(10, 2), 0, -1.1 + 0.5 * s(12, 1)], foreArmL: [-0.7, 0, 0], foreArmR: [-0.8, 0, 0], thighL: [-0.7 + 0.4 * s(9, 2), 0, 0.3], thighR: [-0.4 + 0.4 * s(10, 4), 0, -0.3], shinL: [0.9 + 0.3 * s(8, 0), 0, 0], shinR: [0.7 + 0.3 * s(9, 3), 0, 0] });
+    this.bones[1].position.set(0, 0.95 / this.s, 0);
+  }
+  dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.outline?.geometry.dispose(); this.outline?.material.dispose(); this.veil?.geometry.dispose(); this.mats.forEach((m) => m.dispose()); this.mesh.skeleton.dispose(); }
+}
+const ZERO = [0, 0, 0], _T = V(), _U = V(), _pole = V(), _f1 = V(), _f2 = V();

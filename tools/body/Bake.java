@@ -1,5 +1,6 @@
 // Bakes the MakeHuman CC0 base mesh + shape targets into the compact bodies the archer game loads.
 // Usage: java tools/body/Bake.java <dir with base.obj, default.mhskel, default_weights.mhw, targets/> web/games/archer/characters/bodies
+//        java tools/body/Bake.java <same dir> web/games/downhill/riders riders   (slider steps for the Ridgeline riders)
 import java.io.*; import java.nio.*; import java.nio.file.*; import java.util.*; import java.util.regex.*;
 
 public class Bake {
@@ -22,6 +23,21 @@ public class Bake {
     new Ch("brock", false, 2.2, 1, 1.05, 0, MAL + "macrodetails/caucasian-male-young .8 macrodetails/african-male-young .2 macrodetails/universal-male-young-maxmuscle-averageweight 1 torso/torso-vshape-incr 1 torso/torso-muscle-dorsi-incr 1 torso/torso-muscle-pectoral-incr 1 measure/measure-shoulder-dist-incr .8 measure/measure-upperarm-circ-incr 1 measure/measure-neck-circ-incr .8 measure/measure-thigh-circ-incr .7 measure/measure-calf-circ-incr .6 measure/measure-waist-circ-decr .4 head/head-square .8 chin/chin-width-incr .6 chin/chin-prominent-incr .5 chin/chin-bones-incr .6"),
     new Ch("kaito", false, 2.2, 1.04, 1.07, 0, MAL + "macrodetails/asian-male-young 1 macrodetails/universal-male-young-maxmuscle-averageweight .35 macrodetails/universal-male-young-maxmuscle-minweight .45 torso/torso-vshape-incr .6 measure/measure-waist-circ-decr .4 stomach/stomach-tone-incr 1 head/head-invertedtriangular .5 chin/chin-triangle .3 #eye-corner2-up .4"),
     new Ch("bjorn", false, 2.16, 1, 1.05, 0, MAL + "macrodetails/caucasian-male-young 1 macrodetails/universal-male-young-maxmuscle-averageweight .4 macrodetails/universal-male-young-maxmuscle-maxweight .6 torso/torso-vshape-incr .5 torso/torso-muscle-dorsi-incr 1 torso/torso-muscle-pectoral-incr .8 measure/measure-shoulder-dist-incr .6 measure/measure-upperarm-circ-incr 1 measure/measure-neck-circ-incr 1 measure/measure-calf-circ-incr .5 head/head-square .6 chin/chin-width-incr .5 nose/nose-hump-incr .4"),
+  };
+
+  // Ridgeline riders: a natural body and one step per slider. Each step adds one area, so the last one is Vela (women) / Brock (men) exactly.
+  static final String RF = "macrodetails/proportions/female-young-averagemuscle-averageweight-idealproportions .9 macrodetails/height/female-young-averagemuscle-averageweight-maxheight .35 neck/neck-scale-vert-incr .3 "
+    + "mouth/mouth-upperlip-volume-incr 1.1 mouth/mouth-lowerlip-volume-incr 1.1 mouth/mouth-cupidsbow-incr .4 nose/nose-scale-horiz-decr .6 nose/nose-volume-decr .5 nose/nose-point-up .35 nose/nose-width3-decr .4 "
+    + "@cheek-bones-incr .6 @cheek-volume-decr .35 #eye-scale-incr .7 #eye-corner2-up .5 #eye-height2-incr .3 #eye-bag-decr .7 macrodetails/caucasian-female-young 1 head/head-oval .5 chin/chin-triangle .4 mouth/mouth-angles-up .9 ";
+  static final String RM = MAL + "macrodetails/caucasian-male-young .8 macrodetails/african-male-young .2 head/head-square .8 chin/chin-width-incr .6 chin/chin-prominent-incr .5 chin/chin-bones-incr .6 ";
+  static String rf(double bust, double cup, double waist, double hips, double glutes, double thighs) { return RF + "measure/measure-bust-circ-incr " + bust + " breast/female-young-averagemuscle-averageweight-maxcup-maxfirmness " + cup + " measure/measure-waist-circ-decr " + waist + " measure/measure-hips-circ-incr " + hips + " buttocks/buttocks-volume-incr " + glutes + " measure/measure-thigh-circ-incr " + thighs; }
+  static String rm(double mus, double sho, double arm, double waist, double leg) { return RM + "macrodetails/universal-male-young-maxmuscle-averageweight " + (.1 + .9 * mus) + " torso/torso-muscle-dorsi-incr " + mus + " torso/torso-muscle-pectoral-incr " + mus + " torso/torso-vshape-incr " + sho + " measure/measure-shoulder-dist-incr " + .8 * sho + " measure/measure-upperarm-circ-incr " + arm + " measure/measure-neck-circ-incr " + .8 * arm + " measure/measure-waist-circ-decr " + .4 * waist + " measure/measure-thigh-circ-incr " + .7 * leg + " measure/measure-calf-circ-incr " + .6 * leg; }
+  static Ch f(String id, double heel, String t) { return new Ch(id, true, 2.2, 1.07, 1.1, heel, t); }
+  static Ch m(String id, String t) { return new Ch(id, false, 2.2, 1, 1.05, 0, t); }
+  static final Ch[] RIDERS = {
+    f("f0", 30, rf(0, .2, .3, .2, .15, 0)), f("f1", 30, rf(1.1, 2.25, .3, .2, .15, 0)), f("f2", 30, rf(1.1, 2.25, 1.5, .2, .15, 0)), f("f3", 30, rf(1.1, 2.25, 1.5, 2.25, .15, 0)),
+    f("f4", 30, rf(1.1, 2.25, 1.5, 2.25, 1.4, 0)), f("f5", 30, rf(1.1, 2.25, 1.5, 2.25, 1.4, 1.05)), f("f6", 0, rf(1.1, 2.25, 1.5, 2.25, 1.4, 1.05)),   // f6 = f5 on flat feet, for sports shoes
+    m("m0", rm(0, 0, 0, 0, 0)), m("m1", rm(1, 0, 0, 0, 0)), m("m2", rm(1, 1, 0, 0, 0)), m("m3", rm(1, 1, 1, 0, 0)), m("m4", rm(1, 1, 1, 1, 0)), m("m5", rm(1, 1, 1, 1, 1)),
   };
 
   static String group(String b) {
@@ -97,14 +113,14 @@ public class Bake {
     int len = b.position(); bin.write(b.array(), 0, len);  if (len % 4 != 0) for (int i = len % 4; i < 4; i++) bin.write(0);
     StringBuilder js = new StringBuilder("{\"verts\":" + n + ",\"tris\":" + raw.size() + ",\"chars\":{");
 
-    boolean first = true;
-    for (Ch c : CHARS) {
+    boolean first = true, riders = a.length > 2; double lastK = 1; if (riders) bin.reset();   // riders share the triangles and weights of the archer file
+    for (Ch c : riders ? RIDERS : CHARS) { final String like = !riders ? c.id : !c.f ? "brock" : c.id.equals("f0") ? "sahra" : "vela";
       double[][] v = new double[base.length][]; for (int i = 0; i < v.length; i++) v[i] = base[i].clone();
       String[] tk = c.t.trim().split("\\s+");
       for (int i = 0; i < tk.length; i += 2) { double k = Double.parseDouble(tk[i+1]); String t = tk[i];
         if (t.startsWith("@") || t.startsWith("#")) { String d = t.startsWith("@") ? "cheek/" : "eyes/"; target(v, d + "l-" + t.substring(1), k); target(v, d + "r-" + t.substring(1), k); } else target(v, t, k); }
       // featureless chest: melt fine relief around the chest apex (found on the undeformed base mesh AND after shaping), always
-      boolean ve = c.id.equals("vela"), big = ve || c.id.equals("nyx"); double rad = ve ? .75 : big ? .62 : .5;
+      boolean ve = like.equals("vela"), big = ve || like.equals("nyx"); double rad = ve ? .75 : big ? .62 : .5;
       for (int s : new int[]{1, -1}) { Set<Integer> zone = new HashSet<>(); String bn = s > 0 ? "breast.L" : "breast.R";
         for (double[][] src : big ? new double[][][]{base, v} : new double[][][]{v}) { int top = -1; for (int i : keep) if (kind.get(i) == 1 && w.get(i).getOrDefault(bn, 0.0) > .3 && (top < 0 || src[i][2] > src[top][2])) top = i;
           for (int i : keep) if (kind.get(i) == 1 && dist(v[i], v[top]) < (ve && src == base ? .4 : rad)) zone.add(i); }
@@ -128,12 +144,12 @@ public class Bake {
       Map<String,double[]> MB = new HashMap<>();
       for (String q : bones.keySet()) { String gr = group(q); String s = q.endsWith(".L") ? "L" : "R"; double[] mm = M.get(gr); if (q.startsWith("toe")) mm = M.get("toes"+s); MB.put(q, mm); }
       for (String s : new String[]{"L","R"}) for (int f = 1; f <= 5; f++) { double[] p = M.get("hand"+s); double sg = s.equals("L") ? -1 : 1;
-        boolean soft = c.id.equals("sahra") || c.id.equals("nyx") || c.id.equals("vela"); double[] cu = f == 1 ? new double[]{10, 25, 30} : s.equals("L") ? new double[]{48, 62, 38} : new double[]{38 + f*3, 62, 34}; if (soft) cu = f == 1 ? new double[]{22, 26, 20} : s.equals("L") ? cu : new double[]{20 + f*4, 34, 20};   // relaxed hand
+        boolean soft = like.equals("sahra") || like.equals("nyx") || like.equals("vela"); double[] cu = f == 1 ? new double[]{10, 25, 30} : s.equals("L") ? new double[]{48, 62, 38} : new double[]{38 + f*3, 62, 34}; if (soft) cu = f == 1 ? new double[]{22, 26, 20} : s.equals("L") ? cu : new double[]{20 + f*4, 34, 20};   // relaxed hand
         for (int k = 1; k <= 3; k++) { double[] o = J(v, "finger"+f+"-"+k+"."+s+"____head"), q = ap(p, o); p = mul(about(soft && f == 1 ? rot(new double[]{1,0,0}, Math.toRadians(cu[k-1])) : rot(new double[]{0,0,1}, sg*Math.toRadians(cu[k-1])), q, q), p); MB.put("finger"+f+"-"+k+"."+s, p); } }
       double[][] r = new double[n][];
       for (int k = 0; k < n; k++) { int i = keep.get(k); double[] q = new double[3]; for (var e : w.get(i).entrySet()) { double[] p = ap(MB.getOrDefault(e.getKey(), M.get("head")), v[i]); for (int d = 0; d < 3; d++) q[d] += p[d] * e.getValue(); } r[k] = q; }
       double lo = 1e9, hi = -1e9; for (double[] q : r) { lo = Math.min(lo, q[1]); hi = Math.max(hi, q[1]); }
-      double k = c.height / (hi - lo), oz = (T.get("thighL")[2]); final double flo = lo;
+      double k = c.id.equals("f6") ? lastK : c.height / (hi - lo); lastK = k; double oz = (T.get("thighL")[2]); final double flo = lo;
       java.util.function.Function<double[],double[]> F = q -> new double[]{q[0]*k, (q[1]-flo)*k, (q[2]-oz)*k};
       Map<String,double[]> JO = new LinkedHashMap<>(); double[] th = F.apply(T.get("thighL"));
       JO.put("root", new double[]{0,0,0}); JO.put("hips", new double[]{0, th[1]+.02, 0}); JO.put("spine", F.apply(J(v, "spine05____tail"))); JO.put("chest", F.apply(J(v, "spine03____head"))); JO.put("neck", F.apply(J(v, "neck01____head"))); JO.put("head", F.apply(S.get("head")));
@@ -146,7 +162,7 @@ public class Bake {
       boolean f2 = true; for (var e : JO.entrySet()) { js.append(f2 ? "" : ",").append(String.format(Locale.US, "\"%s\":[%.4f,%.4f,%.4f]", e.getKey(), e.getValue()[0], e.getValue()[1], e.getValue()[2])); f2 = false; }
       js.append("}}"); System.out.println(c.id + " " + JO.get("hips")[1] + " shoulder " + Arrays.toString(JO.get("upperArmL")) + " head " + Arrays.toString(JO.get("head")));
     }
-    js.append("}}"); Files.write(out.resolve("bodies.bin"), bin.toByteArray()); Files.writeString(out.resolve("bodies.json"), js.toString());
+    js.append("}}"); Files.write(out.resolve(riders ? "riders.bin" : "bodies.bin"), bin.toByteArray()); Files.writeString(out.resolve(riders ? "riders.json" : "bodies.json"), js.toString());
     System.out.println("verts " + n + " tris " + raw.size() + " bytes " + bin.size());
   }
 }

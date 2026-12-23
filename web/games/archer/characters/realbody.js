@@ -29,8 +29,12 @@ export function bodyOf(id) {
   if (cache.has(id)) return cache.get(id);
   const C = meta.chars[id]; if (!C) return null;
   const q = new Int16Array(buf, C.off, N * 3), P = new Float32Array(N * 3); for (let i = 0; i < P.length; i++) P[i] = q[i] * 2.6 / 32000;
+  return registerBody(id, P, C.J, C.heel);
+}
+/** Measure a body (same vertex order as the baked ones) and make it available under `id`. Ridgeline registers its custom riders here. */
+export function registerBody(id, P, J, heel, its = heel ? 70 : 24) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(TRI, 1)); g.computeVertexNormals();
-  const J = C.J, Nn = g.attributes.normal.array;
+  const Nn = g.attributes.normal.array;
   // torso cross-sections every 2 cm
   const y0 = J.hips[1] - 0.14, y1 = J.neck[1] + 0.02, rows = [];
   for (let y = y0; y <= y1; y += 0.02) { let rx = 0, zf = -9, zb = 9; for (let i = 0; i < N; i++) if (KIND[i] === 1 && armW[i] < 0.3 && Math.abs(P[i * 3 + 1] - y) < 0.016) { rx = Math.max(rx, Math.abs(P[i * 3])); zf = Math.max(zf, P[i * 3 + 2]); zb = Math.min(zb, P[i * 3 + 2]); } rows.push([y, rx, (zf - zb) / 2, (zf + zb) / 2, zf]); }
@@ -38,10 +42,10 @@ export function bodyOf(id) {
   for (let i = 0; i < N; i++) if (KIND[i] === 1 && headW[i] > 0.9) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; H.top = Math.max(H.top, y); if (y > J.eyeL[1] + 0.03) { H.hw = Math.max(H.hw, x); H.zf = Math.max(H.zf, z); H.zb = Math.min(H.zb, z); } }
   H.cy = J.eyeL[1]; H.cz = (H.zf + H.zb) / 2; H.hd = (H.zf - H.zb) / 2;
   // cloth surface: volume-preserving (Taubin) low-pass of the body, shared by every garment so layers stack cleanly
-  const S = P.slice(), T = new Float32Array(N * 3), its = C.heel ? 70 : 24;
+  const S = P.slice(), T = new Float32Array(N * 3);
   for (let k = 0; k < its * 2; k++) { const l = k & 1 ? -0.51 : 0.5; for (let i = 0; i < N; i++) { const a = NO[i], b = NO[i + 1], q = i * 3; let sx = 0, sy = 0, sz = 0; for (let e = a; e < b; e++) { const j = NL[e] * 3; sx += S[j]; sy += S[j + 1]; sz += S[j + 2]; } const d = 1 / Math.max(1, b - a); T[q] = S[q] + (sx * d - S[q]) * l; T[q + 1] = S[q + 1] + (sy * d - S[q + 1]) * l; T[q + 2] = S[q + 2] + (sz * d - S[q + 2]) * l; } S.set(T); }
   const D = new Float32Array(N); for (let i = 0; i < N; i++) { const q = i * 3; D[i] = Math.max(-0.03, Math.min(0.03, (S[q] - P[q]) * Nn[q] + (S[q + 1] - P[q + 1]) * Nn[q + 1] + (S[q + 2] - P[q + 2]) * Nn[q + 2])); }
-  const r = { P, D, N: Nn, J, rows, H, heel: C.heel }; cache.set(id, r); return r;
+  const r = { P, D, N: Nn, J, rows, H, heel }; cache.set(id, r); return r;
 }
 const rowAt = (rows, y) => { if (y <= rows[0][0]) return rows[0]; for (let i = 1; i < rows.length; i++) if (y <= rows[i][0]) { const a = rows[i - 1], b = rows[i], t = (y - a[0]) / (b[0] - a[0]); return a.map((v, k) => v + ((b[k] ?? v) - v) * t); } return rows[rows.length - 1]; };
 const pw = (xs, ys) => (x) => { let i = 1; while (i < xs.length - 1 && x > xs[i]) i++; return ys[i - 1] + (x - xs[i - 1]) * (ys[i] - ys[i - 1]) / (xs[i] - xs[i - 1]); };
@@ -89,7 +93,7 @@ export function makeRealCtx(rig, def, colors) {
     const Fs = (Array.isArray(field) ? field : [field]).map((fn) => { const a = new Float32Array(N); for (let i = 0; i < N; i++) a[i] = KIND[i] === 1 ? fn(i) : -1; return a; }), f = Fs[0].slice(), off = typeof inf === 'function' ? inf : () => inf;
     for (let k = 1; k < Fs.length; k++) for (let i = 0; i < N; i++) f[i] = Math.min(f[i], Fs[k][i]);
     if (opts.cut !== false) for (let i = 0; i < N; i++) if (f[i] > (opts.coverAt ?? 0.014)) covered[i] = 1;
-    const pos = [], nor = [], si = [], sw = [], idx = [], map = new Map(), inner = [];
+    const pos = [], nor = [], si = [], sw = [], idx = [], map = new Map(), inner = [], src = ctx.track ? [] : null;   // src: which skin vertices each cloth vertex lies on
     // cloth may only sink below the original skin where that skin is fully removed (every neighbour covered too)
     const inside = (a) => { if (f[a] <= 0.014) return false; for (let e = NO[a]; e < NO[a + 1]; e++) if (f[NL[e]] <= 0.014) return false; return true; };
     const memo = new Map(), one = (a) => { let r = memo.get(a); if (r) return r; const nx = R.N[a * 3], nY = R.N[a * 3 + 1], nz = R.N[a * 3 + 2], d0 = opts.cut === false ? 0 : R.D[a], d = d0 > 0 ? d0 : !inside(a) ? 0 : d0 * Math.min(1, Math.max(0, (f[a] - 0.025) / 0.03)), e = off(a) + d; r = [P[a * 3] + nx * e, P[a * 3 + 1] + nY * e, P[a * 3 + 2] + nz * e]; memo.set(a, r); return r; };
@@ -100,7 +104,7 @@ export function makeRealCtx(rig, def, colors) {
       if (key >= 0 && map.has(key)) return map.get(key);
       const id = pos.length / 3, p = [0, 0, 0], q = [0, 0, 0], m = new Map(); if (key >= 0) map.set(key, id);
       for (const c of nzr) { const a = v[c], o1 = one(a); for (let e = 0; e < 3; e++) { p[e] += o1[e] * w[c]; q[e] += P[a * 3 + e] * w[c]; } for (let e = 0; e < 4; e++) { const s = SW[a * 4 + e] / 255 * w[c]; if (s) m.set(SI[a * 4 + e], (m.get(SI[a * 4 + e]) ?? 0) + s); } }
-      pos.push(p[0], p[1], p[2]); inner.push(q);
+      pos.push(p[0], p[1], p[2]); inner.push(q); src?.push(nzr.map((c) => [v[c], w[c]]));
       const e = [...m].sort((a, b) => b[1] - a[1]).slice(0, 4), s = e.reduce((a, b) => a + b[1], 0); for (let c = 0; c < 4; c++) { si.push(e[c]?.[0] ?? 0); sw.push((e[c]?.[1] ?? 0) / s); }
       return id;
     };
@@ -164,7 +168,7 @@ export function makeRealCtx(rig, def, colors) {
       const mid = new Map(), half = (a, b) => {
         const key = Math.min(a, b) * 1e6 + Math.max(a, b); if (mid.has(key)) return mid.get(key);
         const id = pos.length / 3, m = new Map(), q = []; mid.set(key, id);
-        for (let e = 0; e < 3; e++) { pos.push((pos[a * 3 + e] + pos[b * 3 + e]) / 2); q.push((inner[a][e] + inner[b][e]) / 2); } inner.push(q);
+        for (let e = 0; e < 3; e++) { pos.push((pos[a * 3 + e] + pos[b * 3 + e]) / 2); q.push((inner[a][e] + inner[b][e]) / 2); } inner.push(q); src?.push([...src[a], ...src[b]].map(([i, u]) => [i, u / 2]));
         for (const v of [a, b]) for (let e = 0; e < 4; e++) if (sw[v * 4 + e]) m.set(si[v * 4 + e], (m.get(si[v * 4 + e]) ?? 0) + sw[v * 4 + e]);
         const w = [...m].sort((p, r) => r[1] - p[1]).slice(0, 4), t = w.reduce((p, r) => p + r[1], 0); for (let e = 0; e < 4; e++) { si.push(w[e]?.[0] ?? 0); sw.push((w[e]?.[1] ?? 0) / t); }
         return id;
@@ -175,9 +179,9 @@ export function makeRealCtx(rig, def, colors) {
     if (opts.sub && opts.relax) settle(20, 2, 4);
     if (opts.dome) dome();   // again on the fine mesh: the smoothing above can pull small points out of it
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); for (const v of g.attributes.normal.array) nor.push(v);
-    const rim = new Map(), rimOf = (i) => { if (!rim.has(i)) { rim.set(i, pos.length / 3); pos.push(...inner[i]); nor.push(nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]); for (let c = 0; c < 4; c++) { si.push(si[i * 4 + c]); sw.push(sw[i * 4 + c]); } } return rim.get(i); };
+    const rim = new Map(), rimOf = (i) => { if (!rim.has(i)) { rim.set(i, pos.length / 3); pos.push(...inner[i]); src?.push(src[i]); nor.push(nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]); for (let c = 0; c < 4; c++) { si.push(si[i * 4 + c]); sw.push(sw[i * 4 + c]); } } return rim.get(i); };
     for (const [a, b] of hem) { const c = rimOf(a), d = rimOf(b); idx.push(a, d, b, a, c, d, a, b, d, a, d, c); }
-    rig.addSkinned({ pos, nor, idx, si, sw }, opts.colorAt ? (x, y, z) => opts.colorAt(x, y, z) : color, opts);
+    rig.addSkinned({ pos, nor, idx, si, sw, src, hem, rim }, opts.colorAt ? (x, y, z) => opts.colorAt(x, y, z) : color, opts);
   }
   const y = (i) => P[i * 3 + 1], x = (i) => P[i * 3], z = (i) => P[i * 3 + 2];
   // upper edge of the ultra low shorts: lowest at the front, rising to the hips and the back
@@ -370,4 +374,4 @@ export function buildSkin(ctx) {
 }
 /** Bind-space corner of the mouth (left side): anchor of the smile in the character shader. */
 export function mouthOf(id) { const { P } = bodyOf(id); let c = [0, 0, 0]; for (let i = 0; i < N; i++) if (LIP[i] > 120 && P[i * 3] > c[0]) c = [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]; return c; }
-export const scalp = { N, KIND, headW };
+export const scalp = { N, KIND, headW, footW, armW, NO, NL, TRI };

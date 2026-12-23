@@ -1,8 +1,19 @@
 // Persistent career state (localStorage, key prefix "downhill.").
 const KEY = 'downhill.save';
-const DEF = { coins: 0, sel: 0, best: {}, stars: {}, up: { speed: 0, grip: 0, armor: 0, boost: 0 }, kit: 0, paint: 0, ownedKits: [0], ownedPaints: [0], sound: true, music: true, quality: 'high', autoQ: '', races: 0, tutorial: false };
+/** first look of each rider; body sliders at 1 = the figure of Vela (women) / Brock (men) from Bowbrawl */
+export const LOOKS = {
+  f: { g: 'f', body: { bust: 1, waist: 1, hips: 1, glutes: 1, thighs: 1 }, face: 0, skin: 1, hair: 0, color: 0, top: 'sprint', bottom: 'cycle', shoes: 'runner', set: null },
+  m: { g: 'm', body: { muscle: 1, shoulders: 1, arms: 1, waist: 1, legs: 1 }, face: 0, skin: 3, hair: 0, color: 3, top: 'jersey', bottom: 'baggy', shoes: 'runner', set: null },
+};
+const DEF = { coins: 300, sel: 0, best: {}, stars: {}, up: { speed: 0, grip: 0, armor: 0, boost: 0 }, g: 'f', looks: LOOKS, wear: [], mode: 'race', medals: {}, paint: 0, ownedPaints: [0], steer: 1, sound: true, music: true, quality: 'high', autoQ: '', races: 0, tutorial: false };
+const KIT_COST = [0, 300, 450, 600, 800, 1100];   // the jersey colours sold before there were real clothes: paid back
 function load() {
-  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) return Object.assign(structuredClone(DEF), s, { up: Object.assign({}, DEF.up, s.up || {}) }); } catch (e) {}
+  const d = structuredClone(DEF);
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (!s) return d;
+    const o = Object.assign(d, s, { up: { ...DEF.up, ...s.up } }), L = s.looks || {}; o.looks = {}; for (const g of ['f', 'm']) o.looks[g] = { ...structuredClone(LOOKS[g]), ...L[g], body: { ...LOOKS[g].body, ...L[g]?.body } };
+    if (!s.looks) { for (const k of s.ownedKits || []) o.coins += KIT_COST[k] | 0; o.coins += 300; } delete o.kit; delete o.ownedKits; return o;
+  } catch (e) {}
   return structuredClone(DEF);
 }
 export const store = load();

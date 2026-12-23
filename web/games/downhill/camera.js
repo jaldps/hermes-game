@@ -36,6 +36,20 @@ export function chase(cam, T, p, dt, time) {
   C.init = true;
 }
 
+/** wardrobe and body editor: the rider stands beside the bike, drag turns the view. view: full | head | feet */
+export function stage(cam, p, time, spin, view) {
+  const r = p.riderRoot.position, portrait = cam.aspect < 1, [y, d] = { full: portrait ? [0.12, 4.75] : [0.95, 4.2], shape: portrait ? [-0.1, 5.5] : [0.95, 4.2], head: portrait ? [1.18, 2.1] : [1.55, 1.9], feet: portrait ? [-0.12, 2.6] : [0.35, 2.3] }[view], a = p.phi - 0.35 - spin + Math.sin(time * 0.4) * 0.06;
+  S.y = S.init ? damp(S.y, y, 6, 1 / 60) : y; S.d = S.init ? damp(S.d, d, 6, 1 / 60) : d; S.init = true;
+  pos.set(r.x + Math.sin(a) * S.d, r.y + S.y + 0.35, r.z + Math.cos(a) * S.d); pos.y = Math.max(pos.y, heightAt(pos.x, pos.z) + 0.3);
+  cam.position.copy(pos); cam.up.set(0, 1, 0); cam.lookAt(look.set(r.x, r.y + S.y, r.z)); if (cam.fov !== 50) { cam.fov = 50; cam.updateProjectionMatrix(); } C.fov = 50; C.init = false;
+}
+const S = { y: 0, d: 4, init: false };
+/** before the start: along the line of riders, looking at their faces. k 0..1 */
+export function grid(cam, T, racers, k) {
+  const l = racers.slice().sort((a, b) => a.u - b.u), n = l.length, e = Math.min(0.999, Math.max(0, k)) * (n - 1), i = Math.min(n - 1, Math.floor(e)), j = Math.min(n - 1, i + 1), f = e - i, u = l[i].u + (l[j].u - l[i].u) * f, s = l[0].s;
+  point(T, s + 3.1, u + 0.7, pos); pos.y = Math.max(heightAt(pos.x, pos.z) + 0.4, trackY(T, s) + 1.3); point(T, s, u, look); look.y = trackY(T, s) + 1.05;
+  cam.position.copy(pos); cam.up.set(0, 1, 0); cam.lookAt(look); const v = cam.aspect < 1 ? 58 : 44; if (cam.fov !== v) { cam.fov = v; cam.updateProjectionMatrix(); } C.fov = v; C.init = false;
+}
 /** menu / finish: slow look around the rider, standing on the trail side of the scenery */
 export function orbit(cam, T, p, time, o = {}) {
   const th = lerpArr(T.TH, p.s) + (o.base ?? 0.62) + Math.sin(time * 0.35) * (o.swing ?? 0.38), portrait = cam.aspect < 1, d = (o.dist ?? 1) * (portrait ? 3.9 : 3.7);

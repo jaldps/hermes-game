@@ -1,7 +1,7 @@
 // Ridgeline: joins the course, the race rules, camera, effects, sound and interface.
-import { setOrientation, vibrate, goHome, onBack, onPauseResume, params } from '../../shared/platform.js';
+import { setOrientation, vibrate as buzz, goHome, onBack, onPauseResume, params } from '../../shared/platform.js';
 import * as THREE from 'three';
-import { BIOMES, COURSES, KITS, PAINTS, UP_COST, UP_MAX } from './config.js';
+import { BIOMES, COURSES, PAINTS, UP_COST, UP_MAX, GOALS, MODES, SHOW } from './config.js';
 import { clamp, damp, seedRng } from './rng.js';
 import { buildTrack, lerpArr } from './track.js';
 import { initTerrain, makeTerrainMaterial, makeTrailMaterial, buildTerrain, buildTrail, clearOccluders, U } from './terrain.js';
@@ -9,7 +9,13 @@ import { foliageSet } from './foliage.js';
 import { planScenery, buildScenery, planTape } from './scenery.js';
 import { initRender, applyBiome, updateAtmosphere, updateSun, setSeaLevel, renderFrame, resize, adaptResolution, R } from './render.js';
 import { Race } from './race.js';
-import { store as S, save, noSave, totalStars } from './store.js';
+import { planItems, ItemView } from './pickups.js';
+import { buildRider } from './riders/rider.js';
+import { randomRival } from './riders/lineup.js';
+import { WARDROBE, SETS, pieceOf } from './riders/wardrobe.js';
+import { SLIDERS, FACES } from './riders/body.js';
+import { HAIR, HAIR_COLORS, SKINS } from './riders/hair.js';
+import { store as S, LOOKS, save, noSave, totalStars } from './store.js';
 import * as Cam from './camera.js';
 import * as Fx from './fx.js';
 import * as UI from './ui.js';
@@ -23,7 +29,7 @@ initRender(document.getElementById('cv'), quality);
 const world = new THREE.Group(); R.scene.add(world); Fx.initFx(R.scene);
 
 let T = null, sel = clamp(params.has('course') ? +params.get('course') : S.sel, 0, COURSES.length - 1), built = -1, race = null, tape = [], chunks = [], dustCol = new THREE.Color();
-let mode = 'menu', paused = false, tab = 'race', look = { kit: S.kit, paint: S.paint }, clock = 0, resumeT = 0;
+let mode = 'menu', paused = false, tab = 'race', look = structuredClone(S.looks[S.g]), paint = S.paint, part = { body: 'shape', wear: 'set' }, items = null, intro = 0, spin = 0, clock = 0, resumeT = 0;
 const input = { steer: 0, brake: false, jump: 0, boost: 0 };
 
 // ------------------------------------------------------------------ world
@@ -31,19 +37,28 @@ function buildWorld(i) {
   if (built === i) return;
   world.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); [].concat(o.material).forEach((m) => m.dispose()); if (o.isInstancedMesh) o.dispose(); } }); world.clear(); clearOccluders();
   const c = COURSES[i], bio = BIOMES[c.biome]; T = buildTrack(c); initTerrain(T, bio, c.seed);
-  const plan = planScenery(T, bio, c.biome, c.seed, quality); T.obstacles = plan.obstacles;
+  const plan = planScenery(T, bio, c.biome, c.seed, quality); T.obstacles = plan.obstacles; T.items = planItems(T, c.seed); items?.dispose(); items = new ItemView(R.scene, T);
   buildTerrain(world, makeTerrainMaterial(bio, c.biome, quality), quality); buildTrail(world, makeTrailMaterial(bio, c.biome, quality));
   buildScenery(world, T, bio, c.biome, foliageSet(c.biome, bio), plan, c.seed); tape = planTape(T, bio, c.seed);
   applyBiome(bio, c.seed); if (bio.mountains === 'sea') setSeaLevel(T.Y[T.N - 1] - 9);
   world.updateMatrixWorld(true); chunks = []; world.children.forEach((m) => { if (m.isMesh) { const s = m.boundingSphere || m.geometry.boundingSphere || (m.geometry.computeBoundingSphere(), m.geometry.boundingSphere); if (s.radius < 260) chunks.push([m, s.center, s.radius + bio.fogFar * (quality === 'low' ? 0.5 : m.userData.small ? 0.42 : 0.92), m.castShadow, s.radius + 30]); } });
   dustCol.set(bio.dirt[2]).multiplyScalar(0.8); UI.buildMap(T); built = i; race && race.dispose(R.scene); race = null;
 }
-function newRace(kit = S.kit, paint = S.paint) {
-  if (race) race.dispose(R.scene);
+// Riders are kept between races: building one takes a while, so only what changed is built again.
+const low = quality === 'low', rivals = []; let me = null, meKey = '', slotN = 0;
+const lit = (m) => { m.envMap = R.env || null; if (!m.userData.lit) { m.userData.lit = 1; m.envMapIntensity *= 0.6; } };
+function myRider() { const k = JSON.stringify(look); if (k !== meKey) { me?.dispose(); me = buildRider(look, 'me', { low }); meKey = k; } return me; }
+function addRival() { const t = rivals.map((r) => r.name), n = (g) => rivals.filter((r) => r.g === g).length, r = randomRival(t, n('f'), n('m')); r.rider = buildRider(r.look, 'r' + (slotN = (slotN + 1) % 8), { low }); rivals.push(r); }
+const dropRivals = (n) => rivals.splice(0, n).forEach((r) => r.rider.dispose());
+function newRace(full = false) {
+  if (race) race.dispose(R.scene); if (full && S.mode !== 'show') while (rivals.length < 4) addRival();
   seedRng(Q.seed ?? (Math.random() * 1e9) | 0);
-  race = new Race({ T, course: COURSES[built], scene: R.scene, quality, kit: KITS[kit], paint: PAINTS[paint], up: S.up, tapeRuns: tape, on });
-  race.racers.forEach((r) => { for (const m of [...r.bike.mats, ...r.rider.mats]) { m.envMap = R.env || null; m.envMapIntensity *= 0.6; } r.pose(1 / 60, 0); }); Fx.clearFx(); Cam.snap();
+  race = new Race({ T, course: COURSES[built], scene: R.scene, quality, rider: myRider(), paint: PAINTS[paint], up: S.up, tapeRuns: tape, on, rivals: full ? rivals.slice(0, 4) : [], mode: S.mode, goal: goalOf() });
+  race.racers.forEach((r) => { [...r.bike.mats, ...r.rider.mats].forEach(lit); r.pose(1 / 60, 0); }); Fx.clearFx(); Cam.snap();
 }
+/** the side goal changes with every race; goals about rivals only where there are rivals */
+function goalOf() { const l = GOALS.map((g, i) => i).filter((i) => !(GOALS[i].race && S.mode === 'show')); return l[(S.races + sel) % l.length]; }
+const vibrate = (ms) => { if (navigator.userActivation?.hasBeenActive !== false) buzz(ms); };
 let cullT = 0;
 function cull(dt) { cullT -= dt; if (cullT > 0) return; cullT = 0.2; const p = R.camera.position; const q = race ? race.player.world : p; // only what stands near the player can drop a shadow inside the shadow map
   for (const [m, c, r, sh, sr] of chunks) { m.visible = p.distanceToSquared(c) < r * r; if (sh) m.castShadow = q.distanceToSquared(c) < sr * sr; } }
@@ -51,43 +66,61 @@ function cull(dt) { cullT -= dt; if (cullT > 0) return; cullT = 0.2; const p = R
 // ------------------------------------------------------------------ flow
 const busy = (fn) => { UI.veil(true); setTimeout(() => { try { fn(); } finally { UI.veil(false); last = performance.now(); } }, 40); };
 const open = (i) => i === 0 || (S.stars[COURSES[i - 1].id] | 0) > 0;
-function start() {
-  const go = () => { buildWorld(sel); newRace(); mode = 'play'; paused = false; UI.show(null); UI.hud(true); UI.count('3'); A.setCalm(false); A.music(true); A.sfx('count'); lesson = S.tutorial || Q.auto ? 9 : 0; lessonT = 0; UI.hint(null); };
-  built === sel ? go() : busy(go);
+function start(now = false) {
+  const go = () => { buildWorld(sel); look = structuredClone(S.looks[S.g]); paint = S.paint; newRace(true); mode = 'play'; paused = false; UI.show(null); UI.hud(true, race.mode); UI.goal(race); UI.count(''); intro = Q.auto || Q.scene ? 0 : race.racers.length > 1 ? 4.2 : 1.6; if (!intro) { UI.count('3'); A.sfx('count'); } UI.lineup(intro ? race : null); A.setCalm(false); A.music(true); lesson = S.tutorial || Q.auto ? 9 : 0; lessonT = 0; UI.hint(null); };
+  now || built === sel && (rivals.length >= 4 || S.mode === 'show') ? go() : busy(go);
 }
 function toMenu(t = 'race') {
-  tab = t; const go = () => { buildWorld(sel); newRace(look.kit = S.kit, look.paint = S.paint); mode = 'menu'; paused = false; solo(); UI.hud(false); UI.show('menu'); drawMenu(); A.setCalm(true); A.music(true); A.ride(null); R.fx.speed = R.fx.blur = 0; };
+  tab = t; const go = () => { buildWorld(sel); revert(); newRace(); mode = 'menu'; paused = false; intro = 0; UI.lineup(null); UI.hud(false); UI.show('menu'); drawMenu(); A.setCalm(true); A.music(true); A.ride(null); R.fx.speed = R.fx.blur = 0; };
   built === sel ? go() : busy(go);
 }
-const solo = () => race.racers.forEach((r) => { if (!r.isPlayer) r.bikeRoot.visible = r.riderRoot.visible = false; });
+/** what is tried on but not bought goes back on the hanger */
+function revert() { look = structuredClone(S.looks[S.g]); paint = S.paint; }
+const key = (slot, id) => look.g + ':' + slot + ':' + id, owns = (slot, p) => !p.cost || S.wear.includes(key(slot, p.id));
+const SLOTS = [['set', 'Bowbrawl sets'], ['top', 'Tops'], ['bottom', 'Bottoms'], ['shoes', 'Shoes']];
+/** pieces worn now that still have to be paid for */
+const unpaid = () => (look.set ? [['set', SETS[look.g].find((s) => s.id === look.set)]] : ['top', 'bottom', 'shoes'].map((s) => [s, pieceOf(look.g, s, look[s])])).filter(([s, p]) => p && !owns(s, p));
+function keep() { S.g = look.g; const w = unpaid(), o = S.looks[look.g]; for (const k of ['body', 'face', 'skin', 'hair', 'color']) o[k] = structuredClone(look[k]); if (!w.length) for (const k of ['set', 'top', 'bottom', 'shoes']) o[k] = look[k]; save(); }
+let dressT = 0; function dress(now) { clearTimeout(dressT); const go = () => { newRace(); drawMenu(); }; if (now) go(); else dressT = setTimeout(go, 60); }
 function drawMenu() {
-  const c = COURSES[sel], K = tab === 'bike' ? PAINTS : KITS, k = tab === 'bike' ? look.paint : look.kit;
-  UI.menu({ tab, coins: S.coins, stars: totalStars(), up: S.up, course: { ...c, locked: !open(sel), prev: sel ? COURSES[sel - 1].name : '', stars: S.stars[c.id] | 0, best: S.best[c.id] }, dots: COURSES.map((d, i) => (S.stars[d.id] ? 'done' : open(i) ? 'open' : '') + (i === sel ? ' cur' : '')), item: { ...K[k], owned: (tab === 'bike' ? S.ownedPaints : S.ownedKits).includes(k) } });
+  const c = COURSES[sel], st = S.mode === 'race' ? S.stars : S.medals[S.mode] || {}, w = tab === 'wear' ? unpaid() : [], pay = w.reduce((a, [, p]) => a + p.cost, 0), g = look.g;
+  const wear = tab !== 'wear' ? null : { slots: SLOTS, slot: part.wear, pay, list: (part.wear === 'set' ? SETS[g] : WARDROBE[g][part.wear]).map((p) => ({ id: p.id, name: p.name, tag: p.by || (p.kind === 'sport' ? 'Sport' : p.kind === 'daring' ? 'Daring' : 'Special'), kind: p.kind || 'set', sw: p.sw, cost: p.cost, owned: owns(part.wear, p), on: part.wear === 'set' ? look.set === p.id : !look.set && look[part.wear] === p.id })) };
+  const body = tab !== 'body' ? null : { g, part: part.body, sliders: SLIDERS[g].map(([k, n]) => [k, n, look.body[k]]), faces: FACES[g].length, face: look.face, skins: SKINS, skin: look.skin, hairs: HAIR[g], hair: look.hair, colors: HAIR_COLORS.map((h) => [h[0], h[1], h[2]]), color: look.color };
+  UI.menu({ tab, wear, body, modes: MODES, mode: S.mode, coins: S.coins, stars: totalStars(), up: S.up, course: { ...c, locked: !open(sel), prev: sel ? COURSES[sel - 1].name : '', stars: st[c.id] | 0, best: S.mode === 'race' ? S.best[c.id] : 0 }, dots: COURSES.map((d, i) => (S.stars[d.id] ? 'done' : open(i) ? 'open' : '') + (i === sel ? ' cur' : '')), item: { ...PAINTS[paint], owned: S.ownedPaints.includes(paint) } });
 }
-function pauseOn() { if (mode !== 'play' || paused || race.over) return; paused = true; resumeT = 0; release(); UI.pause(S, true); UI.show('pause'); A.ride(null); A.music(false); }
+function pauseOn() { if (mode !== 'play' || paused || race.over) return; if (intro > 0) { endIntro(); } paused = true; resumeT = 0; release(); UI.pause(S, true); UI.show('pause'); A.ride(null); A.music(false); }
 function pauseOff() { UI.show(null); if (mode !== 'play') { UI.show('menu'); return; } A.music(true); if (race.go) { resumeT = 2.4; UI.count('3'); A.sfx('count'); } else paused = false; }
 function results(wrecked) {
-  const c = COURSES[built], p = race.player, place = race.place, st = wrecked ? 0 : Math.max(0, 4 - place), nextOpen = sel + 1 < COURSES.length && open(sel + 1);
-  const coins = wrecked ? 20 + race.cp * 10 : [300, 210, 150, 90, 60][place - 1] + race.stats.tricks * 8 + (p.crashes ? 0 : 50);
-  const record = !wrecked && (!S.best[c.id] || p.finishTime < S.best[c.id]); if (record) S.best[c.id] = p.finishTime;
-  S.stars[c.id] = Math.max(S.stars[c.id] | 0, st); S.coins += coins; S.races++; S.tutorial = true; save();
+  const c = COURSES[built], p = race.player, place = race.place, show = race.mode === 'show', out = race.knocked, need = SHOW.map((n) => Math.round(n * c.len / 1e4) * 10), st = wrecked || out ? 0 : show ? need.filter((n) => race.score >= n).length : Math.max(0, 4 - place), nextOpen = sel + 1 < COURSES.length && open(sel + 1);
+  const prize = wrecked || out ? 20 + race.cp * 10 : show ? [40, 120, 200, 300][st] : [300, 210, 150, 90, 60][place - 1], goalPay = race.goalDone ? race.goal.pay : 0, coins = prize + race.stats.coins + race.stats.tricks * 8 + race.stats.downs * 25 + goalPay;
+  const record = !wrecked && race.mode === 'race' && (!S.best[c.id] || p.finishTime < S.best[c.id]); if (record) S.best[c.id] = p.finishTime;
+  const book = race.mode === 'race' ? S.stars : (S.medals[race.mode] ??= {}); book[c.id] = Math.max(book[c.id] | 0, st); S.coins += coins; S.races++; S.tutorial = true; save();
   const canNext = sel + 1 < COURSES.length && open(sel + 1);
   const est = (r) => r.finished ? r.finishTime : race.clock + (T.finish - r.s) / 14;
-  UI.over({ wrecked, place, stars: st, record, coins, unlocked: canNext && !nextOpen ? COURSES[sel + 1].name : '', next: !wrecked && canNext && st > 0, top: Math.round(p.topSpeed), tricks: race.stats.tricks, crashes: p.crashes, table: race.order.map((r) => ({ name: r.name, me: r === p, col: r.kit.jersey, t: UI.clock(est(r)) })) });
+  UI.over({ wrecked, out, show, score: race.score, need, goal: { name: race.goal.name, done: race.goalDone, pay: race.goal.pay }, picked: race.stats.coins, downs: race.stats.downs, place, stars: st, record, coins, unlocked: canNext && !nextOpen ? COURSES[sel + 1].name : '', next: !wrecked && canNext && st > 0, top: Math.round(p.topSpeed), tricks: race.stats.tricks, crashes: p.crashes, table: race.order.map((r) => ({ name: r.name, me: r === p, col: r === p ? '#ff6a1a' : r.col, t: r.out ? 'Out' : UI.clock(est(r)) })) }); idleT = 0; fresh = true;
   mode = 'over'; UI.hud(false); UI.show('over'); A.ride(null); A.setCalm(true); A.sfx(st ? 'win' : 'lose');
 }
 function act(a, v) {
-  A.unlock(); if (a !== 'upgrade' && a !== 'buy') A.sfx('click');
+  A.unlock(); idleT = 0; if (a !== 'upgrade' && a !== 'buy' && a !== 'pay') A.sfx('click');
   if (a === 'play') { if (open(sel)) start(); } else if (a === 'next') { sel++; S.sel = sel; save(); start(); } else if (a === 'menu') toMenu(); else if (a === 'home') goHome(); else if (a === 'pause') pauseOn(); else if (a === 'resume') pauseOff();
   else if (a === 'settings') { UI.pause(S, false); UI.show('pause'); }
   else if (a === 'sound' || a === 'music') { S[a] = !S[a]; save(); A.apply(); UI.pause(S, mode === 'play'); }
   else if (a === 'quality') { S.quality = S.quality === 'low' ? 'high' : 'low'; S.autoQ = ''; save(); location.reload(); }
-  else if (a === 'tab') { tab = v; if (look.kit !== S.kit || look.paint !== S.paint) { newRace(look.kit = S.kit, look.paint = S.paint); solo(); } drawMenu(); }
+  else if (a === 'steer') { S.steer = (S.steer + 1) % 3; save(); UI.pause(S, mode === 'play'); }
+  else if (a === 'mode') { S.mode = v; save(); drawMenu(); }
+  else if (a === 'part') { part[tab] = v; spin = 0; drawMenu(); }
+  else if (a === 'gender') { if (v !== look.g) { S.g = v; save(); revert(); dress(true); } }
+  else if (a === 'face' || a === 'skin' || a === 'hair' || a === 'color') { if (look[a] !== +v) { look[a] = +v; keep(); drawMenu(); dress(); } }
+  else if (a === 'slide') { const [k, x] = v.split(':'); if (look.body[k] !== +x) { look.body[k] = +x; keep(); dress(); } }
+  else if (a === 'shape') { for (const k in look.body) look.body[k] = +v; keep(); drawMenu(); dress(); }
+  else if (a === 'try') { const s = part.wear; if (s === 'set') look.set = look.set === v ? null : v; else { look.set = null; look[s] = v; } keep(); drawMenu(); dress(); }
+  else if (a === 'pay') { const w = unpaid(), sum = w.reduce((n, [, p]) => n + p.cost, 0); if (S.coins < sum) { A.sfx('no'); return; } S.coins -= sum; for (const [s, p] of w) S.wear.push(key(s, p.id)); keep(); A.sfx('buy'); drawMenu(); }
+  else if (a === 'tab') { tab = v; spin = 0; const b = JSON.stringify(look), q = paint; revert(); if (q !== paint || b !== JSON.stringify(look)) newRace(); drawMenu(); }
   else if (a === 'step') {
-    if (tab === 'race') { sel = (sel + +v + COURSES.length) % COURSES.length; if (open(sel)) { S.sel = sel; save(); } const same = COURSES[sel].biome === COURSES[built].biome; if (same) drawMenu(); else busy(() => { buildWorld(sel); newRace(); solo(); drawMenu(); }); return; }
-    const [K, k, own] = tab === 'bike' ? [PAINTS, 'paint', 'ownedPaints'] : [KITS, 'kit', 'ownedKits']; look[k] = (look[k] + +v + K.length) % K.length; if (S[own].includes(look[k])) { S[k] = look[k]; save(); } newRace(look.kit, look.paint); solo(); drawMenu();
+    if (tab === 'race') { sel = (sel + +v + COURSES.length) % COURSES.length; if (open(sel)) { S.sel = sel; save(); } const same = COURSES[sel].biome === COURSES[built].biome; if (same) drawMenu(); else busy(() => { buildWorld(sel); newRace(); drawMenu(); }); return; }
+    paint = (paint + +v + PAINTS.length) % PAINTS.length; if (S.ownedPaints.includes(paint)) { S.paint = paint; save(); } newRace(); drawMenu();
   } else if (a === 'buy') {
-    const [K, k, own] = tab === 'bike' ? [PAINTS, 'paint', 'ownedPaints'] : [KITS, 'kit', 'ownedKits'], c = K[look[k]].cost; if (S.coins < c) { A.sfx('no'); return; } S.coins -= c; S[own].push(look[k]); S[k] = look[k]; save(); A.sfx('buy'); drawMenu();
+    const c = PAINTS[paint].cost; if (S.coins < c) { A.sfx('no'); return; } S.coins -= c; S.ownedPaints.push(paint); S.paint = paint; save(); A.sfx('buy'); drawMenu();
   } else if (a === 'upgrade') { const l = S.up[v]; if (l >= UP_MAX || S.coins < UP_COST[l]) { A.sfx('no'); return; } S.coins -= UP_COST[l]; S.up[v]++; save(); A.sfx('buy'); drawMenu(); }
 }
 
@@ -98,11 +131,14 @@ function on(t, e, r) {
   if (t === 'count') { UI.count(String(e)); A.sfx('count'); } else if (t === 'go') { UI.count('GO!'); A.sfx('go'); if (!Q.auto) vibrate(25); }
   else if (t === 'place') { UI.pop(e.to < e.from ? 'Overtake!' : 'Passed', '', e.to < e.from ? '#7dffa8' : '#ff9d8f'); A.sfx(e.to < e.from ? 'up' : 'down'); }
   else if (t === 'checkpoint') { UI.pop('Checkpoint', 'Bike repaired'); A.sfx('checkpoint'); } else if (t === 'draft') { UI.pop('Slipstream', '', '#9fdcff'); A.sfx('draft'); }
+  else if (t === 'coin') { A.sfx('coin', race.stats.coins); Fx.emit(race.player.world.x, race.player.world.y + 0.9, race.player.world.z, 0, 1.2, 0, 0.3, 0.3, GOLD); } else if (t === 'bolt') { UI.pop('Energy', '+1 Boost', '#7fe6ff'); A.sfx('draft'); }
+  else if (t === 'goal') { UI.pop('Goal done!', `+${e.pay} coins`, '#7dffa8'); A.sfx('checkpoint'); UI.goal(race); } else if (t === 'takedown') { UI.pop('Knocked off!', `${e.name} is down`, '#ffc933'); A.sfx('trick'); Cam.shake(0.5); if (!Q.auto) vibrate(50); }
+  else if (t === 'out') { UI.pop(`${e.name} is out`, '', '#ff9d8f'); A.sfx('up'); } else if (t === 'knocked') { UI.hint(null); UI.turn(0); A.sfx('down'); }
   else if (t === 'bump') { A.sfx('bump'); Cam.shake(0.45); } else if (t === 'finish') { UI.pop('Finish!', '', '#ffc933'); A.sfx('checkpoint'); Fx.confetti(race.player.world); UI.hint(null); UI.turn(0); } else if (t === 'wrecked') UI.hint(null);
   else if (t === 'crash') { if (near(r)) Fx.burst(r.world, dustCol, 14, 3); if (me) { A.sfx('crash'); Cam.shake(1); UI.hurt(); UI.turn(0); UI.hint(null); if (!Q.auto) vibrate(90); } }
   else if (t === 'land' || t === 'hard') { if (near(r)) Fx.dust(r, dustCol, me ? 9 : 4, 1.3); if (me) { A.sfx('land', clamp(e.impact / 10, 0, 1)); Cam.shake(clamp(e.impact / 16, 0.15, 0.7)); } }
   else if (!me) return;
-  else if (t === 'boost') { A.sfx('boost'); if (!Q.auto) vibrate(30); } else if (t === 'trick') { UI.pop(e.name, '+ Boost', '#ffc933'); A.sfx('trick'); } else if (t === 'pop') { UI.pop('Perfect jump', '', '#7dffa8'); A.sfx('pop'); } else if (t === 'hop' || t === 'trickStart') A.sfx(t); else if (t === 'tape' || t === 'wall' || t === 'rail' || t === 'edge') { A.sfx('wall'); Cam.shake(0.3); }
+  else if (t === 'boost') { A.sfx('boost'); if (!Q.auto) vibrate(30); } else if (t === 'trick') { UI.pop(e.name, '+ Boost', '#ffc933'); A.sfx('trick'); } else if (t === 'pop') { UI.pop('Perfect jump', '', '#7dffa8'); A.sfx('pop'); } else if (t === 'berm') { UI.pop('Berm!', '+ Speed', '#7dffa8'); A.sfx('pop'); } else if (t === 'hop' || t === 'trickStart') A.sfx(t); else if (t === 'tape' || t === 'wall' || t === 'rail' || t === 'edge') { A.sfx('wall'); Cam.shake(0.3); }
 }
 
 // ------------------------------------------------------------------ first race lesson, taught when each thing matters
@@ -125,18 +161,22 @@ function tick(dt) {
   if (paused) { if (resumeT > 0) { const b = Math.ceil(resumeT / 0.8); resumeT -= dt; const n = Math.ceil(resumeT / 0.8); if (n !== b && n > 0) { UI.count(String(n)); A.sfx('count'); } if (resumeT <= 0) { paused = false; UI.count(''); } } return; }
   clock += dt; U.uTime.value = clock;
   if (!race) return; const p = race.player;
-  if (mode === 'menu') { race.racers.forEach((r) => r.isPlayer && r.pose(dt, clock)); return; }
+  if (mode === 'menu' || mode === 'over') { idleT += dt; if (fresh && idleT > 1.5) { fresh = false; race.over && race.racers.length > 1 ? (freshN = 2) : 0; } }
+  if (mode === 'menu') { if (freshN) { dropRivals(freshN); freshN = 0; } if (idleT > 2.5 && rivals.length < 4 && S.mode !== 'show') { idleT = 1.6; addRival(); } stage() ? p.poseStand(dt, clock) : p.pose(dt, clock); return; }
+  if (intro > 0) { intro -= dt; race.racers.forEach((r) => r.pose(dt, clock)); if (intro <= 0) endIntro(); return; }
   keys(dt); const n = Math.max(1, Math.ceil(dt * 60 - 0.05)), h = dt / n; let fired = false;
   for (let i = 0; i < n; i++) { const inp = Q.auto || mode === 'over' ? null : { steer: input.steer, brake: input.brake, jump: input.jump > 0, boost: input.boost > 0 }; const was = p.air, tr = p.trick; race.tick(h, inp); if (input.jump > 0 && ((!was && p.air) || p.trick !== tr)) { input.jump = 0; fired = true; } input.jump -= h; if (p.boostT > 1.9) input.boost = 0; input.boost -= h; } void fired;
-  for (const r of race.racers) { r.pose(dt, clock); if (!r.isPlayer) { const d = p.s - r.s; r.setFade(mode === 'play' && d > 0.4 && d < 9 && Math.abs(r.u - p.u) < 1.7 ? 0.18 : 1); if (mode === 'play' && R.camera.position.distanceToSquared(r.world) < 9) r.bikeRoot.visible = r.riderRoot.visible = false; } if (r.v > 5 && !r.air && r.crashT <= 0 && near(r) && Math.random() < dt * (r.isPlayer ? 26 : 12) * (0.4 + r.skid * 1.6 + (r.braking ? 1 : 0) + (r.offTrail ? 0.8 : 0) + r.v / 40)) Fx.dust(r, dustCol, 1, 0.75 + r.skid * 0.5); }
+  for (const r of race.racers) { if (r.out) { r.bikeRoot.visible = r.riderRoot.visible = false; continue; } r.pose(dt, clock); const cd = R.camera.position.distanceToSquared(r.world); r.rider.setLod(r.isPlayer ? 1 : cd < 30 && !low ? 1 : 2); if (!r.isPlayer) { const d = p.s - r.s; r.setFade(mode === 'play' && d > 0.4 && d < 9 && Math.abs(r.u - p.u) < 1.7 ? 0.18 : 1); if (mode === 'play' && R.camera.position.distanceToSquared(r.world) < 9) r.bikeRoot.visible = r.riderRoot.visible = false; } if (r.v > 5 && !r.air && r.crashT <= 0 && near(r) && Math.random() < dt * (r.isPlayer ? 26 : 12) * (0.4 + r.skid * 1.6 + (r.braking ? 1 : 0) + (r.offTrail ? 0.8 : 0) + r.v / 40)) Fx.dust(r, dustCol, 1, 0.75 + r.skid * 0.5); }
   if (p.boostT > 0 && Math.random() < dt * 40) Fx.emit(p.world.x, p.world.y + 0.35, p.world.z, 0, 0.3, 0, 0.35, 0.35, BOOST);
-  if (mode === 'play') { pace(p); teach(dt); hudT -= dt; UI.hudUpdate(race); UI.el('hud').classList.toggle('end', race.over); if (hudT <= 0) { hudT = 0.1; UI.mapUpdate(race); } A.ride(p, dt); if (race.over && race.overT > (p.dnf ? 1.6 : 2.6)) results(p.dnf); }
+  if (mode === 'play') { pace(p); teach(dt); hudT -= dt; UI.hudUpdate(race); UI.el('hud').classList.toggle('end', race.over); if (hudT <= 0) { hudT = 0.1; UI.mapUpdate(race); } A.ride(p, dt); if (race.over && race.overT > (p.dnf ? 1.6 : 2.6)) results(p.dnf); } items?.update(race, clock);
   R.fx.speed = damp(R.fx.speed, p.crashT > 0 ? 0 : clamp((p.v - 17) / 12, 0, 0.55) + (p.boostT > 0 ? 0.6 : 0), 6, dt); R.fx.blur = damp(R.fx.blur, p.boostT > 0 ? 1 : 0, 7, dt); R.fx.flash = 0;
 }
-const BOOST = new THREE.Color('#ff9a2e'), focus = new THREE.Vector3();
+let idleT = 0, fresh = false, freshN = 0; const stage = () => tab === 'body' || tab === 'wear';
+function endIntro() { intro = 0; UI.lineup(null); UI.count('3'); A.sfx('count'); Cam.snap(); }
+const BOOST = new THREE.Color('#ff9a2e'), GOLD = new THREE.Color('#ffd23a'), focus = new THREE.Vector3();
 function draw(dt) {
   if (!race) return; const p = race.player;
-  if (mode === 'menu') Cam.orbit(R.camera, T, p, clock, tab === 'bike' ? { base: 1.3, swing: 0.3, dist: 1.12, y: 0.2 } : tab === 'up' ? { y: 0.05, dist: 1.08 } : { y: 0.3 }); else if (race.over && !p.dnf && race.overT > 0.35) Cam.orbit(R.camera, T, p, clock, { base: 0.35, swing: 0.45, dist: 1.35 }); else Cam.chase(R.camera, T, p, dt, clock);
+  if (mode === 'menu' && stage()) Cam.stage(R.camera, p, clock, spin, tab === 'body' ? (part.body === 'shape' ? 'shape' : 'head') : part.wear === 'shoes' ? 'feet' : 'full'); else if (intro > 0) Cam.grid(R.camera, T, race.racers, 1 - intro / 4.2); else if (mode === 'menu') Cam.orbit(R.camera, T, p, clock, tab === 'bike' ? { base: 1.3, swing: 0.3, dist: 1.12, y: 0.2 } : tab === 'up' ? { y: 0.05, dist: 1.08 } : { y: 0.3 }); else if (race.over && !p.dnf && race.overT > 0.35) Cam.orbit(R.camera, T, p, clock, { base: 0.35, swing: 0.45, dist: 1.35 }); else Cam.chase(R.camera, T, p, dt, clock);
   if (!paused) Fx.updateFx(dt, race.racers, R.renderer.domElement.height);
   R.camera.getWorldDirection(focus).multiplyScalar(mode === 'menu' ? 4 : 15).add(R.camera.position); focus.y = p.world.y; updateSun(focus); updateAtmosphere(R.camera, clock); cull(dt); renderFrame(clock);
 }
@@ -148,17 +188,17 @@ function loop(now) {
 }
 
 // ------------------------------------------------------------------ input: drag anywhere to steer, round buttons for the rest
-let sid = null, sx = 0; const cv = document.getElementById('cv'), SPAN = 62;
+let sid = null, sx = 0; const cv = document.getElementById('cv'), span = () => [150, 112, 82][S.steer] ?? 112;   // finger travel for a full lean
 const release = () => { sid = null; input.steer = 0; input.brake = false; UI.pad(null); };
-cv.addEventListener('pointerdown', (e) => { A.unlock(); if (mode !== 'play' || paused || sid !== null) return; sid = e.pointerId; sx = e.clientX; try { cv.setPointerCapture(sid); } catch (x) {} const o = UI.el('hud').getBoundingClientRect(); UI.pad(clamp(e.clientX - o.left, 80, o.width - 80), Math.min(e.clientY, innerHeight - 40), 0); });
-cv.addEventListener('pointermove', (e) => { if (e.pointerId !== sid) return; let d = e.clientX - sx; if (Math.abs(d) > SPAN) { sx = e.clientX - Math.sign(d) * SPAN; d = Math.sign(d) * SPAN; } const v = d / SPAN; input.steer = Math.sign(v) * Math.pow(Math.max(0, Math.abs(v) - 0.05) / 0.95, 1.25); UI.el('knob').style.transform = `translateX(${v * 44}px)`; });
+cv.addEventListener('pointerdown', (e) => { A.unlock(); if (mode === 'menu' && stage()) { sid = e.pointerId; sx = e.clientX; return; } if (mode === 'play' && intro > 0) { endIntro(); return; } if (mode !== 'play' || paused || sid !== null) return; sid = e.pointerId; sx = e.clientX; try { cv.setPointerCapture(sid); } catch (x) {} const o = UI.el('hud').getBoundingClientRect(); UI.pad(clamp(e.clientX - o.left, 80, o.width - 80), Math.min(e.clientY, innerHeight - 40), 0); });
+cv.addEventListener('pointermove', (e) => { if (e.pointerId !== sid) return; if (mode === 'menu') { spin += (e.clientX - sx) * 0.012; sx = e.clientX; return; } const SPAN = span(); let d = e.clientX - sx; if (Math.abs(d) > SPAN) { sx = e.clientX - Math.sign(d) * SPAN; d = Math.sign(d) * SPAN; } const v = d / SPAN; input.steer = Math.sign(v) * Math.pow(Math.max(0, Math.abs(v) - 0.06) / 0.94, 1.45); UI.el('knob').style.transform = `translateX(${v * 44}px)`; });
 for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, (e) => { if (e.pointerId === sid) { sid = null; input.steer = 0; UI.pad(null); } });
 UI.initUI(act);
 const hold = (id, dn, up) => { const b = UI.el(id); b.addEventListener('pointerdown', (e) => { e.preventDefault(); A.unlock(); b.classList.add('dn'); dn(); }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, () => { b.classList.remove('dn'); up && up(); }); };
 hold('bJump', () => { input.jump = 0.14; }); hold('bBoost', () => { input.boost = 0.4; }); hold('bBrake', () => { input.brake = true; }, () => { input.brake = false; });
 const K = {}; let keySteer = 0, keyBrake = false;
 addEventListener('keydown', (e) => { if (e.repeat) return; K[e.code] = true; A.unlock(); if (mode === 'play') { if (e.code === 'Space') { input.jump = 0.14; e.preventDefault(); } if (e.code === 'ShiftLeft' || e.code === 'KeyX' || e.code === 'ArrowUp') input.boost = 0.4; } if (e.code === 'Escape') back(); }); addEventListener('keyup', (e) => { K[e.code] = false; });
-function keys(dt) { const d = (K.ArrowRight || K.KeyD ? 1 : 0) - (K.ArrowLeft || K.KeyA ? 1 : 0), b = !!(K.ArrowDown || K.KeyS); if (d || keySteer) { keySteer = d ? damp(keySteer, d, 9, dt) : 0; if (sid === null) input.steer = keySteer; } if (b !== keyBrake) { keyBrake = b; input.brake = b; } }
+function keys(dt) { const d = (K.ArrowRight || K.KeyD ? 1 : 0) - (K.ArrowLeft || K.KeyA ? 1 : 0), b = !!(K.ArrowDown || K.KeyS); if (d || keySteer) { keySteer = d ? damp(keySteer, d, 5, dt) : 0; if (sid === null) input.steer = keySteer; } if (b !== keyBrake) { keyBrake = b; input.brake = b; } }
 function back() { if (mode === 'play') { paused && !resumeT ? pauseOff() : pauseOn(); return true; } if (mode === 'over') { toMenu(); return true; } if (UI.el('pause').classList.contains('on')) { UI.show('menu'); return true; } return false; }
 onBack(back); onPauseResume(() => { pauseOn(); A.suspend(true); }, () => { A.suspend(false); last = performance.now(); }); addEventListener('resize', resize); addEventListener('contextmenu', (e) => e.preventDefault());
 
@@ -167,10 +207,10 @@ window.__game = {
   get mode() { return mode; }, get race() { return race; }, get T() { return T; }, get input() { return input; }, calls() { const i = R.renderer.info; i.autoReset = false; i.reset(); cullT = 0; draw(0); const o = { calls: i.render.calls, tris: i.render.triangles, tex: i.memory.textures, geo: i.memory.geometries }; i.autoReset = true; return o; }, Q, S, act, R,
   run(sec, test) { const h = 1 / 60; let t = 0; while (t < sec) { tick(h); if (race && mode === 'play') Cam.chase(R.camera, T, race.player, h, clock); if (test && test(race)) break; t += h; } cullT = 0; draw(h); return t; },
   /** simulate whole races with the bot (or a given control function) riding for the player */
-  balance(list = COURSES.map((_, i) => i), runs = 3, ctl = null, up = null) {
+  balance(list = COURSES.map((_, i) => i), runs = 3, ctl = null, up = null, balMode = 'race') {
     const out = []; const keepT = T, kb = built;
-    for (const i of list) { const c = COURSES[i], bio = BIOMES[c.biome], t = buildTrack(c); initTerrain(t, bio, c.seed); const plan = planScenery(t, bio, c.biome, c.seed, quality); t.obstacles = plan.obstacles; const scr = planTape(t, bio, c.seed);
-      for (let k = 0; k < runs; k++) { seedRng(1000 + k * 77 + i); const g = new Race({ T: t, course: c, scene: null, kit: KITS[0], paint: PAINTS[0], up: up || { speed: 0, grip: 0, armor: 0, boost: 0 }, tapeRuns: scr, on: (e, d, r) => { if (e === 'crash') why.push([d.kind, Math.round(r.s), +r.u.toFixed(1), t.feats[t.FI[Math.floor(r.s)]]?.type || '-']); } }); const why = []; let n = 0; while (!g.over && n < 60 * 400) { g.tick(1 / 60, ctl ? ctl(g, n) : null); n++; } out.push({ c: c.id, place: g.place, t: +g.time.toFixed(1), crash: g.racers.map((r) => r.crashes), dnf: g.player.dnf, why, tricks: g.stats.tricks, top: Math.round(g.player.topSpeed), order: g.order.map((r) => r.name[0]).join('') }); } }
+    for (const i of list) { const c = COURSES[i], bio = BIOMES[c.biome], t = buildTrack(c); initTerrain(t, bio, c.seed); const plan = planScenery(t, bio, c.biome, c.seed, quality); t.obstacles = plan.obstacles; t.items = planItems(t, c.seed); const scr = planTape(t, bio, c.seed);
+      for (let k = 0; k < runs; k++) { seedRng(1000 + k * 77 + i); const g = new Race({ T: t, course: c, scene: null, paint: PAINTS[0], mode: balMode, up: up || { speed: 0, grip: 0, armor: 0, boost: 0 }, tapeRuns: scr, on: (e, d, r) => { if (e === 'crash') why.push([d.kind, Math.round(r.s), +r.u.toFixed(1), t.feats[t.FI[Math.floor(r.s)]]?.type || '-']); } }); const why = []; let n = 0; while (!g.over && n < 60 * 400) { g.tick(1 / 60, ctl ? ctl(g, n) : null); n++; } out.push({ c: c.id, place: g.place, t: +g.time.toFixed(1), crash: g.racers.map((r) => r.crashes), dnf: g.player.dnf, why, tricks: g.stats.tricks, st: g.stats, score: g.score, len: c.len, downs: g.racers.map((r) => r.crashes), top: Math.round(g.player.topSpeed), order: g.order.map((r) => r.name[0]).join('') }); } }
     clearOccluders(); initTerrain(keepT, BIOMES[COURSES[kb].biome], COURSES[kb].seed); return out;
   },
 };
@@ -180,7 +220,7 @@ UI.veil(true);
 document.fonts.ready.then(() => setTimeout(() => {
   buildWorld(sel);
   if (Q.auto || Q.scene === 'play' || Q.scene === 'over') {
-    start(); if (Q.warp) { for (let t = 0; t < Q.warp && !race.over; t += 1 / 60) race.tick(1 / 60, null); race.racers.forEach((r) => r.pose(1 / 60, 0)); Cam.snap(); UI.count(''); }
+    start(true); if (Q.warp) { for (let t = 0; t < Q.warp && !race.over; t += 1 / 60) race.tick(1 / 60, null); race.racers.forEach((r) => r.pose(1 / 60, 0)); Cam.snap(); UI.count(''); }
     if (Q.scene === 'over') { while (!race.over) race.tick(1 / 60, null); race.racers.forEach((r) => r.pose(1 / 60, 0)); results(false); }
   } else toMenu();
   UI.veil(false); last = performance.now(); requestAnimationFrame(loop);

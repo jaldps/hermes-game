@@ -78,4 +78,5 @@ const STYLE = {
     for (const s of [1, -1]) for (let k = 0; k < 3; k++) lock(ctx, [[s * 0.004, H.cy - 0.072 - k * 0.003, H.zf + 0.012], [s * 0.035, H.cy - 0.078 - k * 0.004, H.zf + 0.012], [s * 0.066, H.cy - 0.11 - k * 0.006, H.zf - 0.018], [s * 0.075, H.cy - 0.17, H.zf - 0.03]], 0.012, 0.009, k % 2 ? C.hair : C.hair2, 0.1, { bind: 'head', n: 6, rough: 0.6 });
   },
 };
+export { lock, cap, mane, spikes, pony };
 export function buildHair(ctx, style) { STYLE[style ?? ctx.def.id]?.(ctx); }
