@@ -54,7 +54,7 @@ class PartRig extends RigBuilder {
   _tag(g, o) { if (g) g.userData.tag = { phase: this.phase, rough: o.rough ?? 0.62, metal: o.metal ?? 0, sheer: !!o.sheer }; return g; }
 }
 /** 1 where the cloth must stay opaque: over the chest and around the hips. */
-function guardOf(B, J) {
+export function guardOf(B, J) {
   const yb = J.hips[1] + 0.35, T = J.thighL[1];
   return (x, y, z, arm = 0) => (1 - sm(0.35, 0.7, arm)) * Math.max(z > -0.02 ? 1 - sm(1, 1.18, Math.hypot((Math.abs(x) - 0.12) / 0.17, (y - yb) / (y > yb ? 0.13 : 0.205))) : 0, sm(T - 0.24, T - 0.19, y) * (1 - sm(T + 0.03, T + 0.08, y)));
 }
@@ -82,7 +82,7 @@ function clearOf(skin, c, i, w) {
 const deep = (c, k) => c.setRGB(c.r ** k, c.g ** k, c.b ** k, THREE.LinearSRGBColorSpace);   // under the stage lights a deeper tone reads like the swatch
 const isSee = (e) => e.a != null && e.a < 0.99, editsOf = (look) => { const E = look.edits?.[look.outfit] ?? {}; return (p) => ({ ...(E.all ?? {}), ...(E[p.key] ?? {}) }); };
 /** Paint a piece from its own colours again; `tone`: her skin was changed, so untouched cloth is checked too. */
-function restyle(p, e, guard, skin, tone) {
+export function restyle(p, e, guard, skin, tone) {
   const see = isSee(e), m = e.m ? PBR[e.m] : null, tgt = e.c != null ? deep(new THREE.Color(e.c), 1.4) : null, avg = new THREE.Color(p.hex), L = lum(avg.r, avg.g, avg.b) + 0.03;
   for (const g of p.parts) for (const k of ['color', 'aPbr', 'aFx', 'aOut']) { const a = g.attributes[k].array; g.userData[k] ??= a.slice(); a.set(g.userData[k]); }
   if (!tgt && !m && !see && !tone) return;
@@ -115,8 +115,8 @@ export function buildGirl(look) {
   const ctx = makeRealCtx(rig, def, colors); ctx.track = 'all'; ctx.grow = outfit.fits ? growOf(def.id) : 0;
   outfit.build(ctx); rig.phase = 'shoes'; buildFootwear(ctx);
   const pieces = piecesOf(rig.parts), edits = editsOf(look), J = ctx.real.J, guard = guardOf(B, J); uncover(ctx, pieces, edits, guard);
-  rig.phase = 'hair'; const st = look.hair === 'own' ? hair?.style ?? def.id : look.hair; if (EXTRA[st]) EXTRA[st](ctx); else buildHair(ctx, st);
-  rig.phase = 'skin'; buildSkin(ctx); if (look.gloss) for (const g of rig.parts) if (g.userData.tag.phase === 'skin') { const q = g.attributes.aPbr.array; for (let i = 0; i < q.length; i += 3) q[i] = Math.max(0.16, q[i] * (1 - 0.62 * look.gloss)); }
+  rig.phase = 'hair'; const st = look.hair === 'own' ? hair?.style ?? def.id : look.hair; if (def.mane) def.mane(ctx); else if (EXTRA[st]) EXTRA[st](ctx); else buildHair(ctx, st);
+  rig.phase = 'skin'; (def.skin ?? buildSkin)(ctx); if (look.gloss) for (const g of rig.parts) if (g.userData.tag.phase === 'skin') { const q = g.attributes.aPbr.array; for (let i = 0; i < q.length; i += 3) q[i] = Math.max(0.16, q[i] * (1 - 0.62 * look.gloss)); }
   if (look.shine) for (const g of rig.parts) if (g.userData.tag.phase === 'hair') { const q = g.attributes.aPbr.array; for (let i = 0; i < q.length; i += 3) q[i] = Math.max(0.1, q[i] * (1 - 0.75 * look.shine)); }
   const sk = rig.parts.find((g) => g.userData.tag.phase === 'skin').attributes.color.array, skin = [0, 1, 2].map((e) => { let s = 0; for (let i = e; i < sk.length; i += 3) s += sk[i]; return s / (sk.length / 3); }), tone = K.skin != null; for (const p of pieces) restyle(p, edits(p), guard, skin, tone);
   const real = ctx.real, mat = fabricShader(createCharacterMaterial({ eye: real.J.eyeL, mouth: mouthOf(def.id), iris: colors.eyes, lip: colors.lips, brow: colors.brow ?? colors.hair, shadow: colors.shadow ?? colors.lips, fem: true }));

@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><title>Balance check</title><pre id="o"></pre>
+<script type="importmap">{"imports":{"three":"../../../lib/three.module.js","three/addons/":"../../../lib/addons/"}}</script>
+<script type="module">
+// For every commission: the best score found by random search among (a) all looks and (b) only looks that cover shoulders to knee. If the jury is fair, (b) keeps up with (a).
+import { PIECES, PIECE } from '../pieces.js'; import { judgeLook } from '../score.js'; import { BRIEFS, openCall } from '../story.js';
+const FULL = new Set(['column', 'knitdress', 'tracksuit', 'buttondress', 'shirtdress', 'sundress', 'qipao', 'gala', 'petal', 'a_jeans', 'a_moto', 'a_racer', 'a_mercury']), TOP = new Set(['tee', 'shirt', 'turtle', 'blouse', 'sweater', 'cardigan', 'offshoulder']), BOT = new Set(['wide', 'slim', 'track', 'leggings', 'jeans', 'bootcut', 'cargo', 'maxi', 'pleat', 'polkaskirt', 'palazzo', 'ruffleflare']);
+const by = (s) => PIECES.filter((p) => p.slot === s), pick = (a) => a[Math.floor(Math.random() * a.length)], COL = [0x0e0e12, 0xf4f2ee, 0xd8203a, 0xff9a2e, 0xffd23f, 0x2fa35a, 0x127a6c, 0x2f6bff, 0x1c2a66, 0x6a35d8, 0xff5fb0, 0xf7b6cf, 0x8a5a34, 0xd9b98a, 0xd8b04a];
+function best(b, cover, n = 6000) {
+  let m = 0, w0; const ok = (p, set) => !cover || set.has(p.id), ch = b.ch || 5, av = (s) => by(s).filter((p) => p.ch <= ch), sets = av('set').filter((p) => ok(p, FULL)), tops = av('top').filter((p) => ok(p, TOP)), bots = av('bottom').filter((p) => ok(p, BOT)), v = (p) => ({ id: p.id, ...(Math.random() < 0.45 ? { c: pick(COL) } : {}), ...(Math.random() < 0.3 ? { m: pick([1, 2, 3, 5, 10]) } : {}) });
+  for (let i = 0; i < n; i++) { const w = {}; if (Math.random() < 0.35 && sets.length) w.set = v(pick(sets)); else { w.top = v(pick(tops)); w.bottom = v(pick(bots)); } for (const s of ['outer', 'head', 'neck', 'waist', 'bag', 'hands', 'legs']) if (Math.random() < 0.38) w[s] = v(pick(av(s))); const r = judgeLook(w, b, []), t = r.fit[0] + r.coherence[0] + r.color[0] + r.creativity[0]; if (t > m) { m = t; w0 = w; } } return [m, w0]; }
+const rows = [], list = [...BRIEFS, ...Array.from({ length: 10 }, (_, i) => openCall(i))]; let d = 0; for (const b of list) { const a = best(b, 0), c = best(b, 1); d += a[0] - c[0]; rows.push([b.id.padEnd(9), a[0], c[0], Object.values(c[1]).map((w) => w.id).join('+')]); o.textContent = 'best of 80 without expression: any look / covered look\n' + rows.map((r) => r.join('  ')).join('\n') + `\nmean difference ${(d / rows.length).toFixed(2)}`; await new Promise((f) => setTimeout(f)); }
+window.__rows = rows; window.__done = 1;
+</script>

@@ -1,0 +1,21 @@
+# id  pack/name   px=picture size   (packs: https://static.makehumancommunity.org/assets/assetpacks.html)
+adrienne hair02/elvs_adrienne_hair
+hazel hair02/elvs_hazel_hair
+daisy hair02/elvs_daisy_hair
+ashley hair02/elvs_ashley_may_hair
+katherine hair02/elvs_katherine_hair
+keylth hair02/elvs_keylth_hair
+wavybob hair02/elvs_wavy_bob
+buns hair02/elvs_micky_afro
+rows hair02/elvs_braided_rows
+ponytail makehuman_system_assets/ponytail01
+updo hair02/elvs_50s_updo
+bobbangs hair01/toigo_blunt_bob_with_bangs
+braid makehuman_system_assets/braid01
+brow_soft makehuman_system_assets/eyebrow001 px=512
+brow_arch makehuman_system_assets/eyebrow002 px=512
+brow_straight makehuman_system_assets/eyebrow004 px=512
+brow_feather makehuman_system_assets/eyebrow010 px=512
+brow_thin makehuman_system_assets/eyebrow006 px=512
+lash_soft makehuman_system_assets/eyelashes02 px=512
+lash_full makehuman_system_assets/eyelashes04 px=512

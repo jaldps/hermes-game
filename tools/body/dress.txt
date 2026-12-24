@@ -1,0 +1,65 @@
+# id  pack/garment  options (see Dress.java). Packs: https://static.makehumancommunity.org/assets/assetpacks.html
+# --- tops
+tee shirts01/joepal_crude_t-shirt_female px=256
+tuckedtee shirts01/toigo_basic_tucked_t-shirt px=256
+bodice shirts01/toigo_bodice-style_top px=256
+cablesweater shirts02/mindfront_knitted_sweater_01
+cardigan shirts02/mindfront_lusekofta gap=1.1
+laceup shirts02/punkduck_lace_up_blouse
+offshoulder shirts02/punkduck_off-shoulder_long-sleeve_top px=256
+retrotop shirts03/punkduck_retro_top px=256
+laratank shirts03/elvs_lara_tank1 px=256
+highcrop shirts03/punkduck_high_neck_crop_top hem=1.45
+croptank shirts03/punkduck_sleeveless_crop_top px=256 hem=1.28
+tieshirt shirts03/punkduck_sleeveless_shirt px=256
+spaghetti shirts03/punkduck_spaghetti_strap_tank_top px=256
+tubetop shirts03/punkduck_tube_top px=256
+vneck shirts03/punkduck_v_neck_top px=256
+sportbra underwear02/punkduck_sport_bra px=256 hem=1.12
+halterneck shirts01/toigo_turtleneck_halter_top px=256
+# --- bottoms
+jeans pants02/punkduck_female_tight_jeans
+bootcut pants02/elvs_jeans_bootcut
+skinny pants02/elvs_disco_pants_skinny px=256
+ruffleflare pants02/elvs_disco_pants_single_ruffles
+cargo pants01/cortu_cargo_pants gap=1
+denimshorts pants03/punkduck_female_short_jeans
+pleatmini skirts02/mtknife_pleated_mini_skirt gap=1
+miniskirt skirts02/punkduck_black_mini_skirt px=256 gap=.9
+bodymini skirts02/elvs_disco_mini_skirt px=256
+jeanskirt skirts02/punkduck_jeans_skirt gap=.9
+asymskirt skirts02/elvs_asymmetrical_skirt
+polkaskirt skirts02/punkduck_retro_polka_dot_skirt
+fullskirt skirts01/toigo_long_full_skirt
+tieredmini skirts01/toigo_tiered_mini_skirt px=256
+# --- whole looks
+leopardmini dress01/toigo_cut_out_dress
+frillparty dress02/elvs_frilled_party_dress
+goddess dress02/elvs_goddess_dress1
+sarong dress02/elvs_sarong_cover_up
+keyhole dress03/mindfront_f_dress_08
+haltertwo dress03/mindfront_f_dress_06
+slitgown dress03/mindfront_f_dress_10
+skating dress03/punkduck_figure_skating_dress
+ballet dress03/mindfront_ballet_dress_the_swan
+tubedress dress03/punkduck_tube_dress px=256
+cocktail dress03/punkduck_black_cocktail_dress
+pantsuit suits03/elvs_halter_style_pantsuit1
+romper underwear03/punkduck_halterneck_romper px=256
+swimsuit underwear03/mindfront_f_one-piece_swimsuit_01 px=256
+bodysuit underwear03/punkduck_female_strapless_bodysuit px=256
+bikinitop underwear02/punkduck_bikini02_bra
+bikinislip underwear02/punkduck_bikini02_slip
+longcardigan shirts02/mindfront_cardigan_long_open_front gap=1.4
+garter underwear02/punkduck_french_lingerie_suspender_belt sheer=1
+stockings underwear02/punkduck_french_lingerie_stockings
+qipao dress03/punkduck_middle_length_qipao
+haltermini dress01/toigo_halter_dress_knee_length len=.62
+haltermidi dress01/toigo_halter_dress_midi
+minitube dress03/punkduck_tube_dress px=256 len=.62
+skater skirts02/punkduck_retro_polka_dot_skirt len=.55 px=256 tex=none gap=1
+palazzo pants01/toigo_harem_pants
+evening dress03/punkduck_evening_gown
+mfmini dress03/mindfront_f_dress_04
+longsleeve dress03/mindfront_f_dress_09
+ballgown dress03/mindfront_f_dress_03

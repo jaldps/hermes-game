@@ -1,0 +1,77 @@
+// Tailored clothes: garments from the MakeHuman community (see CREDITS.md), fitted on the three heroines by tools/body/Dress.java.
+// They join the figure's own mesh, so poses, body sliders, shadows and dyes work as for everything else; their pictures travel in one texture array.
+import * as THREE from 'three';
+import { guardOf } from '../runway/girl.js';
+import { REAL_GLSL } from './real.js';
+import { unpack } from './unpack.js';
+
+const HERO = { vela: 0, nyx: 1, sahra: 2 }, K = 2.6 / 32000, PX = 512, MAXL = 8;
+export const FIT = await (await fetch(new URL('./fit/fit.json', import.meta.url))).json();
+const files = new Map(), nBody = 13774;
+const pic = (u) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = new URL(u, import.meta.url); });
+async function load(id) {
+  const m = FIT[id], [buf, img, al] = await Promise.all([unpack(new URL(`./fit/${id}.bin`, import.meta.url)), m.tex ? pic(`./fit/${id}.jpg`) : null, m.holes ? pic(`./fit/${id}_a.jpg`) : null]);
+  const h = new Uint32Array(buf, 0, 2), n = h[0], t = h[1]; let o = 8; const pos = [0, 1, 2, 3].map(() => { const a = new Int16Array(buf, o, n * 3); o += n * 6; return a; }), uv = new Int16Array(buf, o, n * 2); o += n * 4; o += n * 2; const idx = new Uint16Array(buf, o, t * 3); o += t * 6;
+  const si = new Uint8Array(buf, o, n * 4); o += n * 4; const sw = new Uint8Array(buf, o, n * 4); o += n * 4; const hb = (nBody + 7) >> 3, hide = [0, 1, 2, 3].map((k) => new Uint8Array(buf, o + k * hb, hb));
+  let px = null; if (img) { const c = document.createElement('canvas'); c.width = c.height = PX; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, PX, PX); px = g.getImageData(0, 0, PX, PX).data; if (al) { g.drawImage(al, 0, 0, PX, PX); const a = g.getImageData(0, 0, PX, PX).data; for (let i = 0; i < a.length; i += 4) px[i + 3] = a[i]; } }
+  return { id, n, t, pos, uv, idx, si, sw, hide, px, m };
+}
+/** Fetch what a list of garment ids needs; dress() itself is synchronous. */
+export const fetchFits = (ids) => Promise.all(ids.map(async (id) => { if (!files.get(id)?.n) { const p = files.get(id) ?? load(id); files.set(id, p); files.set(id, await p); } }));
+
+/** Cut a garment open along a clean line: [kind, x or half width, height, slope]. 1 = slit in the skirt from height down, 2 = low neckline, 3 = open back */
+const openAt = (cut, x, y, z) => cut && (cut[0] === 1 ? z > -0.04 && y < cut[2] && Math.abs(x - cut[1]) < (cut[2] - y) * cut[3] + 0.01 : (cut[0] === 2 ? z > 0 : z < 0) && y > cut[2] && Math.abs(x) < cut[1] + (y - cut[2]) * cut[3]);
+/** Add a garment to the figure being built. o: lift (cm further out), c (colour instead of its own), rough, metal, sheer, cut */
+export function sewOn(ctx, hero, id, o = {}) {
+  const f = files.get(id); if (!f?.n) throw new Error('not loaded: ' + id); const n = f.n, body = HERO[hero] ?? 3, P = f.pos[body], pos = new Array(n * 6), nor = new Float32Array(n * 3), lift = (o.lift ?? 0) / 100;
+  const key = new Map(), w = new Uint32Array(n); for (let i = 0; i < n; i++) { const k = P[i * 3] + ',' + P[i * 3 + 1] + ',' + P[i * 3 + 2]; if (!key.has(k)) key.set(k, i); w[i] = key.get(k); }   // smooth across the seams of the picture
+  for (let k = 0; k < f.idx.length; k += 3) { const a = f.idx[k] * 3, b = f.idx[k + 1] * 3, c = f.idx[k + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], q = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]; for (const i of [a, b, c]) { const j = w[i / 3] * 3; for (let e = 0; e < 3; e++) nor[j + e] += q[e]; } }
+  const N2 = new Array(n * 6); for (let i = 0; i < n; i++) { const j = w[i] * 3, l = Math.hypot(nor[j], nor[j + 1], nor[j + 2]) || 1; for (let e = 0; e < 3; e++) { const v = nor[j + e] / l, p = P[i * 3 + e] * K + v * lift; N2[i * 3 + e] = v; N2[(n + i) * 3 + e] = -v; pos[i * 3 + e] = p; pos[(n + i) * 3 + e] = p - v * 0.0025; } }
+  const idx = Array.from(f.idx), t = idx.length; for (let k = 0; k < t; k += 3) idx.push(n + idx[k], n + idx[k + 2], n + idx[k + 1]); const sw = Array.from(f.sw, (v) => v / 255), si = Array.from(f.si);
+  const g = ctx.rig.addSkinned({ pos, nor: N2, idx, si: [...si, ...si], sw: [...sw, ...sw] }, 0xffffff, { rough: o.rough ?? 0.8, metal: o.metal ?? 0, outline: 0, sheer: !!o.sheer }), C = g.attributes.color.array, col = o.c != null ? new THREE.Color(o.c) : new THREE.Color().setRGB(...f.m.avg, THREE.SRGBColorSpace);
+  for (let i = 0; i < n * 2; i++) { const s = i < n ? 1 : 0.6; C[i * 3] = col.r * s; C[i * 3 + 1] = col.g * s; C[i * 3 + 2] = col.b * s; }
+  g.userData.fit = { f, own: o.c == null, cut: o.cut }; const B = ctx.real.P, H = f.hide[body]; if (!o.sheer) for (let i = 0; i < nBody; i++) if (H[i >> 3] >> (i & 7) & 1 && !openAt(o.cut, B[i * 3], B[i * 3 + 1], B[i * 3 + 2])) ctx.covered[i] = 1; return g;
+}
+
+const HEAD = `varying vec4 vUv4;
+uniform mediump sampler2DArray uTex; uniform vec3 uAvg[${MAXL}]; uniform vec4 uCut[${MAXL}];
+float hs(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); }`;
+const BODY = `
+if (vUv4.z > -.5) {
+  int ly = int(vUv4.z + .5); vec4 ct = uCut[ly]; float dy = step(1.5, vUv4.w), gd = vUv4.w - 2. * dy;
+  if (ct.x > .5) { bool op = ct.x < 1.5 ? (vBind.z > -.04 && vBind.y < ct.z && abs(vBind.x - ct.y) < (ct.z - vBind.y) * ct.w) : vBind.y > ct.z && (ct.x < 2.5 ? vBind.z > 0. : vBind.z < 0.) && abs(vBind.x) < ct.y + (vBind.y - ct.z) * ct.w; if (op) discard; }
+  vec4 tx = texture(uTex, vec3(vUv4.xy, vUv4.z)); if (max(tx.a, smoothstep(.2, .6, gd)) < .5) discard;
+  vec3 a = uAvg[ly]; vec3 r = (tx.rgb + .015) / (a + .015); float l = pow(dot(r, vec3(.3, .6, .1)), .75); diffuseColor.rgb *= clamp(mix(r, mix(vec3(l), r, .12), dy), 0., 3.2);
+}
+if (kd > 20) {   // printed cloth, drawn around the body
+  int mk2 = kd - 20; float cx = vBind.y > 1.32 && abs(vBind.x) > .2 ? sign(vBind.x) * .19 : 0.; float an = atan(vBind.x - cx, vBind.z) / 6.28318; vec3 c0 = diffuseColor.rgb;
+  if (mk2 == 1) { vec2 q = vec2(an * 14., vBind.y * 14.), f = fract(q); float b = (step(.5, f.x) + step(.5, f.y)) * .5, tw = .5 + .5 * sin((q.x + q.y) * 90.); c0 *= mix(.3, 1.35, b) * (.92 + .1 * tw); vec2 ln = smoothstep(.035, .015, abs(f - .25)) + .6 * smoothstep(.03, .012, abs(f - .75)); diffuseColor.rgb = mix(c0, vec3(.72, .66, .55), clamp(ln.x + ln.y, 0., 1.) * .5); }
+  else if (mk2 == 2) { vec2 q = vec2(an * 26., vBind.y * 26.), id = floor(q); float m = 9., h = 0.; vec2 dv = vec2(0.); for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { vec2 g = id + vec2(i, j), s = vec2(mod(g.x + 13., 26.), g.y); vec2 p = g + .5 + (vec2(hs(s), hs(s + 5.)) - .5) * .6 - q; float d = length(p * vec2(1., .8 + .5 * hs(s + 9.))); if (d < m) { m = d; h = hs(s + 3.); dv = p; } } float a2 = atan(dv.y, dv.x), rg = smoothstep(.47, .4, m + .05 * sin(a2 * 3. + h * 6.)), inr = smoothstep(.27, .21, m), gap = smoothstep(.55, .8, sin(a2 * 2. + h * 9.)); diffuseColor.rgb = mix(c0, c0 * .42, inr); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.012, .008, .006), rg * (1. - inr) * (1. - gap)); }
+  else if (mk2 == 3) { vec2 q = vec2(an * 12., vBind.y * 12.), id = floor(q); for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { vec2 g = id + vec2(i, j), s = vec2(mod(g.x + 12., 12.), g.y); vec2 p = q - g - .5 - (vec2(hs(s), hs(s + 4.)) - .5) * .5; float r = length(p), t = atan(p.y, p.x) + hs(s + 2.) * 6., pe = .2 + .08 * cos(t * 5.), k = hs(s + 7.); vec3 fc = k < .4 ? vec3(.75, .08, .06) : k < .75 ? vec3(.8, .3, .12) : vec3(.75, .16, .3); vec2 lf = (p - vec2(.26, -.2)) * mat2(.8, .6, -1.4, 1.9); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.09, .2, .06), smoothstep(.02, .0, length(lf) - .12)); diffuseColor.rgb = mix(diffuseColor.rgb, fc * (.7 + 1.6 * r), smoothstep(.02, .0, r - pe)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8, .5, .06), smoothstep(.02, 0., r - .06)); } }
+  else if (mk2 == 4) { vec2 q = vec2(an * 24., vBind.y * 24.); q.x += .5 * mod(floor(q.y), 2.); float d = length(fract(q) - .5); diffuseColor.rgb = mix(c0, dot(c0, vec3(.3, .6, .1)) > .3 ? vec3(.015) : vec3(.86), smoothstep(.24, .2, d)); }
+}
+`;
+/** After the figure is built: give its material the pictures and the prints. */
+export function pictures(g, parts, B, J, real) {
+  const fits = parts.filter((p) => p.userData.fit && !p.userData.sheer), n = g.mesh.geometry.attributes.position.count, U = new Float32Array(n * 4); for (let i = 0; i < n; i++) U[i * 4 + 2] = -1;
+  const list = [], guard = guardOf(B, J), avg = Array.from({ length: MAXL }, () => new THREE.Vector3(1, 1, 1)), cut = Array.from({ length: MAXL }, () => new THREE.Vector4());
+  for (const p of fits) {
+    if (list.length >= MAXL) break; const { f, cut: q } = p.userData.fit, at = p.userData.at[1], pos = p.attributes.position.array, ly = (p.userData.fit.ly = list.length), c = new THREE.Color().setRGB(...f.m.avg, THREE.SRGBColorSpace); list.push(f); if (q) cut[ly].set(...q); avg[ly].set(c.r, c.g, c.b);
+    for (let i = 0; i < f.n * 2; i++) { const s = i % f.n, k = (at + i) * 4; U[k] = f.uv[s * 2] / 4096; U[k + 1] = f.uv[s * 2 + 1] / 4096; U[k + 2] = ly; U[k + 3] = f.m.holes ? Math.min(1, guard(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], 0)) : 0; }
+  }
+  if (real) for (const p of parts) { const q = p.userData.face, a = p.userData.at?.[1]; if (!q || q.kind === -1) continue; const c = p.attributes.position.count, k = q.kind === -2 ? 32000 : 16000; for (let i = 0; i < c; i++) { const s = i % q.n; U[(a + i) * 4] = q.uv[s * 2] / k; U[(a + i) * 4 + 1] = q.uv[s * 2 + 1] / k; U[(a + i) * 4 + 2] = q.kind; } }
+  const L = Math.max(1, list.length), size = list.some((f) => f.px) ? PX : 1, data = new Uint8Array(size * size * 4 * L).fill(255);
+  list.forEach((f, i) => { const o = i * size * size; if (!f.px) { for (let k = 0; k < size * size; k++) for (let e = 0; e < 3; e++) data[(o + k) * 4 + e] = f.m.avg[e] * 255; return; } for (let y = 0; y < size; y++) data.set(f.px.subarray((size - 1 - y) * size * 4, (size - y) * size * 4), (o + y * size) * 4); });
+  const T = new THREE.DataArrayTexture(data, size, size, L); T.format = THREE.RGBAFormat; T.colorSpace = THREE.SRGBColorSpace; T.wrapS = T.wrapT = THREE.RepeatWrapping; T.magFilter = THREE.LinearFilter; T.minFilter = THREE.LinearMipmapLinearFilter; T.generateMipmaps = true; T.anisotropy = 4; T.needsUpdate = true;
+  const at = new THREE.BufferAttribute(U, 4); g.mesh.geometry.setAttribute('aUv', at); const m = g.mesh.material, base = m.onBeforeCompile, k0 = m.customProgramCacheKey();
+  m.onBeforeCompile = (s, r) => {
+    base.call(m, s, r); Object.assign(s.uniforms, { uTex: { value: T }, uAvg: { value: avg }, uCut: { value: cut } });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aUv; varying vec4 vUv4;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvUv4 = aUv;');
+    if (real) { Object.assign(s.uniforms, { uSkin: { value: real.skin }, uHair: { value: real.hair }, uBrowT: { value: real.brow }, uLash: { value: real.lash }, uSkinAvg: { value: real.avg }, uLipK: { value: real.lipK }, uDeep: { value: real.deep } }); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uSkin, uHair, uBrowT, uLash; uniform vec3 uSkinAvg; uniform float uLipK, uDeep; float skL = 1.;').replace('if (kd == 1) { ', REAL_GLSL + 'if (kd == 1) { ').replace('outgoingLight += uRim * fr * uRimAmt;', 'float hr = vUv4.z < -2.5 ? 1. : 0.; outgoingLight *= mix(1., mix(.35, 1., smoothstep(-.35, .35, dot(normalize(vNormal), normalize(vViewPosition)))), hr); outgoingLight += uRim * fr * uRimAmt * (1. - hr) * mix(1., .35, skinK);').replace('float roughnessFactor =', 'if (skinK > .5) { bmpH = skL; bmpK = .0010 * (.2 + .8 * uDeep) * clamp(1.5 - px * 200., 0., 1.); }\nfloat roughnessFactor ='); }
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('float laceK = 0.;', BODY + 'float laceK = 0.;').replace('if (kd > 10)', 'if (kd > 10 && kd < 21)');
+  };
+  if (real) { m.alphaToCoverage = true; m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.ZeroFactor; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor;   /* soft edges by coverage; the picture itself stays opaque */ g.mesh.children.forEach((o) => { if (o.material?.side === THREE.BackSide) o.visible = false; }); }
+  m.customProgramCacheKey = () => k0 + '-fit1' + (real ? 'r' : ''); m.needsUpdate = true; const old = g.dispose?.bind(g); g.dispose = () => { T.dispose(); old?.(); };
+  /** Dyed cloth keeps its folds and seams, not its old hue. */
+  g.tone = (p, dyed) => { const q = p.userData.fit; if (q?.ly == null) return; const a = p.userData.at[1]; for (let i = 0; i < q.f.n * 2; i++) { const k = (a + i) * 4 + 3, v = U[k] >= 1.5 ? U[k] - 2 : U[k]; U[k] = v + (dyed || !q.own ? 2 : 0); } at.needsUpdate = true; };
+}

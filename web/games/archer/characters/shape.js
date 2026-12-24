@@ -25,7 +25,10 @@ const OWN = {
   brock: { chest: 1, arms: 1, legs: 1 }, kaito: { chest: 0.4, arms: 0.3, legs: 0.3 }, bjorn: { chest: 0.9, arms: 1, legs: 0.7 },
 };
 /** Lowest value of a slider: the tops are cut for each heroine's own bust and stop sitting well below half of it. */
-export const minOf = (id, k) => (k === 'bust' ? Math.round(OWN[id].bust * 10) / 20 : 0);
+const free = new Set();
+/** Another body made on this mesh (Fashion Life's realistic women): its own values and the step of every slider. */
+export function registerShape(id, own, D) { OWN[id] = own; free.add(id); steps.set(id, D); evened.delete(id); rest.delete(id); for (const k of [...links.keys()]) if (k.startsWith(id + '/')) links.delete(k); }
+export const minOf = (id, k) => (free.has(id) ? 0 : k === 'bust' ? Math.round(OWN[id].bust * 10) / 20 : 0);
 /** How much fuller than her own the chosen bust is, 0..1 in small steps. Outfits marked `fits` are cut for it (ctx.grow). */
 export const growOf = (id) => { const o = OWN[id]?.bust; return o === undefined ? 0 : Math.round(Math.min(1, Math.max(0, (shapeOf(id).bust - o) / (SLIDER_MAX - o))) * 20) / 20; };
 let saved = {};
