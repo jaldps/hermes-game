@@ -69,7 +69,7 @@ function startMatch(cfg) {
   endMatch();
   releaseAll();
   match = new Match(cfg, { scene: R.scene, fx, controllers, onEnd: (s) => (pendingEnd = s) });
-  cam.menuDrift = !!cfg.showcase;
+  cam.menuDrift = !!cfg.showcase; if (!cfg.showcase) { cam.close = 0; cam.zoomRate = 2.2; }
   hud.attach(match); hud.show(!cfg.showcase && P.hud);
   paused = false;
   audio.playMusic(cfg.showcase ? 'menu' : getMap(cfg.mapId).music ?? 'battle');

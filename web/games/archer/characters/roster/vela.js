@@ -1,13 +1,14 @@
 // Vela — Wildwood Huntress (female). Glamorous stylized hourglass in the classic animated pin-up tradition (long legs,
 // cinched waist, big voluminous red hair) — tasteful, never explicit. Owner: Characters specialist.
 import { ball, blade, tube, xf, torus, tint } from '../parts.js';
+import { commonIds } from '../outfits/common.js';
 
 export default {
   id: 'vela', name: 'Vela', naturalArms: true, title: 'Wildwood Huntress', gender: 'f', price: 0,
   blurb: 'Light on her feet and quick on the draw.',
   stats: { hp: 95, move: 1.08, windResist: 0.0, drawSpeed: 1.1 },
   palette: { skin: 0xf0cdb2, hair: 0xd23a1f, hair2: 0xff7a3a, eyes: 0x2fae66, lips: 0xd02a48, brow: 0x7a2a16, shadow: 0x8a3a4a },
-  outfits: ['vela_leathers', 'vela_robes', 'vela_lagoon'],
+  outfits: ['vela_leathers', 'vela_robes', 'vela_lagoon', 'vela_silk', 'vela_gilded', 'vela_halo', 'vela_patent', 'vela_tear', 'vela_tide', ...commonIds('vela')],
   bow: { wood: 0x6b3f22, trim: 0xf4c35a, gem: 0x4dffa0 },
   body: {
     legLen: 1.08, hipW: 0.112, thighLen: 0.5, shinLen: 0.5,

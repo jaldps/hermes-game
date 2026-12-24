@@ -2,6 +2,9 @@
 import { ball, box, cone, torus, blade, xf, fabric, tint, drape } from '../parts.js';
 import { GOLD, METAL, skirt, latheAt, hatProfile } from './kit.js';
 import { shorts, panel, bodice, halter, tallBoots } from './fem.js';
+import { mirageSilk, gildedStrap } from './sling.js';
+import { strapSets } from './straps.js';
+import { commonSets } from './common.js';
 
 
 export default {
@@ -93,4 +96,8 @@ export default {
       }
     },
   },
+  nyx_silk: mirageSilk('nyx'),
+  nyx_gilded: gildedStrap('nyx'),
+  ...strapSets('nyx'),
+  ...commonSets('nyx'),
 };

@@ -8,11 +8,13 @@ const steps = (list) => list.slice(1).map((id, k) => { const a = Q(list[k]), b =
 const base = (id) => Float32Array.from(Q(id), (v) => v * K);
 
 export const SLIDERS = {
-  f: [['waist', 'Waist'], ['hips', 'Hips'], ['thighs', 'Legs']],
+  f: [['bust', 'Bust'], ['waist', 'Waist'], ['hips', 'Hips'], ['glutes', 'Glutes'], ['thighs', 'Thighs']],
   m: [['muscle', 'Chest'], ['shoulders', 'Shoulders'], ['arms', 'Arms'], ['waist', 'Waist'], ['legs', 'Legs']],
 };
-/** The stored shape steps lead to the outsized Bowbrawl figures; riders only go this far along each of them. */
-const REACH = { f: { bust: 0.6, waist: 0.7, hips: 0.6, glutes: 0.25, thighs: 0.55 }, m: { muscle: 0.4, shoulders: 0.4, arms: 0.4, waist: 0.4, legs: 0.4 } }, STEP = { f: ['bust', 'waist', 'hips', 'glutes', 'thighs'], m: ['muscle', 'shoulders', 'arms', 'waist', 'legs'] };
+/** Sliders at 1 = Vela / Brock from Bowbrawl. */
+export const SLIDER_MAX = 1.4;
+/** Rivals only go this far along each step; half of it is the body used where no shape is given. */
+export const REACH = { f: { bust: 0.6, waist: 0.7, hips: 0.6, glutes: 0.25, thighs: 0.55 }, m: { muscle: 0.4, shoulders: 0.4, arms: 0.4, waist: 0.4, legs: 0.4 } }, STEP = { f: ['bust', 'waist', 'hips', 'glutes', 'thighs'], m: ['muscle', 'shoulders', 'arms', 'waist', 'legs'] };
 const SET = {
   f: { P: base('f0'), D: steps(['f0', 'f1', 'f2', 'f3', 'f4', 'f5']), flat: steps(['f5', 'f6'])[0], J: meta.chars.f5.J, JF: meta.chars.f6.J, heel: 30, own: 'vela' },
   m: { P: base('m0'), D: steps(['m0', 'm1', 'm2', 'm3', 'm4', 'm5']), J: meta.chars.m5.J, J1: meta.chars.m1.J, heel: 0, own: 'brock' },
@@ -134,7 +136,7 @@ function faceAtRest(P, J, fem) {
 /** Build the body for a look and register it under `id`. flat: feet flat on the ground (sports shoes) instead of on tiptoe. */
 export function makeBody(id, g, shape, face, flat) {
   const S = SET[g], P = S.P.slice(), J = {};
-  const reach = (k) => Math.min(1, Math.max(0, shape[k] ?? 0.5)) * (REACH[g][k] ?? 0); STEP[g].forEach((k, n) => { const w = reach(k), D = S.D[n]; if (w) for (let i = 0; i < P.length; i++) P[i] += D[i] * w; });
+  const reach = (k) => REACH[g][k] === undefined ? 0 : Math.min(SLIDER_MAX, Math.max(0, shape[k] ?? 0.5 * REACH[g][k])); STEP[g].forEach((k, n) => { const w = reach(k), D = S.D[n]; if (w) for (let i = 0; i < P.length; i++) P[i] += D[i] * w; });
   const low = flat && S.flat; if (low) for (let i = 0; i < P.length; i++) P[i] += S.flat[i];
   // joints only move with the shoulder slider (men) and the flat feet (women)
   const sh = reach('shoulders'); for (const k in S.J) J[k] = low ? S.JF[k].slice() : S.J1 ? S.J[k].map((v, c) => S.J1[k][c] + (v - S.J1[k][c]) * sh) : S.J[k].slice();
@@ -144,6 +146,10 @@ export function makeBody(id, g, shape, face, flat) {
     for (let i = 0; i < N; i++) { const w = scalp.headW[i]; if (w > 0.01) for (let c = 0; c < 3; c++) P[i * 3 + c] += w * ((b.P[i * 3 + c] - B[c]) - (a.P[i * 3 + c] - A[c])); }
     for (const e of ['eyeL', 'eyeR']) J[e] = J[e].map((v, c) => v + (b.J[e][c] - B[c]) - (a.J[e][c] - A[c]));
   }
-  if (g === 'f') { smoothChest(P); sporty(P, J); smoothChest(P); seat(P, J); }
+  if (g === 'f') {
+    smoothChest(P); const own = P.slice(), t = Math.min(1, Math.max(0, (reach('bust') - 0.6) / 0.3)); if (t < 1) sporty(P, J);
+    if (t) for (let i = 0; i < P.length; i++) P[i] += (own[i] - P[i]) * t;   // that drape is made for chests up to 0.6; fuller ones keep their own shape
+    smoothChest(P); seat(P, J);
+  }
   faceAtRest(P, J, g === 'f'); const r = registerBody(id, P, J, low ? 0 : S.heel, g === 'f' ? 70 : 24); return g === 'f' ? evenCloth(r) : r;
 }

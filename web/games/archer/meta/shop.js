@@ -60,7 +60,7 @@ export function shopScreen(h) {
         <div class="cards">${cards.join('')}</div>
       </div>
       ${tab === 'arrows' ? '' : `<div class="shop-inspect"><div class="si-head"><b>${fc.name}</b><em>${fo?.name ?? ''}</em></div>${statBars(fc, fo)}${fo ? perkBadge(fo) : ''}</div>`}`;
-    const list = node.querySelector('.cards'); list.scrollTop = scroll; list.onscroll = () => (scroll = list.scrollTop);
+    if (tab !== 'arrows') node.appendChild(h.bar); const list = node.querySelector('.cards'); list.scrollTop = scroll; list.onscroll = () => (scroll = list.scrollTop);
     node.querySelector('.back').onclick = h.back;
     node.querySelectorAll('.tab').forEach((b) => (b.onclick = () => { tab = b.dataset.tab; scroll = 0; h.click(); render(); }));
     node.querySelectorAll('.card-item').forEach((card) => {

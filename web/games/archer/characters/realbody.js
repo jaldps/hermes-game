@@ -45,7 +45,7 @@ export function registerBody(id, P, J, heel, its = heel ? 70 : 24) {
   const S = P.slice(), T = new Float32Array(N * 3);
   for (let k = 0; k < its * 2; k++) { const l = k & 1 ? -0.51 : 0.5; for (let i = 0; i < N; i++) { const a = NO[i], b = NO[i + 1], q = i * 3; let sx = 0, sy = 0, sz = 0; for (let e = a; e < b; e++) { const j = NL[e] * 3; sx += S[j]; sy += S[j + 1]; sz += S[j + 2]; } const d = 1 / Math.max(1, b - a); T[q] = S[q] + (sx * d - S[q]) * l; T[q + 1] = S[q + 1] + (sy * d - S[q + 1]) * l; T[q + 2] = S[q + 2] + (sz * d - S[q + 2]) * l; } S.set(T); }
   const D = new Float32Array(N); for (let i = 0; i < N; i++) { const q = i * 3; D[i] = Math.max(-0.03, Math.min(0.03, (S[q] - P[q]) * Nn[q] + (S[q + 1] - P[q + 1]) * Nn[q + 1] + (S[q + 2] - P[q + 2]) * Nn[q + 2])); }
-  const r = { P, D, N: Nn, J, rows, H, heel }; cache.set(id, r); return r;
+  const r = { P, D, N: Nn, J, rows, H, heel, SI, SW }; cache.set(id, r); return r;
 }
 const rowAt = (rows, y) => { if (y <= rows[0][0]) return rows[0]; for (let i = 1; i < rows.length; i++) if (y <= rows[i][0]) { const a = rows[i - 1], b = rows[i], t = (y - a[0]) / (b[0] - a[0]); return a.map((v, k) => v + ((b[k] ?? v) - v) * t); } return rows[rows.length - 1]; };
 const pw = (xs, ys) => (x) => { let i = 1; while (i < xs.length - 1 && x > xs[i]) i++; return ys[i - 1] + (x - xs[i - 1]) * (ys[i] - ys[i - 1]) / (xs[i] - xs[i - 1]); };
@@ -286,9 +286,10 @@ export function makeRealCtx(rig, def, colors) {
       for (const q of [1, -1]) { let b = -1, m = 0; for (let i = 0; i < N; i++) if (KIND[i] === 1 && armW[i] < 0.05 && Math.abs(z(i)) < 0.05 && Math.abs(y(i) - top(i)) < 0.012 && x(i) * q > m) { m = x(i) * q; b = i; } if (b >= 0) rig.add('hips', new THREE.SphereGeometry(1, 12, 8).scale(0.004, 0.012, 0.012).translate(x(b) + q * 0.011, top(b), z(b)), cord, { metal: 0.9, rough: 0.25, outline: 0 }); }
     },
     /** Tight mini skirt: one tube stretched round both thighs, skinned to hips + legs. Returns surface(y01, angle) for trims.
-     *  sheer: see-through cloth over the briefs (the skin under it is kept), with a solid band along the bottom edge. */
+     *  sheer: see-through cloth over the briefs (the skin under it is kept), with a solid band along the bottom edge.
+     *  flare(t, angle): extra distance from the body, t = 0 at the top .. 1 at the hem: a loose, pleated skirt that still swings with the legs. */
     tightSkirt(top, leg, color, o = {}) {
-      const Y1 = mapY(top), Y0 = Math.min(J.thighL[1] - leg * seg.thigh.L, J.hips[1] - 0.155) - 0.012, n = o.n ?? 18, K = o.sheer ? 144 : 72, pad = o.pad ?? 0.028, G = [];
+      const Y1 = mapY(top), Y0 = Math.min(J.thighL[1] - leg * seg.thigh.L, J.hips[1] - 0.155) - 0.012, n = o.n ?? 18, K = o.sheer || o.flare ? 144 : 72, pad = o.pad ?? 0.028, G = [];
       const ids = []; for (let i = 0; i < N; i++) if (KIND[i] === 1 && armW[i] < 0.05 && y(i) > Y0 - 0.03 && y(i) < Y1 + 0.03) ids.push(i);
       for (let r = 0; r <= n; r++) {
         const Y = Y1 + (Y0 - Y1) * r / n, q = ids.filter((i) => Math.abs(y(i) - Y) < 0.016), zs = q.map(z), zc = (Math.max(...zs) + Math.min(...zs)) / 2, h = [];
@@ -297,9 +298,9 @@ export function makeRealCtx(rig, def, colors) {
         for (let a = 0; a < K; a++) { let m = 9; for (let b = 0; b < K; b++) { const c = Math.cos((a - b) / K * 2 * Math.PI); if (c > 0.2) m = Math.min(m, sup[b] / c); } h.push(m); }
         G.push({ Y, zc, h, q });
       }
-      for (let it = 0; it < 2; it++) { const c = G.map((g) => ({ zc: g.zc, h: g.h.slice() })); for (let r = 1; r < n; r++) { G[r].zc = (c[r - 1].zc + 2 * c[r].zc + c[r + 1].zc) / 4; G[r].h = G[r].h.map((v, a) => Math.max(v, (c[r - 1].h[a] + 2 * v + c[r + 1].h[a]) / 4)); } }
-      if (!o.sheer) for (const i of ids) if (y(i) > Y0 + 0.03 && y(i) < Y1 - 0.02) covered[i] = 1;   // skin inside the tube is never visible
-      const at = (r, a, e = 0) => { const g = G[r], t = a / K * 2 * Math.PI, d = g.h[a % K] + pad + e; return [Math.sin(t) * d, g.Y, g.zc + Math.cos(t) * d]; };
+      for (let it = 0; it < (o.flare ? 14 : 2); it++) { const c = G.map((g) => ({ zc: g.zc, h: g.h.slice() })); for (let r = 1; r < n; r++) { G[r].zc = (c[r - 1].zc + 2 * c[r].zc + c[r + 1].zc) / 4; G[r].h = G[r].h.map((v, a) => Math.max(v, (c[r - 1].h[a] + 2 * v + c[r + 1].h[a]) / 4)); } }
+      if (!o.sheer && !o.flare) for (const i of ids) if (y(i) > Y0 + 0.03 && y(i) < Y1 - 0.02) covered[i] = 1;   // skin inside the tube is never visible
+      const at = (r, a, e = 0) => { const g = G[r], t = a / K * 2 * Math.PI, d = g.h[a % K] + pad + e + (o.flare ? o.flare(r / n, t) : 0); return [Math.sin(t) * d, g.Y, g.zc + Math.cos(t) * d]; };
       const pos = [], si = [], sw = [], idx = [];
       const near = (q, X, Z, sg) => { let b = q[0], m = 9; for (const i of q) if (x(i) * sg >= 0) { const d = (x(i) - X) ** 2 + (z(i) - Z) ** 2; if (d < m) { m = d; b = i; } } return b; };
       // bone weights per grid point (left / right leg blended across the front), then smoothed so the cloth never creases
@@ -390,7 +391,7 @@ export function buildSkin(ctx) {
   for (let t = 0; t < TRI.length; t += 3) if (!(covered[TRI[t]] && covered[TRI[t + 1]] && covered[TRI[t + 2]])) idx.push(TRI[t], TRI[t + 1], TRI[t + 2]);
   const fx = new Float32Array(N * 2), sw = new Float32Array(N * 4), out = new Float32Array(N); for (let i = 0; i < N * 4; i++) sw[i] = SW[i] / 255;
   for (let i = 0; i < N; i++) { fx[i * 2] = KIND[i]; fx[i * 2 + 1] = LIP[i] / 255; out[i] = KIND[i] === 1 ? 1 : 0; }
-  rig.addSkinned({ pos: R.P.slice(), nor: R.N.slice(), idx, si: SI, sw }, C.skin, { rough: 0.5, fx, out });
+  rig.addSkinned({ pos: R.P.slice(), nor: R.N.slice(), idx, si: SI, sw, src: ctx.track === 'all' ? Array.from({ length: N }, (_, i) => [[i, 1]]) : null }, C.skin, { rough: 0.5, fx, out });
   if (ctx.def.gender === 'f') for (const s of ['L', 'R']) for (let f = 1; f <= 5; f++) { const p = R.J['tip' + f + s]; rig.add('hand' + s, new THREE.SphereGeometry(1, 8, 6).scale(0.006, 0.013, 0.006).translate(...p), C.lips, { rough: 0.15 }); }
 }
 /** Bind-space corner of the mouth (left side): anchor of the smile in the character shader. */

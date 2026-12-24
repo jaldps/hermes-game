@@ -211,6 +211,6 @@ const RIDE = {
 };
 /** Complete outfits from Bowbrawl. */
 export const SETS = { f: [], m: [] };
-for (const o of Object.values(OUTFITS)) { const d = getCharacter(o.char), c = { ...d.palette, ...o.colors }, r = RIDE[o.id]; SETS[d.gender].push({ id: o.id, name: o.name, by: d.name, char: d.id, cost: Math.round((350 + o.price * 0.5) / 10) * 10, sw: r?.sw ?? [c.bust ?? c.top, c.bottom], outfit: o, ride: r && Object.fromEntries(['top', 'bottom', 'shoes'].map((s) => [s, { id: o.id, build: r[s], flat: false, crop: true }])) }); }
+for (const o of Object.values(OUTFITS)) { const d = getCharacter(o.char), c = { ...d.palette, ...o.colors }, r = RIDE[o.id]; SETS[d.gender].push({ id: o.id, name: o.name, by: d.name, char: d.id, cost: o.common ? 0 : Math.round((350 + o.price * 0.5) / 10) * 10, sw: r?.sw ?? [c.bust ?? c.top, c.bottom], outfit: o, ride: r && Object.fromEntries(['top', 'bottom', 'shoes'].map((s) => [s, { id: o.id, build: r[s], flat: false, crop: true }])) }); }
 export const pieceOf = (g, slot, id) => WARDROBE[g][slot].find((p) => p.id === id) ?? WARDROBE[g][slot][0];
 export const setOf = (g, id) => SETS[g].find((s) => s.id === id) ?? null;

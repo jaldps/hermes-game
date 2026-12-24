@@ -115,3 +115,39 @@ export function laceUp(ctx, color, gap, o = {}) {
     for (let i = 0; i <= n; i++) for (const s of [1, -1]) ctx.rig.add('chest', xf(torus(0.007, 0.0026, 10, 6), at(s, i), [0, 0, 0]), GOLD, { metal: 0.9, rough: 0.25, outline: 0 });
   }
 }
+
+/** Plain bikini held together by fine gold chains: scoop top in two halves with a rounded opening between them (a chain above and one below it), thin shoulder straps,
+ *  low briefs with a small front and a covered seat, joined over the hips by a chain. o.open = half the width of the opening. */
+export function chainBikini(ctx, color, metal, o = {}) {
+  const { P, J } = ctx.real, N = P.length / 3, H = J.hips[1], x = (i) => P[i * 3], y = (i) => P[i * 3 + 1], z = (i) => P[i * 3 + 2], ab = (i) => Math.abs(x(i)), ss = (t) => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u); };
+  const cloth = { rough: 0.62, relax: 45, sub: 1, even: 0.045, coverAt: 0.004 }, M = { metal: 0.9, rough: 0.22, outline: 0 }, open = o.open ?? 0.036;
+  // top
+  const lo = H + 0.262, up = H + 0.408, arm = (i) => (0.45 - ctx.armShare(i)) * 0.12, front = (i) => ss((z(i) + 0.05) / 0.17);
+  const hi = (i) => H + 0.325 + front(i) * (0.083 + 0.026 * ss((ab(i) - 0.03) / 0.08)), gap = (Y) => open * (0.62 + 0.38 * Math.sqrt(Math.max(0, 1 - ((Y - (lo + up) / 2) / ((up - lo) / 2)) ** 2)));
+  ctx.garment([(i) => y(i) - lo, (i) => hi(i) - y(i), (i) => (z(i) > 0 ? ab(i) - gap(y(i)) : 0.1), arm], 0.012, color, { ...cloth, relax: 60, rough: 0.68, open: 1, even: 0, dome: [0.135, 0.37, 0.07] });
+  ctx.garment([(i) => ab(i) - 0.1172, (i) => 0.1268 - ab(i), (i) => y(i) - hi(i) + 0.012, arm], 0.011, color, { rough: 0.62, coverAt: 9, outline: 0 });
+  for (const Y of [up - 0.012, lo + 0.012]) ctx.cupChain(metal, gap(Y) - 0.004, Y - H, 0.003);
+  // briefs: a flat low top edge in front, cut higher at the back
+  const low = H - 0.175, tf = H - 0.052, tb = H - 0.012, wf = 0.08, f = (i) => ss((z(i) + 0.03) / 0.09), top = (i) => tb + (tf - tb) * f(i), cut = (i) => 0.92 + ((tf - low) / (wf - 0.035) - 0.92) * f(i), hip = (i) => 0.05 - ctx.armShare(i);
+  ctx.garment([(i) => y(i) - low - cut(i) * Math.max(0, ab(i) - 0.035), (i) => top(i) - y(i), hip], 0.009, color, { rough: 0.62, coverAt: 0.002, relax: 12, outline: 0, sub: 1 });
+  // hip chains: from the front corners up over the hip bones to the corners of the seat
+  const ids = []; for (let i = 0; i < N; i++) if (ctx.armShare(i) < 0.05 && x(i) > 0 && Math.abs(y(i) - H) < 0.12) ids.push(i);
+  const zs = ids.map(z), zc = (Math.max(...zs) + Math.min(...zs)) / 2, ang = (i) => Math.atan2(x(i), z(i) - zc);
+  const corner = (X, Y, back) => { let b = ids[0], m = 9; for (const i of ids) if ((z(i) < zc) === back) { const d = Math.abs(x(i) - X) + Math.abs(y(i) - Y); if (d < m) { m = d; b = i; } } return ang(b); };
+  const a0 = corner(wf - 0.004, tf - 0.004, false), a1 = corner(0.035 + (tb - low) / 0.92 - 0.01, tb - 0.006, true), K = 40, path = [];
+  for (let k = 0; k <= K; k++) {
+    const t = k / K, a = a0 + (a1 - a0) * t, Y = tf - 0.005 + (tb - tf) * t + 0.075 * Math.sin(Math.PI * Math.min(1, t * 1.05)) ** 0.9; let r = 0;
+    for (const i of ids) if (Math.abs(y(i) - Y) < 0.013 && Math.abs(ang(i) - a) < 0.13) r = Math.max(r, Math.hypot(x(i), z(i) - zc) * Math.cos(ang(i) - a));
+    path.push([a, Y, r]);
+  }
+  for (let it = 0; it < 4; it++) for (let k = 1; k < K; k++) path[k][2] = Math.max(path[k][2], (path[k - 1][2] + path[k + 1][2]) / 2);
+  const pts = path.map(([a, Y, r]) => [Math.sin(a) * (r + 0.006), Y, zc + Math.cos(a) * (r + 0.006)]);
+  let left = 0, n = 0; const step = 0.0105;
+  for (let k = 0; k < K; k++) {
+    const p = pts[k], q = pts[k + 1], d = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]); let s = left;
+    for (; s < d; s += step, n++) { const t = s / d, m = p.map((v, e) => v + (q[e] - v) * t), yaw = Math.atan2(-(q[2] - p[2]), q[0] - p[0]), pitch = Math.atan2(q[1] - p[1], Math.hypot(q[0] - p[0], q[2] - p[2]));
+      for (const sg of [1, -1]) { const g = torus(step * 0.64, 0.0018, 12, 6); g.scale(1, 0.62, 1).rotateX(n % 2 ? 1.25 : 0.25).rotateZ(pitch).rotateY(yaw).translate(...m); if (sg < 0) { g.rotateY(0); g.scale(-1, 1, 1); const ix = g.index.array; for (let c = 0; c < ix.length; c += 3) { const v = ix[c]; ix[c] = ix[c + 1]; ix[c + 1] = v; } g.computeVertexNormals(); } ctx.rig.add('hips', g, metal, M); } }
+    left = s - d;
+  }
+  for (const c of [pts[0], pts[K]]) for (const sg of [1, -1]) ctx.rig.add('hips', ball(0.006, 0.006, 0.006, 10).translate(sg * c[0], c[1], c[2]), metal, M);
+}

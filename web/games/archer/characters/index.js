@@ -3,6 +3,7 @@
 //   getCharacter(id)      def or the first one
 //   OUTFITS / getOutfit(id) / outfitsFor(charId)
 //   PERK_TYPES, computeStats(charDef, outfitDef)
+//   body sliders: see shape.js
 //   createCharacter(def, outfit) -> Character (see rig.js for the runtime API)
 import vela from './roster/vela.js';
 import brock from './roster/brock.js';
@@ -16,6 +17,7 @@ import { RigBuilder, Character, createCharacterMaterial } from './rig.js';
 import { makeCtx, buildBody, buildHead, buildBow } from './body.js';
 import { bodyOf, realProps, makeRealCtx, buildFootwear, buildSkin, mouthOf } from './realbody.js';
 import { buildHair } from './hair.js';
+import { applyShape, growOf } from './shape.js';
 
 export const CHARACTERS = [vela, brock, nyx, kaito, sahra, bjorn];   // 3 female, 3 male; order = menu/shop order
 export { OUTFITS, PERK_TYPES, computeStats };
@@ -32,7 +34,7 @@ export function createCharacter(def, outfit = null) {
   if (real && def.gender === 'f') colors.platform = Math.max(colors.platform ?? 0, 0.085);   // every heroine wears high platform stilettos
   let look = null; if (colors.platform) B.lift = colors.platform;
   if (real) {
-    const ctx = makeRealCtx(rig, def, colors);
+    const ctx = makeRealCtx(rig, def, colors); ctx.track = 'all'; ctx.grow = outfit?.fits ? growOf(def.id) : 0;
     outfit?.build?.(ctx); buildFootwear(ctx); buildHair(ctx, hair?.style); buildSkin(ctx);
     look = { eye: real.J.eyeL, mouth: mouthOf(def.id), iris: colors.eyes, lip: colors.lips, brow: colors.brow ?? colors.hair, shadow: colors.shadow ?? colors.lips, fem: def.gender === 'f', stubble: colors.stubble ? 0.4 : 0 };
   } else {
@@ -46,6 +48,6 @@ export function createCharacter(def, outfit = null) {
   const bow = buildBow({ ...(def.bow ?? {}), ...(outfit?.bow ?? {}) });
   if (real) { bow.drawLen = 0.66; bow.arrowLen = 1.35; }   // longer real arms: full draw reaches the chest
   const ch = new Character(parts, B, bow, def);
-  ch.outfit = outfit;
+  ch.outfit = outfit; ch.cut = outfit?.fits ? growOf(def.id) : 0; if (real) applyShape(ch);   // the figure chosen with the body sliders
   return ch;
 }

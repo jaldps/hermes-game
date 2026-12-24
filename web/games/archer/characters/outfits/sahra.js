@@ -1,8 +1,13 @@
 // Sahra's outfits (owner: Characters specialist).
 import { ball, box, torus, dome, xf, fabric, tint, mix, stripes } from '../parts.js';
 import { GOLD, METAL, skirt, latheAt, hatProfile, straw } from './kit.js';
-import { shorts, bodice, laceUp, armRing, halter, crossCord, backCord } from './fem.js';
+import { shorts, bodice, laceUp, armRing, halter, crossCord, backCord, chainBikini } from './fem.js';
+import { mirageSilk, gildedStrap } from './sling.js';
+import { strapSets } from './straps.js';
+import { commonSets } from './common.js';
 
+/** Sahra's tops are cut for the bust chosen with the slider: 0 = her own (or smaller), 1 = the fullest. */
+const fuller = (ctx) => ctx.grow ?? 0, mid = (a, b, t) => a + (b - a) * t;
 
 /** Everything below the top of the Mirage outfits: translucent silk microskirt, sash with coins, boots, coin headband. */
 function mirage(ctx, slim = false) {
@@ -26,15 +31,15 @@ function mirage(ctx, slim = false) {
 
 export default {
   sahra_ranger: {
-    id: 'sahra_ranger', char: 'sahra', name: 'Dune Ranger', type: 'leathers', price: 0,
+    id: 'sahra_ranger', char: 'sahra', fits: true, name: 'Dune Ranger', type: 'leathers', price: 0,
     perkText: '+25% headshot, +20% direct-hit damage', mods: { headshot: 0.25, direct: 0.2 },
     colors: { top: 0x8a5a32, tunic: 0xe4c08a, bottom: 0x6f7c3c, boots: 0x7a4a2a, vest: 0x8a5a32, scarf: 0x18a7a0, belt: 0x4a2a18, wrap: 0xece0c4 },
     bow: { wood: 0x5e2e1c, trim: 0xe0b45c, grip: 0x44562a, gem: 0xe8c890 },
     build(ctx) {
-      const { B, J, C } = ctx;
+      const { B, J, C } = ctx, open = mid(0.062, 0.092, fuller(ctx));   // the fuller the bust, the wider the front stands open
       // cropped vest in two halves laced over an open front, bare midriff, ultra low shorts and gun-belt
-      bodice(ctx, 1.375, 1.635, C.vest, 0xe8c890, { lace: false, inf: 0.02, relax: 45, sub: 1, coverAt: 0.004, rough: 0.62, trimInf: 0.01, even: 0.045, open: 0.062, trimMat: { rough: 0.45, outline: 0 } });
-      if (ctx.real) laceUp(ctx, 0xe8c890, 0.062, { from: 0.115, rows: [[0, 0.11, 4], [0.135, 0.158, 1]] });
+      bodice(ctx, 1.375, 1.635, C.vest, 0xe8c890, { lace: false, inf: 0.02, relax: 45, sub: 1, coverAt: 0.004, rough: 0.62, trimInf: 0.01, even: 0.045, open, trimMat: { rough: 0.45, outline: 0 } });
+      if (ctx.real) laceUp(ctx, 0xe8c890, open, { from: 0.115, rows: [[0, 0.11, 4], [0.135, 0.158, 1]] });
       if (ctx.lowShorts) ctx.lowShorts(C.bottom, null, 0.2, { rough: 0.7, belt: C.belt, buckle: GOLD });
       else { shorts(ctx, C.bottom, 0.2, { top: 1.18, rough: 0.7 }); ctx.torsoShell(1.165, 1.215, C.belt, 0.03, { rough: 0.5 }); }
       if (ctx.real) {   // pouch hanging straight from the low belt, against the hip
@@ -53,7 +58,7 @@ export default {
     },
   },
   sahra_nomad: {
-    id: 'sahra_nomad', char: 'sahra', name: 'Mirage Nomad', type: 'robes', price: 1000,
+    id: 'sahra_nomad', char: 'sahra', fits: true, name: 'Mirage Nomad', type: 'robes', price: 1000,
     perkText: '30% wind resistance, longer aim guide', mods: { windResist: 0.3, preview: 0.4 },
     colors: { top: 0xf4efe4, bottom: 0x2a3a8a, boots: 0x8a5a32, robe: 0xf4efe4, robe2: 0x2a3a8a, sash: 0x18a7a0 },
     bow: { wood: 0xf0eade, trim: GOLD, grip: 0x18877c, gem: 0x3ff0d0 },
@@ -62,7 +67,7 @@ export default {
       // desert-dancer cut: wrapped top, bare midriff, coin belt, matching white microskirt, bare arms
       if (ctx.triCups) {   // a front panel of the skirt's translucent silk, sides and back open but for one cord; under it, two solid triangle cups over the bust; the folds run on across them and their edge melts into the silk
         const silk = (x, y, z) => tint(C.robe, 0.965 + 0.017 * (Math.sin(Math.atan2(x, z) * 24) + Math.sin(Math.atan2(x, z) * 37 + 1)));
-        const front = 0.012, lining = ctx.triCups(tint(C.robe, 0.92), { rough: 0.45, inf: 0.01, low: 1.402 }); backCord(ctx, 1.388, GOLD, front);
+        const front = 0.012, q = Math.sqrt(fuller(ctx)), lining = ctx.triCups(tint(C.robe, 0.92), { rough: 0.45, inf: 0.01, low: 1.402, y: mid(0.326, 0.362, q), w: mid(0.086, 0.056, q), h: mid(0.08, 0.062, q) }); backCord(ctx, 1.388, GOLD, front);
         const neck = 0.13, rise = 0.035; ctx.torsoShell(1.375, 1.635, silk, 0.036, { front, neck, rise, pin: true, relax: 45, sub: 1, coverAt: 9, even: 0.045, rough: 0.34, sheer: true, outline: 0, lining });
         for (const [a, b, inf] of [[1.373, 1.387, 0.052], [1.62, 1.636, 0.044]]) ctx.torsoShell(a, b, GOLD, inf, { ...METAL, front, ...(a > 1.5 ? { neck } : { rise, level: true }), band: true, coverAt: 9, outline: 0 });
       } else bodice(ctx, 1.375, 1.635, C.robe, GOLD, { neck: 0.1, lace: false, rough: 0.45, trimMat: METAL });
@@ -71,57 +76,35 @@ export default {
     },
   },
   sahra_oasis: {
-    id: 'sahra_oasis', char: 'sahra', name: 'Oasis Splash', type: 'swimwear', price: 800,
+    id: 'sahra_oasis', char: 'sahra', fits: true, name: 'Oasis Splash', type: 'swimwear', price: 800,
     perkText: '+28% move gauge, faster turn recovery', mods: { move: 0.28, delay: -0.14 },
     colors: { top: 0x18b8b0, bottom: 0xff7a5a, boots: 0xc89a60, lowShoe: 1, heel: 0xe0b040, strawC: 0xf0d898, ribbon: 0xff7a5a },
     bow: { wood: 0x148c80, trim: 0xe0b040, grip: 0xff5a38, gem: 0xffd25a },
     build(ctx) {
       const { B, J, C } = ctx;
       // strapless bandeau in two separate stick-on halves, ultra low shorts with side stripes, navel piercing
-      if (ctx.cups) ctx.cups(C.top, 0.052, { rough: 0.58 }); else ctx.torsoShell(1.375, 1.66, C.top, 0.011, { neck: 0.085, rough: 0.4 });
+      if (ctx.cups) ctx.cups(C.top, mid(0.052, 0.088, fuller(ctx)), { rough: 0.58 }); else ctx.torsoShell(1.375, 1.66, C.top, 0.011, { neck: 0.085, rough: 0.4 });
       ctx.add('neck', xf(torus(B.neckR * 1.3, 0.012, 18, 6), [0, B.neckY + 0.02, 0.0], [Math.PI / 2 - 0.35, 0, 0]), C.top, { rough: 0.4 });
       if (ctx.lowShorts) { ctx.lowShorts(C.bottom, 0xffffff, 0.24, { rough: 0.6 }); ctx.navelRing(GOLD, C.top); } else shorts(ctx, C.bottom, 0.24, { top: 1.2, rough: 0.6 });
       for (const s of ['L', 'R']) { const f = J['foot' + s]; ctx.add('foot' + s, xf(box(B.footW + 0.012, 0.02, 0.03, 0.008), [f[0], f[1] - B.footH * 0.05, f[2] + B.footL * 0.35]), C.top); }
       ctx.limbShell('foreArm', 0.85, 0.92, GOLD, 0.012, METAL);
     },
   },
-  sahra_silk: {
-    id: 'sahra_silk', char: 'sahra', name: 'Mirage Silk', type: 'robes', price: 1000,
-    perkText: '30% wind resistance, longer aim guide', mods: { windResist: 0.3, preview: 0.4 },
-    colors: { top: 0xf4efe4, bottom: 0x2a3a8a, boots: 0x8a5a32, robe: 0xf4efe4, robe2: 0x2a3a8a, sash: 0x18a7a0 },
-    bow: { wood: 0xf0eade, trim: GOLD, grip: 0x18877c, gem: 0x3ff0d0 },
-    build(ctx) {
-      const { C } = ctx, wide = 0.022;
-      // Mirage Nomad with a top of the skirt's silk: lined (solid) cups gathered towards the middle, and a translucent flounce hanging from the band
-      const silk = (x, y, z) => tint(C.robe, 0.955 + 0.045 * Math.min(1, Math.abs(x) / 0.04) * Math.sin(Math.atan2(y - 1.47, Math.abs(x) + 0.01) * 24));
-      ctx.torsoShell(1.375, 1.635, silk, 0.022, { neck: 0.1, relax: 45, sub: 1, coverAt: 0.004, even: 0.045, rough: 0.34 });
-      for (const [a, b] of [[1.375, 1.387], [1.617, 1.635]]) ctx.torsoShell(a, b, GOLD, 0.029, { ...METAL, neck: a > 1.5 ? 0.1 : 0, band: true, outline: 0 });
-      halter(ctx, 1.63, GOLD);
-      if (ctx.real) {
-        const fall = { cut: false, outline: 0 }, pleat = (x, y, z) => tint(C.robe, 0.965 + 0.017 * (Math.sin(Math.atan2(x, z) * 24) + Math.sin(Math.atan2(x, z) * 37 + 1)));
-        ctx.torsoShell(1.29, 1.38, pleat, 0.02, { ...fall, rough: 0.34, sheer: true, sub: 1, flare: (t) => wide * (1 - t) });
-        ctx.torsoShell(1.286, 1.293, GOLD, 0.022, { ...fall, ...METAL, flare: () => wide });
-      }
-      mirage(ctx);
-    },
-  },
+  sahra_silk: mirageSilk('sahra'),
+  sahra_gilded: gildedStrap('sahra'),
+  ...strapSets('sahra'),
+  ...commonSets('sahra'),
   sahra_veil: {
-    id: 'sahra_veil', char: 'sahra', name: 'Mirage Veil', type: 'robes', price: 1000,
+    id: 'sahra_veil', char: 'sahra', fits: true, name: 'Mirage Veil', type: 'robes', price: 1000,
     perkText: '30% wind resistance, longer aim guide', mods: { windResist: 0.3, preview: 0.4 },
-    colors: { top: 0xf4efe4, bottom: 0x2a3a8a, boots: 0x8a5a32, robe: 0xf4efe4, robe2: 0x2a3a8a, sash: 0x18a7a0 },
-    bow: { wood: 0xf0eade, trim: GOLD, grip: 0x18877c, gem: 0x3ff0d0 },
+    colors: { top: 0x1b1d26, bottom: 0x1b1d26, boots: 0x1b1d26, lowShoe: 1, heel: GOLD },
+    bow: { wood: 0x1b1d26, trim: GOLD, grip: 0x3a3d4a, gem: 0xffd25a },
     build(ctx) {
-      const { C } = ctx, wide = 0.03, lo = 1.29, hi = 1.69;
-      // the top is made like the skirt: a loose veil of the same translucent silk with gold hems, worn over a solid strapless band
-      ctx.torsoShell(1.385, 1.605, C.robe, 0.016, { relax: 45, sub: 1, coverAt: 0.004, even: 0.045, rough: 0.45, outline: 0 });
-      if (ctx.real) {
-        const veil = { coverAt: 9, relax: 45, even: 0.045, outline: 0, neck: 0.05 }, pleat = (x, y, z) => tint(C.robe, 0.965 + 0.017 * (Math.sin(Math.atan2(x, z) * 24) + Math.sin(Math.atan2(x, z) * 37 + 1)));
-        ctx.torsoShell(lo, hi, pleat, 0.05, { ...veil, sub: 1, rough: 0.34, sheer: true, flare: (t) => wide * Math.max(0, 1 - t * 2.5) });
-        ctx.torsoShell(lo - 0.004, lo + 0.004, GOLD, 0.052, { ...METAL, coverAt: 9, outline: 0, flare: () => wide });
-        ctx.torsoShell(hi - 0.01, hi, GOLD, 0.052, { ...METAL, coverAt: 9, outline: 0, neck: 0.05, band: true });
-      }
-      halter(ctx, hi, GOLD);
-      mirage(ctx);
+      const { C } = ctx;
+      // black bikini held together by fine gold chains; the opening between the halves widens with the bust
+      if (ctx.real) chainBikini(ctx, C.top, GOLD, { open: mid(0.036, 0.075, fuller(ctx)) });
+      else { bodice(ctx, 1.375, 1.6, C.top, C.top, { lace: false }); shorts(ctx, C.bottom, 0.05, { top: 1.18 }); }
+      ctx.limbShell('foreArm', 0.86, 0.92, GOLD, 0.012, METAL);
     },
   },
 };

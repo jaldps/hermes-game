@@ -1,11 +1,14 @@
 // Menu, hero select, campaign ladder, match setup, pause, settings, hot-seat handover and results screens
 // (owner: Meta specialist). Pure DOM over the live 3D scene; flow/wiring lives in index.js.
 import { CHARACTERS, getCharacter, getOutfit, outfitsFor, PERK_TYPES, computeStats } from '../characters/index.js';
+import { SLIDERS, SLIDER_MAX, minOf, shapeOf, ownShape } from '../characters/shape.js';
 import { MAPS, getMap } from '../maps/index.js';
 import { profile, xpForLevel, owns, priceOf, blocker, rewardLines } from './progression.js';
 import { CAMPAIGN, DIFFS } from './modes.js';
 
 export const ICONS = {
+  body: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.6"/><circle cx="9" cy="17" r="2.6"/></svg>',
+  eye: '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/></svg>',
   coin: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#e8a21a"/><circle cx="12" cy="11.3" r="9.6" fill="#ffc83a"/><circle cx="12" cy="11.3" r="6.8" fill="#ffdf6a" stroke="#e8a21a" stroke-width="1.4"/><path d="M12 7v8.6M9.6 9h3.9a1.5 1.5 0 0 1 0 3h-2.9a1.5 1.5 0 0 0 0 3h3.9" stroke="#c07a10" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>',
   star: '<svg viewBox="0 0 24 24"><path d="m12 2 3 6.6 7.2.8-5.4 4.9 1.5 7.1L12 17.8 5.7 21.4l1.5-7.1L1.8 9.4 9 8.6z"/></svg>',
   home: '<svg viewBox="0 0 24 24"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z" fill="currentColor"/></svg>',
@@ -109,13 +112,26 @@ export function menuScreen(h) {
 
 // ------------------------------------------------------------------ hero select (3D turntable on the right)
 export function heroScreen(h) {
-  let sel = profile.equipped.char, outSel = profile.equipped.outfit[sel];
-  const node = el('<section class="screen heroes"></section>');
+  let sel = profile.equipped.char, outSel = profile.equipped.outfit[sel], body = false;
+  const node = el('<section class="screen heroes"></section>'); node.appendChild(h.bar);
+  // body sliders: they take the place of the hero list while open
+  const bodyPanel = (def) => {
+    const list = SLIDERS[def.gender], now = shapeOf(sel), panel = node.querySelector('.hero-panel');
+    panel.classList.add('body'); panel.innerHTML = `<div class="hi-head"><small>Body</small><b>${def.name}</b></div>
+      <div class="bsl">${list.map(([k, n]) => `<label><span>${n}</span><input type="range" min="${minOf(sel, k)}" max="${SLIDER_MAX}" step="0.05" value="${now[k]}" data-k="${k}" aria-label="${n}"></label>`).join('')}</div>
+      <div class="bsl-act"><button class="mbtn small b-min"><span><b>MINIMUM</b></span></button><button class="mbtn small b-own"><span><b>ORIGINAL</b></span></button><button class="mbtn small b-max"><span><b>MAXIMUM</b></span></button><button class="mbtn small primary b-done">${ICONS.check}<span><b>DONE</b></span></button></div>`;
+    const inputs = [...panel.querySelectorAll('input')], set = (s) => { inputs.forEach((i) => (i.value = s[i.dataset.k])); h.click(); };
+    const all = (v) => Object.fromEntries(list.map(([k]) => [k, v]));
+    inputs.forEach((i) => { i.oninput = () => { now[i.dataset.k] = +i.value; h.shape(sel, { ...now }); }; i.onchange = () => h.saveShape(); });
+    const go = (s, own) => { Object.assign(now, s); set(s); h.shape(sel, own ? null : { ...now }); h.saveShape(); };
+    panel.querySelector('.b-min').onclick = () => go(Object.fromEntries(list.map(([k]) => [k, minOf(sel, k)]))); panel.querySelector('.b-max').onclick = () => go(all(SLIDER_MAX)); panel.querySelector('.b-own').onclick = () => go(ownShape(sel), true);
+    panel.querySelector('.b-done').onclick = () => { body = false; h.click(); render(); };
+  };
   const render = () => {
     const def = getCharacter(sel), outs = outfitsFor(sel), out = getOutfit(outSel) ?? outs[0];
     const ownHero = owns('chars', sel), ownOut = owns('outfits', out.id);
     const isEq = profile.equipped.char === sel && profile.equipped.outfit[sel] === out.id;
-    let action;
+    const at = node.querySelector('.hero-panel')?.scrollTop ?? 0; let action;
     if (!ownHero) action = `<button class="mbtn primary act-buy ${blocker('chars', sel) === 'coins' ? 'poor' : ''}">${ICONS.coin}<span><b>UNLOCK ${priceOf('chars', sel)}</b></span></button>`;
     else if (!ownOut) action = `<button class="mbtn primary act-buy ${blocker('outfits', out.id) === 'coins' ? 'poor' : ''}">${ICONS.coin}<span><b>BUY OUTFIT ${priceOf('outfits', out.id)}</b></span></button>`;
     else action = isEq ? `<button class="mbtn primary act-ok">${ICONS.check}<span><b>READY</b></span></button>` : `<button class="mbtn primary act-eq">${ICONS.check}<span><b>SELECT</b></span></button>`;
@@ -133,10 +149,11 @@ export function heroScreen(h) {
         </div>
         <div class="outfit-row">${outs.map((o) => `<button class="ochip ${o.id === out.id ? 'on' : ''} ${owns('outfits', o.id) ? '' : 'locked'}" data-id="${o.id}">${perkIcon(o)}<span><b>${o.name}</b><small>${owns('outfits', o.id) ? (PERK_TYPES[o.type]?.label ?? '') : `${ICONS.coin}${o.price}`}</small></span></button>`).join('')}</div>
         <div class="perk-line">${perkBadge(out)}</div>
-        <div class="hero-act">${action}</div>
+        <div class="hero-act">${action}<button class="mbtn small body-b">${ICONS.body}<span><b>BODY</b></span></button></div>
       </div>
-      <p class="turn-hint">${ICONS.left} drag to spin ${ICONS.right}</p>`;
-    node.querySelector('.back').onclick = h.back;
+      <p class="turn-hint">${ICONS.left} drag to turn · pinch to zoom ${ICONS.right}</p>`; node.appendChild(h.bar); if (!body) node.querySelector('.hero-panel').scrollTop = at;
+    node.querySelector('.back').onclick = () => { if (!body) return h.back(); body = false; h.click(); render(); };
+    if (body) return bodyPanel(def); node.querySelector('.body-b').onclick = () => { body = true; h.click(); render(); setTimeout(h.warm, 60); };
     node.querySelectorAll('.htile').forEach((b) => (b.onclick = () => { sel = b.dataset.id; outSel = profile.equipped.outfit[sel]; h.click(); h.preview(sel, outSel); render(); }));
     node.querySelectorAll('.ochip').forEach((b) => (b.onclick = () => { outSel = b.dataset.id; h.click(); h.preview(sel, outSel); render(); }));
     const q = (s) => node.querySelector(s);
@@ -334,7 +351,7 @@ export function resultsScreen(summary, reward, h) {
     <div class="rays"></div>
     <div class="res-wrap">
       <div class="res-left">
-        <h2 class="res-title">${title}</h2>
+        ${h.look ? `<button class="mbtn small look-b" aria-label="See the winner">${ICONS.eye}</button>` : ''}<h2 class="res-title">${title}</h2>
         <div class="stars">${[0, 1, 2].map((i) => `<i class="star ${i < stars ? 'on' : ''}" style="--d:${0.45 + i * 0.25}s">${ICONS.star}</i>`).join('')}</div>
         <p class="res-sub">${sub}</p>
         <div class="duel">${portrait(getCharacter(meA.charId), 40, meA.alive ? '' : 'ko')}<b>${meA.name}</b><span class="hpk">${meA.hp} HP</span><em>VS</em><span class="hpk">${foeA.hp} HP</span><b>${foeA.name}</b>${portrait(getCharacter(foeA.charId), 40, foeA.alive ? '' : 'ko')}</div>
@@ -358,7 +375,7 @@ export function resultsScreen(summary, reward, h) {
     </div>
   </section>`);
   node.querySelector('.again').onclick = h.again;
-  node.querySelector('.menu-b').onclick = h.menu;
+  node.querySelector('.menu-b').onclick = h.menu; if (h.look) node.querySelector('.look-b').onclick = h.look;
   // ---- count-up animation (stats, coins, bank total, XP bar with level wrap)
   const ease = (k) => 1 - Math.pow(1 - Math.min(1, Math.max(0, k)), 3);
   const nums = [...node.querySelectorAll('.stats b[data-n]')];

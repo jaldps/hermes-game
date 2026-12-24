@@ -1,0 +1,21 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Pose sheet</title><link rel="icon" href="data:,">
+<script type="importmap">{"imports":{"three":"../../../lib/three.module.js","three/addons/":"../../../lib/addons/"}}</script>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#889}canvas{display:block}#l{position:fixed;inset:0;font:700 13px sans-serif;color:#112;pointer-events:none}#l span{position:absolute}</style></head><body><canvas id="c"></canvas><div id="l"></div>
+<script type="module">
+// ?set=stand|sit|floor|back|duo|trio & hero & outfit & side=deg (camera round the model) & from & n & bust
+import * as THREE from 'three'; import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { buildGirl, ownShape } from '../girl.js'; import { BOOK, STOPS } from '../poses.js'; import { makeProp } from '../props.js';
+const q = new URLSearchParams(location.search), r = new THREE.WebGLRenderer({ canvas: c, antialias: true, preserveDrawingBuffer: true }); r.setSize(innerWidth, innerHeight); r.toneMapping = THREE.ACESFilmicToneMapping; window.__errs = []; addEventListener('error', (e) => __errs.push(e.message)); addEventListener('unhandledrejection', (e) => __errs.push(String(e.reason?.stack ?? e.reason)));
+const s = new THREE.Scene(); s.background = new THREE.Color(0xc9ced6); s.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture; s.environmentIntensity = 0.5; s.add(new THREE.HemisphereLight(0xe6eeff, 0xb0a090, 1.2)); const sun = new THREE.DirectionalLight(0xfff0dc, 3); sun.position.set(-3, 7, 7); s.add(sun);
+const fl = new THREE.Mesh(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xa8adb8 })); s.add(fl); s.add(new THREE.GridHelper(6, 24, 0x777788, 0x999aa8));
+const set = q.get('set') || 'stand', list = (set === 'stops' ? STOPS : BOOK.find((b) => b[0] === set)[2]).slice(+(q.get('from') || 0), +(q.get('from') || 0) + +(q.get('n') || 10)), heroes = [q.get('hero') || 'vela', 'nyx', 'sahra'], out = (q.get('outfit') || '*_shirt,*_sheila,*_stars').split(','), girls = [];
+const look = (i) => { const hero = heroes[i]; return { hero, shape: q.get('bust') ? { ...ownShape(hero), bust: +q.get('bust') } : {}, outfit: out[i] ?? out[0], hair: q.get('hair') || (i ? 'own' : 'highpony'), bow: q.has('bow'), edits: q.get('edits') ? { [out[i] ?? out[0]]: JSON.parse(q.get('edits')) } : {} }; };
+for (let i = 0; i < (set === 'trio' ? 3 : set === 'duo' ? 2 : 1); i++) { const g = buildGirl(look(i)); girls.push(g); s.add(g.root); } window.girls = girls;
+const cols = list.length > 5 ? Math.ceil(list.length / 2) : list.length, rows = Math.ceil(list.length / cols), w = innerWidth / cols, h = innerHeight / rows, cam = new THREE.PerspectiveCamera(26, w / h, 0.1, 50), a = (+(q.get('side') || 0)) * Math.PI / 180, low = set === 'floor' ? 0.75 : 1.35, D = +(q.get('d') || 6.8); r.setScissorTest(true); const props = {};
+list.forEach((p, i) => {
+  const G = p.g ?? [p], x = i % cols, y = Math.floor(i / cols); cam.position.set(Math.sin(a) * D, low + 0.35, Math.cos(a) * D); cam.lookAt(0, low - 0.05, 0); cam.updateMatrixWorld(); const shown = [];
+  girls.forEach((g, k) => { const o = G[k]; g.root.visible = !!o; if (!o) return; g.root.position.set((o.at?.[0] ?? 0) * g.S, 0, (o.at?.[1] ?? 0) * g.S); g.heading = o.ry ?? 0; g.gaze = new THREE.Vector3(0, 1.9, D).applyAxisAngle(new THREE.Vector3(0, 1, 0), 0); g.strike(o, 0); g.begin(0.001);
+    if (o.prop) { const m = makeProp(o.prop, g.k); m.position.copy(g.root.position); m.rotation.y = g.heading; m.userData.set(o, g); s.add(m); shown.push(m); } });
+  girls.forEach((g, k) => G[k] && g.end(girls)); r.setViewport(x * w, innerHeight - (y + 1) * h, w, h); r.setScissor(x * w, innerHeight - (y + 1) * h, w, h); r.render(s, cam); shown.forEach((m) => s.remove(m)); l.innerHTML += `<span style="left:${x * w + 6}px;top:${y * h + 4}px">${i + 1 + +(q.get('from') || 0)} ${p.n}</span>`;
+}); window.__ready = 1;
+</script></body></html>

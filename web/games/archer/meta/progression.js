@@ -4,6 +4,7 @@
 import { store } from '../core/store.js';
 import { CHARACTERS, OUTFITS, defaultOutfit, getCharacter, getOutfit } from '../characters/index.js';
 import { ARROWS, trayArrows } from '../arrows/index.js';
+import { useShapes } from '../characters/shape.js';
 
 export const START_COINS = 500;
 export const LOADOUT_SLOTS = 4;           // special arrows you can bring into a match (standard is always in)
@@ -17,6 +18,7 @@ const DEFAULT = () => ({
   },
   equipped: { char: (CHARACTERS.find((c) => !c.price) ?? CHARACTERS[0]).id, outfit: Object.fromEntries(CHARACTERS.map((c) => [c.id, defaultOutfit(c.id)?.id])) },
   loadout: null,                          // null = every owned special arrow (up to LOADOUT_SLOTS)
+  shape: {},                              // body sliders, per hero (only the changed ones)
   campaign: { stage: 0, stars: {} },
   quick: { mapId: null, foe: null, difficulty: 'normal' },
   hotseat: { p2: null, mapId: null },
@@ -29,7 +31,7 @@ export const profile = (() => {
   const p = store.get('profile', null);
   if (!p || typeof p !== 'object' || p.v !== 1) return d;
   const out = { ...d, ...p };
-  for (const k of ['owned', 'equipped', 'campaign', 'quick', 'hotseat', 'totals', 'settings']) out[k] = { ...d[k], ...(p[k] ?? {}) };
+  for (const k of ['owned', 'equipped', 'shape', 'campaign', 'quick', 'hotseat', 'totals', 'settings']) out[k] = { ...d[k], ...(p[k] ?? {}) };
   for (const k of ['chars', 'outfits', 'arrows']) {
     out.owned[k] = Array.isArray(out.owned[k]) ? out.owned[k] : [];
     for (const id of d.owned[k]) if (!out.owned[k].includes(id)) out.owned[k].push(id);
@@ -39,6 +41,10 @@ export const profile = (() => {
   out.campaign.stars = { ...(p.campaign?.stars ?? {}) };
   return out;
 })();
+
+useShapes(profile.shape);
+/** Body sliders of a hero; null = back to the hero's own figure. */
+export function setShape(charId, shape) { if (shape) profile.shape[charId] = shape; else delete profile.shape[charId]; }
 
 export function save() { store.set('profile', profile); }
 export const xpForLevel = (lv) => 220 + (lv - 1) * 140;

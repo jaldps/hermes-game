@@ -1,6 +1,7 @@
 // Nyx — Starfall Witch (female). Tall glamorous sorceress: huge violet-black hair with a silver streak, violet eyes.
 // Owner: Characters specialist.
 import { ball, blade, xf } from '../parts.js';
+import { commonIds } from '../outfits/common.js';
 import vela from './vela.js';
 
 const dy = 0.04;
@@ -11,7 +12,7 @@ export default {
   blurb: 'Reads the wind like a spellbook.',
   stats: { hp: 92, move: 1.0, windResist: 0.12, drawSpeed: 1.0 },
   palette: { skin: 0xf7d2bc, hair: 0x2c1850, hair2: 0x6a3cc0, streak: 0xe8ecff, eyes: 0xb04aff, lips: 0xa01e5e, brow: 0x22143a, shadow: 0x6a2aa8, glow: 0x5ff2e0 },
-  outfits: ['nyx_robes', 'nyx_shadow', 'nyx_crystal'],
+  outfits: ['nyx_robes', 'nyx_shadow', 'nyx_crystal', 'nyx_silk', 'nyx_gilded', 'nyx_halo', 'nyx_patent', 'nyx_tear', 'nyx_tide', ...commonIds('nyx')],
   bow: { wood: 0x2a1648, trim: 0xd8c0ff, grip: 0x5ff2e0, gem: 0x5ff2e0, length: 0.62 },
   body: {
     ...vela.body,

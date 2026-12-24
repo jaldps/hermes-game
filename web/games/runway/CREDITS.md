@@ -1,0 +1,16 @@
+# Brawl Girls Modeling: credits
+
+- **Models, outfits, bows:** Bowbrawl's own (`../archer/characters/`), whose bodies are baked from the **MakeHuman** base mesh (CC0 1.0). Some hairstyles come from Ridgeline's `strands.js`. This game imports them; it keeps no copies.
+- **Audience:** 16 people (`people.*`) baked by `dev/bake_people.html` from Ridgeline's **MakeHuman** bodies, skin and hair photographs (CC0 1.0). They are not pictures of real, identifiable people.
+- **Poses, fabrics, runway, studio, furniture:** original code (`poses.js`, `girl.js`, `fabric.js`, `stage.js`, `props.js`).
+- **Music and sounds:** synthesized with the Web Audio API (`audio.js`).
+- **Type:** `web/shared/fonts.css`. **three.js** (MIT License), vendored in `web/lib/`.
+
+## Where the poses come from
+Written from posing guides (ideas only, no images used):
+- Standing: S-curve, hand on hip, weight on the back foot, crossed legs, body at three quarters. Adorama "Female model poses", Skylum, Shotkit, Backstage.
+- Seated: edge of the seat, legs crossed, elbows on knees, leaning back. Adorama "Sitting poses", Skylum, Format, Picsart. The three wide-stance ones have no source of their own.
+- Floor: side-lying, sitting with one arm back, kneeling. Expert Photography, Shotkit "Fashion poses".
+- Back: turned 45 degrees away, looking over the shoulder. Digital Photography School, Wedio, Backstage.
+- Groups: different heights, triangle, the middle one nearer the camera. SLR Lounge.
+- Runway: narrow line of steps, level gaze, pose at the end for a few seconds, half turn. Backstage "How to walk like a model", Groupon, John Casablancas.

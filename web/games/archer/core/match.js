@@ -104,6 +104,14 @@ export class Match {
     a.root.visible = true; a.character.root.visible = !this.cover; a.hitShapes = a.character.hitShapes; a.root = a.character.root; this.root.add(a.root); a._sync();
   }
 
+  /** Same hero, same clothes, cut again for the chosen figure: takes over in the same pose. */
+  recut(slot) {
+    const a = this.actors[slot], old = a.character, c = createCharacter(a.charDef, a.outfitDef); c.setFacing(old.facing);
+    for (const k of ['anim', 'animT', 't', 'walkPhase', 'walkSpeed', 'strutBlend', 'stroll', 'yaw', 'hipsDX', 'hipsDY', 'tiltZ', 'tiltY', 'readyBlend', 'aimBlend', 'aimAngle', 'draw']) c[k] = old[k];
+    c.cur.set(old.cur); c.root.position.copy(old.root.position); c.root.rotation.copy(old.root.rotation); c.root.visible = old.root.visible;
+    this.root.remove(old.root); a.character = c; a.hitShapes = c.hitShapes; a.root = c.root; this.root.add(c.root); a._sync(); setTimeout(() => old.dispose(), 200);   // later, so the shaders stay loaded
+  }
+
   /** Title cover: a smiling group instead of the single hero. list: [[charId, outfitId], ...] = centre, left, right, then the back row; null removes it. */
   setCover(list) {
     if (list && this.cover) return;
@@ -244,13 +252,14 @@ export class Match {
     return false;
   }
   _celebrate() {
+    this.view = null;
     for (const a of this.actors) {
       if (!a.alive) continue;
       a.character.setAnim(a.team === this.winnerTeam ? 'victory' : 'defeat');
     }
     const w = this.actors.find((a) => a.alive && a.team === this.winnerTeam);
     setInset(false);
-    if (w) this._frameActor(w, 10, 0.62, 2);
+    if (w) this._frameActor(w, 10, 0.62, 2); this.winner = w ?? null;
     events.emit('match:over', this.winnerTeam);
   }
 
@@ -325,7 +334,7 @@ export class Match {
       }
     } else if (this.phase === 'end') {
       this._updateActors(dt);
-      this.projectiles.update(dt, this);
+      this.projectiles.update(dt, this); if (this.view && this.winner) this._viewCam(this.winner);
       if (this.phaseT > 2.6 && !this.endFired) { this.endFired = true; this.hooks.onEnd?.(this.summary()); }
     }
     this._common(dt);
@@ -344,7 +353,7 @@ export class Match {
     if (this.cover) for (const c of this.cover) c.update(dt);
     for (const a of this.actors) {
       const ch = a.character;
-      if (this.phase === 'showcase') { ch.setAnim('pose'); a.update(dt, T, this.killY, this.fx, this); continue; }
+      if (this.phase === 'showcase') { ch.stroll = true; ch.setAnim(this.view?.anim === 'walk' ? (a.charDef.gender === 'f' ? 'strut' : 'walk') : 'pose'); a.update(dt, T, this.killY, this.fx, this); continue; }
       if (a.alive && !this.over) {
         const isActive = a === this.active && this.phase === 'act';
         if (!a.grounded && a.airT > 0.12) ch.setAnim('fall');
@@ -493,10 +502,20 @@ export class Match {
     for (const a of this.actors) if (a.alive && (!p.owner || a.team !== p.owner.team)) { const d = Math.abs(a.x - ax); if (d < bd) { bd = d; best = a; } }
     return best;
   }
+  /** Hero viewer (meta/viewer.js): the whole hero between view.top and view.bottom, then zoomed and moved by the player. */
+  _viewCam(a) {
+    const v = this.view, h = a.character.height + (a.character.B.lift ?? 0) * a.character.S + (this.winner ? 0.45 : 0.12); setInset(false); cam.close = 0.4; cam.panX = cam.panY = 0;
+    const H0 = v.base?.H ?? h / (v.bottom - v.top), H = H0 / v.zoom, c0 = v.base ? cyFor(a.y, v.base.feet, H0) : cyFor(a.y, v.bottom, H0); v.H = H0;
+    const p = a.y + h - H * 0.45, q = a.y + H * 0.36;   // while the hero fits, all of it stays in view; closer in, from the feet to the head
+    v.pan = v.zoom > 1 ? clamp(v.pan, Math.min(p, q) - c0, Math.max(p, q) - c0) : 0;
+    cam.zoomRate = v.rate; lookAt(a.x - (v.frac - 0.5) * H * R.camera.aspect, c0 + v.pan, H, v.rate);
+  }
   _showcaseCam(snapNow) {
-    cam.close = !!this.cover;
+    cam.close = this.cover ? 2.6 : 0;
     setInset(false);
     const a = this.actors[0]; if (!a) return;
+    if (this.view) { this._viewCam(a); if (snapNow) snap(); return; }
+    cam.zoomRate = 2.2;
     const aspect = window.innerWidth / Math.max(1, window.innerHeight);
     const H = this.cfg.showcaseZoom ?? 6.2, feet = this.cfg.showcaseFeet;
     lookAt(a.x - (this.cfg.showcaseOffset ?? 2.4) * Math.min(1.6, aspect / 1.4), feet ? cyFor(a.y, feet, H) : a.y + 1.3, H, 2);

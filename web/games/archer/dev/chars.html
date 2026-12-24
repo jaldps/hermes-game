@@ -12,7 +12,9 @@
 //   ?char=kaito      all outfits of one hero        ?all=1  every outfit: columns = heroes, rows = outfit index
 //   ?anims=aim,walk,dead  per-column animation list
 //   ?close=1         head-and-shoulders close-up    ?face=1 all columns face the camera (+x) instead of alternating
+//   ?shape=0..1.4    every body slider at that value (?bust=..  only that one)   ?turn=180  hero turned (degrees)
 import * as THREE from 'three';
+import { useShapes, ownShape } from '../characters/shape.js';
 import { CHARACTERS, outfitsFor, createCharacter, computeStats } from '../characters/index.js';
 const q = new URLSearchParams(location.search);
 const r = new THREE.WebGLRenderer({ canvas: c, antialias: true }); r.setPixelRatio(Math.min(2, devicePixelRatio)); r.setSize(innerWidth, innerHeight, false);
@@ -28,15 +30,18 @@ const cells = [];   // [def, outfit, col, row]
 if (q.get('char')) { const d = CHARACTERS.find((x) => x.id === q.get('char')) ?? CHARACTERS[0]; outfitsFor(d.id).forEach((o, i) => cells.push([d, o, i, 0])); }
 else if (q.get('all')) CHARACTERS.forEach((d, i) => outfitsFor(d.id).forEach((o, j) => cells.push([d, o, i, j])));
 else { const k = +(q.get('o') || 0); CHARACTERS.forEach((d, i) => { const os = outfitsFor(d.id); cells.push([d, os[Math.min(k, os.length - 1)], i, 0]); }); }
+if (q.get('only')) { const w = q.get('only').split(','); cells.splice(0, cells.length, ...cells.filter((c) => w.includes(c[1].id)).map(([d, o], i) => [d, o, i, 0])); }   // ?all=1&only=id,id: just these outfits, in a row
 const cols = Math.max(...cells.map((x) => x[2])) + 1, rows = Math.max(...cells.map((x) => x[3])) + 1, SP = cols > 4 ? 1.75 : 2.2;
 const list = [];
+if (q.get('shape')) useShapes(Object.fromEntries(CHARACTERS.map((d) => [d.id, Object.fromEntries(Object.keys(ownShape(d.id)).map((k) => [k, +q.get('shape')]))])));
+if (q.get('bust')) useShapes(Object.fromEntries(CHARACTERS.map((d) => [d.id, { bust: +q.get('bust') }])));
 for (const [d, o, ci, ri] of cells) {
   const ch = createCharacter(d, o);
   ch.root.position.set((ci - (cols - 1) / 2) * SP + ri * 0.35, 0, -ri * 2.4);
   const f = q.get('face') ? 1 : (ci % 2 ? -1 : 1);
   const al = q.get('anims')?.split(','); ch.setFacing(f); ch.setAnim(al ? al[ci % al.length] : anim);
   const a = angDeg * Math.PI / 180; ch.setAim(f > 0 ? a : Math.PI - a, draw);
-  s.add(ch.root); list.push(ch);
+  ch.root.rotation.y = +(q.get('turn') || 0) * Math.PI / 180; s.add(ch.root); list.push(ch);
 }
 lbl.innerHTML = rows === 1 ? cells.map(([d, o]) => `<span>${d.name} · ${o?.name ?? '-'}</span>`).join('') : '';
 const W = cols * SP + 0.6, aspect = innerWidth / innerHeight;

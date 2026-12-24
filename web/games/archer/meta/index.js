@@ -5,9 +5,11 @@
 import { menuScreen, heroScreen, campaignScreen, setupScreen, pauseScreen, resultsScreen, settingsScreen, handoverScreen, ICONS, setThumbSource } from './screens.js';
 export { portrait, setPortraitSource } from './screens.js';
 import { shopScreen } from './shop.js';
+import { createViewer } from './viewer.js';
 import { createAIController } from './ai.js';
-import { profile, save, grantRewards, equipChar, equipOutfit, buy, blocker, priceOf, starsFor } from './progression.js';
+import { profile, save, setShape, grantRewards, equipChar, equipOutfit, buy, blocker, priceOf, starsFor } from './progression.js';
 import { quickMatch, campaignMatch, hotseatMatch, autoplayMatch, CAMPAIGN } from './modes.js';
+import { applyShape, warmShape, growOf } from '../characters/shape.js';
 import { MAPS } from '../maps/index.js';
 import { events } from '../core/events.js';
 
@@ -16,17 +18,17 @@ const MENUISH = new Set(['menu', 'campaign', 'setup', 'settings']);
 export function createMeta(app) {
   const root = document.getElementById('screens');
   let current = null, mode = 'none', pauseNode = null, handNode = null, lastCfg = null, lastOver = null, cur = null;
-  let pendingHand = null, lastHandTeam = -1, spin = null;
+  let shaping = 0, pendingHand = null, lastHandTeam = -1, viewer = null, waiting = null;
   const sfx = (id) => app.audio.play(id);
   const sfxLevel = () => { const g = app.audio.sfx; if (g) g.gain.value = mode === 'play' ? 0.9 : 0.3; };
   window.addEventListener('pointerdown', () => setTimeout(sfxLevel, 0), { capture: true });
   events.on('match:start', (m) => { cur = m; });
 
   const mount = (node, m) => {
+    stopView();
     if (current) { const old = current; old.classList.add('leaving'); setTimeout(() => old.remove(), 260); }
     current = node; mode = m; sfxLevel();
     if (node) { root.appendChild(node); requestAnimationFrame(() => requestAnimationFrame(() => node.classList.add('in'))); }
-    if (m !== 'heroes' && m !== 'shop') stopSpin();
   };
   const start = (cfg) => {
     lastCfg = cfg; lastHandTeam = -1; pendingHand = null;
@@ -47,31 +49,36 @@ export function createMeta(app) {
   };
   const showcase = (c, o) => { app.showcase(c, o, { mapId: menuMap }); app.audio.playMusic('menu'); };
   setThumbSource((id) => app.mapThumb?.(id) ?? null);
-  // turntable: spin the showcase hero; drag on the empty right side to turn it by hand
-  function startSpin(node) {
-    stopSpin();
-    const s = spin = { yaw: -0.5, vel: 0.55, drag: false, lx: 0, t: performance.now(), raf: 0 };
-    const ch = () => (cur?.cfg.showcase ? cur.actors[0]?.character : null);
-    const loop = (now) => {
-      if (spin !== s) return;
-      const dt = Math.min(0.05, (now - s.t) / 1000); s.t = now;
-      if (!s.drag) { s.vel += (0.55 - s.vel) * Math.min(1, dt * 1.5); s.yaw += s.vel * dt; }
-      const c = ch(); if (c) c.root.rotation.y = s.yaw;
-      s.raf = requestAnimationFrame(loop);
-    };
-    s.raf = requestAnimationFrame(loop);
-    node.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('button, .hero-panel, .shop-panel, .shop-inspect, .topbar')) return;
-      s.drag = true; s.lx = e.clientX; s.vel = 0;
-    });
-    node.addEventListener('pointermove', (e) => { if (!s.drag) return; const d = (e.clientX - s.lx) * 0.012; s.yaw += d; s.vel = d * 30; s.lx = e.clientX; });
-    const up = () => { s.drag = false; };
-    node.addEventListener('pointerup', up); node.addEventListener('pointercancel', up); node.addEventListener('pointerleave', up);
+  // the live hero of the hero select and the shop: see viewer.js
+  const heroView = (bottom = 0.84) => createViewer({ match: () => cur, hero: (m) => (m.cfg.showcase ? m.actors[0]?.character : null), frac: 0.8, top: 0.13, bottom, spin: true, walk: true,
+    solo: (on) => current?.classList.toggle('solo', on), click: () => sfx('ui_click') });
+  /** clothes that are cut for the bust: cut them again (while dragging only if that is quick on this device) */
+  let cutTime = Infinity;   // learnt the first time the finger is lifted
+  function fit(limit = Infinity) {
+    const c = cur?.cfg.showcase && cur.actors[0]?.character; if (!c?.outfit?.fits || c.cut === growOf(c.def.id) || cutTime > limit) return;
+    const t = performance.now(); cur.recut(0); cutTime = performance.now() - t;
   }
-  function stopSpin() {
-    if (!spin) return;
-    cancelAnimationFrame(spin.raf); spin = null;
-    const c = cur?.cfg.showcase ? cur.actors[0]?.character : null; if (c) c.root.rotation.y = 0;
+  function stopView() { viewer?.stop(); viewer = null; waiting = null; }
+  // ---------------------------------------------------------------- the winner's scene: zoom in and turn the champion
+  const winner = (m) => (m.over ? m.winner?.character : null);
+  events.on('match:over', (team) => {
+    if (team < 0 || mode !== 'play' || !cur?.winner || cur.cfg.mode === 'autoplay') return;
+    const node = document.createElement('section'); node.className = 'screen winview'; node.innerHTML = '<p class="turn-hint">pinch to zoom · drag to turn</p>';
+    app.hud(false); mount(node, 'play');
+    viewer = createViewer({ match: () => cur, hero: winner, yaw: 0, base: { H: 10, feet: 0.62 }, click: () => sfx('ui_click')});
+    viewer.mount(node); node.appendChild(viewer.bar);
+  });
+  /** the player is still looking at the winner: the results wait for this button */
+  function holdResults(show) {
+    waiting = show; const b = document.createElement('button'); b.className = 'mbtn primary go-on'; b.innerHTML = `<span><b>CONTINUE</b></span>`;
+    b.onclick = () => { sfx('ui_click'); const f = waiting; waiting = null; f?.(); }; current.appendChild(b);
+  }
+  /** from the results screen: put the panels away and look at the winner up close */
+  function lookAtWinner() {
+    const node = current; sfx('ui_click'); node.classList.add('peek');
+    viewer = createViewer({ match: () => cur, hero: winner, yaw: 0, top: 0.08, bottom: 0.85, click: () => sfx('ui_click') }); viewer.mount(node); node.appendChild(viewer.bar);
+    const b = document.createElement('button'); b.className = 'mbtn primary go-on'; b.innerHTML = `<span><b>DONE</b></span>`;
+    b.onclick = () => { sfx('ui_back'); b.remove(); stopView(); node.classList.remove('peek'); }; node.appendChild(b);
   }
   // ---------------------------------------------------------------- purchases (shared by shop + hero select)
   function floatText(anchor, text, cls) {
@@ -130,22 +137,25 @@ export function createMeta(app) {
     },
     showHeroes() {
       showcase(profile.equipped.char, profile.equipped.outfit[profile.equipped.char]);
-      const node = heroScreen({
+      const v = heroView(), node = heroScreen({
+        bar: v.bar,
         back: () => { sfx('ui_back'); api.showMenu(); },
         preview: (c, o) => app.restyle(c, o), click: () => sfx('ui_click'),
         buy: doBuy, equip,
+        shape: (id, s) => { setShape(id, s); if (!shaping) shaping = requestAnimationFrame(() => { shaping = 0; const c = cur?.actors[0]?.character; if (c?.def.id !== id) return; applyShape(c); fit(120); }); }, saveShape: () => { save(); fit(); }, warm: () => { const c = cur?.actors[0]?.character; if (c) warmShape(c); },
       });
-      mount(node, 'heroes'); startSpin(node);
+      mount(node, 'heroes'); viewer = v; v.mount(node);
     },
     showShop() {
       showcase(profile.equipped.char, profile.equipped.outfit[profile.equipped.char]);
-      const node = shopScreen({
+      const v = heroView(0.73), node = shopScreen({
+        bar: v.bar,
         back: () => { sfx('ui_back'); api.showMenu(); },
         preview: (c, o) => app.restyle(c, o),
         click: () => sfx('ui_click'), error: () => sfx('error'),
         buy: doBuy, equip,
       });
-      mount(node, 'shop'); startSpin(node);
+      mount(node, 'shop'); viewer = v; v.mount(node);
     },
     showCampaign() {
       backdrop();
@@ -192,7 +202,7 @@ export function createMeta(app) {
           else start(quickMatch(app.rng, app.newSeed(), lastOver ?? {}));
         },
         menu: () => { sfx('ui_back'); api.showMenu(); },
-        tick: () => sfx('coin'),
+        tick: () => sfx('coin'), look: cur?.winner?.character ? lookAtWinner : null,
       }), 'results');
       sfx(summary.won || summary.mode === 'hotseat' ? 'victory' : 'defeat');
     },
@@ -216,7 +226,7 @@ export function createMeta(app) {
           save();
         }
       } else reward = grantRewards(summary, { difficulty: lastCfg?.difficulty });
-      api.showResults(summary, reward);
+      if (viewer?.touched && mode === 'play') holdResults(() => api.showResults(summary, reward)); else api.showResults(summary, reward);
     },
     showPause() {
       if (pauseNode || mode !== 'play' || handNode) return;
@@ -237,6 +247,8 @@ export function createMeta(app) {
     back() {
       if (pauseNode) { api.hidePause(); return true; }
       if (handNode) return true;
+      if (waiting) { const f = waiting; waiting = null; f(); return true; }
+      if (mode === 'results' && current?.classList.contains('peek')) { current.querySelector('.go-on')?.click(); return true; }
       if (mode === 'play') { api.showPause(); return true; }
       if (mode === 'menu') return false;
       if (mode === 'results' || mode === 'none') { api.showMenu(); return true; }

@@ -1,6 +1,7 @@
 // Sahra — Dune Ranger (female). Athletic hourglass desert scout: high swinging ponytail with gold cuffs, brass goggles,
 // teal eyes. Owner: Characters specialist.
 import { ball, blade, torus, tube, cyl, xf } from '../parts.js';
+import { commonIds } from '../outfits/common.js';
 import { hairCap } from "../body.js";
 import vela from './vela.js';
 
@@ -12,7 +13,7 @@ export default {
   blurb: 'Crosses a desert before lunch. Never lost the trail.',
   stats: { hp: 100, move: 1.12, windResist: 0.1, drawSpeed: 1.0 },
   palette: { skin: 0xb98a66, hair: 0xb9803a, hair2: 0xf0cf86, eyes: 0x22c0a8, lips: 0xb0343e, brow: 0x5a3a1c, shadow: 0x9a5a28, gold: 0xf2c14e, brass: 0xc8923a },
-  outfits: ['sahra_ranger', 'sahra_nomad', 'sahra_oasis', 'sahra_silk', 'sahra_veil'],
+  outfits: ['sahra_ranger', 'sahra_nomad', 'sahra_oasis', 'sahra_silk', 'sahra_veil', 'sahra_gilded', 'sahra_halo', 'sahra_patent', 'sahra_tear', 'sahra_tide', ...commonIds('sahra')],
   bow: { wood: 0x8a5a30, trim: 0x18a7a0, grip: 0x3a2418, gem: 0x3ff0d0, length: 0.62 },
   body: {
     ...vela.body,

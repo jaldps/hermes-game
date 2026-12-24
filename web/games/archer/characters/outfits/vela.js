@@ -3,6 +3,9 @@ import { ball, box, cyl, torus, blade, xf, fabric, tint, tube } from '../parts.j
 import { loft } from '../body.js';
 import { GOLD as gold, skirt } from './kit.js';
 import { shorts, panel, bodice, halter, laceUp, tallBoots, furMantle, circlet, armRing } from './fem.js';
+import { mirageSilk, gildedStrap } from './sling.js';
+import { strapSets } from './straps.js';
+import { commonSets } from './common.js';
 
 export default {
   vela_leathers: {
@@ -70,4 +73,8 @@ export default {
       ctx.limbShell('foreArm', 0.84, 0.9, gold, 0.012, { metal: 0.9, rough: 0.25 });
     },
   },
+  vela_silk: mirageSilk('vela'),
+  vela_gilded: gildedStrap('vela'),
+  ...strapSets('vela'),
+  ...commonSets('vela'),
 };

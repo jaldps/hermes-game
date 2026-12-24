@@ -1,0 +1,188 @@
+<!doctype html><meta charset="utf-8"><title>Audience bake</title>
+<!-- Makes people.bin / people.json / people.jpg / people_a.jpg: guests for the runway, from Ridgeline's MakeHuman (CC0) bodies, skin and hair photographs.
+     Each one is posed, stripped of what nobody can see, reduced, and photographed from several sides; those pictures are its texture. ?n=0,3 = only these; ?save=1 sends the files to a small local receiver on port 8099. -->
+<script type="importmap">{"imports":{"three":"../../../lib/three.module.js","three/addons/":"../../../lib/addons/"}}</script>
+<style>body{margin:0;background:#889;font:12px sans-serif}canvas{display:inline-block;max-width:100%}</style><div id="log"></div>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { buildRider } from '../../downhill/riders/rider.js';
+import { WARDROBE } from '../../downhill/riders/wardrobe.js';
+import { HAIR_COLORS } from '../../downhill/riders/hair.js';
+import { scalp } from '../../archer/characters/realbody.js';
+import { BONES } from '../../archer/characters/rig.js';
+const q = new URLSearchParams(location.search), log = (s) => { document.getElementById('log').textContent = s; }; window.__errs = []; addEventListener('error', (e) => __errs.push(e.message)); addEventListener('unhandledrejection', (e) => __errs.push(String(e.reason?.stack || e.reason)));
+const V = (...a) => new THREE.Vector3(...a), BI = Object.fromEntries(BONES.map((b, i) => [b, i])), c01 = (v) => Math.min(1, Math.max(0, v));
+
+// ---- clothes for an evening out, cut with the same tools as the riding gear ----
+const kit = (c) => { const { P, J } = c.real, arm = c.armShare; return { J, arm, X: (i) => Math.abs(P[i * 3]), Y: (i) => P[i * 3 + 1], Z: (i) => P[i * 3 + 2], sh: J.upperArmL[1], hip: J.hips[1] }; };
+const cut = (c, F, inf, parts, o) => { for (const [col, f] of parts) c.garment([...F, ...[].concat(f ?? [])], inf, col, { rough: 0.7, relax: 14, ...o }); for (let i = 0; i < scalp.N; i++) if (scalp.KIND[i] === 1 && F.every((g) => g(i) > 0.014)) c.covered[i] = 1; };
+const body = (c, o) => { const k = kit(c), F = [(i) => k.Y(i) - k.hip - (o.low ?? -0.02), (i) => k.J.neck[1] + (o.collar ?? -0.01) - k.Y(i), (i) => ((o.arm ?? 0.5) - k.arm(i)) * 0.12]; if (o.cut) F.push(o.cut(k)); cut(c, F, o.inf ?? 0.014, o.parts(k), o.mat); return k; };
+const sleeve = (c, col, to, inf = 0.018, o) => { c.limbShell('upperArm', -0.06, Math.min(1.03, to), col, inf, { rough: 0.7, ...o }); if (to > 1) c.limbShell('foreArm', -0.03, to - 1, col, inf, { rough: 0.7, ...o }); };
+const vee = (deep, w) => (k) => (i) => (k.Z(i) > 0 ? k.J.neck[1] - 0.01 - deep + k.X(i) * deep / w - k.Y(i) : 1), openFront = (deep) => (k) => (i) => (k.Z(i) > 0 ? k.X(i) - 0.012 - 0.085 * c01((k.Y(i) - k.sh + deep) / deep) : 1);
+const blazer = (col, shirt, o = {}) => (c) => { body(c, { collar: o.turtle ? 0.055 : 0.012, inf: 0.01, low: 0, parts: () => [[shirt]] }); body(c, { inf: 0.03, low: -0.05, arm: 0.42, collar: 0.012, cut: openFront(0.36), parts: (k) => { const l = (i) => (k.Z(i) > 0 && k.Y(i) > k.sh - 0.33 ? 0.05 + 0.085 * c01((k.Y(i) - k.sh + 0.36) / 0.36) - k.X(i) : -1); return [[col, (i) => -l(i)], [o.lapel ?? col, l]]; } }); sleeve(c, col, 1.93, 0.049); c.limbShell('foreArm', 0.9, 0.98, shirt, 0.026, { rough: 0.7, coverAt: 9 });
+  if (o.tie) { const k = kit(c); c.garment([(i) => (k.Z(i) > 0 ? 0.022 - k.X(i) : -1), (i) => k.J.neck[1] + 0.005 - k.Y(i), (i) => k.Y(i) - k.hip - 0.08], 0.021, o.tie, { rough: 0.45, coverAt: 9 }); } };
+const tee = (col, o = {}) => (c) => { body(c, { inf: 0.017, collar: -0.005, ...(o.v ? { cut: vee(o.v, 0.075) } : {}), parts: o.parts ?? (() => [[col]]) }); sleeve(c, o.arm ?? col, o.to ?? 0.7, 0.028); };
+const knit = (col) => (c) => { body(c, { inf: 0.022, collar: 0.06, parts: () => [[col]], mat: { rough: 0.95, relax: 26 } }); sleeve(c, col, 1.93, 0.036, { rough: 0.95, relax: 14 }); };
+const stripes = (a, b) => ({ parts: (k) => { const s = (i) => Math.sin((k.Y(i) - k.hip) * 105) * 0.01 + 0.002; return [[a, (i) => -s(i)], [b, s]]; }, arm: a, to: 1.9 });
+const long = (col, rough = 0.8) => (c) => { const k = kit(c), y0 = k.J.thighL[1] - (k.J.thighL[1] - k.J.footL[1]) * 0.96; cut(c, [(i) => k.Y(i) - y0, (i) => k.hip + 0.045 - k.Y(i), (i) => 0.05 - k.arm(i)], 0.014, [[col]], { rough }); };
+const put = (g, slot, id, build, flat) => { if (!WARDROBE[g][slot].some((p) => p.id === id)) WARDROBE[g][slot].push({ id, name: id, build, flat }); return id; };
+const shoeOf = (g, col, sole) => (c) => { const src = WARDROBE[g].shoes.find((p) => p.id === 'runner').build, G = c.garment, M = c.limbShell, A = c.rig.add; const m = (h) => (h === 0xf4f4f0 ? sole : col); c.limbShell = (a, b, d, h, ...r) => M.call(c, a, b, d, m(h), ...r); c.garment = (f, i, h, ...r) => G.call(c, f, i, m(h), ...r); c.rig.add = (b, g2, h, ...r) => A.call(c.rig, b, g2, typeof h === 'number' ? m(h) : h, ...r); src(c); c.limbShell = M; c.garment = G; delete c.rig.add; };
+
+// [sex, body, face, skin, hair, hair colour, top, legs, legs' colour, shoe colour, pose]
+const F = { bust: 0.35, waist: 0.35, hips: 0.4, glutes: 0.1, thighs: 0.3 }, M = { muscle: 0.15, shoulders: 0.25, arms: 0.15, waist: 0.3, legs: 0.2 };
+const PEOPLE = [
+  ['f', F, 0, 1, 0, 3, blazer(0x23242c, 0xf2efe8), 0x1d1e26, 0x141416, 'hands'],
+  ['m', M, 0, 2, 0, 1, blazer(0x26304a, 0xf4f4f2, { tie: 0x6a1426 }), 0x222b42, 0x1a1210, 'clasp'],
+  ['f', { ...F, hips: 0.6, bust: 0.5 }, 1, 5, 7, 1, knit(0xb4552e), 0x2c4468, 0x3a2418, 'phone'],
+  ['m', { ...M, waist: 0.8 }, 2, 0, 2, 3, tee(0x4a5a48), 0x34507a, 0xd8d4cc, 'cross'],
+  ['f', F, 2, 0, 1, 2, tee(0xf0ece4, stripes(0xf0ece4, 0x2a3350)), 0x33363e, 0xe8e4dc, 'legs'],
+  ['m', { ...M, muscle: 0.4, arms: 0.5 }, 1, 6, 4, 1, blazer(0x55504a, 0x17171b, { turtle: 1 }), 0x2a2826, 0x15130f, 'lean'],
+  ['f', { ...F, waist: 0.1 }, 0, 3, 3, 1, blazer(0xc9b089, 0x1c1a1e), 0xc2a983, 0x2a201a, 'clap'],
+  ['m', M, 1, 3, 1, 3, tee(0x8a2f36, { to: 1.92 }), 0x3a3a40, 0xe0dcd4, 'chin'],
+  ['f', { ...F, hips: 0.7, thighs: 0.6 }, 2, 6, 8, 1, tee(0x246a62, { v: 0.12, to: 1.9 }), 0x1c1c22, 0x1a1616, 'aside'],
+  ['m', { ...M, waist: 0.6 }, 0, 1, 3, 2, knit(0x3c4450), 0x6a5a44, 0x3a261a, 'phone1'],
+  ['f', F, 1, 2, 6, 4, blazer(0x7a1f38, 0x18161a), 0x18161a, 0x121114, 'legs2'],
+  ['m', { ...M, shoulders: 0.5 }, 2, 4, 0, 0, tee(0xe6e2da, { to: 0.75 }), 0x2f4a72, 0x5a3a26, 'clap2'],
+  ['f', { ...F, bust: 0.2 }, 0, 0, 9, 0, knit(0xe4ddd0), 0x3c5a86, 0xd8c8b4, 'chin2'],
+  ['m', M, 0, 2, 1, 1, tee(0x1d1d22, { to: 1.92 }), 0x24242a, 0x141414, 'photo'],
+  ['f', F, 1, 4, 2, 3, blazer(0x2a2a30, 0x2a2a30), 0x26262c, 0x161616, 'photo2'],
+  ['m', { ...M, waist: 0.7 }, 2, 1, 2, 1, tee(0x3a4a3c, { to: 0.75 }), 0x2a2d36, 0x1a1a1a, 'crouch'],
+];
+// hands as [x, height above the hip, z] and the way they point; second entry = the right hand (x already signed)
+const both = (x, y, z, dx, dy, dz) => [[x, y, z, dx, dy, dz], [-x, y, z, -dx, dy, dz]], flatFeet = [[0.12, 0.5], [-0.12, 0.5]];
+const POSES = {
+  hands: { rot: [-0.06, 0.02, 0.05, 0.02, 0.02], head: 0.1, hand: both(0.12, 0.155, 0.27, 0, -0.12, 1), feet: [[0.1, 0.56], [-0.1, 0.48]] },
+  clasp: { rot: [-0.14, -0.04, 0.02, 0.02, 0.04], head: -0.12, hand: [[0.075, 0.16, 0.24, -0.75, -0.12, 0.6], [-0.075, 0.175, 0.26, 0.75, -0.15, 0.6]], feet: [[0.2, 0.46], [-0.22, 0.55]] },
+  phone: { rot: [-0.05, 0, 0.06, 0.02, 0], head: 0, hand: [[0.075, 0.56, 0.33, -0.12, 1, 0.1], [-0.075, 0.56, 0.33, 0.12, 1, 0.1]], feet: flatFeet, prop: [0, 0.69, 0.385, 0.16, 0.078, 0.009, 0x111216] },
+  cross: { rot: [-0.12, -0.05, 0, 0.02, 0.02], head: 0.18, hand: [[-0.07, 0.29, 0.245, -1, 0.12, -0.05], [0.08, 0.24, 0.265, 1, 0.1, -0.1]], feet: [[0.2, 0.52], [-0.18, 0.44]] },
+  legs: { rot: [-0.1, 0, 0.08, 0.02, 0], head: -0.2, hand: [[0.02, 0.29, 0.4, -0.5, -0.2, 0.8], [-0.1, 0.3, 0.42, 0.8, -0.25, 0.5]], feet: [[-0.04, 0.5], [0.2, 0.6, 0.27]], over: 1 },
+  lean: { rot: [0.3, 0.42, 0.46, 0.2, 0.02], head: 0.05, hand: [[0.05, 0.27, 0.56, -0.7, -0.3, 0.6], [-0.05, 0.285, 0.55, 0.7, -0.35, 0.6]], feet: [[0.2, 0.44], [-0.2, 0.5]], elbow: -0.2 },
+  clap: { rot: [-0.04, 0.02, 0.05, 0, 0], head: 0.12, hand: [[0.06, 0.4, 0.3, -0.18, 0.75, 0.6], [-0.05, 0.37, 0.3, 0.12, 0.8, 0.55]], feet: [[0.1, 0.5], [-0.12, 0.56]], palm: 1 },
+  chin: { rot: [0.2, 0.28, 0.32, 0.12, 0.02], head: 0.1, hand: [[-0.02, 0.2, 0.36, -0.9, -0.1, 0.35], [-0.075, 0.53, 0.33, 0.2, 0.9, -0.15]], feet: [[0.17, 0.5], [-0.17, 0.46]], elbow: -0.4 },
+  aside: { rot: [-0.06, 0.03, 0.04, 0.02, 0.04], head: 0.55, tilt: 0.1, hand: both(0.1, 0.165, 0.24, -0.3, -0.12, 0.9), feet: [[0.05, 0.5], [-0.1, 0.45]] },
+  phone1: { rot: [-0.08, 0, 0.05, 0.02, 0.05], head: -0.05, hand: [[0.13, 0.155, 0.27, 0, -0.1, 1], [-0.12, 0.56, 0.35, 0.05, 1, 0.12]], feet: [[0.2, 0.52], [-0.17, 0.5]], prop: [-0.115, 0.7, 0.4, 0.076, 0.155, 0.009, 0x16181e] },
+  legs2: { rot: [-0.12, -0.02, 0.06, 0.02, 0], head: 0.22, hand: [[0.1, 0.3, 0.38, -0.8, -0.2, 0.4], [-0.03, 0.29, 0.41, 0.6, -0.25, 0.7]], feet: [[-0.2, 0.6, 0.27], [0.04, 0.5]], over: -1 },
+  clap2: { rot: [0.05, 0.08, 0.08, 0.02, 0], head: -0.18, hand: [[0.055, 0.46, 0.32, -0.15, 0.8, 0.5], [-0.05, 0.43, 0.32, 0.12, 0.8, 0.5]], feet: [[0.19, 0.46], [-0.2, 0.52]], palm: 1 },
+  chin2: { rot: [0.1, 0.16, 0.2, 0.08, 0], head: -0.1, hand: [[0.07, 0.53, 0.27, -0.2, 0.9, -0.1], [0.04, 0.22, 0.3, 0.9, -0.1, 0.3]], feet: [[0.09, 0.42], [-0.08, 0.5]], elbow: -0.4 },
+  photo: { up: 1, rot: [0.04, 0.05, 0.08, 0.05, 0.02], head: 0, hand: [[0.07, 0.68, 0.33, -0.55, 0.45, 0.6], [-0.1, 0.72, 0.24, 0.2, 0.75, 0.5]], feet: [[0.16, 0.08], [-0.15, -0.06]], cam: [0, 0.815, 0.215] },
+  photo2: { up: 1, rot: [0.02, 0.03, 0.06, 0.04, 0.02], head: 0, hand: [[0.07, 0.68, 0.33, -0.55, 0.45, 0.6], [-0.1, 0.72, 0.24, 0.2, 0.75, 0.5]], feet: [[0.1, 0.1], [-0.12, -0.04]], cam: [0, 0.815, 0.215] },
+  crouch: { up: 0.62, rot: [0.22, 0.24, 0.24, 0.1, 0.02], head: 0, hand: [[0.07, 0.66, 0.46, -0.55, 0.45, 0.6], [-0.1, 0.7, 0.37, 0.2, 0.75, 0.5]], feet: [[0.18, 0.2], [-0.16, -0.14]], cam: [0, 0.79, 0.35] },
+};
+function pose(r, P) {
+  const hipY = P.up ? r.ankle + (r.L.th + r.L.sh) * 0.985 * P.up : r.ankle + r.L.sh + 0.02, pel = V(0, hipY, 0), [a, b, c, d, e] = P.rot, h = P.head ?? 0; r.mesh.scale.setScalar(1);
+  r._spine(pel, { hips: [a, 0, 0], spine: [b, h * 0.08, 0], chest: [c, h * 0.15, 0], neck: [d, h * 0.5, 0], head: [e, h, P.tilt ?? 0] });
+  ['L', 'R'].forEach((n, k) => {
+    const sd = k ? -1 : 1, [x, y, z, dx, dy, dz] = P.hand[k], dir = V(dx, dy, dz).normalize(), w = V(x, hipY + y, z), up = dy > 0.4;
+    r._limb('upperArm' + n, 'foreArm' + n, 'hand' + n, 'chest', w, V(sd * (up ? 0.55 : 0.8), P.elbow ? P.elbow * 2 : up ? -0.9 : -0.5, up ? -0.1 : -0.5), r.L.ua, r.L.fa, V(-sd * 0.3, 0.2, 1), V(-sd * 0.6, 0.4, 0.7));
+    r._aim('hand' + n, dir, P.palm ? V(0, 0.3, 1).cross(V(0, 0, 0)).add(V(-sd * 0.15, -0.6, 0.8)) : up ? V(0, -0.2, 1) : V(-sd * 0.15, 1, 0.1));
+    const [fx, fz, fy] = P.feet[k], t = V(fx, r.ankle + (fy ?? 0), fz), g = P.up ? 0.15 : 0; r._limb('thigh' + n, 'shin' + n, 'foot' + n, 'hips', t, P.over && fy ? V(sd * 0.1, 1, 0.4) : V(sd * (P.up ? 0.3 : 0.22), 0.6, P.up ? 1.2 : 1), r.L.th, r.L.sh, V(sd * 0.1, P.up ? 0.1 : 1, P.up ? 1 : 0.2), V(sd * 0.1, 0, 1));
+    r.Q[BI['foot' + n]].setFromEuler(new THREE.Euler(fy ? 0.35 : 0, sd * (fy ? 0.05 : 0.22), 0, 'YXZ'));
+  }); r._write(); r.mesh.updateMatrixWorld(true); r.mesh.skeleton.update(); return hipY;
+}
+const boxy = (w, h, d, x, y, z, col, rx = 0) => { const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, Math.min(w, h, d) * 0.25), new THREE.MeshStandardMaterial({ color: col, roughness: 0.5 })); m.position.set(x, y, z); m.rotation.x = rx; return m; };
+function props(P, hipY) {
+  const l = []; if (P.prop) { const [x, y, z, w, h, d, c] = P.prop; l.push(boxy(w, h, d, x, y + hipY, z, c, -0.08)); l.push(boxy(Math.min(w, h) * 0.3, Math.min(w, h) * 0.3, 0.006, x - w * 0.3, y + hipY + h * 0.3, z + d * 0.6 + 0.001, 0x3a3e4a, -0.08)); }
+  if (P.cam) { const [x, y0, z] = P.cam, y = y0 + hipY; l.push(boxy(0.15, 0.1, 0.07, x, y, z, 0x17181c), boxy(0.065, 0.045, 0.06, x, y + 0.062, z, 0x202228), boxy(0.05, 0.05, 0.05, x, y + 0.115, z - 0.005, 0xd8dade)); const c = (r1, r2, h, zz, col) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, 18).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: col, roughness: 0.4 })); m.position.set(x, y - 0.005, z + zz); l.push(m); }; c(0.044, 0.044, 0.12, 0.09, 0x1c1d22); c(0.05, 0.045, 0.05, 0.17, 0x26272d); c(0.04, 0.04, 0.004, 0.196, 0x3a4a78); }
+  return l;
+}
+
+// ---- light and camera for the pictures: flat, a little from above ----
+const R = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); R.toneMapping = THREE.NoToneMapping; R.setPixelRatio(1); R.setClearColor(0, 0); R.setSize(2048, 1536, false);
+const scene = new THREE.Scene(); scene.add(new THREE.HemisphereLight(0xffffff, 0xb8b0b0, 2.7)); const sun = new THREE.DirectionalLight(0xfff6ec, 0.9); sun.position.set(0.5, 3, 4); scene.add(sun);
+const TW = 1024, TH = 768, tile = document.createElement('canvas'); tile.width = TW; tile.height = TH;
+
+const gather = (r, extra) => {   // everything as plain triangles: position, class (0 cloth, 1 skin, 2 hair)
+  const tris = []; let tint = r.mesh.geometry.attributes.color; const add = (get, idx, cls) => { const m = new Map(); const at = (i) => m.get(i) ?? (m.set(i, get(i, V())), m.get(i)); for (let i = 0; i < idx.length; i += 3) { const c = cls(idx[i]); if (c < 0) continue; tris.push([at(idx[i]), at(idx[i + 1]), at(idx[i + 2]), c, tint ? [tint.getX(idx[i]), tint.getY(idx[i]), tint.getZ(idx[i])] : [0, 0, 0]]); } };
+  const g = r.mesh.geometry, fx = g.attributes.aFx, p = g.attributes.position; add((i, v) => r.mesh.applyBoneTransform(i, v.fromBufferAttribute(p, i)), g.index.array, (i) => { const k = Math.round(fx.getX(i)); return k === 3 ? -1 : k >= 4 ? 2 : k ? 1 : 0; });
+  tint = null; for (const m of extra) { m.updateMatrixWorld(true); const h = m.geometry, ix = h.index ? h.index.array : Array.from({ length: h.attributes.position.count }, (_, i) => i); add((i, v) => v.fromBufferAttribute(h.attributes.position, i).applyMatrix4(m.matrixWorld), ix, () => 1); }
+  return tris;
+};
+const idMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false }), S2 = 640, rt = new THREE.WebGLRenderTarget(S2, S2, { colorSpace: THREE.NoColorSpace });
+function visible(tris, mid) {   // which triangles can be seen from outside at all
+  const n = tris.length, pos = new Float32Array(n * 9), col = new Float32Array(n * 9); tris.forEach((t, i) => { for (let k = 0; k < 3; k++) { t[k].toArray(pos, i * 9 + k * 3); const id = i + 1; col.set([(id & 255) / 255, ((id >> 8) & 255) / 255, (id >> 16) / 255], i * 9 + k * 3); } });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); const m = new THREE.Mesh(g, idMat), s = new THREE.Scene(); m.frustumCulled = false; s.add(m); const cam = new THREE.OrthographicCamera(-1.05, 1.05, 1.05, -1.05, 0.1, 10), seen = new Uint16Array(n), buf = new Uint8Array(S2 * S2 * 4), mat = idMat; mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <colorspace_fragment>', ''); };
+  for (const [el, k] of [[0, 14], [0.5, 10], [1.1, 6], [-0.35, 8]]) for (let i = 0; i < k; i++) { const a = i / k * 6.283 + el; cam.position.set(Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el)).multiplyScalar(4).add(mid); cam.lookAt(mid); R.setRenderTarget(rt); R.clear(); R.render(s, cam); R.readRenderTargetPixels(rt, 0, 0, S2, S2, buf); for (let j = 0; j < buf.length; j += 4) { const id = buf[j] + buf[j + 1] * 256 + buf[j + 2] * 65536; if (id && id <= n && seen[id - 1] < 60000) seen[id - 1]++; } }
+  R.setRenderTarget(null); g.dispose(); return tris.filter((t, i) => seen[i] > 1);
+}
+/** Fewer triangles, same shape (quadric error, half-edge collapses to the best point). */
+function reduce(tris, target, weight) {
+  const key = new Map(), P = [], C = [], T = [], K = []; const id = (v, c, hue) => { const k = c + ':' + Math.round(v.x * 4e3) + ',' + Math.round(v.y * 4e3) + ',' + Math.round(v.z * 4e3); let i = key.get(k); if (i === undefined) { key.set(k, (i = P.length)); P.push([v.x, v.y, v.z]); C.push(c); K.push(hue); } return i; };
+  for (const t of tris) { const a = id(t[0], t[3], t[4]), b = id(t[1], t[3], t[4]), c = id(t[2], t[3], t[4]); if (a !== b && b !== c && a !== c) T.push([a, b, c]); }
+  const n = P.length, Q = Array.from({ length: n }, () => new Float64Array(10)), vt = Array.from({ length: n }, () => new Set()), dead = new Uint8Array(n), ver = new Uint32Array(n), W = P.map((p, i) => weight(p, C[i]));
+  const plane = (i, a, b, c, d, w) => { const q = Q[i]; q[0] += w * a * a; q[1] += w * a * b; q[2] += w * a * c; q[3] += w * a * d; q[4] += w * b * b; q[5] += w * b * c; q[6] += w * b * d; q[7] += w * c * c; q[8] += w * c * d; q[9] += w * d * d; };
+  const nrm = (a, b, c) => { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]; return [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; }, edges = new Map();
+  T.forEach((t, k) => { const m = nrm(P[t[0]], P[t[1]], P[t[2]]), l = Math.hypot(...m) || 1e-12, w = l * 0.5 + 1e-7, d = -(m[0] * P[t[0]][0] + m[1] * P[t[0]][1] + m[2] * P[t[0]][2]) / l; for (const i of t) { vt[i].add(k); plane(i, m[0] / l, m[1] / l, m[2] / l, d, w); } for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) { const x = Math.min(t[a], t[b]), y = Math.max(t[a], t[b]), e = x * n + y; edges.has(e) ? edges.get(e)[0]++ : edges.set(e, [1, x, y, m.map((v) => v / l)]); } });
+  for (const [c, x, y, m] of edges.values()) if (c === 1) { const e = [P[y][0] - P[x][0], P[y][1] - P[x][1], P[y][2] - P[x][2]], l = Math.hypot(...e) || 1e-9, b = [(e[1] * m[2] - e[2] * m[1]) / l, (e[2] * m[0] - e[0] * m[2]) / l, (e[0] * m[1] - e[1] * m[0]) / l], d = -(b[0] * P[x][0] + b[1] * P[x][1] + b[2] * P[x][2]), w = l * l * 3; plane(x, ...b, d, w); plane(y, ...b, d, w); }
+  const err = (q, [x, y, z]) => q[0] * x * x + 2 * q[1] * x * y + 2 * q[2] * x * z + 2 * q[3] * x + q[4] * y * y + 2 * q[5] * y * z + 2 * q[6] * y + q[7] * z * z + 2 * q[8] * z + q[9];
+  const best = (a, b) => { const q = Q[a].map((v, i) => v + Q[b][i]), m = [0, 1, 2].map((k) => (P[a][k] + P[b][k]) / 2), L = [P[a], P[b], m]; const A = [[q[0], q[1], q[2]], [q[1], q[4], q[5]], [q[2], q[5], q[7]]], y = [-q[3], -q[6], -q[8]], det = (M) => M[0][0] * (M[1][1] * M[2][2] - M[1][2] * M[2][1]) - M[0][1] * (M[1][0] * M[2][2] - M[1][2] * M[2][0]) + M[0][2] * (M[1][0] * M[2][1] - M[1][1] * M[2][0]), D = det(A), tr = q[0] + q[4] + q[7], len = Math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1], P[a][2] - P[b][2]);
+    if (D > tr * tr * tr * 1e-4) { const p = [0, 1, 2].map((k) => det(A.map((r, i) => r.map((v, j) => (j === k ? y[i] : v)))) / D); if (Math.hypot(p[0] - m[0], p[1] - m[1], p[2] - m[2]) < len) L.push(p); } let bp = L[0], be = 1e9; for (const p of L) { const e = err(q, p); if (e < be) { be = e; bp = p; } } return [(Math.max(0, be) + len * len * 2e-8 * 50) * Math.max(W[a], W[b]), bp]; };
+  const H = [], up = (i) => { while (i) { const p = (i - 1) >> 1; if (H[p][0] <= H[i][0]) break; [H[p], H[i]] = [H[i], H[p]]; i = p; } }, push = (e) => { H.push(e); up(H.length - 1); }, pop = () => { const r = H[0], l = H.pop(); if (H.length) { H[0] = l; let i = 0; for (;;) { let c = i * 2 + 1; if (c >= H.length) break; if (c + 1 < H.length && H[c + 1][0] < H[c][0]) c++; if (H[i][0] <= H[c][0]) break; [H[i], H[c]] = [H[c], H[i]]; i = c; } } return r; };
+  const edge = (a, b) => { const [e, p] = best(a, b); push([e, a, b, ver[a], ver[b], p]); }; for (const [, x, y] of edges.values()) edge(x, y); let live = T.length;
+  while (live > target && H.length) {
+    const [, a, b, va, vb, p] = pop(); if (dead[a] || dead[b] || ver[a] !== va || ver[b] !== vb) continue; let bad = false;
+    for (const [v, o] of [[a, b], [b, a]]) for (const k of vt[v]) { const t = T[k]; if (t.includes(o)) continue; const m0 = nrm(...t.map((i) => P[i])), m1 = nrm(...t.map((i) => (i === v ? p : P[i]))), l0 = Math.hypot(...m0), l1 = Math.hypot(...m1); if (m0[0] * m1[0] + m0[1] * m1[1] + m0[2] * m1[2] < 0.25 * l0 * l1) { bad = true; break; } } if (bad) continue;
+    P[a] = p; for (let i = 0; i < 10; i++) Q[a][i] += Q[b][i]; dead[b] = 1; ver[a]++; const nb = new Set(); for (const k of vt[b]) { const t = T[k]; if (t.includes(a)) { for (const i of t) vt[i].delete(k); T[k] = null; live--; } else { t[t.indexOf(b)] = a; vt[a].add(k); } } for (const k of vt[a]) for (const i of T[k]) if (i !== a) nb.add(i); W[a] = Math.max(W[a], W[b]); for (const i of nb) edge(a, i);
+  }
+  return { P, C, K, T: T.filter(Boolean) };
+}
+async function bake(i) {
+  const [g, shape, face, skin, hair, color, top, legs, shoes, pn] = PEOPLE[i], id = 'g' + i, look = { g, body: shape, face, skin, hair, color, top: put(g, 'top', id, top), bottom: put(g, 'bottom', id, long(legs)), shoes: put(g, 'shoes', id, shoeOf(g, shoes, pn === 'cross' ? 0xe8e8e4 : 0x18181a), true) }, r = buildRider(look, id, { smile: [0.5, 0.15, 0.6, 0, 0.35, 0.1, 0.7, 0.2][i % 8] }), P = POSES[pn], hipY = pose(r, P), ex = props(P, hipY);
+  if (r.outline) r.outline.visible = false; r.mesh.frustumCulled = false; const grp = new THREE.Group(); grp.add(r.mesh, ...ex); scene.add(grp); grp.updateMatrixWorld(true); r.mesh.skeleton.update();
+  let tris = gather(r, ex); const full = tris.length, bb = new THREE.Box3(); tris.forEach((t) => t.slice(0, 3).forEach((v) => bb.expandByPoint(v))); const mid = bb.getCenter(V()), neck = r.bones[BI.neck].getWorldPosition(V()), hd = r.bones[BI.head].getWorldPosition(V()), eye = hd.y + 0.04;
+  tris = visible(tris, mid); const shown = tris.length, near = (p) => p[1] > hd.y - 0.12 && Math.hypot(p[0] - hd.x, p[2] - hd.z) < 0.24, handAt = ['L', 'R'].map((n) => r.bones[BI['hand' + n]].getWorldPosition(V()));
+  const hairT = tris.filter((t) => t[3] === 2), restT = tris.filter((t) => t[3] !== 2), w = (p, c) => (c === 1 && near(p) ? (p[2] > hd.z + 0.02 ? 14 : 4) : handAt.some((h) => Math.hypot(p[0] - h.x, p[1] - h.y, p[2] - h.z) < 0.2) && c === 1 ? 5 : 1);
+  const A = reduce(restT, 3900, w), B = reduce(hairT, Math.min(1300, hairT.length), () => 1), off = A.P.length, pos = [...A.P, ...B.P], cls = [...A.C, ...B.C], hue = [...A.K, ...B.K], T = [...A.T, ...B.T.map((t) => t.map((x) => x + off))];
+  // smooth normals, joined across classes
+  const N = pos.map(() => V()); for (const t of T) { const a = V(...pos[t[0]]), m = V(...pos[t[1]]).sub(a).cross(V(...pos[t[2]]).sub(a)); for (const k of t) N[k].add(m); } N.forEach((v) => v.normalize());
+  // the pictures: [name, direction to the camera, right, up, centre, half width, half height, place on the tile]
+  const X = V(1), Y = V(0, 1), Z = V(0, 0, 1), sz = bb.getSize(V()), c = mid, hc = V(hd.x, hd.y + 0.02, hd.z + 0.01), hw = 0.2, hh = 0.3, k = Math.min(462 / (sz.y + 0.04), 1016 / (2 * sz.x + 2 * sz.z + 0.16)), W = Math.ceil((sz.x + 0.03) * k), D = Math.ceil((sz.z + 0.03) * k), Hh = Math.ceil((sz.y + 0.03) * k);
+  const views = [['F', Z, X, Y, c, W, Hh, 0, 0], ['B', Z.clone().negate(), X.clone().negate(), Y, c, W, Hh, W + 2, 0], ['L', X, Z.clone().negate(), Y, c, D, Hh, 2 * W + 4, 0], ['R', X.clone().negate(), Z, Y, c, D, Hh, 2 * W + D + 6, 0]].map((v) => [...v, k]);
+  [['hF', Z, X], ['hL', X, Z.clone().negate()], ['hR', X.clone().negate(), Z], ['hB', Z.clone().negate(), X.clone().negate()]].forEach(([n, d, rr], j) => views.push([n, d, rr, Y, hc, 200, 300, j * 202, 466, 200 / (2 * hw)])); const kt = Math.min(212 / (sz.x + 0.03), 296 / (sz.z + 0.03)); views.push(['T', Y, X, Z.clone().negate(), c, Math.ceil((sz.x + 0.03) * kt), Math.ceil((sz.z + 0.03) * kt), 808, 466, kt]);
+  const tx = tile.getContext('2d', { willReadFrequently: true }); tx.clearRect(0, 0, TW, TH); R.setClearColor(0, 0);
+  for (const [, d, rr, u, ce, pw, ph, x, y, kk] of views) { const cam = new THREE.OrthographicCamera(-pw / kk / 2, pw / kk / 2, ph / kk / 2, -ph / kk / 2, 0.1, 8); cam.position.copy(ce).addScaledVector(d, 4); cam.up.copy(u); cam.lookAt(ce); const q3 = 3; R.setSize(pw * q3, ph * q3, false); sun.position.copy(d).multiplyScalar(3).add(V(0.4, 3.2, 1.2)); R.render(scene, cam); tx.imageSmoothingQuality = 'high'; tx.drawImage(R.domElement, x, y, pw, ph); }
+  const alpha = tx.getImageData(0, 0, TW, TH), ad = alpha.data;
+  // each triangle takes the picture that sees it best
+  const out = { pos: [], nor: [], uv: [], cls: [], idx: [] }, seen = new Map(), vk = Object.fromEntries(views.map((v, j) => [v[0], j]));
+  const uvAt = (j, p) => { const [, , rr, u, ce, pw, ph, x, y, kk] = views[j], q2 = V(...p).sub(ce); return [x + pw / 2 + q2.dot(rr) * kk, y + ph / 2 - q2.dot(u) * kk]; };
+  // how much of each triangle every picture really shows (a small depth buffer per picture)
+  const shownIn = views.map(([, d, , , ce, pw, ph, x, y], j) => {
+    const Zb = new Float32Array(pw * ph).fill(-9), S = pos.map((p) => { const [u, v] = uvAt(j, p); return [u - x, v - y, d.dot(V(...p).sub(ce))]; });
+    const each = (t, fn) => { const [a, b, c2] = t.map((i2) => S[i2]), ar = (b[0] - a[0]) * (c2[1] - a[1]) - (b[1] - a[1]) * (c2[0] - a[0]); if (Math.abs(ar) < 1e-6) return; const x0 = Math.max(0, Math.floor(Math.min(a[0], b[0], c2[0]) - 0.5)), x1 = Math.min(pw - 1, Math.ceil(Math.max(a[0], b[0], c2[0]))), y0 = Math.max(0, Math.floor(Math.min(a[1], b[1], c2[1]) - 0.5)), y1 = Math.min(ph - 1, Math.ceil(Math.max(a[1], b[1], c2[1]))); for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) { const X2 = xx + 0.5, Y2 = yy + 0.5, u = ((b[0] - X2) * (c2[1] - Y2) - (b[1] - Y2) * (c2[0] - X2)) / ar, v = ((c2[0] - X2) * (a[1] - Y2) - (c2[1] - Y2) * (a[0] - X2)) / ar, w2 = 1 - u - v, e = -0.35 / Math.sqrt(Math.abs(ar) + 1); if (u < e || v < e || w2 < e) continue; fn(yy * pw + xx, u * a[2] + v * b[2] + w2 * c2[2]); } };
+    for (const t of T) each(t, (p, z) => { if (z > Zb[p]) Zb[p] = z; }); return T.map((t) => { let a = 0, b = 0; each(t, (p, z) => { b++; if (z > Zb[p] - 0.018) a++; }); return b ? a / b : 0; });
+  }), lost = [];
+  const pick = T.map((t, ti) => { const m = V(); for (const i2 of t) m.add(N[i2]); const a = V(...pos[t[0]]), fn = V(...pos[t[1]]).sub(a).cross(V(...pos[t[2]]).sub(a)).normalize(), ce = [0, 1, 2].map((x) => (pos[t[0]][x] + pos[t[1]][x] + pos[t[2]][x]) / 3), isH = cls[t[0]] === 2, inHead = t.every((i2) => { const p = pos[i2]; return Math.abs(p[0] - hc.x) < hw - 0.004 && Math.abs(p[2] - hc.z) < hw - 0.004 && Math.abs(p[1] - hc.y) < hh - 0.004; }); if (isH) { m.normalize(); fn.lerp(m, 0.5).normalize(); }
+    const S = (inHead ? ['hF', 'hL', 'hR', 'hB', 'T'] : ['F', 'L', 'R', 'B', 'T']).map((n2) => { const d = views[vk[n2]][1]; let s = fn.dot(d); if (isH) s = Math.max(s, -s * 0.6); return [s * (n2 === 'T' ? 0.8 : n2.endsWith('F') ? 1.12 : 1), vk[n2]]; }).sort((x, y) => y[0] - x[0]);
+    if (inHead && !isH) for (const n2 of ['F', 'L', 'R', 'B']) S.push([fn.dot(views[vk[n2]][1]) * 0.5, vk[n2]]);
+    let bs = 0, bj = -1; for (const [s, j] of S) { const v = s * shownIn[j][ti] ** 3; if (v > bs) { bs = v; bj = j; } } if (bj < 0 || bs < 0.1 || (!isH && shownIn[bj][ti] < 0.75)) { lost.push(ti); return -1; } return bj; });
+  for (let it = 0; it < 2; it++) { const by = new Map(); T.forEach((t, a) => t.forEach((i2, e) => { const b = t[(e + 1) % 3], kk = Math.min(i2, b) + '_' + Math.max(i2, b); by.get(kk)?.push(a) ?? by.set(kk, [a]); })); const nx = pick.slice(); T.forEach((t, a) => { const cnt = {}; t.forEach((i2, e) => { const b = t[(e + 1) % 3]; for (const o of by.get(Math.min(i2, b) + '_' + Math.max(i2, b))) if (o !== a && pick[o] >= 0) cnt[pick[o]] = (cnt[pick[o]] ?? 0) + 1; }); const top2 = Object.entries(cnt).sort((x, y) => y[1] - x[1])[0]; if (top2 && top2[1] >= 2 && pick[a] >= 0 && !cnt[pick[a]] && shownIn[+top2[0]][a] > 0.9) nx[a] = +top2[0]; }); pick.splice(0, pick.length, ...nx); }   // no lone patches
+  // what no picture shows well takes one plain colour from the nearest place made of the same thing
+  const mid3 = T.map((t) => [0, 1, 2].map((e) => (pos[t[0]][e] + pos[t[1]][e] + pos[t[2]][e]) / 3)), plainAt = new Map(); let free = 1e6; for (const a of lost) { let m = 1e9, b = -1; const h = hue[T[a][0]]; for (let o = 0; o < T.length; o++) if (pick[o] >= 0 && cls[T[o][0]] === cls[T[a][0]]) { const g2 = hue[T[o][0]], dd = Math.hypot(mid3[a][0] - mid3[o][0], mid3[a][1] - mid3[o][1], mid3[a][2] - mid3[o][2]) + 1.5 * (Math.abs(h[0] - g2[0]) + Math.abs(h[1] - g2[1]) + Math.abs(h[2] - g2[2])); if (dd < m) { m = dd; b = o; } } if (b >= 0) plainAt.set(a, uvAt(pick[b], mid3[b])); }
+  T.forEach((t, a) => { if (plainAt.has(a)) { const id3 = free++; for (const i2 of t) { out.idx.push(out.cls.length); out.pos.push(...pos[i2]); out.nor.push(N[i2].x, N[i2].y, N[i2].z); out.uv.push(...plainAt.get(a)); out.cls.push(cls[i2] === 2 ? 1 : cls[i2]); } return; } if (pick[a] < 0) return; for (const i2 of t) { const kk = i2 * 16 + pick[a]; let o = seen.get(kk); if (o === undefined) { seen.set(kk, (o = out.cls.length)); out.pos.push(...pos[i2]); out.nor.push(N[i2].x, N[i2].y, N[i2].z); const [u, v] = uvAt(pick[a], pos[i2]); out.uv.push(u, v); out.cls.push(cls[i2]); } out.idx.push(o); } });
+  // spread the colours outwards under the transparent parts, keep the cover apart
+  const col = new Uint8ClampedArray(ad), al = new Uint8ClampedArray(TW * TH); let fr = []; for (let p = 0; p < TW * TH; p++) { al[p] = ad[p * 4 + 3]; if (al[p] > 200) { col[p * 4 + 3] = 255; } else col[p * 4 + 3] = 0; }
+  for (let it = 0; it < 26; it++) { const add = []; for (let y = 1; y < TH - 1; y++) for (let x = 1; x < TW - 1; x++) { const p = y * TW + x; if (col[p * 4 + 3]) continue; let s = [0, 0, 0], n = 0; for (const o of [-1, 1, -TW, TW, -TW - 1, TW + 1, TW - 1, 1 - TW]) if (col[(p + o) * 4 + 3]) { for (let e = 0; e < 3; e++) s[e] += col[(p + o) * 4 + e]; n++; } if (n) add.push([p, s[0] / n, s[1] / n, s[2] / n]); } for (const [p, a, b, e] of add) { col[p * 4] = a; col[p * 4 + 1] = b; col[p * 4 + 2] = e; col[p * 4 + 3] = 255; } }
+  for (let p = 0; p < TW * TH; p++) if (!col[p * 4 + 3]) col.set([70, 60, 58, 255], p * 4);
+  let low = 9; for (const p of pos) if (Math.hypot(p[0], p[2]) < 0.2 && p[1] > hipY - 0.3) low = Math.min(low, p[1]);
+  scene.remove(grp); return { out, col, al, lost: lost.length, seat: P.up ? 0 : low, hip: hipY, neck: neck.toArray(), up: !!P.up, still: !!(P.cam), full, shown, tris: T.length };
+}
+// ---- all of them into one set of files ----
+const list = q.get('n') ? q.get('n').split(',').map(Number) : PEOPLE.map((_, i) => i), COLS = 4, ROWS = Math.ceil(list.length / COLS), atlas = document.createElement('canvas'), mask = document.createElement('canvas'); atlas.width = mask.width = TW * COLS; atlas.height = mask.height = TH * ROWS; const ax = atlas.getContext('2d'), mx = mask.getContext('2d'), meta = [], chunks = []; let bytes = 0; const res = [];
+for (const [s, i] of list.entries()) {
+  log(`person ${s + 1} of ${list.length}`); await new Promise((r) => setTimeout(r, 20)); const b = await bake(i), x = (s % COLS) * TW, y = Math.floor(s / COLS) * TH, { out } = b; res.push(b);
+  ax.putImageData(new ImageData(b.col, TW, TH), x, y); const md = new Uint8ClampedArray(TW * TH * 4); for (let p = 0; p < TW * TH; p++) { md[p * 4] = md[p * 4 + 1] = md[p * 4 + 2] = b.al[p]; md[p * 4 + 3] = 255; } mx.putImageData(new ImageData(md, TW, TH), x, y);
+  const n = out.cls.length, P = new Int16Array(out.pos.map((v) => Math.round(v * 12000))), U = new Uint16Array(n * 2), No = new Int8Array(n * 4), I = new Uint16Array(out.idx); for (let j = 0; j < n; j++) { U[j * 2] = Math.round((x + out.uv[j * 2]) / atlas.width * 65535); U[j * 2 + 1] = Math.round((1 - (y + out.uv[j * 2 + 1]) / atlas.height) * 65535); for (let e = 0; e < 3; e++) No[j * 4 + e] = Math.round(out.nor[j * 3 + e] * 127); No[j * 4 + 3] = out.cls[j]; }
+  const o = bytes; for (const a of [P, U, No, I]) { const u = new Uint8Array(a.buffer), pad = (4 - u.length % 4) % 4; chunks.push(u, new Uint8Array(pad)); bytes += u.length + pad; } const r3 = (v) => +v.toFixed(4); meta.push({ off: o, n, i: I.length, seat: r3(b.seat), hip: r3(b.hip), neck: b.neck.map(r3), up: +b.up, still: +b.still });
+}
+const bin = new Blob(chunks), blob = (c, k) => new Promise((r) => c.toBlob(r, 'image/jpeg', k)), half = document.createElement('canvas'); half.width = atlas.width / 2; half.height = atlas.height / 2; const hx = half.getContext('2d'); hx.imageSmoothingQuality = 'high'; hx.drawImage(mask, 0, 0, half.width, half.height); const jpg = await blob(atlas, 0.88), jpa = await blob(half, 0.8);
+window.__info = { people: res.map((b) => [b.full, b.shown, b.tris, b.out.cls.length, b.lost, +b.seat.toFixed(3), +b.hip.toFixed(3)]), bin: bin.size, jpg: jpg.size, alpha: jpa.size };
+if (q.has('save')) for (const [n, b] of [['people.bin', bin], ['people.json', new Blob([JSON.stringify(meta)])], ['people.jpg', jpg], ['people_a.jpg', jpa]]) await fetch('http://127.0.0.1:8099/' + n, { method: 'POST', body: b });
+// look at them
+const view = q.get('view') ?? '3d'; document.body.append(view === 'atlas' ? atlas : view === 'mask' ? half : R.domElement);
+if (view === '3d') {
+  const tx = new THREE.CanvasTexture(atlas), ta = new THREE.CanvasTexture(half); tx.colorSpace = THREE.SRGBColorSpace; const s2 = new THREE.Scene(); s2.background = new THREE.Color(0x5a5d66); s2.add(new THREE.HemisphereLight(0xffffff, 0x888888, 2.2)); const d = new THREE.DirectionalLight(0xffffff, 1.4); d.position.set(2, 4, 5); s2.add(d);
+  const cols = +(q.get('cols') || Math.min(8, list.length)); res.forEach((b, s) => { const o = b.out, g = new THREE.BufferGeometry(), X0 = (s % COLS) * TW, Y0 = Math.floor(s / COLS) * TH; g.setAttribute('position', new THREE.Float32BufferAttribute(o.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(o.nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(o.uv.map((v, i) => (i % 2 ? 1 - (Y0 + v) / atlas.height : (X0 + v) / atlas.width)), 2)); g.setAttribute('cls', new THREE.Float32BufferAttribute(o.cls, 1)); g.setIndex(o.idx); const m = new THREE.MeshStandardMaterial({ map: tx, alphaMap: ta, alphaTest: 0.5, roughness: 0.9, side: THREE.DoubleSide, wireframe: q.has('wire') }); m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float cls; varying float vC;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvC = cls;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vC;').replace('#include <alphatest_fragment>', 'if (vC > 1.5 && diffuseColor.a < .5) discard; diffuseColor.a = 1.;'); }; const e = new THREE.Mesh(g, m); e.position.set((s % cols) * 1.05, -Math.floor(s / cols) * 2.0 - (b.up ? 0.35 : 0), 0); e.rotation.y = +(q.get('turn') || 0) * Math.PI / 180; s2.add(e); });
+  const rows = Math.ceil(list.length / cols), w = innerWidth, h = innerHeight, cam = new THREE.PerspectiveCamera(20, w / h, 0.1, 60), dist = +(q.get('d') || Math.max((rows * 2.05) / 2 / Math.tan(10 * Math.PI / 180), cols * 1.08 / 2 / Math.tan(10 * Math.PI / 180) / (w / h))); cam.position.set((cols - 1) * 0.525, +(q.get('y') || 0.95) - (rows - 1) + 0.15, dist); cam.lookAt((cols - 1) * 0.525, +(q.get('y') || 0.95) - (rows - 1), 0); R.setSize(w, h, true); R.outputColorSpace = THREE.SRGBColorSpace; R.render(s2, cam);
+}
+log(''); window.__done = 1;
+</script>

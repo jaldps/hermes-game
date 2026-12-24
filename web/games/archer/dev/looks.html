@@ -1,0 +1,22 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Looks bench</title><link rel="icon" href="data:,">
+<script type="importmap">{"imports":{"three":"../../../lib/three.module.js","three/addons/":"../../../lib/addons/"}}</script>
+<style>html,body{margin:0;height:100%;overflow:hidden;font:700 15px sans-serif}canvas{display:block}#l{position:fixed;left:0;right:0;bottom:8px;display:flex;justify-content:space-around;color:#222}</style></head>
+<body><canvas id="c"></canvas><div id="l"></div>
+<script type="module">
+// Bench for outfits that are not in the game yet: ?w=vela:sheila,nyx:silvana  &turn=180  &anim=walk  &top=hex (recolour)  &bust=1.4
+import * as THREE from 'three'; import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { useShapes } from '../characters/shape.js'; import { CHARACTERS, createCharacter, getCharacter } from '../characters/index.js';
+import { dressSets } from '../characters/outfits/dresses.js'; import { lookSets } from '../characters/outfits/looks.js';
+const q = new URLSearchParams(location.search), r = new THREE.WebGLRenderer({ canvas: c, antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(1); r.setSize(innerWidth, innerHeight); r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true;
+const s = new THREE.Scene(); s.background = new THREE.Color(0xc9ced6); s.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture; s.environmentIntensity = 0.5; s.add(new THREE.HemisphereLight(0xe6eeff, 0xb0a090, 1.2));
+const sun = new THREE.DirectionalLight(0xfff0dc, 3); sun.position.set(-3, 7, 7); s.add(sun);
+if (q.get('bust')) useShapes(Object.fromEntries(CHARACTERS.map((d) => [d.id, { bust: +q.get('bust') }])));
+const list = [], w = (q.get('w') || 'vela:sheila').split(','), gap = 1.3; window.__errs = [];
+w.forEach((e, i) => { const [id, key] = e.split(':'), k = id + '_' + key, o = { ...(dressSets(id)[k] ?? lookSets(id)[k]) }; if (q.get('bald')) o.hair = { style: 'none' }; if (q.get('top')) { const v = parseInt(q.get('top'), 16); o.colors = { ...o.colors, top: v, bottom: v, boots: v }; }
+  try { const ch = createCharacter(getCharacter(id), o); ch.setFacing(1); ch.setAnim(q.get('anim') || 'pose'); ch.root.rotation.y = +(q.get('turn') || 0) * Math.PI / 180 - 0.25; ch.root.position.x = (i - (w.length - 1) / 2) * gap; s.add(ch.root); list.push(ch); } catch (x) { __errs.push(key + ': ' + x.message + ' ' + (x.stack || '').split('\n')[1]); }
+  l.innerHTML += `<span>${o.name}</span>`; });
+const cam = new THREE.PerspectiveCamera(20, innerWidth / innerHeight, 0.1, 60), H = 3.25, D = Math.max(H, (w.length * gap) / (innerWidth / innerHeight)) / 2 / Math.tan(Math.PI / 18); cam.position.set(0, 1.5, D); cam.lookAt(0, 1.42, 0);
+if (q.get('near')) { cam.position.set(0, 2.3, D); cam.lookAt(0, 2.25, 0); cam.zoom = +q.get('near'); cam.updateProjectionMatrix(); }
+let last = performance.now(); (function loop(n) { const dt = Math.min(0.05, (n - last) / 1000 || 0); last = n; for (const x of list) x.update(dt); r.render(s, cam); requestAnimationFrame(loop); })(last); window.__ready = 1;
+</script></body></html>

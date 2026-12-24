@@ -1,7 +1,7 @@
 # Clearplay Arcade (game-android)
 
-An **ad-free Android app (APK)** that bundles six mobile games in one launcher. Five are clones of popular, ad-heavy
-mobile games (rebuilt from scratch with original names and art) and one is an original game design. All six are
+An **ad-free Android app (APK)** that bundles seven mobile games in one launcher. Five are clones of popular, ad-heavy
+mobile games (rebuilt from scratch with original names and art) and one is an original game design. All seven are
 **HTML5 / WebGL** (three.js r186 or Canvas2D) and run fully offline inside a thin native Android WebView shell.
 
 > **Status: work in progress (paused on 2026-10-19 by request).** One game is complete (first pass), one is
@@ -17,6 +17,7 @@ mobile games (rebuilt from scratch with original names and art) and one is an or
 | `crowd` | **Mob Rush** | Crowd City | portrait | 🟠 ~2,700 lines written (city, people, AI, HUD); main loop unfinished, page doesn't render yet. |
 | `downhill` | **Ridgeline** | Downhill Masters (MTB) | portrait | 🟠 Terrain, track, foliage, rig and textures modules written; no `index.html` yet. |
 | `archer` | **Bowbrawl** | Bowmasters / "Archers" duels | landscape | 🟠 Character rig, arenas and data modules plus dev test pages; no `index.html` yet. |
+| `runway` | **Brawl Girls Modeling** | *own idea* | portrait | 🟢 Style editor, endless runway, fashion show and photo session with 60 poses. Reuses Bowbrawl's models and outfits. |
 
 ![Sinkhole City gameplay](screenshots/hole/final_play-6000.png)
 

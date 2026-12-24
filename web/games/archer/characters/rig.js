@@ -163,7 +163,7 @@ export class RigBuilder {
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(d.pos), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(d.nor), 3)); geo.setIndex(new THREE.BufferAttribute(new Uint32Array(d.idx), 1));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(d.si), 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(new Float32Array(d.sw), 4));
     geo.setAttribute('aPbr', new THREE.BufferAttribute(pbr, 3)); geo.setAttribute('aOut', new THREE.BufferAttribute(opts.out ?? new Float32Array(n).fill(opts.outline ?? 1), 1)); geo.setAttribute('aFx', new THREE.BufferAttribute(fx, 2));
-    geo.userData.sheer = !!opts.sheer; this.parts.push(geo); return geo;
+    geo.userData.sheer = !!opts.sheer; if (d.src) geo.userData.src = d.src; this.parts.push(geo); return geo;
   }
   /** Same as add() for a geometry built relative to a bone joint (e.g. a hand mitten at the wrist). */
   addLocal(bone, geo, color, opts = {}) { return this.add(bone, geo, color, { ...opts, local: true }); }
@@ -174,7 +174,8 @@ export class RigBuilder {
   }
   build(material) {
     const ready = (list) => list.map((g) => (g.index ? g : indexify(g))), sheer = this.parts.filter((g) => g.userData.sheer), indexed = ready(this.parts.filter((g) => !g.userData.sheer));
-    const geo = mergeGeometries(indexed, false);
+    const geo = mergeGeometries(indexed, false), under = (list, g) => { let at = 0; g.userData.src = []; for (const p of list) { if (p.userData.src) g.userData.src.push([at, p.userData.src]); at += p.attributes.position.count; } };   // the skin each garment lies on (for shape.js)
+    under(indexed, geo);
     geo.computeBoundingSphere();
     const bones = BONES.map((name) => { const b = new THREE.Bone(); b.name = name; return b; });
     BONES.forEach((name, i) => {
@@ -199,7 +200,7 @@ export class RigBuilder {
     // see-through cloth: its own mesh on the same skeleton, drawn after the body (1 extra draw, only for outfits that use it)
     let veil = null;
     if (sheer.length) {
-      const vg = mergeGeometries(ready(sheer), false); vg.boundingSphere = geo.boundingSphere;
+      const vg = mergeGeometries(ready(sheer), false); under(sheer, vg); vg.boundingSphere = geo.boundingSphere;
       veil = new THREE.SkinnedMesh(vg, sheerMaterial(material)); veil.bind(skeleton, mesh.bindMatrix); veil.castShadow = false; veil.frustumCulled = false; veil.renderOrder = 1; mesh.add(veil);
     }
     return { mesh, bones, outline, veil };
@@ -215,11 +216,11 @@ function indexify(g) { const n = g.attributes.position.count, idx = new Uint32Ar
 // ---------------------------------------------------------------------------------------------
 // Runtime
 const ARM_BONES = ['upperArmL', 'foreArmL', 'upperArmR', 'foreArmR'];
-const ANIMS = ['idle', 'pose', 'walk', 'aim', 'release', 'hit', 'fall', 'victory', 'defeat', 'dead', 'cover'];
+const ANIMS = ['idle', 'pose', 'walk', 'aim', 'release', 'hit', 'fall', 'victory', 'defeat', 'dead', 'cover', 'strut'];
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _qa = new THREE.Quaternion(), _qc = new THREE.Quaternion();
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3(), _d = new THREE.Vector3(), _up = new THREE.Vector3(), _pole = new THREE.Vector3();
 const _q3 = new THREE.Quaternion();
-const DOWN = new THREE.Vector3(0, -1, 0), YAXIS = new THREE.Vector3(0, 1, 0), ZAXIS = new THREE.Vector3(0, 0, 1);
+const DOWN = new THREE.Vector3(0, -1, 0), YAXIS = new THREE.Vector3(0, 1, 0), ZAXIS = new THREE.Vector3(0, 0, 1), XAXIS = new THREE.Vector3(1, 0, 0), _t = new THREE.Vector3();
 
 export class Character {
   /**
@@ -244,7 +245,8 @@ export class Character {
     this.facing = 1; this.anim = 'idle'; this.animT = 0; this.t = Math.random() * 10;
     this.aimAngle = 0.6; this.draw = 0; this.aimBlend = 0; this.walkPhase = 0; this.walkSpeed = 0;
     this.yaw = 0.6; this.hitK = 0; this.flashT = 0; this.releaseT = 9; this.hipsDY = 0; this.hipsDX = 0; this.tiltZ = 0; this.tiltY = 0;
-    this.readyBlend = 0;
+    this.readyBlend = 0; this.strutBlend = 0; this.stroll = false;
+    this.boneRest = []; parts.bones.forEach((b, i) => { const q = PARENT[BONES[i]]; this.boneRest.push(q ? this.boneRest[BI[q]].clone().add(this.rest[i]) : this.rest[i].clone()); });
     const S0 = def.scale ?? 1.2;
     this.hitShapes = { hx: 0, hy: 0, hr: (B.hitR ?? B.headR) * 1.2 * S0, ax: 0, ay: 0, bx: 0, by: 0, br: (B.bodyR ?? 0.3) * S0 };
     this.height = (B.neckY + B.neckLen + B.headR * 2) * S0;
@@ -291,6 +293,14 @@ export class Character {
       this._set('foreArmL', -0.45, 0, 0); this._set('foreArmR', -0.45, 0, 0);
       this._set('hips', 0, 0.16 * s, 0); this._set('chest', 0.08, -0.22 * s, 0); this._set('spine', 0.06, 0, 0);
       hipsDY = -0.05 * Math.abs(c) + 0.02;
+      if (this.stroll) yaw = 0.42;
+    } else if (a === 'strut') {                      // runway walk (heroines in the hero viewer): one foot in front of the other, hips over the standing leg, shoulders calm. Legs: _strutLegs
+      const p = this.walkPhase, step = Math.cos(p), over = Math.cos(p - 1.95), late = Math.cos(p - 2.35);   // step 1 = left foot in front; over 1 = weight on the left leg
+      yaw = 0.42; hipsDY = -0.036 + 0.014 * Math.cos(2 * p - 3.9);
+      this._set('hips', 0.03, -0.2 * step, 0.21 * over); this._set('spine', -0.05, 0.09 * step, -0.19 * late); this._set('chest', -0.05 + 0.015 * br, 0.2 * step, -0.07 * late);
+      this._set('neck', 0.03, -0.05 * step, 0.02 * late); this._set('head', -0.02, -0.03 * step + 0.05 * Math.sin(t * 0.5), 0.045 * late);
+      this._set('upperArmL', 0.1 + 0.3 * step, 0, 0.2); this._set('upperArmR', 0.1 - 0.3 * step, 0, -0.2);
+      this._set('foreArmL', -0.24 + 0.1 * step, 0, 0); this._set('foreArmR', -0.24 - 0.1 * step, 0, 0);
     } else if (a === 'pose') {                       // menu / shop showcase: confident stance facing the camera
       yaw = 0.42 + Math.sin(t * 0.4) * 0.08;
       this._set('thighL', -0.06, 0, 0.12); this._set('thighR', 0.04, 0, -0.16); this._set('shinL', 0.08, 0, 0);
@@ -353,6 +363,7 @@ export class Character {
       this._mix('head', -0.05 + 0.03 * Math.sin(t * 0.9), 0.22 + 0.08 * Math.sin(t * 0.37), 0.04 * sw, k);
       hipsDY = lerp(hipsDY, -0.035 + 0.012 * br - 0.008 * Math.abs(sw), k); hipsDX = 0.03 * sw * k;
     }
+    if (a === 'strut') hipsDX = 0.075 * Math.cos(this.walkPhase - 1.95);
     const aiming = a === 'aim' || (a === 'release' && this.releaseT < 0.45);
     this.aimBlend = damp(this.aimBlend, aiming ? 1 : 0, 12, dt);
     if (this.aimBlend > 0.001) {
@@ -406,10 +417,32 @@ export class Character {
     this.boneList[ifo].quaternion.multiplyQuaternions(_q, _q2);
   }
 
+  /** Runway steps: each foot rolls along one narrow line, lands under a nearly straight leg, leaves from the ball of the foot. */
+  _strutLegs(k) {
+    const at = (n) => this.boneRest[BI[n]], smooth = THREE.MathUtils.smoothstep;
+    for (const s of ['L', 'R']) {
+      const it = BI['thigh' + s], is = BI['shin' + s], ia = BI['foot' + s], hip0 = at('thigh' + s), knee0 = at('shin' + s), ank0 = at('foot' + s), l1 = knee0.distanceTo(hip0), l2 = ank0.distanceTo(knee0), leg = l1 + l2;
+      const u = ((this.walkPhase / (2 * Math.PI) + (s === 'L' ? 0 : 0.5)) % 1 + 1) % 1, ST = 0.58, reach = 0.225 * leg, sw = clamp((u - ST) / (1 - ST), 0, 1), e = sw * sw * (3 - 2 * sw);
+      const z = u < ST ? reach * (1 - 2 * u / ST) : reach * (2 * e - 1), lift = Math.sin(Math.PI * sw) * 0.045 * leg, side = Math.sin(Math.PI * sw) * 0.42 + 0.3;
+      const roll = u < ST ? 0.5 * smooth(u, ST * 0.62, ST) : 0.5 * (1 - smooth(sw, 0.15, 0.95)) + 0.16 * Math.sin(Math.PI * sw);   // heel up, turning on the ball of the foot
+      const by = -(this.B.lift ?? 0), bz = ank0.z + 0.12, dy = ank0.y - by, dz = ank0.z - bz, c = Math.cos(roll), n = Math.sin(roll);
+      const T = this._t1.set(ank0.x * side + this.hipsDX * 0.25, by + lift + dy * c - dz * n, bz + z + dy * n + dz * c);
+      const H = _v.setFromMatrixPosition(this.rig[it]); _d.subVectors(T, H); const dist = clamp(_d.length(), 0.1, leg * 0.998); _d.normalize();
+      const a = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist), h = Math.sqrt(Math.max(0, l1 * l1 - a * a)); _pole.set(0, 0, 1).addScaledVector(_d, -_d.z).normalize();
+      const K = _v2.copy(H).addScaledVector(_d, a).addScaledVector(_pole, h), A = _v3.copy(H).addScaledVector(_d, dist);
+      _q2.setFromUnitVectors(_t.subVectors(knee0, hip0).normalize(), _v4.subVectors(K, H).normalize()); _q.setFromRotationMatrix(this.rig[BI.hips]).invert();
+      this.boneList[it].quaternion.slerp(_qc.multiplyQuaternions(_q, _q2), k); _qa.copy(_q2).invert();
+      _q3.setFromUnitVectors(_t.subVectors(ank0, knee0).normalize(), _v4.subVectors(A, K).normalize()); this.boneList[is].quaternion.slerp(_qc.multiplyQuaternions(_qa, _q3), k);
+      _q2.setFromAxisAngle(XAXIS, roll); this.boneList[ia].quaternion.slerp(_qc.multiplyQuaternions(_q3.invert(), _q2), k);
+    }
+    this._rigMatrices();
+  }
+
   update(dt) {
     this.t += dt; this.animT += dt; this.releaseT += dt;
     this.hitK = damp(this.hitK, 0, 5, dt);
-    if (this.anim === 'walk') this.walkPhase += dt * (5.5 + this.walkSpeed * 1.6);
+    if (this.anim === 'walk') this.walkPhase += dt * (5.5 + this.walkSpeed * 1.6); else if (this.anim === 'strut') this.walkPhase += dt * 5.2;
+    this.strutBlend = damp(this.strutBlend, this.anim === 'strut' ? 1 : 0, 9, dt);
     this._pose(dt);
     // damp current toward targets and write bone rotations
     const C = this.cur, T = this.tgt, L = this.boneList, k = 1 - Math.exp(-16 * dt);
@@ -422,7 +455,7 @@ export class Character {
     L[BI.hips].position.x = this.rest[BI.hips].x + this.hipsDX;
     this.yawNode.rotation.y = this.yaw; this.yawNode.position.y = this.B.lift ?? 0;
     this.tilt.rotation.z = this.tiltZ; this.tilt.position.y = this.tiltY;
-    this._rigMatrices();
+    this._rigMatrices(); if (this.strutBlend > 0.002) this._strutLegs(this.strutBlend);
 
     // ---- bow arms ----  IK whenever aiming (aimBlend) or in the ready stance (readyBlend)
     const kA = Math.max(this.aimBlend, this.readyBlend), wAim = this.aimBlend / Math.max(1e-3, kA), yaw = this.yaw;

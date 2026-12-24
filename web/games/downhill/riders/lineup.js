@@ -1,7 +1,7 @@
 // Who else is at the start line: Bowbrawl's cast on their day off, and riders made up on the spot. Everybody has an everyday figure and riding clothes.
 import { getCharacter } from '../../archer/characters/index.js';
 import { WARDROBE, SETS } from './wardrobe.js';
-import { SLIDERS, FACES } from './body.js';
+import { REACH, FACES } from './body.js';
 import { HAIR, HAIR_COLORS, SKINS } from './hair.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)], rr = (a, b) => a + (b - a) * Math.random();
@@ -10,7 +10,7 @@ const BIKES = [['#1aa894', '#ffffff', '#222222'], ['#ffd12a', '#222222', '#22222
 const HEROES = ['vela', 'nyx', 'sahra', 'brock', 'kaito', 'bjorn'];
 
 export function randomLook(g) {
-  const body = {}; for (const [k] of SLIDERS[g]) body[k] = +rr(0, 1).toFixed(2);
+  const body = {}; for (const k in REACH[g]) body[k] = REACH[g][k] * (g === 'f' && (k === 'bust' || k === 'glutes') ? 0.5 : +rr(0, 1).toFixed(2));
   const look = { g, body, face: Math.floor(rr(0, 3)), skin: Math.floor(rr(0, SKINS.length)), hair: Math.floor(rr(0, HAIR[g].length)), color: Math.floor(rr(0, HAIR_COLORS.length)), set: null };
   const W = WARDROBE[g], kind = g === 'f' && Math.random() < 0.3 ? 'bold' : Math.random() < 0.45 ? 'sport' : 'special', of = (l) => pick(Math.random() < 0.8 ? l.filter((p) => p.kind === kind) : l).id;
   look.top = of(W.top); look.bottom = of(W.bottom); look.shoes = of(W.shoes); if (SETS[g].length && Math.random() < 0.25) look.set = pick(SETS[g]).id; return look;
