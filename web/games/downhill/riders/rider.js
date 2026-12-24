@@ -4,7 +4,7 @@ import { RigBuilder, createCharacterMaterial, BONES } from '../../archer/charact
 import { makeRealCtx, realProps, buildSkin, buildFootwear, mouthOf, bodyOf } from '../../archer/characters/realbody.js';
 import { getCharacter, getOutfit } from '../../archer/characters/index.js';
 import { buildHair } from '../../archer/characters/hair.js';
-import { makeBody, cutBody, FACES } from './body.js';
+import { makeBody, cutBody, mustCover, FACES } from './body.js';
 import { transfer } from './transfer.js';
 import { buildStyle, HAIR_COLORS, SKINS } from './hair.js';
 import { pieceOf, setOf, coverChest } from './wardrobe.js';
@@ -57,9 +57,15 @@ export function buildRider(look, slot = 'p', o = {}) {
   const def = { ...src, id, gender: g }, B = realProps(def), rig = new RideRig(B), ctx = makeRealCtx(rig, def, colors);
   if (hero) { out.build(ctx); buildFootwear(ctx); } else {
     const slim = g === 'f' && (look.body.bust ?? 1) < 0.7, cut = slim ? id : cutBody(g, set?.char, !set && shoes.flat),   // a small chest is far from the design body: cut straight on the rider
-      cr = new RideRig(realProps({ ...def, id: cut })), cx = makeRealCtx(cr, { ...def, id: cut }, colors); cx.track = true;
+      full = g === 'f' ? Math.max(0, (look.body.bust ?? 1) - 0.7) / 0.7 : 0; let cr, cx;
+    // the fuller the chest, the lower and wider the necklines; a top that would no longer cover opens less
+    for (const v of full ? [full, full * 0.66, full * 0.33, 0] : [0]) {
+    cr = new RideRig(realProps({ ...def, id: cut })); cx = makeRealCtx(cr, { ...def, id: cut }, colors); cx.track = true; cx.fuller = v; cx.wider = 0.02 * v;
+    if (v) { const { cups, torsoShell, bikini } = cx; cx.bikini = (c, t, q = {}) => bikini(c, t, { ...q, gap: 0.035 * v }); cx.cups = (c, gap, q) => cups(c, gap + 0.02 * v, q); cx.torsoShell = (a, b, c, i, q = {}) => torsoShell(a, b, c, i, { ...q, neck: b > 1.55 ? (q.neck ?? 0) + 0.09 * v : q.neck, open: q.open && q.open + 0.02 * v }); }
     if (top.id === 'corset' || (look.body.bust ?? 1) > 1.15) cx.navelRing = () => {};   // hidden by the corset, or under a very full chest
     if (set) { out.build(cx); buildFootwear(cx); } else { cr.exact = true; cx.bottomId = bottom.id; bottom.build(cx); top.build(cx); shoes.build(cx); if (shoes.flat || g === 'm') colors.platform = 0.024; }
+    if (g !== 'f' || mustCover().every((i) => cx.covered[i])) break;
+    }
     rig.parts.push(...transfer(cr.parts, cx.real, real, g === 'f')); ctx.covered.set(cx.covered);
   }
   if (g === 'f') coverChest(ctx, set ? colors.top : top.sw[0]);

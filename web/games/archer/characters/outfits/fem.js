@@ -84,7 +84,7 @@ export function armRing(ctx, seg, t, color = GOLD) { ctx.limbShell(seg, t, t + 0
 
 /** Two halves of a top held together over an open front: gold edge piping, eyelets and a criss-cross cord. */
 export function laceUp(ctx, color, gap, o = {}) {
-  const { P, J } = ctx.real, y1 = J.upperArmL[1] - (o.from ?? 0.15), half = gap + 0.013;
+  const { P, J } = ctx.real, y1 = J.upperArmL[1] - (o.from ?? 0.15), half = gap + (ctx.wider ?? 0) + 0.013;
   const front = (x, y) => { let z = -9; for (let i = 0; i < P.length / 3; i++) if (Math.abs(P[i * 3] - x) < 0.028 && Math.abs(P[i * 3 + 1] - y) < 0.024 && ctx.armShare(i) < 0.2) z = Math.max(z, P[i * 3 + 2]); return z + 0.024; };
   for (const [hi, lo, n] of o.rows ?? [[0, 0.145, 4], [0.19, 0.225, 1]]) {   // over the bust, then on the midriff below it
     const at = (s, i) => { const y = y1 - hi - (lo - hi) * i / n; return [s * half, y, front(s * half, y)]; };

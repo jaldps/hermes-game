@@ -210,7 +210,7 @@ export function makeRealCtx(rig, def, colors) {
       yc = J.hips[1] - 0.115;
       let sx = 0, sy = 0, sn = 0; for (let i = 0; i < N; i++) if (KIND[i] === 1 && armW[i] < 0.2 && x(i) > 0.02 && y(i) > waist + 0.08 && z(i) > z(a) - 0.05) { sx += x(i); sy += y(i); sn++; }
       const ax = sx / sn, ay = sy / sn, G = 1 + 4 * Math.max(0, z(a) - 0.187), yb = ay - 0.085 * G, yt = Math.min(ay + 0.15 * G, J.upperArmL[1] - 0.02), xt = ax * 0.92, M = { rough: 0.35, ...o }, ab = (i) => Math.abs(x(i)), t = (i) => (y(i) - yb) / (yt - yb);
-      garment([(i) => y(i) - yb, (i) => yt - y(i), (i) => z(i) - 0.02, (i) => (ab(i) - 0.006 - (xt - 0.012) * Math.max(0, t(i))), (i) => (ax + 0.125 * G - (ax + 0.125 * G - xt - 0.006) * t(i)) - ab(i), (i) => (0.4 - armS[i]) * 0.12], 0.009, color, M);
+      garment([(i) => y(i) - yb, (i) => yt - y(i), (i) => z(i) - 0.02, (i) => (ab(i) - 0.006 - (o.gap ?? 0) - (xt - 0.012 - (o.gap ?? 0)) * Math.max(0, t(i))), (i) => (ax + 0.125 * G - (ax + 0.125 * G - xt - 0.006) * t(i)) - ab(i), (i) => (0.4 - armS[i]) * 0.12], 0.009, color, M);
       garment([(i) => y(i) - yb + 0.012, (i) => yb + 0.006 - y(i), (i) => 0.4 - armS[i]], 0.011, color, M);
       const yn = J.neck[1] + 0.035, lx = (i) => xt + (0.05 - xt) * (y(i) - yt) / (yn - yt);   // straps lie on the skin
       garment([(i) => y(i) - yt + 0.012, (i) => yn - y(i), (i) => z(i) + 0.03, (i) => ab(i) - lx(i) + 0.008, (i) => lx(i) + 0.008 - ab(i)], 0.007, color, M);

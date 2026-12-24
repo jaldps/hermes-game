@@ -23,7 +23,7 @@ const kit = (ctx) => {
   if (f && !R.bust) R.bust = chest(R, arm);
   /** real surface point at the reference height y and side offset x */
   const at = (x, y, back) => { let b = -1, m = 9; for (let i = 0; i < scalp.N; i++) if (scalp.KIND[i] === 1 && arm(i) < 0.1 && (Z(i) > 0) !== !!back) { const d = (P[i * 3] - x) ** 2 + (Y(i) - y) ** 2; if (d < m) { m = d; b = i; } } return [0, 1, 2].map((c) => ctx.real.P[b * 3 + c]); };
-  return { J, P, arm, X, Y, Z, at, x: (i) => P[i * 3], body: (i) => (0.45 - arm(i)) * 0.12, legs: (i) => 0.05 - arm(i), sh: J.upperArmL[1], hip: J.hips[1], b: f ? R.bust : null };
+  return { J, P, arm, X, Y, Z, at, x: (i) => P[i * 3], body: (i) => (0.45 - arm(i)) * 0.12, legs: (i) => 0.05 - arm(i), sh: J.upperArmL[1], hip: J.hips[1], b: f ? R.bust : null, v: ctx.fuller ?? 0 };
 };
 const LYCRA = { rough: 0.42, relax: 22 };
 /** One garment F cut into coloured panels along clean lines: parts = [colour, field or fields, options]. */
@@ -36,8 +36,8 @@ const side = (k, w, x = 0.09) => (i) => Math.min(w - Math.abs(k.Z(i) + 0.005), k
 
 // ------------------------------------------------------------------ women: tops
 function sportTop(ctx, o = {}) {
-  const k = kit(ctx), low = k.b.under - (o.low ?? 0.045), yn = k.b.y + 0.4 * (k.sh - k.b.y) + 0.02, yb = k.sh - 0.1;
-  const neck = (i) => (o.high ? k.J.neck[1] + (o.collar ?? 0.03) : (k.Z(i) > 0 ? yn : yb) + 4 * Math.max(0, k.X(i) - 0.05)) - k.Y(i), F = [(i) => k.Y(i) - low, neck, (i) => (0.4 - k.arm(i)) * 0.12, ...(o.cut ? [o.cut(k)] : [])];
+  const k = kit(ctx), low = k.b.under - (o.low ?? 0.045), yn = k.b.y + 0.4 * (k.sh - k.b.y) + 0.02 - 0.02 * k.v, scoop = (i) => (k.Z(i) > 0 ? (o.scoop ?? (o.high ? 0 : 0.06)) * k.v * Math.exp(-((k.X(i) / 0.05) ** 2)) : 0), yb = k.sh - 0.1;
+  const neck = (i) => -scoop(i) + (o.high ? k.J.neck[1] + (o.collar ?? 0.03) : (k.Z(i) > 0 ? yn : yb) + 4 * Math.max(0, k.X(i) - 0.05)) - k.Y(i), F = [(i) => k.Y(i) - low, neck, (i) => (0.4 - k.arm(i)) * 0.12, ...(o.cut ? [o.cut(k)] : [])];
   panels(ctx, F, 0.008, o.parts(k), { ...LYCRA, ...o.mat });
   if (o.band) ctx.garment([(i) => k.Y(i) - low + 0.002, (i) => low + 0.034 - k.Y(i), k.body], 0.014, o.band, { rough: 0.5, coverAt: 9, relax: 6 });
   return { ...k, low, yn };
@@ -46,26 +46,26 @@ const sleeve = (c, to, col, inf, o) => c.limbShell('upperArm', -0.05, to, col, i
 const WT = {
   sprint: ['Sprint Bra', 0, 'sport', [0xff5a2a, 0x1b1e2c], (c) => sportTop(c, { band: 0x1b1e2c, parts: () => [[0xff5a2a]] })],
   crew: ['Trail Crop Tee', 260, 'sport', [0x4ac0ea, 0xffffff], (c) => {
-    sportTop(c, { high: 1, collar: -0.03, low: 0.07, parts: (k) => { const l = k.b.y + 0.06, h = l + 0.035; return [[0x4ac0ea, (i) => l - k.Y(i)], [0xffffff, [(i) => k.Y(i) - l, (i) => h - k.Y(i)]], [0x2a8cc0, (i) => k.Y(i) - h]]; } });
+    sportTop(c, { high: 1, collar: -0.03, low: 0.07, scoop: 0.17, parts: (k) => { const l = k.b.y + 0.06, h = l + 0.035; return [[0x4ac0ea, (i) => l - k.Y(i)], [0xffffff, [(i) => k.Y(i) - l, (i) => h - k.Y(i)]], [0x2a8cc0, (i) => k.Y(i) - h]]; } });
     sleeve(c, 0.4, 0x2a8cc0, 0.014, { flare: 0.012 }); c.limbShell('upperArm', 0.37, 0.43, 0xffffff, 0.026, { rough: 0.55 });
   }],
-  aero: ['Aero Halter', 380, 'sport', [0xf4f6fa, 0xe0246a], (c) => sportTop(c, { high: 1, collar: 0.045, band: 0x16182a, parts: (k) => { const d = (i) => k.x(i) * 0.9 + (k.Y(i) - k.b.y - 0.05); return [[0xf4f6fa, not(d)], [0xf0407e, d]]; } })],
+  aero: ['Aero Halter', 380, 'sport', [0xf4f6fa, 0xe0246a], (c) => sportTop(c, { high: 1, collar: 0.045, band: 0x16182a, cut: (q) => (i) => (q.Z(i) > 0 && q.v ? (Math.hypot(q.X(i) / (0.045 * q.v), (q.Y(i) - q.b.y - 0.06) / (0.075 * q.v)) - 1) * 0.04 : 1), parts: (k) => { const d = (i) => k.x(i) * 0.9 + (k.Y(i) - k.b.y - 0.05); return [[0xf4f6fa, not(d)], [0xf0407e, d]]; } })],
   summit: ['Summit Zip', 480, 'sport', [0x7a50e0, 0xb8ff3a], (c) => {
-    sportTop(c, { low: 0.07, high: 1, cut: (k) => (i) => (k.Z(i) > 0 ? k.X(i) - Math.max(-0.02, (k.Y(i) - k.b.y - 0.03) * 0.5) : 1), parts: (k) => { const s = (i) => k.X(i) - 0.1, z = (i) => Math.min(0.008 - k.X(i), k.Z(i)); return [[0x7a50e0, [not(s), not(z)]], [0xe8ecf4, z], [0x5230a8, s]]; } });
+    sportTop(c, { low: 0.07, high: 1, cut: (k) => (i) => (k.Z(i) > 0 ? k.X(i) - Math.max(-0.02, (k.Y(i) - k.b.y - 0.03 + 0.1 * k.v) * 0.5) : 1), parts: (k) => { const s = (i) => k.X(i) - 0.1, z = (i) => Math.min(0.008 - k.X(i), k.Z(i)); return [[0x7a50e0, [not(s), not(z)]], [0xe8ecf4, z], [0x5230a8, s]]; } });
     sleeve(c, 1.03, 0x7a50e0, 0.012); c.limbShell('foreArm', -0.03, 0.95, 0x5230a8, 0.012, { rough: 0.45 }); c.limbShell('foreArm', 0.88, 0.96, 0xb8ff3a, 0.018, { rough: 0.45, coverAt: 9 }); c.limbShell('upperArm', 0.48, 0.55, 0xb8ff3a, 0.017, { rough: 0.45, coverAt: 9 });
   }],
   halter: ['Riviera Halter', 420, 'daring', [0xf03a62, GOLD], (c) => {
     const k = kit(c), { b } = k, lo = b.under - 0.012, hi = Math.min(k.sh - 0.02, b.y + 0.105), w = b.x + 0.085, xt = b.x * 0.92, t = (i) => Math.max(0, (k.Y(i) - lo) / (hi - lo)) ** 2.6, M = { rough: 0.35 }, col = 0xf03a62;   // full triangles: the edges curve in only near the straps
-    c.garment([(i) => k.Y(i) - lo, (i) => hi - k.Y(i), (i) => k.Z(i) - 0.01, (i) => k.X(i) - 0.006 - (xt - 0.02) * t(i), (i) => w - (w - xt - 0.014) * t(i) - k.X(i), k.body], 0.009, col, { ...M, relax: 30, sub: 1 });
+    c.garment([(i) => k.Y(i) - lo, (i) => hi - k.Y(i), (i) => k.Z(i) - 0.01, (i) => k.X(i) - 0.006 - 0.04 * k.v - (xt - 0.02 - 0.04 * k.v) * t(i), (i) => w - (w - xt - 0.014) * t(i) - k.X(i), k.body], 0.009, col, { ...M, relax: 30, sub: 1 });
     c.garment([(i) => k.Y(i) - lo + 0.014, (i) => lo + 0.006 - k.Y(i), k.body], 0.011, GOLD, { ...METAL, coverAt: 9 });
     const yn = k.J.neck[1] + 0.035, lx = (i) => xt + (0.05 - xt) * (k.Y(i) - hi) / (yn - hi); c.garment([(i) => k.Y(i) - hi + 0.014, (i) => yn - k.Y(i), (i) => k.Z(i) + 0.03, (i) => k.X(i) - lx(i) + 0.009, (i) => lx(i) + 0.009 - k.X(i)], 0.007, col, { ...M, coverAt: 9 });
     const p = k.at(0, lo - 0.004); c.rig.add('chest', torus(0.018, 0.005, 20, 8).translate(0, p[1], p[2] + 0.014), GOLD, METAL);
   }],
-  split: ['Split Bandeau', 560, 'daring', [0x2ad0c0, SILVER], (c) => { const k = kit(c), { b } = k, big = Math.min(1.6, Math.max(0.8, Math.sqrt(chest(c.real, k.arm).out / 0.1))), gap = 0.03, e = b.x + 0.088, m = (gap + e) / 2, w = (e - gap) / 2, q = (i) => k.X(i) + (k.X(i) > 0.12 ? Math.max(0, 0.06 - k.Z(i)) : 0);
+  split: ['Split Bandeau', 560, 'daring', [0x2ad0c0, SILVER], (c) => { const k = kit(c), { b } = k, big = Math.min(1.6, Math.max(0.8, Math.sqrt(chest(c.real, k.arm).out / 0.1))), gap = 0.03 + 0.04 * k.v, e = b.x + 0.088, m = (gap + e) / 2, w = (e - gap) / 2, q = (i) => k.X(i) + (k.X(i) > 0.12 ? Math.max(0, 0.06 - k.Z(i)) : 0);
     c.garment([(i) => (1 - Math.abs((q(i) - m) / w) ** 4 - Math.abs((k.Y(i) - b.y + 0.004) / 0.086) ** 4) * 0.05, (i) => k.Z(i) + 0.02, k.body], 0.011, 0x2ad0c0, { rough: 0.5, relax: 45, sub: 1, coverAt: 0.004, even: 0.045 * big, open: 1 });
     const p = k.at(gap, b.y); c.cupChain(SILVER, Math.max(0.018, Math.abs(p[0])), p[1] - k.hip); c.limbShell('foreArm', 0.84, 0.92, SILVER, 0.012, METAL); }],
   corset: ['Velvet Corset', 700, 'daring', [0xb02048, 0x15131a], (c) => {
-    const k = kit(c), { b } = k, lo = k.hip + 0.13, top = (i) => b.y + 0.062 - (k.Z(i) > 0 ? 0.05 * Math.exp(-((k.X(i) / 0.05) ** 2)) : 0.02), mid = (i) => Math.min(0.024 - k.X(i), k.Z(i)), bone = (i) => Math.min(0.006 - Math.abs(k.X(i) - 0.062), k.Z(i));
+    const k = kit(c), { b } = k, lo = k.hip + 0.13, top = (i) => b.y + 0.062 - (k.Z(i) > 0 ? (0.05 + 0.05 * k.v) * Math.exp(-((k.X(i) / 0.05) ** 2)) : 0.02), mid = (i) => Math.min(0.024 - k.X(i), k.Z(i)), bone = (i) => Math.min(0.006 - Math.abs(k.X(i) - 0.062), k.Z(i));
     panels(c, [(i) => k.Y(i) - lo, (i) => top(i) - k.Y(i), k.body], 0.01, [[0xb02048, not(mid)], [0x5a1428, mid]], { rough: 0.38, relax: 26 });
     c.garment([(i) => k.Y(i) - lo, (i) => b.under - 0.012 - k.Y(i), bone, k.body], 0.016, 0x15131a, { rough: 0.4, coverAt: 9 });
     for (const [d, e] of [[-0.004, 0.012], [0, 0]]) if (e) { c.garment([(i) => k.Y(i) - lo - d, (i) => lo + e - k.Y(i), k.body], 0.016, 0x15131a, { rough: 0.4, coverAt: 9 }); c.garment([(i) => k.Y(i) - top(i) + e, (i) => top(i) + 0.002 - k.Y(i), k.body], 0.015, 0x15131a, { rough: 0.4, coverAt: 9 }); }
@@ -74,7 +74,7 @@ const WT = {
     c.limbShell('upperArm', 0.38, 0.45, 0x15131a, 0.01, { rough: 0.4 }); choker(c, 0x15131a);
   }],
   keyhole: ['Midnight Keyhole', 640, 'daring', [0x17151b, GOLD], (c) => {
-    const k = sportTop(c, { high: 1, collar: 0.02, low: 0.03, mat: { rough: 0.22 }, parts: () => [[0x17151b]], cut: (q) => (i) => (q.Z(i) > 0 ? (Math.hypot(q.X(i) / 0.042, (q.Y(i) - q.b.y - 0.085) / 0.062) - 1) * 0.04 : 1) });
+    const k = sportTop(c, { high: 1, collar: 0.02, low: 0.03, mat: { rough: 0.22 }, parts: () => [[0x17151b]], cut: (q) => (i) => (q.Z(i) > 0 ? (Math.hypot(q.X(i) / (0.042 + 0.02 * q.v), (q.Y(i) - q.b.y - 0.085 + 0.025 * q.v) / (0.062 + 0.03 * q.v)) - 1) * 0.04 : 1) });
     c.garment([(i) => k.Y(i) - k.J.neck[1] - 0.004, (i) => k.J.neck[1] + 0.03 - k.Y(i), k.body], 0.013, GOLD, { ...METAL, coverAt: 9 });
   }],
 };

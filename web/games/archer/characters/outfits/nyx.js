@@ -48,7 +48,7 @@ export default {
         let by = 0, m = -9; for (const r of rows) if (r[0] > J.hips[1] + 0.2 && r[0] < J.upperArmL[1] - 0.03 && r[4] > m) { m = r[4]; by = r[0]; }
         const top = J.upperArmL[1] - 0.075, low = J.hips[1] - 0.175, sleeve = (i) => (0.42 - arm(i)) * 0.12;
         const cut = (i) => 0.5 + 0.5 * Math.min(1, Math.max(0, (z(i) + 0.06) / 0.12));
-        const bust = [(i) => y(i) - by + 0.115, (i) => top - y(i), (i) => (z(i) > 0 ? x(i) - 0.042 * Math.min(1, Math.max(-1, (y(i) - by + 0.075) / 0.1)) : 1)];
+        const bust = [(i) => y(i) - by + 0.115, (i) => top - y(i), (i) => (z(i) > 0 ? x(i) - (0.042 + 2 * (ctx.wider ?? 0)) * Math.min(1, Math.max(-1, (y(i) - by + 0.075) / 0.1)) : 1)];
         const brief = [(i) => y(i) - low - cut(i) * Math.max(0, x(i) - 0.035), (i) => J.hips[1] - 0.03 + 0.3 * x(i) - y(i)];
         for (const F of [bust, brief]) {
           ctx.garment([...F, sleeve], 0.008, C.silk, SILK);
