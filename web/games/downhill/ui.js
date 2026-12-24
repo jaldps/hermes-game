@@ -26,12 +26,12 @@ export function initUI(handler) {
   <div class="turn" id="turn">${ICON.turn}</div><div class="pop" id="pop"></div><div class="big" id="count"></div><div class="hint" id="hint"></div><div class="goal" id="goal"></div><div class="line" id="line"></div>
   <div class="pad" id="pad"><i id="knob"></i></div>
   <button class="cb brake" id="bBrake">${ICON.brake}<span>Brake</span></button><button class="cb boost" id="bBoost">${ICON.bolt}<span>Boost</span></button><button class="cb jump" id="bJump">${ICON.jump}<span id="jl">Jump</span></button></div>
-  <div class="scr" id="menu"></div><div class="scr dim" id="pause"></div><div class="scr dim" id="over"></div><div class="veil" id="veil"><b>Ridgeline</b><small>Building the trail…</small></div>`;
+  <div class="scr" id="menu"></div><div class="scr dim" id="pause"></div><div class="scr dim" id="over"></div><div class="scr" id="win"></div><div class="veil" id="veil"><b>Ridgeline</b><small>Building the trail…</small></div>`;
   root.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b.dataset.v); });
   root.addEventListener('change', (e) => { if (e.target.dataset.k) act('slide', e.target.dataset.k + ':' + e.target.value); });
 }
 export const el = (id) => $('#' + id);
-export function show(n) { for (const k of ['menu', 'pause', 'over']) $('#' + k).classList.toggle('on', k === n); }
+export function show(n) { for (const k of ['menu', 'pause', 'over', 'win']) $('#' + k).classList.toggle('on', k === n); }
 export function hud(on, mode = 'race') { $('#hud').classList.toggle('on', on); $('#hud').classList.toggle('show', mode === 'show'); if (!on) { hint(null); turn(0); $('#vig').style.opacity = 0; } }
 export function veil(on) { $('#veil').classList.toggle('on', on); }
 export function hudUpdate(race) {
@@ -92,6 +92,8 @@ export function menu(s) {
   <button class="btn go ${dressing ? 'mini' : ''}" data-a="play" ${c.locked ? 'disabled' : ''}>${c.locked ? ICON.lock + 'Locked' : 'Race'}</button>`;
   for (const e of root.querySelectorAll('#menu .strip')) { if (keep[e.id] != null) e.scrollLeft = keep[e.id]; else e.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }
 }
+/** the title over the winner's scene; a touch anywhere goes on to the results */
+export function win(title) { $('#win').innerHTML = `<h1>${title}</h1><small>Tap to continue</small>`; show('win'); }
 const STEER = ['calm', 'normal', 'quick'];
 export function pause(s, inRace) {
   $('#pause').innerHTML = `<div class="card"><h1>${inRace ? 'Paused' : 'Settings'}</h1><button class="btn go" data-a="resume">${inRace ? 'Resume' : 'Done'}</button><div class="two"><button class="btn ${s.sound ? '' : 'off'}" data-a="sound">Sound ${s.sound ? 'on' : 'off'}</button><button class="btn ${s.music ? '' : 'off'}" data-a="music">Music ${s.music ? 'on' : 'off'}</button></div><button class="btn" data-a="steer">Steering: ${STEER[s.steer] ?? STEER[1]}</button><button class="btn" data-a="quality">Graphics: ${s.quality === 'low' ? 'light' : 'full'}</button>${inRace ? '<div class="two"><button class="btn" data-a="play">Restart</button><button class="btn red" data-a="menu">Quit</button></div>' : ''}</div>`;

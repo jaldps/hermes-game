@@ -50,6 +50,12 @@ export function grid(cam, T, racers, k) {
   point(T, s + 3.1, u + 0.7, pos); pos.y = Math.max(heightAt(pos.x, pos.z) + 0.4, trackY(T, s) + 1.3); point(T, s, u, look); look.y = trackY(T, s) + 1.05;
   cam.position.copy(pos); cam.up.set(0, 1, 0); cam.lookAt(look); const v = cam.aspect < 1 ? 58 : 44; if (cam.fov !== v) { cam.fov = v; cam.updateProjectionMatrix(); } C.fov = v; C.init = false;
 }
+/** the winner next to the bike: from low and near to a calm view of the three, the finish behind them. t = seconds since the scene began */
+export function podium(cam, T, s, u, t, time) {
+  const k = 1 - Math.pow(1 - clamp(t / 3.2, 0, 1), 3), portrait = cam.aspect < 1, d = (portrait ? 2.7 : 2.6) + k * (portrait ? 1.5 : 1.2), sway = Math.sin(time * 0.3) * 0.28 + (1 - k) * 0.9;
+  point(T, s, u, look); const y0 = look.y = trackY(T, s); point(T, s + d, u + sway, pos); pos.y = Math.max(heightAt(pos.x, pos.z) + 0.35, y0 + 0.55 + 0.75 * k); look.y += portrait ? 0.98 : 1.02;
+  cam.position.copy(pos); cam.up.set(0, 1, 0); cam.lookAt(look); const v = portrait ? 50 : 42; if (cam.fov !== v) { cam.fov = v; cam.updateProjectionMatrix(); } C.fov = v; C.init = false;
+}
 /** menu / finish: slow look around the rider, standing on the trail side of the scenery */
 export function orbit(cam, T, p, time, o = {}) {
   const th = lerpArr(T.TH, p.s) + (o.base ?? 0.62) + Math.sin(time * 0.35) * (o.swing ?? 0.38), portrait = cam.aspect < 1, d = (o.dist ?? 1) * (portrait ? 3.9 : 3.7);

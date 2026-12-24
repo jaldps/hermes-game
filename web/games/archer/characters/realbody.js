@@ -72,7 +72,7 @@ export function makeRealCtx(rig, def, colors) {
     seg[s] = { L, oL, k: (r / Math.max(1, c)) / ((B[s + 'R'][0] + B[s + 'R'][1]) / 2) };
   }
   let nr = 0; for (let i = 0; i < N; i++) if (Math.abs(P[i * 3 + 1] - J.neck[1] - 0.05) < 0.012 && armW[i] < 0.05) nr = Math.max(nr, Math.abs(P[i * 3])); nr = Math.min(nr, fem ? 0.075 : 0.12);
-  const oh = [OJ.head[0], OJ.head[1] + B.headR * 0.95, OJ.head[2]], gear = colors.hatOn ? (fem ? 1.34 : 1.16) : fem ? 1.12 : 1.06, hs = [gear * H.hw / (B.headR * 0.95), gear * (H.top - H.cy) / (B.headR * 0.98), gear * H.hd / (B.headR * 0.98)];
+  const oh = [OJ.head[0], OJ.head[1] + B.headR * 0.95, OJ.head[2]], gear = colors.hatOn ? (fem ? 1.34 : 1.16) : fem ? colors.gear ?? 1.12 : 1.06, hs = [gear * H.hw / (B.headR * 0.95), gear * (H.top - H.cy) / (B.headR * 0.98), gear * H.hd / (B.headR * 0.98)];
   const cH = Math.cos(R.heel * Math.PI / 180), sH = Math.sin(R.heel * Math.PI / 180);
   /** design-space point on `bone` -> baked-body point */
   const warp = (bone, p) => {
@@ -96,7 +96,7 @@ export function makeRealCtx(rig, def, colors) {
     const pos = [], nor = [], si = [], sw = [], idx = [], map = new Map(), inner = [], src = ctx.track ? [] : null;   // src: which skin vertices each cloth vertex lies on
     // cloth may only sink below the original skin where that skin is fully removed (every neighbour covered too)
     const inside = (a) => { if (f[a] <= 0.014) return false; for (let e = NO[a]; e < NO[a + 1]; e++) if (f[NL[e]] <= 0.014) return false; return true; };
-    const memo = new Map(), one = (a) => { let r = memo.get(a); if (r) return r; const nx = R.N[a * 3], nY = R.N[a * 3 + 1], nz = R.N[a * 3 + 2], d0 = opts.cut === false ? 0 : R.D[a], d = d0 > 0 ? d0 : !inside(a) ? 0 : d0 * Math.min(1, Math.max(0, (f[a] - 0.025) / 0.03)), e = off(a) + d; r = [P[a * 3] + nx * e, P[a * 3 + 1] + nY * e, P[a * 3 + 2] + nz * e]; memo.set(a, r); return r; };
+    const memo = new Map(), one = (a) => { let r = memo.get(a); if (r) return r; const nx = R.N[a * 3], nY = R.N[a * 3 + 1] * (opts.level ? 0.1 : 1), nz = R.N[a * 3 + 2], d0 = opts.cut === false ? 0 : R.D[a], d = d0 > 0 ? d0 : !inside(a) ? 0 : d0 * Math.min(1, Math.max(0, (f[a] - 0.025) / 0.03)), e = off(a) + d; r = [P[a * 3] + nx * e, P[a * 3 + 1] + nY * e, P[a * 3 + 2] + nz * e]; memo.set(a, r); return r; };
     // point of the clipped triangle: v = its 3 vertices, w = barycentric weights, k = field that cut it (-1 = original vertex)
     const put = (v, w, k) => {
       const nzr = w.map((x, c) => (x > 1e-7 ? c : -1)).filter((c) => c >= 0); let key = -1;
@@ -133,7 +133,7 @@ export function makeRealCtx(rig, def, colors) {
     };
     // near an open edge the cloth keeps lying on the body (pin = rings left alone, then a ramp), so no skin shows beside the gap
     const settle = (passes, pin, ramp) => {
-      const raw = pos.slice(); relax(passes); if (!opts.open) return;
+      const raw = pos.slice(); relax(passes); if (!opts.open && !opts.pin) return;
       const ring = new Int16Array(pos.length / 3).fill(99); for (const e of hem) ring[e[0]] = ring[e[1]] = 0;
       for (let k = 1; k < pin + ramp; k++) for (let t = 0; t < idx.length; t += 3) { const v = [idx[t], idx[t + 1], idx[t + 2]]; if (Math.min(ring[v[0]], ring[v[1]], ring[v[2]]) === k - 1) for (const a of v) if (ring[a] > k) ring[a] = k; }
       for (let i = 0; i < ring.length; i++) { const u = Math.max(0, ring[i] - pin) / ramp; if (u < 1) { const w = u * u * (3 - 2 * u); for (let e = 0; e < 3; e++) pos[i * 3 + e] = raw[i * 3 + e] + (pos[i * 3 + e] - raw[i * 3 + e]) * w; } }
@@ -181,7 +181,8 @@ export function makeRealCtx(rig, def, colors) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); for (const v of g.attributes.normal.array) nor.push(v);
     const rim = new Map(), rimOf = (i) => { if (!rim.has(i)) { rim.set(i, pos.length / 3); pos.push(...inner[i]); src?.push(src[i]); nor.push(nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]); for (let c = 0; c < 4; c++) { si.push(si[i * 4 + c]); sw.push(sw[i * 4 + c]); } } return rim.get(i); };
     for (const [a, b] of hem) { const c = rimOf(a), d = rimOf(b); idx.push(a, d, b, a, c, d, a, b, d, a, d, c); }
-    rig.addSkinned({ pos, nor, idx, si, sw, src, hem, rim }, opts.colorAt ? (x, y, z) => opts.colorAt(x, y, z) : color, opts);
+    let lined = null; if (opts.lining) { lined = inner.map((q) => opts.lining(q[0], q[1], q[2])); for (const [i, r] of rim) lined[r] = lined[i]; }   // measured on the skin, like the cups themselves
+    rig.addSkinned({ pos, nor, idx, si, sw, src, hem, rim, lined }, opts.colorAt ? (x, y, z) => opts.colorAt(x, y, z) : color, opts);
   }
   const y = (i) => P[i * 3 + 1], x = (i) => P[i * 3], z = (i) => P[i * 3 + 2];
   // upper edge of the ultra low shorts: lowest at the front, rising to the hips and the back
@@ -189,11 +190,12 @@ export function makeRealCtx(rig, def, colors) {
   const wrapCol = (color, un) => (typeof color === 'function' ? (X, Y, Z) => color(...un(X, Y, Z)) : color);
 
   const ctx = {
-    rig, B, J: OJ, C: colors, def, F: def.face ?? {}, real: R, garment, covered, armShare: (i) => armS[i],
+    rig, B, J: OJ, C: colors, def, F: def.face ?? {}, real: R, garment, covered, mapY, armShare: (i) => armS[i],
     torsoShell(a, b, color, inf = 0.014, opts = {}) {
       const Y0 = mapY(a), Y1 = mapY(b), fl = opts.flare;
       const dip = opts.neck ? (i) => (z(i) > 0 ? opts.neck * Math.exp(-((x(i) / 0.062) ** 2)) : 0) : () => 0;   // sweetheart neckline
-      garment([(i) => y(i) - Y0 + (opts.band ? dip(i) : 0), (i) => Y1 - dip(i) - y(i), (i) => (0.45 - armS[i]) * 0.12, ...(opts.open ? [(i) => (z(i) > 0 ? Math.abs(x(i)) - opts.open : 1)] : [])], (i) => inf * 0.55 + (fl ? fl((y(i) - Y0) / (Y1 - Y0)) : 0), wrapCol(color, unTorso), { ...opts });
+      const up = opts.rise ? (i) => (z(i) > 0 ? opts.rise * Math.exp(-((x(i) / 0.06) ** 2)) : 0) : () => 0;   // hem arched up between the cups
+      garment([(i) => y(i) - Y0 - up(i) + (opts.band ? dip(i) : 0), (i) => Y1 + (opts.band ? up(i) : 0) - dip(i) - y(i), (i) => (0.45 - armS[i]) * 0.12, ...(opts.front ? [(i) => z(i) - opts.front] : []), ...(opts.open ? [(i) => (z(i) > 0 ? Math.abs(x(i)) - opts.open : 1)] : [])], (i) => inf * 0.55 + (fl ? fl((y(i) - Y0) / (Y1 - Y0)) : 0), wrapCol(color, unTorso), { ...opts });
     },
     limbShell(sg, from, to, color, inf = 0.014, opts = {}) {
       const M = seg[sg], arm = sg.endsWith('Arm');
@@ -220,10 +222,20 @@ export function makeRealCtx(rig, def, colors) {
       let zc = -9; for (let i = 0; i < N; i++) if (KIND[i] === 1 && armW[i] < 0.2 && ab(i) < 0.02 && Math.abs(y(i) - yb) < 0.02) zc = Math.max(zc, z(i)); ring(0, yb + 0.004, zc + 0.012, 0.018);
       garment([(i) => y(i) - waist + 0.02 - 0.1 * ab(i), (i) => waist - 0.014 + 0.1 * ab(i) - y(i), (i) => 0.05 - armW[i]], 0.005, trim, { metal: 0.9, rough: 0.25 });   // belly chain
     },
-    /** Stick-on strapless top: two separate rounded halves, each from `gap` beside the breastbone to under the arm, nothing between or behind. */
+    /** Stick-on strapless top: two separate rounded halves, each from `gap` beside the breastbone to under the arm, nothing between or behind. within: [low, high] keeps them inside a garment worn over them. */
     cups(color, gap, o = {}) {
       const yc = J.hips[1] + (o.y ?? 0.345), h = o.h ?? 0.098, end = o.end ?? 0.31, sc = (gap + end) / 2, w = (end - gap) / 2, s = (i) => Math.abs(x(i)) + (Math.abs(x(i)) > 0.12 ? Math.max(0, 0.1 - z(i)) : 0);
-      garment([(i) => (1 - Math.abs((s(i) - sc) / w) ** 4 - Math.abs((y(i) - yc) / h) ** 4) * 0.05, (i) => Math.abs(x(i)) - gap * 0.9, (i) => z(i) - (o.back ?? -0.03), (i) => (0.45 - armS[i]) * 0.12], 0.011, color, { relax: 45, sub: 1, coverAt: 0.004, even: 0.045, open: 1, ...o });
+      garment([(i) => (1 - Math.abs((s(i) - sc) / w) ** 4 - Math.abs((y(i) - yc) / h) ** 4) * 0.05, (i) => Math.abs(x(i)) - gap * 0.9, (i) => z(i) - (o.back ?? -0.03), (i) => (0.45 - armS[i]) * 0.12, ...(o.within ? [(i) => y(i) - mapY(o.within[0]), (i) => mapY(o.within[1]) - y(i)] : [])], o.inf ?? 0.011, color, { relax: 45, sub: 1, coverAt: 0.004, even: 0.045, open: 1, ...o });
+    },
+    /** Two solid rounded-triangle cups, point up towards the neck cord. Returns lining(x, y, z): 1 over the cups, fading to 0 just outside them (skin positions) (for a sheer cloth on top). */
+    triCups(color, o = {}) {
+      const yc = J.hips[1] + (o.y ?? 0.326), h = o.h ?? 0.08, w = o.w ?? 0.086, sc = o.at ?? 0.144, tip = o.tip ?? 0.105, top = mapY(o.top ?? 1.605) - yc, y0 = mapY(1.398), y1 = mapY(1.414), fade = o.fade ?? 0.018, lap = o.lap ?? 0.005;
+      const edge = (X, Y, Z) => {   // about the distance to the outline, positive inside
+        const s = Math.abs(X) + (Math.abs(X) > 0.12 ? Math.max(0, 0.1 - Z) : 0), d = Y - yc; if (d < 0) return (1 - (Math.abs((s - sc) / w) ** 3 + (-d / h) ** 3) ** (1 / 3)) * w;
+        const t = Math.min(1, d / top); return Math.min(w * (1 - 0.92 * t ** 1.1) - Math.abs(s - sc - (tip - sc) * t), top - d);
+      };
+      garment([(i) => edge(x(i), y(i), z(i)), (i) => z(i) - (o.back ?? 0.035), (i) => (0.45 - armS[i]) * 0.12, (i) => y(i) - mapY(o.low ?? 1.385), (i) => mapY(o.high ?? 1.615) - y(i)], o.inf ?? 0.006, color, { relax: 45, sub: 1, even: 0.045, open: 1, coverAt: 0, outline: 0, ...o });
+      return (X, Y, Z) => { const t = Z < 0 ? 0 : Math.min(1, Math.max(0, 1 + (edge(X, Y, Z) + lap) / fade)); return t * t * (3 - 2 * t) * Math.min(1, Math.max(0, (Y - y0) / (y1 - y0))); };
     },
     /** Fine chain between two stick-on cups: small links hanging in a shallow curve in front of the breastbone. */
     cupChain(color, gap, dy, sag = 0.022) {
@@ -266,9 +278,17 @@ export function makeRealCtx(rig, def, colors) {
       const low = J.hips[1] - 0.175, cut = (i) => 0.5 + 0.4 * Math.min(1, Math.max(0, (z(i) + 0.06) / 0.12)), ab = (i) => Math.abs(x(i));
       garment([(i) => y(i) - low - cut(i) * Math.max(0, ab(i) - 0.035), (i) => J.hips[1] - 0.02 + 0.3 * ab(i) - y(i), (i) => 0.05 - armW[i]], 0.006, color, { rough: 0.5, ...o });
     },
-    /** Tight mini skirt: one tube stretched round both thighs, skinned to hips + legs. Returns surface(y01, angle) for trims. */
+    /** Slim high-cut briefs: narrow in front, a bikini-cut seat; at the sides only the fine cord of the top edge runs over the hips, with a small coin on it. */
+    slimBrief(color, cord, o = {}) {
+      const low = J.hips[1] - 0.175, f = (i) => Math.min(1, Math.max(0, (z(i) + 0.05) / 0.1)), ab = (i) => Math.abs(x(i)), top = (i) => J.hips[1] - 0.034 + 0.28 * ab(i) + 0.012 * (1 - f(i)), arm = (i) => 0.05 - armW[i], cut = (i) => 0.68 + 0.59 * f(i) + 0.8 * Math.exp(-((z(i) / 0.045) ** 2));
+      garment([(i) => y(i) - low - cut(i) * Math.max(0, ab(i) - 0.035), (i) => top(i) - y(i), arm], 0.009, color, { rough: 0.5, outline: 0, coverAt: 0.002, relax: 12, ...o });
+      garment([(i) => y(i) - top(i) + 0.004, (i) => top(i) + 0.004 - y(i), arm], 0.012, cord, { metal: 0.8, rough: 0.3, outline: 0, coverAt: 9 });
+      for (const q of [1, -1]) { let b = -1, m = 0; for (let i = 0; i < N; i++) if (KIND[i] === 1 && armW[i] < 0.05 && Math.abs(z(i)) < 0.05 && Math.abs(y(i) - top(i)) < 0.012 && x(i) * q > m) { m = x(i) * q; b = i; } if (b >= 0) rig.add('hips', new THREE.SphereGeometry(1, 12, 8).scale(0.004, 0.012, 0.012).translate(x(b) + q * 0.011, top(b), z(b)), cord, { metal: 0.9, rough: 0.25, outline: 0 }); }
+    },
+    /** Tight mini skirt: one tube stretched round both thighs, skinned to hips + legs. Returns surface(y01, angle) for trims.
+     *  sheer: see-through cloth over the briefs (the skin under it is kept), with a solid band along the bottom edge. */
     tightSkirt(top, leg, color, o = {}) {
-      const Y1 = mapY(top), Y0 = Math.min(J.thighL[1] - leg * seg.thigh.L, J.hips[1] - 0.155) - 0.012, n = o.n ?? 18, K = 72, pad = o.pad ?? 0.028, G = [];
+      const Y1 = mapY(top), Y0 = Math.min(J.thighL[1] - leg * seg.thigh.L, J.hips[1] - 0.155) - 0.012, n = o.n ?? 18, K = o.sheer ? 144 : 72, pad = o.pad ?? 0.028, G = [];
       const ids = []; for (let i = 0; i < N; i++) if (KIND[i] === 1 && armW[i] < 0.05 && y(i) > Y0 - 0.03 && y(i) < Y1 + 0.03) ids.push(i);
       for (let r = 0; r <= n; r++) {
         const Y = Y1 + (Y0 - Y1) * r / n, q = ids.filter((i) => Math.abs(y(i) - Y) < 0.016), zs = q.map(z), zc = (Math.max(...zs) + Math.min(...zs)) / 2, h = [];
@@ -278,7 +298,7 @@ export function makeRealCtx(rig, def, colors) {
         G.push({ Y, zc, h, q });
       }
       for (let it = 0; it < 2; it++) { const c = G.map((g) => ({ zc: g.zc, h: g.h.slice() })); for (let r = 1; r < n; r++) { G[r].zc = (c[r - 1].zc + 2 * c[r].zc + c[r + 1].zc) / 4; G[r].h = G[r].h.map((v, a) => Math.max(v, (c[r - 1].h[a] + 2 * v + c[r + 1].h[a]) / 4)); } }
-      for (const i of ids) if (y(i) > Y0 + 0.03 && y(i) < Y1 - 0.02) covered[i] = 1;   // skin inside the tube is never visible
+      if (!o.sheer) for (const i of ids) if (y(i) > Y0 + 0.03 && y(i) < Y1 - 0.02) covered[i] = 1;   // skin inside the tube is never visible
       const at = (r, a, e = 0) => { const g = G[r], t = a / K * 2 * Math.PI, d = g.h[a % K] + pad + e; return [Math.sin(t) * d, g.Y, g.zc + Math.cos(t) * d]; };
       const pos = [], si = [], sw = [], idx = [];
       const near = (q, X, Z, sg) => { let b = q[0], m = 9; for (const i of q) if (x(i) * sg >= 0) { const d = (x(i) - X) ** 2 + (z(i) - Z) ** 2; if (d < m) { m = d; b = i; } } return b; };
@@ -288,7 +308,7 @@ export function makeRealCtx(rig, def, colors) {
         for (const [i, w] of [[near(G[r].q, Math.abs(p[0]), p[2], 1), k], [near(G[r].q, -Math.abs(p[0]), p[2], -1), 1 - k]]) for (let e = 0; e < 4; e++) v[SI[i * 4 + e]] += SW[i * 4 + e] / 255 * w;
         W.push(v);
       }
-      for (let it = 0; it < 10; it++) W = W.map((v, c) => { const r = Math.floor(c / K), a = c % K, q = [r * K + (a + 1) % K, r * K + (a + K - 1) % K, Math.max(0, r - 1) * K + a, Math.min(n, r + 1) * K + a]; return v.map((x0, b) => x0 * 0.4 + 0.15 * (W[q[0]][b] + W[q[1]][b] + W[q[2]][b] + W[q[3]][b])); });
+      for (let it = 0; it < 10 * (K / 72) ** 2; it++) W = W.map((v, c) => { const r = Math.floor(c / K), a = c % K, q = [r * K + (a + 1) % K, r * K + (a + K - 1) % K, Math.max(0, r - 1) * K + a, Math.min(n, r + 1) * K + a]; return v.map((x0, b) => x0 * 0.4 + 0.15 * (W[q[0]][b] + W[q[1]][b] + W[q[2]][b] + W[q[3]][b])); });
       for (let l = 0; l < 2; l++) for (let r = 0; r <= n; r++) for (let a = 0; a < K; a++) {
         const p = at(r, a, l ? -0.008 : 0); pos.push(...p);
         const w = W[r * K + a].map((v, b) => [b, v]).sort((A, B2) => B2[1] - A[1]).slice(0, 4), s = w.reduce((A, B2) => A + B2[1], 0); for (const [b, v] of w) { si.push(b); sw.push(v / s); }
@@ -297,7 +317,10 @@ export function makeRealCtx(rig, def, colors) {
       for (let r = 0; r < n; r++) for (let a = 0; a < K; a++) { quad(V(0, r, a), V(0, r + 1, a), V(0, r + 1, a + 1), V(0, r, a + 1)); quad(V(1, r, a), V(1, r, a + 1), V(1, r + 1, a + 1), V(1, r + 1, a)); }
       for (let a = 0; a < K; a++) { quad(V(0, n, a), V(1, n, a), V(1, n, a + 1), V(0, n, a + 1)); quad(V(0, 0, a), V(0, 0, a + 1), V(1, 0, a + 1), V(1, 0, a)); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-      rig.addSkinned({ pos, nor: [...g.attributes.normal.array], idx, si, sw }, (X, Y, Z) => color((Y - Y0) / (Y1 - Y0)), { rough: o.rough ?? 0.5 });
+      const nor = [...g.attributes.normal.array], put = (ix, col, op) => rig.addSkinned({ pos, nor, idx: ix, si, sw }, col, { rough: o.rough ?? 0.5, ...op }), shade = (X, Y, Z) => color((Y - Y0) / (Y1 - Y0), X, Y, Z);
+      if (!o.sheer) put(idx, shade);
+      else { const veil = [], band = []; for (let t = 0; t < idx.length; t += 3) (Math.min(...[0, 1, 2].map((e) => Math.floor(idx[t + e] / K) % (n + 1))) >= n - 1 ? band : Math.min(idx[t], idx[t + 1], idx[t + 2]) < (n + 1) * K ? veil : []).push(idx[t], idx[t + 1], idx[t + 2]);   // the silk is one sheet: no lining to shimmer at the sides
+        put(veil, shade, { sheer: true, outline: 0 }); put(band, color(0), { ...o.band, outline: 0 }); }
       return (t, ang, e = 0) => at(Math.round((1 - t) * n), ((Math.round(ang / 360 * K) % K) + K) % K, e);
     },
     /** Fitted shorts from
@@ -364,8 +387,6 @@ export function buildFootwear(ctx) {
 /** Skin, eyes and lashes; call LAST so skin hidden under clothes is left out. */
 export function buildSkin(ctx) {
   const { real: R, rig, C, covered } = ctx, idx = [];
-  // safety net: whatever an outfit leaves out, the pelvis and (for heroines) the chest are never drawn as bare skin
-  { const { P, J } = R, y0 = J.hips[1] - 0.1, y1 = J.hips[1] - 0.05; let bare = false; for (let i = 0; i < N && !bare; i++) if (KIND[i] === 1 && !covered[i] && Math.abs(P[i * 3]) < 0.03 && P[i * 3 + 2] > 0.02 && P[i * 3 + 1] > y0 && P[i * 3 + 1] < y1) bare = true; if (bare) { console.warn("[outfit] pelvis not covered, adding shorts:", ctx.def.id); ctx.garment([(i) => P[i * 3 + 1] - y0 + 0.05, (i) => y1 + 0.03 - P[i * 3 + 1], (i) => 0.05 - armW[i]], 0.005, C.bottom, { rough: 0.5 }); } }
   for (let t = 0; t < TRI.length; t += 3) if (!(covered[TRI[t]] && covered[TRI[t + 1]] && covered[TRI[t + 2]])) idx.push(TRI[t], TRI[t + 1], TRI[t + 2]);
   const fx = new Float32Array(N * 2), sw = new Float32Array(N * 4), out = new Float32Array(N); for (let i = 0; i < N * 4; i++) sw[i] = SW[i] / 255;
   for (let i = 0; i < N; i++) { fx[i * 2] = KIND[i]; fx[i * 2 + 1] = LIP[i] / 255; out[i] = KIND[i] === 1 ? 1 : 0; }
@@ -374,4 +395,4 @@ export function buildSkin(ctx) {
 }
 /** Bind-space corner of the mouth (left side): anchor of the smile in the character shader. */
 export function mouthOf(id) { const { P } = bodyOf(id); let c = [0, 0, 0]; for (let i = 0; i < N; i++) if (LIP[i] > 120 && P[i * 3] > c[0]) c = [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]; return c; }
-export const scalp = { N, KIND, headW, footW, armW, NO, NL, TRI };
+export const scalp = { N, KIND, LIP, headW, footW, armW, NO, NL, TRI };

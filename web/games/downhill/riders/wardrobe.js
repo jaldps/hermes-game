@@ -190,23 +190,12 @@ export const WARDROBE = { f: { top: list(WT), bottom: list(WB), shoes: list(WS) 
 /** Bowbrawl's women's outfits, cut anew as riding clothes for these bodies: { top, bottom, shoes } instead of one build. */
 const facet = (base) => (x, y, z) => tint(base, 0.82 + 0.32 * (Math.sin(Math.atan2(x, z) * 5) > 0 ? 1 : 0.55)), PLATE = { metal: 0.6, rough: 0.35 };
 const plain = (col) => () => [[col]];
+/** Bowbrawl sets that need their own cut for the trail. Every set not listed here is Bowbrawl's outfit as it is, built by the same file. */
 const RIDE = {
-  vela_leathers: { sw: [0x2f9a52, 0x7a4a2e],
-    top: (c) => { const v = (k) => neck(k, 0.125, 0.004, 1.6), k = cropTop(c, { arm: 0.32, inf: 0.015, cut: v, parts: plain(0x2f9a52) }); lacing(c, k, 0xe8c070, 0.15, 0.285); hemBand(c, k, GOLD); },
-    bottom: (c) => { const k = skort(c, 0xa86a42, GOLD, { leg: 0.24, belt: 0x5a3420, short: 0x7a4a2e }), p = k.at(0, k.hip + 0.06); stick(c, ball(0.03, 0.024, 0.01, 14).translate(0, p[1] - 0.004, p[2] + 0.034), GOLD, { ...METAL, whole: 1 }); },
-    shoes: (c) => overKnee(c, 0xa8683a, 0x7a4a2a) },
-  vela_robes: { sw: [0x5a2fb0, 0x3a1c80],
-    top: (c) => { const k = womanTop(c, { flare: 0, drop: 0, arm: 0.36, mat: { rough: 0.4, relax: 32 }, cut: (k) => { const h = heartCut(k); return (i) => Math.min(h(i), k.Y(i) - k.hip - 0.1); }, parts: (k) => { const m = (i) => Math.min(0.045 - k.X(i), k.Z(i)); return [[0x6a3cc4, not(m)], [0xc6a596, m]]; } }), h = heartCut(k); c.garment([h, (i) => 0.012 - h(i), k.body], 0.02, GOLD, { ...METAL, coverAt: 9 }); c.garment([(i) => k.Y(i) - k.hip - 0.095, (i) => k.hip + 0.14 - k.Y(i), k.body], 0.024, GOLD, { ...METAL, coverAt: 9 }); choker(c, k, GOLD, 0xbff2ff, METAL); },
-    bottom: (c) => tights(c, { to: 0.22, rise: 0.085, parts: plain(0x3a1c80) }),
-    shoes: (c) => { heels(c, 0x2a1840); c.limbShell('shin', 0.35, 1.0, 0x2a1840, 0.015, { rough: 0.35 }); c.limbShell('shin', 0.33, 0.38, GOLD, 0.023, { ...METAL, coverAt: 9 }); } },
   vela_lagoon: { sw: [0xfafafa, GOLD],
     top: (c) => { const k = cropTop(c, { arm: 0.3, collar: 0.03, mat: { rough: 0.45, relax: 34 }, cut: halterCut, parts: plain(0xf4f4f4) }); choker(c, k, 0xf4f4f4); hemBand(c, k, GOLD); wrists(c, GOLD); c.limbShell('upperArm', 0.4, 0.45, GOLD, 0.012, METAL); },
     bottom: (c) => { const k = tights(c, { ...low(c), to: 0.13, mat: { rough: 0.45, relax: 10 }, parts: plain(0xf4f4f4) }); sideRings(c, k, GOLD); },
     shoes: (c) => { heels(c, 0xf6f4f2, { low: 1, platform: 0.055, sole: 0xffffff, heel: 0xe0b040 }); c.limbShell('shin', 0.92, 0.96, 0xf6f4f2, 0.012, { rough: 0.3 }); } },
-  nyx_robes: { sw: [0x17151b, 0xe2e6ee],
-    top: (c) => { const k = cropTop(c, { arm: 0.32, mat: { rough: 0.28, relax: 34 }, cut: (k) => neck(k, 0.12, 0.03, 2.4), parts: plain(0x1c1a20) }); choker(c, k, 0x17151b, 0xe2e6ee); wrists(c, 0x17151b, { rough: 0.4 }); hemBand(c, k, 0xe2e6ee); },
-    bottom: (c) => { const k = tights(c, { to: 0.2, rise: 0.05, mat: { rough: 0.28, relax: 10 }, parts: plain(0x17151b) }); const cloth = c.rig.parts[c.rig.parts.length - 1]; for (let a = -168; a <= 180; a += 12) stick(c, xf(torus(0.014, 0.0042, 12, 6), onCloth(cloth, k.hip + 0.012 - 0.02 * Math.cos(a * Math.PI / 180), a, 0.008), [a % 24 ? 0.9 : 0, a * Math.PI / 180, 0]), 0xe2e6ee, { metal: 0.35, rough: 0.3, outline: 0, whole: 1 }); },
-    shoes: (c) => socks(c, 0x3a3440, 0x17151b, 0x1a181d) },
   nyx_shadow: { sw: [0xf6f3f4, 0xd5d9e6],
     top: (c) => { const v = (k) => neck(k, 0.125, 0.004, 1.9), k = cropTop(c, { arm: 0.34, mat: { rough: 0.3, relax: 34 }, inf: 0.015, cut: v, parts: (k) => { const e = v(k), t = (i) => (k.Z(i) > 0 ? 0.016 - e(i) : -1); return [[0xf2eff2, not(t)], [0xb9c2dc, t]]; } }); hemBand(c, k, 0xb9c2dc, { metal: 0.4, rough: 0.3 }); c.limbShell('upperArm', 0.5, 1.03, 0xe9e2ea, 0.012, { rough: 0.3 }); c.limbShell('foreArm', -0.03, 0.95, 0xe9e2ea, 0.012, { rough: 0.3, flare: 0.03 }); c.limbShell('upperArm', 0.47, 0.53, 0xb9c2dc, 0.018, { rough: 0.3, coverAt: 9 }); },
     bottom: (c) => tights(c, { ...low(c), to: 0.17, mat: { rough: 0.35, relax: 10 }, parts: (k) => { const w = hem(k, c, 0.02); return [[0xf2eff2, not(w)], [0xb9c2dc, w]]; } }),
@@ -215,14 +204,6 @@ const RIDE = {
     top: (c) => { const k = cropTop(c, { arm: 0.34, inf: 0.018, cut: heartCut, mat: { ...PLATE, relax: 40 }, parts: (k) => { const m = (i) => Math.min(0.01 - k.X(i), k.Z(i)); return [[0x9c3a62, not(m)], [0xe8ecff, m]]; } }); hemBand(c, k, 0xe8ecff); c.limbShell('foreArm', 0.15, 0.95, facet(0x9c3a62), 0.018, { ...PLATE, flare: 0.012 }); },
     bottom: (c) => tights(c, { ...low(c), to: 0.2, parts: (k) => { const w = hem(k, c, 0.026); return [[0x74284a, not(w)], [0xe8ecff, w]]; } }),
     shoes: (c) => { heels(c, 0x8c3458, { sole: 0x4a1830 }); c.limbShell('thigh', 0.58, 1.03, facet(0x9c3a62), 0.018, PLATE); c.limbShell('thigh', 0.56, 0.62, 0xe8ecff, 0.027, { ...PLATE, coverAt: 9 }); c.limbShell('shin', 0, 1.0, facet(0x9c3a62), 0.018, PLATE); for (const s of ['L', 'R']) { const p = c.real.J['shin' + s]; stick(c, xf(cone(0.026, 0.07, 5), [p[0], p[1] - 0.05, p[2] + 0.066], [0.1, 0, 0]), 0xd06a88, { emissive: 0.3, rough: 0.15, whole: 1 }); } } },
-  sahra_ranger: { sw: [0x8a5a32, 0x6f7c3c],
-    top: (c) => { const k = cropTop(c, { arm: 0.36, inf: 0.018, mat: { rough: 0.6, relax: 36 }, cut: (k) => neck(k, 0.125, 0.004, 1.3), parts: plain(0x8a5a32) }); lacing(c, k, 0xe8c890, 0.15, 0.285); hemBand(c, k, 0xe8c890, { rough: 0.5 }); c.limbShell('foreArm', 0.2, 0.95, 0xece0c4, 0.013, { rough: 0.8 }); for (const y of [0.32, 0.52, 0.72]) c.limbShell('foreArm', y, y + 0.03, 0xc8b898, 0.018, { rough: 0.8, coverAt: 9 }); },
-    bottom: (c) => { const k = manLegs(c, 0.22, { ...low(c), belt: 0x4a2a18, buckle: GOLD, loose: 0.006, parts: plain(0x6f7c3c) }), p = around(k, k.hip - 0.03, -90, 0.04); c.rig.add('hips', xf(box(0.04, 0.095, 0.085, 0.014), p, [0, 0, -0.06]), 0x4a2a18, { rough: 0.5 }); },
-    shoes: (c) => overKnee(c, 0x7a4a2a, 0x54321c, 0.84) },
-  sahra_nomad: { sw: [0xf4efe4, 0x18a7a0],
-    top: (c) => { const v = (k) => neck(k, 0.12, 0.004, 1.7), k = cropTop(c, { arm: 0.3, inf: 0.015, cut: v, parts: (k) => { const e = v(k), t = (i) => (k.Z(i) > 0 ? 0.016 - e(i) : -1); return [[0xf4efe4, not(t)], [GOLD, t]]; } }); hemBand(c, k, GOLD); },
-    bottom: (c) => { const k = skort(c, 0xf4efe4, GOLD, { belt: 0x18a7a0 }); for (let a = -72; a <= 72; a += 12) stick(c, xf(ball(0.014, 0.014, 0.006, 8), around(k, k.hip + 0.022, a, 0.03), [0, a * Math.PI / 180, 0]), GOLD, { ...METAL, whole: 1 }); },
-    shoes: (c) => { heels(c, 0x8a5a32); c.limbShell('shin', 0.85, 1.0, 0x8a5a32, 0.014, { rough: 0.45 }); c.limbShell('shin', 0.72, 0.78, GOLD, 0.014, METAL); } },
   sahra_oasis: { sw: [0x18b8b0, 0xff7a5a],
     top: (c) => { const k = cropTop(c, { arm: 0.36, cut: heartCut, mat: { rough: 0.5, relax: 34 }, parts: plain(0x18b8b0) }); choker(c, k, 0x18b8b0); wrists(c, GOLD); },
     bottom: (c) => tights(c, { ...low(c), to: 0.22, parts: striped(0xff7a5a, 0xffffff, 0.016) }),
@@ -230,6 +211,6 @@ const RIDE = {
 };
 /** Complete outfits from Bowbrawl. */
 export const SETS = { f: [], m: [] };
-for (const o of Object.values(OUTFITS)) { const d = getCharacter(o.char), c = { ...d.palette, ...o.colors }, r = RIDE[o.id]; if (d.gender === 'f' && !r) continue; SETS[d.gender].push({ id: o.id, name: o.name, by: d.name, char: d.id, cost: Math.round((350 + o.price * 0.5) / 10) * 10, sw: r?.sw ?? [c.bust ?? c.top, c.bottom], outfit: o, ride: r && Object.fromEntries(['top', 'bottom', 'shoes'].map((s) => [s, { id: o.id, build: r[s], flat: false, crop: true }])) }); }
+for (const o of Object.values(OUTFITS)) { const d = getCharacter(o.char), c = { ...d.palette, ...o.colors }, r = RIDE[o.id]; SETS[d.gender].push({ id: o.id, name: o.name, by: d.name, char: d.id, cost: Math.round((350 + o.price * 0.5) / 10) * 10, sw: r?.sw ?? [c.bust ?? c.top, c.bottom], outfit: o, ride: r && Object.fromEntries(['top', 'bottom', 'shoes'].map((s) => [s, { id: o.id, build: r[s], flat: false, crop: true }])) }); }
 export const pieceOf = (g, slot, id) => WARDROBE[g][slot].find((p) => p.id === id) ?? WARDROBE[g][slot][0];
 export const setOf = (g, id) => SETS[g].find((s) => s.id === id) ?? null;

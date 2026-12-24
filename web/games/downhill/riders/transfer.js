@@ -34,8 +34,20 @@ function trim(g, hem, rim) {
   for (let it = 0; it < 24; it++) { const k = it % 2 ? -0.51 : 0.5, m = ids.map((i) => { const [a, b] = nb.get(i); return [0, 1, 2].map((e) => (q[a * 3 + e] + q[b * 3 + e]) / 2); }); ids.forEach((i, j) => { for (let e = 0; e < 3; e++) q[i * 3 + e] += (m[j][e] - q[i * 3 + e]) * k; }); }
   for (const i of ids) { const r = rim.get(i), w = was.get(i); if (r !== undefined) for (let e = 0; e < 3; e++) q[r * 3 + e] += q[i * 3 + e] - w[e]; }
 }
+/** how close each point of a piece is to its nearest edge (1 on it, 0 from 4 cm on): the shader sews hems and seams there */
+function edge(g, hem, hems) {
+  const q = g.attributes.position.array, fx = g.attributes.aFx.array, n = q.length / 3, R = 0.04, cells = new Map(), k3 = (x, y, z) => ((Math.floor(x / R) + 64) * 256 + Math.floor(y / R) + 64) * 256 + Math.floor(z / R) + 64;
+  for (const s of hem) { const [a, b] = s, seen = new Set(); for (const t of [0, 0.5, 1]) seen.add(k3(q[a * 3] + (q[b * 3] - q[a * 3]) * t, q[a * 3 + 1] + (q[b * 3 + 1] - q[a * 3 + 1]) * t, q[a * 3 + 2] + (q[b * 3 + 2] - q[a * 3 + 2]) * t)); for (const k of seen) { const l = cells.get(k); if (l) l.push(s); else cells.set(k, [s]); } hems?.push([q[a * 3], q[a * 3 + 1], q[a * 3 + 2]]); }
+  for (let i = 0; i < n; i++) {
+    if (fx[i * 2]) continue; const x = q[i * 3], y = q[i * 3 + 1], z = q[i * 3 + 2]; let m = R;
+    for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) for (let w = -1; w < 2; w++) for (const [a, b] of cells.get(k3(x + u * R, y + v * R, z + w * R)) ?? []) {
+      const ax = q[a * 3], ay = q[a * 3 + 1], az = q[a * 3 + 2], bx = q[b * 3] - ax, by = q[b * 3 + 1] - ay, bz = q[b * 3 + 2] - az, t = Math.min(1, Math.max(0, ((x - ax) * bx + (y - ay) * by + (z - az) * bz) / (bx * bx + by * by + bz * bz || 1))); m = Math.min(m, Math.hypot(x - ax - bx * t, y - ay - by * t, z - az - bz * t));
+    }
+    fx[i * 2 + 1] = 1 - m / R;
+  }
+}
 /** move finished clothing parts from body A onto body B */
-export function transfer(parts, A, B, fem) {
+export function transfer(parts, A, B, fem, hems) {
   const cup = fem ? cupOf() : null;
   for (const g of parts) {
     const pa = g.attributes.position, q = pa.array, nn = g.attributes.normal.array, n = pa.count, src = g.userData.src, hem = g.userData.hem, rim = g.userData.rim; delete g.userData.src; delete g.userData.hem; delete g.userData.rim;
@@ -47,7 +59,7 @@ export function transfer(parts, A, B, fem) {
       let s = 0, t = 0; for (const [, w, k] of on) { s += w * k.h; t += w; } const h = s / t;
       for (const [i, w, k] of on) { const m = [0, 1, 2].map((e) => nn[i * 3 + e] * (1 - w) + k.v[e] * w), l = Math.hypot(...m) || 1; for (let e = 0; e < 3; e++) { q[i * 3 + e] += (k.b[e] + k.v[e] * h - q[i * 3 + e]) * w; nn[i * 3 + e] = m[e] / l; } }
     }
-    if (hem?.length) trim(g, hem, rim); if (!src && !small) g.computeVertexNormals(); g.boundingBox = null; pa.needsUpdate = true;
+    if (hem?.length) { trim(g, hem, rim); edge(g, hem, hems); } if (!src && !small) g.computeVertexNormals(); g.boundingBox = null; pa.needsUpdate = true;
   }
   return parts;
 }

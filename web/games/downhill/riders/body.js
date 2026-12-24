@@ -112,6 +112,25 @@ function seat(P, J) {
   for (let it = 0; it < 40; it++) { const nx = soft.map(([i, w]) => { let t = 0; for (let j = NO[i]; j < NO[i + 1]; j++) t += P[NL[j] * 3 + 2]; return (t / (NO[i + 1] - NO[i]) - P[i * 3 + 2]) * w; }); soft.forEach(([i], k) => { P[i * 3 + 2] += nx[k]; }); }
 }
 
+/** The heads come from a sculpt with wide open eyes and very full lips. At rest a lid covers the top of the iris:
+    the lids turn around the eyeball, the eyes get a little smaller and the lips a little flatter. */
+function faceAtRest(P, J, fem) {
+  const K = scalp.KIND, s = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); }, up = (fem ? 9 : 3) * Math.PI / 180, low = (fem ? 5 : 1) * Math.PI / 180, small = fem ? 0.07 : 0;
+  for (const e of ['eyeL', 'eyeR']) {
+    const c = J[e]; let r = 0; for (let i = 0; i < N; i++) if (K[i] === 2 && P[i * 3] * c[0] > 0) r = Math.max(r, Math.hypot(P[i * 3] - c[0], P[i * 3 + 1] - c[1], P[i * 3 + 2] - c[2]));
+    for (let i = 0; i < N; i++) {
+      const q = i * 3, x = P[q] - c[0], y = P[q + 1] - c[1], z = P[q + 2] - c[2], d = Math.hypot(x, y, z); if (d > r * 3.2 || P[q] * c[0] < 0) continue;
+      if (K[i] !== 2 && z > 0) {
+        const a = Math.atan2(y, z), g = a * 180 / Math.PI, near = s((r * 2.1 - d) / (r * 0.95)) * s((r * 1.12 - Math.abs(x)) / (r * 0.4)), t = a > 0 ? -up * s(g / 14) * (1 - s((g - 34) / 36)) : low * s(-g / 14) * (1 - s((-g - 32) / 34)), m = t * near;
+        P[q + 1] = c[1] + y * Math.cos(m) + z * Math.sin(m); P[q + 2] = c[2] + z * Math.cos(m) - y * Math.sin(m);
+      }
+      if (small) { const w = 1 - small * (1 - s((d - r * 1.3) / (r * 1.7))); for (let k = 0; k < 3; k++) P[q + k] = c[k] + (P[q + k] - c[k]) * w; }
+    }
+  }
+  if (!fem) return; const L = scalp.LIP; let mx = 0, my = 0, mz = 0; for (let i = 0; i < N; i++) if (L[i] > 120 && P[i * 3] > mx) { mx = P[i * 3]; my = P[i * 3 + 1]; mz = P[i * 3 + 2]; }
+  for (let i = 0; i < N; i++) { const q = i * 3, x = P[q] / (mx * 1.25), y = P[q + 1] - my; if (K[i] !== 1 || P[q + 2] < mz - 0.02 || Math.abs(x) > 1.6 || Math.abs(y) > 0.05) continue; const w = Math.exp(-(x * x)) * (1 - s((Math.abs(y) - 0.012) / 0.03)); P[q + 1] -= y * 0.2 * w; P[q + 2] -= 0.0022 * w * s(L[i] / 200); }
+}
+
 /** Build the body for a look and register it under `id`. flat: feet flat on the ground (sports shoes) instead of on tiptoe. */
 export function makeBody(id, g, shape, face, flat) {
   const S = SET[g], P = S.P.slice(), J = {};
@@ -126,5 +145,5 @@ export function makeBody(id, g, shape, face, flat) {
     for (const e of ['eyeL', 'eyeR']) J[e] = J[e].map((v, c) => v + (b.J[e][c] - B[c]) - (a.J[e][c] - A[c]));
   }
   if (g === 'f') { smoothChest(P); sporty(P, J); smoothChest(P); seat(P, J); }
-  const r = registerBody(id, P, J, low ? 0 : S.heel, g === 'f' ? 70 : 24); return g === 'f' ? evenCloth(r) : r;
+  faceAtRest(P, J, g === 'f'); const r = registerBody(id, P, J, low ? 0 : S.heel, g === 'f' ? 70 : 24); return g === 'f' ? evenCloth(r) : r;
 }

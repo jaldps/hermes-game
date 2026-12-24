@@ -58,6 +58,26 @@ export function halter(ctx, y, color, r = 0.009) {
   for (const s of [1, -1]) ctx.add('chest', tube([[s * 0.1, y - 0.01, 0.15], [s * 0.085, (y + n) / 2, 0.115], [s * 0.06, n + 0.01, 0.04], [s * 0.02, n + 0.02, -0.06]], r, r, 12, 6), color, { rough: 0.5 });
 }
 
+/** One fine cord: from one cup across the chest, round the back of the neck and across again to the other cup. y = top of the garment (design height). */
+export function crossCord(ctx, y, color, r = 0.0035, ax = 0.1) {
+  const { P, J } = ctx.real, n = P.length / 3, Y = ctx.mapY(y), yn = J.neck[1] + 0.03, ids = []; for (let i = 0; i < n; i++) if (ctx.armShare(i) < 0.2 && P[i * 3 + 1] > Y - 0.04 && P[i * 3 + 1] < yn + 0.05) ids.push(i);
+  const skin = (x, h) => { let z = -9; for (const i of ids) if (Math.abs(P[i * 3] - x) < 0.014 && Math.abs(P[i * 3 + 1] - h) < 0.014) z = Math.max(z, P[i * 3 + 2]); return z; };
+  const ring = (h) => ids.filter((i) => Math.abs(P[i * 3 + 1] - h) < 0.014 && Math.abs(P[i * 3]) < 0.09), q0 = ring(yn).map((i) => P[i * 3 + 2]), zc = (Math.max(...q0) + Math.min(...q0)) / 2;
+  const neck = (deg) => { const a = deg * Math.PI / 180, h = yn + 0.018 * (Math.abs(deg) - 70) / 110, s = Math.sin(a), c = Math.cos(a); let m = 0; for (const i of ring(h)) m = Math.max(m, P[i * 3] * s + (P[i * 3 + 2] - zc) * c); return [s * (m + r), h, zc + c * (m + r)]; };   // on the outline of the neck; 0 = front
+  const run = (sg, up) => { const a = [sg * ax, Y - 0.004, skin(sg * ax, Y - 0.004) + 0.02], b = neck(-sg * 70), o = []; for (let k = 0; k < 14; k++) { const t = k / 14, x = a[0] + (b[0] - a[0]) * t, h = a[1] + (b[1] - a[1]) * t; o.push([x, h, Math.max(a[2] + (b[2] - a[2]) * t, skin(x, h) + r) + up * 2.2 * r * Math.exp(-((x / 0.02) ** 2))]); } return o; };
+  const back = []; for (let d = -70; d >= -290; d -= 20) back.push(neck(d < -180 ? d + 360 : d));
+  ctx.rig.add('chest', tube([...run(1, 1), ...back, ...run(-1, 0).reverse()], r, r, 160, 8), color, { metal: 0.8, rough: 0.3, outline: 0 });
+}
+
+/** One fine cord round the back at height y, from one side edge of a front panel (edge = the panel's `front`) to the other. */
+export function backCord(ctx, y, color, edge, r = 0.0035) {
+  const { P } = ctx.real, n = P.length / 3, Y = ctx.mapY(y), q = [], K = 72; for (let i = 0; i < n; i++) if (ctx.armShare(i) < 0.2 && Math.abs(P[i * 3 + 1] - Y) < 0.012) q.push(i);
+  const zs = q.map((i) => P[i * 3 + 2]), zc = (Math.max(...zs) + Math.min(...zs)) / 2, dir = (a) => [Math.sin(a / K * 2 * Math.PI), Math.cos(a / K * 2 * Math.PI)], sup = [];
+  for (let b = 0; b < K; b++) { const [s, c] = dir(b); let m = 0; for (const i of q) m = Math.max(m, P[i * 3] * s + (P[i * 3 + 2] - zc) * c); sup.push(m); }
+  const pts = []; for (let a = 0; a <= K; a++) { let m = 9; for (let b = 0; b < K; b++) { const c = Math.cos((a - b) / K * 2 * Math.PI); if (c > 0.2) m = Math.min(m, sup[b] / c); } const [s, c] = dir(a), p = [s * (m + r), Y, zc + c * (m + r)]; if (p[2] < edge + 0.025) pts.push(p); }
+  ctx.rig.add('chest', tube(pts, r, r, 120, 8), color, { metal: 0.8, rough: 0.3, outline: 0 });
+}
+
 /** Boots up over the knee with a turned cuff. */
 export function tallBoots(ctx, color, cuff, from = 0.5) {
   ctx.limbShell('shin', 0, 1, color, 0.013, { rough: 0.38 });

@@ -17,7 +17,7 @@ export default {
       halter(ctx, 1.62, gold);
       if (ctx.real) laceUp(ctx, 0xe8c070, 0.065);
       ctx.brief?.(tint(C.bottom, 0.7));   // opaque briefs under the skirt
-      panel(ctx, 1.19, 0.72, [0.236, 0.172], [0.285, 0.255], -170, 12, silk, { slant: 0.17, seg: 110, folds: 0.018, rough: 0.34, sheer: true, hem: gold });
+      panel(ctx, 1.19, 0.72, [0.236, 0.172], [0.285, 0.255], -170, ctx.wrap ?? 12, silk, { slant: 0.17, seg: 110, folds: 0.018, rough: 0.34, sheer: true, hem: gold });
       panel(ctx, 1.19, 0.86, [0.234, 0.17], [0.28, 0.25], 100, 190, silk, { seg: 50, folds: 0.018, rough: 0.34, sheer: true, hem: gold });
       ctx.torsoShell(1.165, 1.205, C.belt, 0.03, { rough: 0.5 });
       ctx.add('hips', xf(ball(0.036, 0.036, 0.016, 14), [0, 1.185, 0.165]), gold, { metal: 0.9, rough: 0.25 });
@@ -43,7 +43,8 @@ export default {
       const { B, C } = ctx;
       const silk = (x, y, z) => tint(C.robe, 0.72 + 0.4 * Math.min(1, Math.max(0, (y - 0.3) / 1.0)));
       // strapless star-silk bodice, worn short: fitted shorts, tall boots, bare arms
-      bodice(ctx, 1.2, 1.61, C.bust, gold, { relax: 25, rough: 0.32, trimMat: { metal: 0.8, rough: 0.3 } });
+      bodice(ctx, 1.2, 1.61, C.bust, gold, { lace: ctx.cords ? false : undefined, relax: 25, rough: 0.32, trimMat: { metal: 0.8, rough: 0.3 } });
+      if (ctx.cords) laceUp(ctx, gold, 0.013, { from: 0.15, rows: [[0, 0.2, 6]] });   // Ridgeline: real cords instead of a painted front
       shorts(ctx, C.robe2, 0.16, { top: 1.22 });
       ctx.torsoShell(1.25, 1.3, gold, 0.022, { metal: 0.8, rough: 0.3 });             // cinched sash
       ctx.limbShell('shin', 0.35, 1.0, C.boots, 0.013);

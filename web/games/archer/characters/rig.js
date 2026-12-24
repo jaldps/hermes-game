@@ -107,11 +107,12 @@ export function createOutlineMaterial(width, color) {
   return m;
 }
 
-/** Translucent silk: same shading as the character (shares its uniforms); denser where the cloth turns away from the eye. */
+/** Translucent silk: same shading as the character (shares its uniforms); denser where the cloth turns away from the eye and in the shade of its folds (pale silk has its own density, or it would vanish). Silk never glows, so its emissive channel says how much lining lies under it: 1 = opaque, with the same folds. */
 function sheerMaterial(base) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, transparent: true, depthWrite: false });
-  m.onBeforeCompile = (s) => { base.onBeforeCompile(s); s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'diffuseColor.a = clamp(mix(.4, .9, pow(1. - nv, 1.4)) + (.42 - vColor.r) * .9, .34, .94);\n#include <opaque_fragment>'); };
-  m.customProgramCacheKey = () => 'archer-sheer-v2';
+  m.onBeforeCompile = (s) => { base.onBeforeCompile(s); s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvec4 near = projectionMatrix * (mvPosition + vec4(0., 0., .016 * aPbr.z, 0.)); gl_Position.z = near.z / near.w * gl_Position.w;');   // over its lining the silk always wins
+    s.fragmentShader = s.fragmentShader.replace('diffuseColor.rgb * vPbr.z', 'vec3(0.)').replace('#include <opaque_fragment>', 'diffuseColor.a = clamp(mix(.4, .9, pow(1. - nv, 1.4)) + mix((.42 - vColor.r) * .9, .17 + (.92 - vColor.r) * .75, smoothstep(.62, .72, vColor.r)), .34, .94);\nfloat lined = clamp(vPbr.z, 0., 1.); outgoingLight *= 1. - lined * (1. - diffuseColor.a) * vec3(.42, .56, .66); diffuseColor.a = mix(diffuseColor.a, 1., lined);\n#include <opaque_fragment>'); };
+  m.customProgramCacheKey = () => 'archer-sheer-v7';
   return m;
 }
 
@@ -156,13 +157,13 @@ export class RigBuilder {
     const n = d.pos.length / 3, geo = new THREE.BufferGeometry(), col = new Float32Array(n * 3), pbr = new Float32Array(n * 3), fx = opts.fx ?? new Float32Array(n * 2), fn = typeof color === 'function' ? color : null; if (!fn) _c.set(color).convertSRGBToLinear();
     for (let i = 0; i < n; i++) {
       if (fn) _c.set(fn(d.pos[i * 3], d.pos[i * 3 + 1], d.pos[i * 3 + 2])).convertSRGBToLinear();
-      col[i * 3] = _c.r; col[i * 3 + 1] = _c.g; col[i * 3 + 2] = _c.b; pbr[i * 3] = opts.rough ?? 0.62; pbr[i * 3 + 1] = opts.metal ?? 0; pbr[i * 3 + 2] = opts.emissive ?? 0;
+      col[i * 3] = _c.r; col[i * 3 + 1] = _c.g; col[i * 3 + 2] = _c.b; pbr[i * 3] = opts.rough ?? 0.62; pbr[i * 3 + 1] = opts.metal ?? 0; pbr[i * 3 + 2] = d.lined ? d.lined[i] : opts.emissive ?? 0;
       if (opts.kind) { fx[i * 2] = opts.kind; fx[i * 2 + 1] = d.pos[i * 3] * 14; }
     }
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(d.pos), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(d.nor), 3)); geo.setIndex(new THREE.BufferAttribute(new Uint32Array(d.idx), 1));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(d.si), 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(new Float32Array(d.sw), 4));
     geo.setAttribute('aPbr', new THREE.BufferAttribute(pbr, 3)); geo.setAttribute('aOut', new THREE.BufferAttribute(opts.out ?? new Float32Array(n).fill(opts.outline ?? 1), 1)); geo.setAttribute('aFx', new THREE.BufferAttribute(fx, 2));
-    this.parts.push(geo); return geo;
+    geo.userData.sheer = !!opts.sheer; this.parts.push(geo); return geo;
   }
   /** Same as add() for a geometry built relative to a bone joint (e.g. a hand mitten at the wrist). */
   addLocal(bone, geo, color, opts = {}) { return this.add(bone, geo, color, { ...opts, local: true }); }

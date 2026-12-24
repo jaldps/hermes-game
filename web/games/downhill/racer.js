@@ -360,6 +360,13 @@ export class Racer {
     this.pose(dt, time); const th = this.phi; this.riderRoot.position.set(this.world.x + Math.cos(th) * 0.95, 0, this.world.z - Math.sin(th) * 0.95); this.riderRoot.position.y = this.groundAt(this.s, this.u - 0.95);
     this.riderRoot.quaternion.setFromAxisAngle(_ay, th); this.rider.stand(time); this.rider.wind(0.012, 0.006, time * 0.3);
   }
+  /** after a win: on foot next to the bike. at: { s, u, yaw, face, side (1 = the rider stands left of the bike), kind }, t = seconds since the scene began */
+  poseWin(dt, time, t, at) {
+    this.rag = null; this.crashT = this.ghostT = this.boostT = 0; this.trick = null; this.air = this.pedaling = this.braking = false; this.v = this.vy = this.steerIn = this.yawRateS = this.lean = 0; this.prevPhi = null; this.s = at.s; this.u = at.u; this.psi = at.yaw; this.y = this.groundAt(at.s, at.u);
+    this.setFade(1); this.pose(dt, time); const f = at.side, d = 0.66 * f, a = this.phi, ru = this.riderRoot; ru.position.set(this.world.x + Math.cos(a) * d, this.world.y, this.world.z - Math.sin(a) * d);
+    ru.position.y = this.groundAt(at.s, at.u - d * Math.cos(at.yaw)); ru.quaternion.setFromAxisAngle(_ay, a + at.face);
+    gripPos(this.vsteer, f, _tmp).x -= d; _tmp.y += this.world.y - ru.position.y; _tmp.applyAxisAngle(_ay, -at.face); this.rider.win(at.kind, t, _tmp, f < 0); this.rider.wind(0.02, 0.012, time * 0.4);
+  }
   poseCrash(dt, time) {
     const r = this.rag;
     this.bikeRoot.position.copy(r.bp).y -= 0.3; this.bikeRoot.quaternion.copy(r.bq);

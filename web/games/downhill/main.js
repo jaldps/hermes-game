@@ -16,6 +16,7 @@ import { WARDROBE, SETS, pieceOf } from './riders/wardrobe.js';
 import { SLIDERS, FACES } from './riders/body.js';
 import { HAIR, HAIR_COLORS, SKINS } from './riders/hair.js';
 import { store as S, LOOKS, save, noSave, totalStars } from './store.js';
+import { winScene } from './podium.js';
 import * as Cam from './camera.js';
 import * as Fx from './fx.js';
 import * as UI from './ui.js';
@@ -51,7 +52,7 @@ function myRider() { const k = JSON.stringify(look); if (k !== meKey) { me?.disp
 function addRival() { const t = rivals.map((r) => r.name), n = (g) => rivals.filter((r) => r.g === g).length, r = randomRival(t, n('f'), n('m')); r.rider = buildRider(r.look, 'r' + (slotN = (slotN + 1) % 8), { low }); rivals.push(r); }
 const dropRivals = (n) => rivals.splice(0, n).forEach((r) => r.rider.dispose());
 function newRace(full = false) {
-  if (race) race.dispose(R.scene); if (full && S.mode !== 'show') while (rivals.length < 4) addRival();
+  podium = null; if (race) race.dispose(R.scene); if (full && S.mode !== 'show') while (rivals.length < 4) addRival();
   seedRng(Q.seed ?? (Math.random() * 1e9) | 0);
   race = new Race({ T, course: COURSES[built], scene: R.scene, quality, rider: myRider(), paint: PAINTS[paint], up: S.up, tapeRuns: tape, on, rivals: full ? rivals.slice(0, 4) : [], mode: S.mode, goal: goalOf() });
   race.racers.forEach((r) => { [...r.bike.mats, ...r.rider.mats].forEach(lit); r.pose(1 / 60, 0); }); Fx.clearFx(); Cam.snap();
@@ -59,6 +60,8 @@ function newRace(full = false) {
 /** the side goal changes with every race; goals about rivals only where there are rivals */
 function goalOf() { const l = GOALS.map((g, i) => i).filter((i) => !(GOALS[i].race && S.mode === 'show')); return l[(S.races + sel) % l.length]; }
 const vibrate = (ms) => { if (navigator.userActivation?.hasBeenActive !== false) buzz(ms); };
+let podium = null;   // the winner's scene, see podium.js
+const shown = () => { mode = 'over'; UI.show('over'); };
 let cullT = 0;
 function cull(dt) { cullT -= dt; if (cullT > 0) return; cullT = 0.2; const p = R.camera.position; const q = race ? race.player.world : p; // only what stands near the player can drop a shadow inside the shadow map
   for (const [m, c, r, sh, sr] of chunks) { m.visible = p.distanceToSquared(c) < r * r; if (sh) m.castShadow = q.distanceToSquared(c) < sr * sr; } }
@@ -91,6 +94,8 @@ function drawMenu() {
 }
 function pauseOn() { if (mode !== 'play' || paused || race.over) return; if (intro > 0) { endIntro(); } paused = true; resumeT = 0; release(); UI.pause(S, true); UI.show('pause'); A.ride(null); A.music(false); }
 function pauseOff() { UI.show(null); if (mode !== 'play') { UI.show('menu'); return; } A.music(true); if (race.go) { resumeT = 2.4; UI.count('3'); A.sfx('count'); } else paused = false; }
+/** first place, or all three stars in a trick show */
+const won = () => !race.player.dnf && !race.knocked && (race.mode === 'show' ? race.score >= SHOW.map((n) => Math.round(n * COURSES[built].len / 1e4) * 10)[2] : race.place === 1);
 function results(wrecked) {
   const c = COURSES[built], p = race.player, place = race.place, show = race.mode === 'show', out = race.knocked, need = SHOW.map((n) => Math.round(n * c.len / 1e4) * 10), st = wrecked || out ? 0 : show ? need.filter((n) => race.score >= n).length : Math.max(0, 4 - place), nextOpen = sel + 1 < COURSES.length && open(sel + 1);
   const prize = wrecked || out ? 20 + race.cp * 10 : show ? [40, 120, 200, 300][st] : [300, 210, 150, 90, 60][place - 1], goalPay = race.goalDone ? race.goal.pay : 0, coins = prize + race.stats.hops * 10 + race.stats.tricks * 8 + race.stats.downs * 25 + goalPay;
@@ -99,7 +104,7 @@ function results(wrecked) {
   const canNext = sel + 1 < COURSES.length && open(sel + 1);
   const est = (r) => r.finished ? r.finishTime : race.clock + (T.finish - r.s) / 14;
   UI.over({ wrecked, out, show, score: race.score, need, goal: { name: race.goal.name, done: race.goalDone, pay: race.goal.pay }, hops: race.stats.hops, downs: race.stats.downs, place, stars: st, record, coins, unlocked: canNext && !nextOpen ? COURSES[sel + 1].name : '', next: !wrecked && canNext && st > 0, top: Math.round(p.topSpeed), tricks: race.stats.tricks, crashes: p.crashes, table: race.order.map((r) => ({ name: r.name, me: r === p, col: r === p ? '#ff6a1a' : r.col, t: r.out ? 'Out' : UI.clock(est(r)) })) }); idleT = 0; fresh = true;
-  mode = 'over'; UI.hud(false); UI.show('over'); A.ride(null); A.setCalm(true); A.sfx(st ? 'win' : 'lose');
+  UI.hud(false); if (won()) { podium = winScene(race, T); mode = 'win'; UI.win(show ? 'Three stars!' : 'You win!', p.rider.g); } else shown(); A.ride(null); A.setCalm(true); A.sfx(st ? 'win' : 'lose');
 }
 function act(a, v) {
   A.unlock(); idleT = 0; if (a !== 'upgrade' && a !== 'buy' && a !== 'pay') A.sfx('click');
@@ -164,12 +169,13 @@ function tick(dt) {
   if (!race) return; const p = race.player;
   if (mode === 'menu' || mode === 'over') { idleT += dt; if (fresh && idleT > 1.5) { fresh = false; race.over && race.racers.length > 1 ? (freshN = 2) : 0; } }
   if (mode === 'menu') { if (freshN) { dropRivals(freshN); freshN = 0; } if (idleT > 2.5 && rivals.length < 4 && S.mode !== 'show') { idleT = 1.6; addRival(); } stage() ? p.poseStand(dt, clock) : p.pose(dt, clock); return; }
+  if (podium) { podium.update(dt, clock); if (mode === 'win' && podium.t > 6.4) shown(); items?.update(race, clock); R.fx.speed = R.fx.blur = 0; return; }
   if (intro > 0) { intro -= dt; race.racers.forEach((r) => r.pose(dt, clock)); if (intro <= 0) endIntro(); return; }
   keys(dt); const n = Math.max(1, Math.ceil(dt * 60 - 0.05)), h = dt / n; let fired = false;
   for (let i = 0; i < n; i++) { const inp = Q.auto || mode === 'over' ? null : { steer: input.steer, brake: input.brake, jump: input.jump > 0, boost: input.boost > 0 }; const was = p.air, tr = p.trick; race.tick(h, inp); if (input.jump > 0 && ((!was && p.air) || p.trick !== tr)) { input.jump = 0; fired = true; } input.jump -= h; if (p.boostT > 1.9) input.boost = 0; input.boost -= h; } void fired;
   for (const r of race.racers) { if (r.out) { r.bikeRoot.visible = r.riderRoot.visible = false; continue; } r.pose(dt, clock); const cd = R.camera.position.distanceToSquared(r.world); r.rider.setLod(r.isPlayer ? 1 : cd < 30 && !low ? 1 : 2); if (!r.isPlayer) { const d = p.s - r.s; r.setFade(mode === 'play' && d > 0.4 && d < 9 && Math.abs(r.u - p.u) < 1.7 ? 0.18 : 1); if (mode === 'play' && R.camera.position.distanceToSquared(r.world) < 9) r.bikeRoot.visible = r.riderRoot.visible = false; } if (r.v > 5 && !r.air && r.crashT <= 0 && near(r) && Math.random() < dt * (r.isPlayer ? 26 : 12) * (0.4 + r.skid * 1.6 + (r.braking ? 1 : 0) + (r.offTrail ? 0.8 : 0) + r.v / 40)) Fx.dust(r, dustCol, 1, 0.75 + r.skid * 0.5); }
   if (p.boostT > 0 && Math.random() < dt * 40) Fx.emit(p.world.x, p.world.y + 0.35, p.world.z, 0, 0.3, 0, 0.35, 0.35, BOOST);
-  if (mode === 'play') { pace(p); teach(dt); hudT -= dt; UI.hudUpdate(race); UI.el('hud').classList.toggle('end', race.over); if (hudT <= 0) { hudT = 0.1; UI.mapUpdate(race); } A.ride(p, dt); if (race.over && race.overT > (p.dnf ? 1.6 : 2.6)) results(p.dnf); } items?.update(race, clock);
+  if (mode === 'play') { pace(p); teach(dt); hudT -= dt; UI.hudUpdate(race); UI.el('hud').classList.toggle('end', race.over); if (hudT <= 0) { hudT = 0.1; UI.mapUpdate(race); } A.ride(p, dt); if (race.over && race.overT > (p.dnf ? 1.6 : won() ? 1.5 : 2.6)) results(p.dnf); } items?.update(race, clock);
   R.fx.speed = damp(R.fx.speed, p.crashT > 0 ? 0 : clamp((p.v - 17) / 12, 0, 0.55) + (p.boostT > 0 ? 0.6 : 0), 6, dt); R.fx.blur = damp(R.fx.blur, p.boostT > 0 ? 1 : 0, 7, dt); R.fx.flash = 0;
 }
 let idleT = 0, fresh = false, freshN = 0; const stage = () => tab === 'body' || tab === 'wear';
@@ -177,7 +183,7 @@ function endIntro() { intro = 0; UI.lineup(null); UI.count('3'); A.sfx('count');
 const BOOST = new THREE.Color('#ff9a2e'), focus = new THREE.Vector3();
 function draw(dt) {
   if (!race) return; const p = race.player;
-  if (mode === 'menu' && stage()) Cam.stage(R.camera, p, clock, spin, tab === 'body' ? (part.body === 'shape' ? 'shape' : 'head') : part.wear === 'shoes' ? 'feet' : 'full'); else if (intro > 0) Cam.grid(R.camera, T, race.racers, 1 - intro / 4.2); else if (mode === 'menu') Cam.orbit(R.camera, T, p, clock, tab === 'bike' ? { base: 1.3, swing: 0.3, dist: 1.12, y: 0.2 } : tab === 'up' ? { y: 0.05, dist: 1.08 } : { y: 0.3 }); else if (race.over && !p.dnf && race.overT > 0.35) Cam.orbit(R.camera, T, p, clock, { base: 0.35, swing: 0.45, dist: 1.35 }); else Cam.chase(R.camera, T, p, dt, clock);
+  if (podium) podium.look(R.camera, clock); else if (mode === 'menu' && stage()) Cam.stage(R.camera, p, clock, spin, tab === 'body' ? (part.body === 'shape' ? 'shape' : 'head') : part.wear === 'shoes' ? 'feet' : 'full'); else if (intro > 0) Cam.grid(R.camera, T, race.racers, 1 - intro / 4.2); else if (mode === 'menu') Cam.orbit(R.camera, T, p, clock, tab === 'bike' ? { base: 1.3, swing: 0.3, dist: 1.12, y: 0.2 } : tab === 'up' ? { y: 0.05, dist: 1.08 } : { y: 0.3 }); else if (race.over && !p.dnf && race.overT > 0.35) Cam.orbit(R.camera, T, p, clock, { base: 0.35, swing: 0.45, dist: 1.35 }); else Cam.chase(R.camera, T, p, dt, clock);
   if (!paused) Fx.updateFx(dt, race.racers, R.renderer.domElement.height);
   R.camera.getWorldDirection(focus).multiplyScalar(mode === 'menu' ? 4 : 15).add(R.camera.position); focus.y = p.world.y; updateSun(focus); updateAtmosphere(R.camera, clock); cull(dt); renderFrame(clock);
 }
@@ -191,7 +197,7 @@ function loop(now) {
 // ------------------------------------------------------------------ input: drag anywhere to steer, round buttons for the rest
 let sid = null, sx = 0; const cv = document.getElementById('cv'), span = () => [150, 112, 82][S.steer] ?? 112;   // finger travel for a full lean
 const release = () => { sid = null; input.steer = 0; input.brake = false; UI.pad(null); };
-cv.addEventListener('pointerdown', (e) => { A.unlock(); if (mode === 'menu' && stage()) { sid = e.pointerId; sx = e.clientX; return; } if (mode === 'play' && intro > 0) { endIntro(); return; } if (mode !== 'play' || paused || sid !== null) return; sid = e.pointerId; sx = e.clientX; try { cv.setPointerCapture(sid); } catch (x) {} const o = UI.el('hud').getBoundingClientRect(); UI.pad(clamp(e.clientX - o.left, 80, o.width - 80), Math.min(e.clientY, innerHeight - 40), 0); });
+cv.addEventListener('pointerdown', (e) => { A.unlock(); if (mode === 'win') { if (podium.t > 0.8) shown(); return; } if (mode === 'menu' && stage()) { sid = e.pointerId; sx = e.clientX; return; } if (mode === 'play' && intro > 0) { endIntro(); return; } if (mode !== 'play' || paused || sid !== null) return; sid = e.pointerId; sx = e.clientX; try { cv.setPointerCapture(sid); } catch (x) {} const o = UI.el('hud').getBoundingClientRect(); UI.pad(clamp(e.clientX - o.left, 80, o.width - 80), Math.min(e.clientY, innerHeight - 40), 0); });
 cv.addEventListener('pointermove', (e) => { if (e.pointerId !== sid) return; if (mode === 'menu') { spin += (e.clientX - sx) * 0.012; sx = e.clientX; return; } const SPAN = span(); let d = e.clientX - sx; if (Math.abs(d) > SPAN) { sx = e.clientX - Math.sign(d) * SPAN; d = Math.sign(d) * SPAN; } const v = d / SPAN; input.steer = Math.sign(v) * Math.pow(Math.max(0, Math.abs(v) - 0.06) / 0.94, 1.45); UI.el('knob').style.transform = `translateX(${v * 44}px)`; });
 for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, (e) => { if (e.pointerId === sid) { sid = null; input.steer = 0; UI.pad(null); } });
 UI.initUI(act);
@@ -200,7 +206,7 @@ hold('bJump', () => { input.jump = 0.14; }); hold('bBoost', () => { input.boost 
 const K = {}; let keySteer = 0, keyBrake = false;
 addEventListener('keydown', (e) => { if (e.repeat) return; K[e.code] = true; A.unlock(); if (mode === 'play') { if (e.code === 'Space') { input.jump = 0.14; e.preventDefault(); } if (e.code === 'ShiftLeft' || e.code === 'KeyX' || e.code === 'ArrowUp') input.boost = 0.4; } if (e.code === 'Escape') back(); }); addEventListener('keyup', (e) => { K[e.code] = false; });
 function keys(dt) { const d = (K.ArrowRight || K.KeyD ? 1 : 0) - (K.ArrowLeft || K.KeyA ? 1 : 0), b = !!(K.ArrowDown || K.KeyS); if (d || keySteer) { keySteer = d ? damp(keySteer, d, 5, dt) : 0; if (sid === null) input.steer = keySteer; } if (b !== keyBrake) { keyBrake = b; input.brake = b; } }
-function back() { if (mode === 'play') { paused && !resumeT ? pauseOff() : pauseOn(); return true; } if (mode === 'over') { toMenu(); return true; } if (UI.el('pause').classList.contains('on')) { UI.show('menu'); return true; } return false; }
+function back() { if (mode === 'play') { paused && !resumeT ? pauseOff() : pauseOn(); return true; } if (mode === 'win') { shown(); return true; } if (mode === 'over') { toMenu(); return true; } if (UI.el('pause').classList.contains('on')) { UI.show('menu'); return true; } return false; }
 onBack(back); onPauseResume(() => { pauseOn(); A.suspend(true); }, () => { A.suspend(false); last = performance.now(); }); addEventListener('resize', resize); addEventListener('contextmenu', (e) => e.preventDefault());
 
 // ------------------------------------------------------------------ tests: advance without the browser clock, and headless balance runs
