@@ -1,4 +1,4 @@
-// Rider bodies: a natural body plus one shape step per slider, mixed live. All sliders at 1 = Vela (women) / Brock (men) from Bowbrawl.
+// Rider bodies: a natural, sporty body plus a small shape step per slider, mixed live.
 import { bodyOf, registerBody, scalp } from '../../archer/characters/realbody.js';
 
 const meta = await (await fetch(new URL('./riders.json', import.meta.url))).json();
@@ -8,10 +8,11 @@ const steps = (list) => list.slice(1).map((id, k) => { const a = Q(list[k]), b =
 const base = (id) => Float32Array.from(Q(id), (v) => v * K);
 
 export const SLIDERS = {
-  f: [['bust', 'Bust'], ['waist', 'Waist'], ['hips', 'Hips'], ['glutes', 'Glutes'], ['thighs', 'Thighs']],
+  f: [['waist', 'Waist'], ['hips', 'Hips'], ['thighs', 'Legs']],
   m: [['muscle', 'Chest'], ['shoulders', 'Shoulders'], ['arms', 'Arms'], ['waist', 'Waist'], ['legs', 'Legs']],
 };
-export const SLIDER_MAX = 1.4;
+/** The stored shape steps lead to the outsized Bowbrawl figures; riders only go this far along each of them. */
+const REACH = { f: { bust: 0.36, waist: 0.7, hips: 0.6, glutes: 0.25, thighs: 0.55 }, m: { muscle: 0.4, shoulders: 0.4, arms: 0.4, waist: 0.4, legs: 0.4 } }, STEP = { f: ['bust', 'waist', 'hips', 'glutes', 'thighs'], m: ['muscle', 'shoulders', 'arms', 'waist', 'legs'] };
 const SET = {
   f: { P: base('f0'), D: steps(['f0', 'f1', 'f2', 'f3', 'f4', 'f5']), flat: steps(['f5', 'f6'])[0], J: meta.chars.f5.J, JF: meta.chars.f6.J, heel: 30, own: 'vela' },
   m: { P: base('m0'), D: steps(['m0', 'm1', 'm2', 'm3', 'm4', 'm5']), J: meta.chars.m5.J, J1: meta.chars.m1.J, heel: 0, own: 'brock' },
@@ -25,11 +26,11 @@ export function reference(flat) {
   const S = SET.f, P = S.P.slice(); if (flat) for (let i = 0; i < P.length; i++) P[i] += S.flat[i];
   return (refs[id] = registerBody(id, P, flat ? S.JF : S.J, 0, 1));
 }
-/** The body a piece or a set is cut on: Vela / Brock for the new pieces, the outfit's own character for a Bowbrawl set. */
+/** The body men's clothes are cut on: a middling one for the riding gear, the outfit's own character for a Bowbrawl set. */
 const cuts = {};
-export function cutBody(g, char, flat) {
-  const id = `rider:cut-${g}-${char ?? (flat ? 'flat' : 'own')}`; if (cuts[id]) return id; cuts[id] = 1;
-  if (!char) makeBody(id, g, {}, 0, flat); else { const R = bodyOf(char), P = R.P.slice(); if (g === 'f') smoothChest(P); const r = registerBody(id, P, R.J, R.heel); if (g === 'f') evenCloth(r); } return id;
+export function cutBody(g, char) {
+  const id = `rider:cut-${g}-${char ?? 'own'}`; if (cuts[id]) return id; cuts[id] = 1;
+  if (!char) makeBody(id, g, {}, 0); else { const R = bodyOf(char), P = R.P.slice(); if (g === 'f') smoothChest(P); const r = registerBody(id, P, R.J, R.heel); if (g === 'f') evenCloth(r); } return id;
 }
 /** The middle of each side of the chest: the pole of the mesh there (its finest spot), the same vertex on every body. */
 const { NO, NL } = scalp;
@@ -77,22 +78,53 @@ function evenCloth(R) {
 }
 /** 1 over the middle of each cup, fading to 0 further out, per skin vertex */
 let cup = null; export const cupOf = () => { if (!cup) { cup = new Float32Array(N); for (const ring of wide) for (const [i, r] of ring) { const t = Math.min(1, Math.max(0, (9 - r) / 4)); cup[i] = t * t * (3 - 2 * t); } } return cup; };
-/** every skin point there must be under cloth */
-export const mustCover = () => fillOf().flatMap(([inn]) => inn);
+/** Women's tops hang like real riding shirts. The torso is never bare here, so the shape for that is given to the body under the cloth:
+    the cloth spans the chest in one calm curve and falls from there to the hem; the waist stays. */
+function sporty(P, J) {
+  const y0 = J.hips[1] - 0.06, y1 = J.upperArmL[1] + 0.02, n = 48, h = (y1 - y0) / n, at = (l, y) => { const t = Math.min(n - 0.001, Math.max(0, (y - y0) / h)), k = Math.floor(t); return l[k] + (l[k + 1] - l[k]) * (t - k); };
+  const own = []; for (let i = 0; i < N; i++) if (scalp.KIND[i] === 1 && scalp.armW[i] < 0.3 && P[i * 3 + 1] > y0 - 0.03 && P[i * 3 + 1] < y1 + 0.03) own.push(i);
+  const F = [], W = []; for (let k = 0; k <= n; k++) { const y = y0 + k * h; let f = 0.02, w = 0.05; for (const i of own) if (Math.abs(P[i * 3 + 1] - y) < 0.016) { if (Math.abs(P[i * 3]) < 0.13) f = Math.max(f, P[i * 3 + 2]); if (scalp.armW[i] < 0.05) w = Math.max(w, Math.abs(P[i * 3])); } F.push(f); W.push(w); }
+  const lo = Math.round(n * 0.25); let pk = lo; for (let k = lo; k <= n * 0.9; k++) if (F[k] > F[pk]) pk = k; const up = Math.min(n, pk + Math.round(0.17 / h)), wa = W.indexOf(Math.min(...W.slice(4, pk))), rib = pk, hip = 2;
+  const L = F.map((f, k) => (k > up ? f : F[wa] + (F[up] - F[wa]) * Math.max(0, (k - wa) / (up - wa)))), G = F.map((f, k) => (k > wa ? Math.min(f, L[k]) + Math.max(0, f - L[k]) * 0.9 : f)), top = G[pk], end = Math.max(F[hip], F[wa]) + 0.004;
+  const H = G.map((g, k) => (k < pk ? Math.max(g, end + (top - end) * Math.max(0, (k - hip) / (pk - hip)) * 0.55) : g)), V = W.map((w, k) => (k < rib && k > hip ? w + 0.12 * Math.max(0, W[hip] + (W[rib] - W[hip]) * (k - hip) / (rib - hip) - w) : w));
+  for (const i of own) {
+    const q = i * 3, y = P[q + 1], e = Math.min(1, Math.max(0, (y - y0) / 0.05)) * Math.min(1, Math.max(0, (y1 - y) / 0.05)) * (1 - scalp.armW[i] / 0.3); if (e <= 0) continue;
+    const w = at(W, y), x = P[q], z = P[q + 2], c = Math.sqrt(Math.max(0, 1 - (x / (w * 1.02)) ** 2)), l = at(L, y) * c; P[q] += x * (at(V, y) / w - 1) * e;
+    if (z > 0) { const a = z > l ? l + (z - l) * 0.9 : z, b = at(H, y) * c, d = a - b, s = 0.012, m = (a + b + Math.sqrt(d * d + s * s)) / 2 - s * 0.35; P[q + 2] += (m - z) * e * Math.min(1, z / 0.03); }
+  }
+  const soft = own.map((i) => [i, 0.6 * Math.min(1, Math.max(0, (P[i * 3 + 1] - y0) / 0.08)) * Math.min(1, Math.max(0, (y1 - 0.04 - P[i * 3 + 1]) / 0.06)) * (1 - scalp.armW[i] / 0.3) * Math.min(1, Math.max(0, P[i * 3 + 2] / 0.04))]).filter((v) => v[1] > 0);
+  for (let it = 0; it < 90; it++) { const nx = soft.map(([i, w]) => { let s = 0; for (let e = NO[i]; e < NO[i + 1]; e++) s += P[NL[e] * 3 + 2]; return (s / (NO[i + 1] - NO[i]) - P[i * 3 + 2]) * w; }); soft.forEach(([i], k) => { P[i * 3 + 2] += nx[k]; }); }   // one calm surface, like cloth
+}
+
+/** Riding shorts span the seat in one piece: it gets one even, flatter curve from the waist down to where the legs part. */
+function seat(P, J) {
+  const top = J.hips[1] + 0.1, low = J.thighL[1] - 0.16, own = []; for (let i = 0; i < N; i++) if (scalp.KIND[i] === 1 && scalp.armW[i] < 0.05 && P[i * 3 + 1] > low - 0.03 && P[i * 3 + 1] < top + 0.03) own.push(i);
+  let fork = 9; for (const i of own) if (Math.abs(P[i * 3]) < 0.006 && P[i * 3 + 1] < fork) fork = P[i * 3 + 1];
+  const n = 40, h = (top - low) / n, B = [], at = (y) => { const t = Math.min(n - 0.001, Math.max(0, (y - low) / h)), k = Math.floor(t); return B[k] + (B[k + 1] - B[k]) * (t - k); };
+  for (let k = 0; k <= n; k++) { let b = 0.02; for (const i of own) if (Math.abs(P[i * 3 + 1] - low - k * h) < 0.014) b = Math.max(b, -P[i * 3 + 2]); B.push(b); }
+  const a = B[0], z = B[n]; for (let k = 0; k <= n; k++) { const l = a + (z - a) * (k / n); B[k] = Math.min(B[k], l + (B[k] - l) * 0.75); }
+  const s = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); }, e = (y) => s((y - low) / 0.05) * s((top - y) / 0.06);
+  for (const i of own) {
+    const q = i * 3, x = Math.abs(P[q]), y = P[q + 1], b = at(y); if (P[q + 2] > -0.01) continue;
+    const fill = s((y - fork + 0.005) / 0.035) * s((0.1 - x) / 0.03), d = Math.max(Math.min(-P[q + 2], b), fill * b * (1 - 1.2 * (x / 0.2) ** 2)); P[q + 2] += (-d - P[q + 2]) * e(y);
+  }
+  const soft = own.map((i) => [i, 0.6 * e(P[i * 3 + 1]) * s((-P[i * 3 + 2] - 0.02) / 0.04) * s((P[i * 3 + 1] - fork) / 0.03) * s((0.09 - Math.abs(P[i * 3])) / 0.05)]).filter((v) => v[1] > 0);
+  for (let it = 0; it < 40; it++) { const nx = soft.map(([i, w]) => { let t = 0; for (let j = NO[i]; j < NO[i + 1]; j++) t += P[NL[j] * 3 + 2]; return (t / (NO[i + 1] - NO[i]) - P[i * 3 + 2]) * w; }); soft.forEach(([i], k) => { P[i * 3 + 2] += nx[k]; }); }
+}
 
 /** Build the body for a look and register it under `id`. flat: feet flat on the ground (sports shoes) instead of on tiptoe. */
 export function makeBody(id, g, shape, face, flat) {
   const S = SET[g], P = S.P.slice(), J = {};
-  SLIDERS[g].forEach(([k], n) => { const w = Math.min(SLIDER_MAX, Math.max(0, shape[k] ?? 1)), D = S.D[n]; if (w) for (let i = 0; i < P.length; i++) P[i] += D[i] * w; });
+  const reach = (k) => Math.min(1, Math.max(0, shape[k] ?? 0.5)) * (REACH[g][k] ?? 0); STEP[g].forEach((k, n) => { const w = reach(k), D = S.D[n]; if (w) for (let i = 0; i < P.length; i++) P[i] += D[i] * w; });
   const low = flat && S.flat; if (low) for (let i = 0; i < P.length; i++) P[i] += S.flat[i];
   // joints only move with the shoulder slider (men) and the flat feet (women)
-  const sh = shape.shoulders ?? 1; for (const k in S.J) J[k] = low ? S.JF[k].slice() : S.J1 ? S.J[k].map((v, c) => S.J1[k][c] + (v - S.J1[k][c]) * sh) : S.J[k].slice();
+  const sh = reach('shoulders'); for (const k in S.J) J[k] = low ? S.JF[k].slice() : S.J1 ? S.J[k].map((v, c) => S.J1[k][c] + (v - S.J1[k][c]) * sh) : S.J[k].slice();
   const other = FACES[g][face] ?? S.own;
   if (other !== S.own) {   // another face: the difference between two heads, fading out down the neck
     const a = bodyOf(S.own), b = bodyOf(other), A = a.J.head, B = b.J.head;
     for (let i = 0; i < N; i++) { const w = scalp.headW[i]; if (w > 0.01) for (let c = 0; c < 3; c++) P[i * 3 + c] += w * ((b.P[i * 3 + c] - B[c]) - (a.P[i * 3 + c] - A[c])); }
     for (const e of ['eyeL', 'eyeR']) J[e] = J[e].map((v, c) => v + (b.J[e][c] - B[c]) - (a.J[e][c] - A[c]));
   }
-  if (g === 'f') smoothChest(P);
+  if (g === 'f') { smoothChest(P); sporty(P, J); smoothChest(P); seat(P, J); }
   const r = registerBody(id, P, J, low ? 0 : S.heel, g === 'f' ? 70 : 24); return g === 'f' ? evenCloth(r) : r;
 }

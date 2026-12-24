@@ -7,8 +7,8 @@ import { buildRider } from '../riders/rider.js'; import * as W from '../riders/w
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); document.body.append(r.domElement); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.2;
 const sc = new THREE.Scene(); sc.background = new THREE.Color(0xa9bccb); sc.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture; sc.environmentIntensity = 0.35;
 const L = new THREE.DirectionalLight(0xfff0d8, 3.2); L.position.set(2, 4, 4); sc.add(L, new THREE.HemisphereLight(0xd4e8ff, 0x56663a, 1.6)); let G = null;
-const body = (k = 1) => ({ bust: k, waist: k, hips: k, glutes: k, thighs: k, muscle: k, shoulders: k, arms: k, legs: k });
-export const L0 = (o = {}) => ({ g: 'f', body: body(o.k ?? 1), face: 0, skin: 1, hair: 0, color: 0, top: 'sprint', bottom: 'cycle', shoes: 'runner', set: null, ...o });
+const body = (k = 0.5) => ({ waist: k, hips: k, thighs: k, muscle: k, shoulders: k, arms: k, legs: k });
+export const L0 = (o = {}) => ({ g: 'f', body: body(o.k), face: 0, skin: 1, hair: 0, color: 0, top: 'jersey', bottom: 'cycle', shoes: 'runner', set: null, ...o });
 window.__W = W; window.__H = H; window.__THREE = THREE;
 window.__show = (looks, o = {}) => {
   if (G) { sc.remove(G); G.userData.r.forEach((x) => x.dispose()); } G = new THREE.Group(); G.userData.r = []; sc.add(G); const info = [], gap = o.gap ?? 1, w = o.w ?? 1300, h = o.h ?? 760; r.setSize(w, h);
@@ -22,8 +22,8 @@ window.__ready = 1;
 </script>
 <script type="module">
 import * as RB from '../../archer/characters/realbody.js'; import * as BD from '../riders/body.js'; import * as RR from '../riders/rider.js'; import { RigBuilder } from '../../archer/characters/rig.js';
-window.__prof = () => { const t = (n, f) => { const a = performance.now(); const r = f(); o[n] = Math.round(performance.now() - a); return r; }, o = {}, body = { bust: 1, waist: 1, hips: 1, glutes: 1, thighs: 1 };
+window.__prof = () => { const t = (n, f) => { const a = performance.now(); const r = f(); o[n] = Math.round(performance.now() - a); return r; }, o = {}, body = { waist: 0.5, hips: 0.5, thighs: 0.5 };
   const bb = RigBuilder.prototype.build, tm = {}; RigBuilder.prototype.build = function (...a) { const s = performance.now(), r = bb.apply(this, a); o.rigBuild = Math.round(performance.now() - s); return r; };
-  for (let k = 0; k < 3; k++) t('body' + k, () => BD.makeBody('prof', 'f', body, 0, false)); const L = { g: 'f', body, face: 0, skin: 1, hair: 0, color: 0, top: 'sprint', bottom: 'cycle', shoes: 'runner' };
-  for (let k = 0; k < 3; k++) t('rider' + k, () => RR.buildRider(L, 'prof')); t('hair8', () => RR.buildRider({ ...L, hair: 7 }, 'prof')); t('heels', () => RR.buildRider({ ...L, shoes: 'thigh' }, 'prof')); RigBuilder.prototype.build = bb; return JSON.stringify(o); };
+  for (let k = 0; k < 3; k++) t('body' + k, () => BD.makeBody('prof', 'f', body, 0, false)); const L = { g: 'f', body, face: 0, skin: 1, hair: 0, color: 0, top: 'jersey', bottom: 'cycle', shoes: 'runner' };
+  for (let k = 0; k < 3; k++) t('rider' + k, () => RR.buildRider(L, 'prof')); t('hair8', () => RR.buildRider({ ...L, hair: 7 }, 'prof')); RigBuilder.prototype.build = bb; return JSON.stringify(o); };
 </script>

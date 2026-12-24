@@ -71,9 +71,9 @@ export const PAINTS = [
 /** the four rivals' form; who they are is decided at the start line (riders/lineup.js) */
 export const RIVALS = [{ name: 'A', skill: 1.0 }, { name: 'B', skill: 0.98 }, { name: 'C', skill: 0.96 }, { name: 'D', skill: 0.94 }];
 
-/** one side goal per race, worth extra coins */
+/** one side goal per race, worth extra prize money */
 export const GOALS = [
-  { name: 'Collect 70 coins', pay: 60, n: 70, get: (r) => r.stats.coins },
+  { name: 'Hop over 3 logs', pay: 80, n: 3, get: (r) => r.stats.hops },
   { name: 'Land 4 tricks', pay: 80, n: 4, get: (r) => r.stats.tricks },
   { name: 'Knock 1 rival off', pay: 90, n: 1, get: (r) => r.stats.downs, race: true },
   { name: 'Ride 3 berms', pay: 70, n: 3, get: (r) => r.stats.berms },

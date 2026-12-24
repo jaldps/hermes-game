@@ -37,7 +37,6 @@ export function ride(r, dt) {
 }
 const FX = {
   count: (t) => tone(440, t, 0.18, 'square', 0.11), go: (t) => { tone(880, t, 0.5, 'square', 0.12); FX.cheer(t); },
-  coin: (t, n = 0) => { const m = 84 + [0, 2, 4, 7, 9][n % 5]; tone(hz(m), t, 0.07, 'triangle', 0.1); tone(hz(m + 5), t + 0.05, 0.12, 'triangle', 0.1); },
   hop: (t) => noise(t, 0.14, 800, 0.16, 'bandpass', 1, 1900), pop: (t) => { tone(300, t, 0.24, 'sine', 0.2, sfxBus, 900); noise(t, 0.2, 700, 0.18, 'bandpass', 1, 2400); },
   land: (t, k = 0.5) => { noise(t, 0.18, 420, 0.22 + 0.3 * k, 'lowpass', 0.8, 90); tone(110, t, 0.14, 'sine', 0.2 + 0.25 * k, sfxBus, 48); },
   trickStart: (t) => noise(t, 0.3, 900, 0.14, 'bandpass', 1.5, 3000), trick: (t) => { [0, 4, 7, 12].forEach((s, i) => tone(hz(76 + s), t + i * 0.05, 0.22, 'triangle', 0.15)); FX.cheer(t, 0.5); },

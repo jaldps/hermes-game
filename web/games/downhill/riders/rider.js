@@ -1,20 +1,58 @@
 // A rider: body + face + hair + clothes in one skinned mesh, and the poses (on the bike, standing in the menu, tumbling).
 import * as THREE from 'three';
 import { RigBuilder, createCharacterMaterial, BONES } from '../../archer/characters/rig.js';
-import { makeRealCtx, realProps, buildSkin, buildFootwear, mouthOf, bodyOf } from '../../archer/characters/realbody.js';
-import { getCharacter, getOutfit } from '../../archer/characters/index.js';
-import { buildHair } from '../../archer/characters/hair.js';
-import { makeBody, cutBody, mustCover, FACES } from './body.js';
+import { makeRealCtx, realProps, buildSkin, buildFootwear, mouthOf, bodyOf, scalp } from '../../archer/characters/realbody.js';
+import { getCharacter } from '../../archer/characters/index.js';
+import { makeBody, cutBody, FACES } from './body.js';
 import { transfer } from './transfer.js';
 import { buildStyle, HAIR_COLORS, SKINS } from './hair.js';
-import { pieceOf, setOf, coverChest } from './wardrobe.js';
+import { pieceOf, setOf, CROPS } from './wardrobe.js';
 
 const BI = Object.fromEntries(BONES.map((b, i) => [b, i])), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Qn = () => new THREE.Quaternion();
 /** Loose skirts and coat tails hang from the hips; on a bike the part below the hip joint has to follow the legs. */
 /** the shared material darkens colours; the new clothes should look like their swatch */
 const up = (c) => { let r = 0; for (const s of [16, 8, 0]) r |= Math.round(255 * Math.pow(((c >> s) & 255) / 255, 0.5)) << s; return r; }, exact = (c) => (typeof c === 'function' ? (...a) => up(c(...a)) : up(c));
+/** The back of a woman's body from the legs to the waist as one plain curve: depth(y) and width(y), falling straight from the fullest point down. */
+function seatOf(R) {
+  const T = R.J.thighL[1], y0 = T - 0.16, n = 24, h = 0.42 / n, B = [], W = []; let fork = 9;
+  for (let i = 0; i < scalp.N; i++) if (scalp.KIND[i] === 1 && Math.abs(R.P[i * 3]) < 0.006 && R.P[i * 3 + 1] > y0 - 0.06) fork = Math.min(fork, R.P[i * 3 + 1]);
+  for (let k = 0; k <= n; k++) { let b = 0.02, w = 0.05; for (let i = 0; i < scalp.N; i++) if (scalp.KIND[i] === 1 && scalp.armW[i] < 0.05 && Math.abs(R.P[i * 3 + 1] - y0 - k * h) < 0.016) { b = Math.max(b, -R.P[i * 3 + 2]); w = Math.max(w, Math.abs(R.P[i * 3])); } B.push(b); W.push(w); }
+  const F = B.slice(); for (let k = n - 1; k >= 0; k--) F[k] = Math.max(F[k], F[k + 1] - 0.004); const at = (l, y) => { const t = Math.min(n - 0.001, Math.max(0, (y - y0) / h)), k = Math.floor(t); return l[k] + (l[k + 1] - l[k]) * (t - k); };
+  return { fork, top: y0 + 0.42, shape: (y, fall) => at(fall ? F : B, y), width: (y) => at(W, y) };
+}
+const ARM = new Set(BONES.map((b, i) => (/[aA]rm|hand/.test(b) ? i : -1)));
+const c01 = (v) => Math.min(1, Math.max(0, v)), ease = (v) => { v = c01(v); return v * v * (3 - 2 * v); };
+/** Cloth spans the seat from side to side instead of following it, and stays with the hips when the legs move. lay = [distance from the body, falls straight down, the waistband shows]. */
+function hang(d, seat, [gap, fall, band], J) {
+  const T = J.thighL[1], moved = [], inner = new Map(d.rim ? [...d.rim].map(([a, b]) => [b, a]) : []), dz = new Map(), to0 = (x, y, w) => -(seat.shape(y, fall) + gap) * (1 - Math.min(0.995, x / w) ** 2.2) ** (1 / 2.2); d.pos = Array.from(d.pos); d.sw = Array.from(d.sw); d.si = Array.from(d.si);
+  for (let i = 0; i < d.pos.length / 3; i++) {
+    const x = Math.abs(d.pos[i * 3]), y = d.pos[i * 3 + 1], z = d.pos[i * 3 + 2]; if (inner.has(i) || y > seat.top || y < seat.fork - 0.02) continue; const b = band ? bandK(y, T) : 0; if (z > 0.02 && !b) continue; const w = seat.width(y) + gap; if ((x > w && !b) || [0, 1, 2, 3].some((j) => d.sw[i * 4 + j] > 0.05 && ARM.has(d.si[i * 4 + j]))) continue;
+    const to = to0(x, y, w), e = ease((y - seat.fork) / 0.05) * ease((seat.top - y) / 0.1) * (band ? 1 - ease((y - T - 0.02) / 0.06) : 1); if (z <= 0.02 && x <= w && to < z) { d.pos[i * 3 + 2] += (to - z) * e; dz.set(i, (to - z) * e); if (e > 0.02) moved.push([i, e, (to0(x + 0.004, y, w) - to) / 0.004 * Math.sign(d.pos[i * 3]), (to0(x, y + 0.006, w) - to0(x, y - 0.006, w)) / 0.012]); }
+    const k = Math.max(b, 0.94 * ease(((band ? 0.27 : 0.21) - x) / 0.12) * ease((y - T + (band ? 0.17 : 0.15)) / 0.1) * ease((0.01 - z) / 0.06)); if (!k) continue; let m = 0, h = -1, free = -1;
+    for (let j = i * 4; j < i * 4 + 4; j++) { if (!d.sw[j]) free = j; else if (d.si[j] === BI.hips) h = j; else if (d.si[j] === BI.thighL || d.si[j] === BI.thighR) m += d.sw[j] * k; }
+    if (h < 0) h = free; if (h < 0 || !m) continue; for (let j = i * 4; j < i * 4 + 4; j++) if (d.sw[j] && (d.si[j] === BI.thighL || d.si[j] === BI.thighR)) d.sw[j] *= 1 - k; d.si[h] = BI.hips; d.sw[h] += m;
+  }
+  for (const [i, o] of inner) {   // the turned-in edge goes along with the edge
+    if (dz.has(o)) d.pos[i * 3 + 2] += dz.get(o); for (let j = 0; j < 4; j++) { d.si[i * 4 + j] = d.si[o * 4 + j]; d.sw[i * 4 + j] = d.sw[o * 4 + j]; }
+  }
+  return moved;
+}
+/** Skin that shows above a low waistband stays with the hips exactly like the band does. */
+const bandK = (y, T) => ease((y - T + 0.025) / 0.05);
+function settle(d, T) {
+  d.sw = Array.from(d.sw); d.si = Array.from(d.si);
+  for (let i = 0; i < d.pos.length / 3; i++) {
+    const b = bandK(d.pos[i * 3 + 1], T); if (!b) continue; let m = 0, h = -1, free = -1;
+    for (let j = i * 4; j < i * 4 + 4; j++) { if (!d.sw[j]) free = j; else if (d.si[j] === BI.hips) h = j; else if (d.si[j] === BI.thighL || d.si[j] === BI.thighR) { m += d.sw[j] * b; if (b === 1) free = j; } }
+    if (h < 0) h = free; if (h < 0 || !m) continue; for (let j = i * 4; j < i * 4 + 4; j++) if (d.si[j] === BI.thighL || d.si[j] === BI.thighR) d.sw[j] *= 1 - b; d.si[h] = BI.hips; d.sw[h] += m;
+  }
+}
 class RideRig extends RigBuilder {
-  addSkinned(d, color, o) { const r = super.addSkinned(d, this.exact ? exact(color) : color, o); if (d.src) { r.userData.src = d.src; r.userData.hem = d.hem; r.userData.rim = d.rim; } return r; }
+  addSkinned(d, color, o) {
+    if (this.low) settle(d, this.J.thighL[1]); const moved = this.seat ? hang(d, this.seat, this.lay, this.J) : null;
+    const r = super.addSkinned(d, this.exact ? exact(color) : color, o);
+    if (moved?.length) { const n = r.attributes.normal.array; for (const [i, e, gx, gy] of moved) { const l = Math.hypot(gx, gy, 1), m = [gx / l, gy / l, -1 / l].map((v, c) => n[i * 3 + c] * (1 - e) + v * e), q = Math.hypot(...m) || 1; for (let c = 0; c < 3; c++) n[i * 3 + c] = m[c] / q; } }
+    if (d.src) { r.userData.src = d.src; r.userData.hem = d.hem; r.userData.rim = d.rim; } return r; }
   add(bone, geo, color, o = {}) {
     if (this.exact && !o.seen) return this.add(bone, geo, exact(color), { ...o, seen: 1 });
     if (bone === 'hips' && !o.bind) { geo.computeBoundingBox(); const T = this.J.thighL[1]; if (geo.boundingBox.min.y < T - 0.12) return super.add(bone, geo, color, { ...o, bind: (x, y) => { const w = Math.min(1, Math.max(0, (T + 0.02 - y) / 0.16)), side = Math.min(1, Math.abs(x) / 0.05); return ['hips', x >= 0 ? 'thighL' : 'thighR', w * (0.55 + 0.45 * side)]; } }); }
@@ -45,32 +83,18 @@ function riderMaterial(look) {
   m.customProgramCacheKey = () => 'ridge-rider-v1'; return m;
 }
 
-/** look: { g, body, face, skin, hair, color, top, bottom, shoes, set } or { hero, set } for a Bowbrawl character as she / he is. */
+/** look: { g, body, face, skin, hair, color, top, bottom, shoes, set }; set = a complete Bowbrawl outfit (men). An unknown skin number means the face's own skin. */
 export function buildRider(look, slot = 'p', o = {}) {
-  const hero = look.hero ? getCharacter(look.hero) : null, g = hero ? hero.gender : look.g, set = hero ? { outfit: getOutfit(look.set), char: hero.id } : look.set ? setOf(g, look.set) : null;
-  const top = !set && pieceOf(g, 'top', look.top), bottom = !set && pieceOf(g, 'bottom', look.bottom), shoes = !set && pieceOf(g, 'shoes', look.shoes);
-  const src = hero ?? getCharacter(set ? set.char : g === 'f' ? 'vela' : 'brock'), id = hero ? hero.id : 'rider:' + slot;
-  if (!hero) makeBody(id, g, look.body, look.face, !set && shoes.flat);
+  const g = look.g, set = look.set ? setOf(g, look.set) : null, top = !set && pieceOf(g, 'top', look.top), bottom = !set && pieceOf(g, 'bottom', look.bottom), shoes = !set && pieceOf(g, 'shoes', look.shoes);
+  const src = getCharacter(set ? set.char : g === 'f' ? 'vela' : 'brock'), id = 'rider:' + slot; makeBody(id, g, look.body, look.face, !set && shoes.flat);
   const real = bodyOf(id), face = getCharacter(FACES[g][look.face] ?? src.id).palette, hc = HAIR_COLORS[look.color] ?? HAIR_COLORS[0], out = set?.outfit;
-  const colors = hero ? { ...hero.palette, ...out.colors, ...(out.hair?.colors ?? {}) } : { ...src.palette, ...(out?.colors ?? {}), skin: SKINS[look.skin] ?? face.skin, eyes: face.eyes, lips: face.lips ?? 0xc04050, shadow: face.shadow ?? face.lips ?? 0x8a3a4a, hair: hc[1], hair2: hc[2], streak: 0, brow: hc[3], gold: 0xf2c14e, stubble: g === 'm' ? face.stubble : 0 };
-  if (g === 'f' && set) colors.platform = Math.max(colors.platform ?? 0, 0.085);
-  const def = { ...src, id, gender: g }, B = realProps(def), rig = new RideRig(B), ctx = makeRealCtx(rig, def, colors);
-  if (hero) { out.build(ctx); buildFootwear(ctx); } else {
-    const slim = g === 'f' && (look.body.bust ?? 1) < 0.7, cut = slim ? id : cutBody(g, set?.char, !set && shoes.flat),   // a small chest is far from the design body: cut straight on the rider
-      full = g === 'f' ? Math.max(0, (look.body.bust ?? 1) - 0.7) / 0.7 : 0; let cr, cx;
-    // the fuller the chest, the lower and wider the necklines; a top that would no longer cover opens less
-    for (const v of full ? [full, full * 0.66, full * 0.33, 0] : [0]) {
-    cr = new RideRig(realProps({ ...def, id: cut })); cx = makeRealCtx(cr, { ...def, id: cut }, colors); cx.track = true; cx.fuller = v; cx.wider = 0.02 * v;
-    if (v) { const { cups, torsoShell, bikini } = cx; cx.bikini = (c, t, q = {}) => bikini(c, t, { ...q, gap: 0.035 * v }); cx.cups = (c, gap, q) => cups(c, gap + 0.02 * v, q); cx.torsoShell = (a, b, c, i, q = {}) => torsoShell(a, b, c, i, { ...q, neck: b > 1.55 ? (q.neck ?? 0) + 0.09 * v : q.neck, open: q.open && q.open + 0.02 * v }); }
-    if (top.id === 'corset' || (look.body.bust ?? 1) > 1.15) cx.navelRing = () => {};   // hidden by the corset, or under a very full chest
-    if (set) { out.build(cx); buildFootwear(cx); } else { cr.exact = true; cx.bottomId = bottom.id; bottom.build(cx); top.build(cx); shoes.build(cx); if (shoes.flat || g === 'm') colors.platform = 0.024; }
-    if (g !== 'f' || mustCover().every((i) => cx.covered[i])) break;
-    }
-    rig.parts.push(...transfer(cr.parts, cx.real, real, g === 'f')); ctx.covered.set(cx.covered);
-  }
-  if (g === 'f') coverChest(ctx, set ? colors.top : top.sw[0]);
-  if (hero) buildHair(ctx, out.hair?.style); else if (!(colors.hatOn && g === 'f')) buildStyle(ctx, g, colors.hatOn && look.hair !== 2 && look.hair !== 3 ? 0 : look.hair);
-  buildSkin(ctx);
+  const colors = { ...src.palette, ...(out?.colors ?? {}), skin: SKINS[look.skin] ?? face.skin, eyes: face.eyes, lips: face.lips ?? 0xc04050, shadow: face.shadow ?? face.lips ?? 0x8a3a4a, hair: hc[1], hair2: hc[2], streak: 0, brow: hc[3], gold: 0xf2c14e, stubble: g === 'm' ? face.stubble : 0 };
+  const def = { ...src, id, gender: g }, rig = new RideRig(realProps(def)), ctx = makeRealCtx(rig, def, colors);
+  // women's clothes are cut straight on the rider; men's on a fixed body and then carried over
+  const cut = g === 'f' ? id : cutBody(g, set?.char), cr = new RideRig(realProps({ ...def, id: cut })), cx = makeRealCtx(cr, { ...def, id: cut }, colors); cx.track = true;
+  if (set) { out.build(cx); buildFootwear(cx); } else { cr.exact = true; const crop = CROPS.has(top.id); if (g === 'f') cr.seat = seatOf(real); cx.crop = crop; cr.lay = crop ? [0.028, 1, 1] : [0.013, 0]; cx.shoesId = shoes.id; cx.longLegs = { legging: 0.84, pants: 0.84, leather: 0.84, sidecut: 0.84, lowjeans: 0.84, lowcargo: 0.84, capri: 0.36 }[bottom.id]; bottom.build(cx); cr.lay = [0.03, 1]; if (crop) cr.seat = null; top.build(cx); cr.seat = null; shoes.build(cx); colors.platform = 0.024; }
+  rig.parts.push(...transfer(cr.parts, cx.real, real, g === 'f')); ctx.covered.set(cx.covered);
+  rig.low = !!cx.crop; buildStyle(ctx, g, colors.hatOn && look.hair !== 2 && look.hair !== 3 ? 0 : look.hair); buildSkin(ctx);
   const mat = riderMaterial({ eye: real.J.eyeL, mouth: mouthOf(id), iris: colors.eyes, lip: colors.lips, brow: colors.brow ?? colors.hair, shadow: colors.shadow ?? colors.lips, fem: g === 'f', stubble: colors.stubble ? 0.4 : 0 });
   return new Rider(rig.build(mat), real, colors.platform ?? 0, g, o);
 }

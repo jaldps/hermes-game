@@ -21,7 +21,7 @@ export function initUI(handler) {
   act = handler;
   root.innerHTML = `<div class="vig" id="vig"></div><div id="hud">
   <div class="top"><button class="ib" data-a="pause" aria-label="Pause">${ICON.pause}</button><div class="spd"><b id="speed">0</b><small>km/h</small></div><div class="place"><b id="place">1</b><small id="of">/5</small></div></div>
-  <div class="row"><div class="bars"><div class="bar hp">${ICON.heart}<i><u id="hp"></u></i></div><div class="bar pw">${ICON.bolt}<i><u id="pw"></u><s></s></i></div></div><div class="rt"><div class="time" id="time">0:00.00</div><div class="cn">${ICON.coin}<b id="coins">0</b></div><div class="mu" id="mult"></div></div></div>
+  <div class="row"><div class="bars"><div class="bar hp">${ICON.heart}<i><u id="hp"></u></i></div><div class="bar pw">${ICON.bolt}<i><u id="pw"></u><s></s></i></div></div><div class="rt"><div class="time" id="time">0:00.00</div><div class="mu" id="mult"></div></div></div>
   <canvas id="map" width="200" height="200"></canvas>
   <div class="turn" id="turn">${ICON.turn}</div><div class="pop" id="pop"></div><div class="big" id="count"></div><div class="hint" id="hint"></div><div class="goal" id="goal"></div><div class="line" id="line"></div>
   <div class="pad" id="pad"><i id="knob"></i></div>
@@ -35,7 +35,7 @@ export function show(n) { for (const k of ['menu', 'pause', 'over']) $('#' + k).
 export function hud(on, mode = 'race') { $('#hud').classList.toggle('on', on); $('#hud').classList.toggle('show', mode === 'show'); if (!on) { hint(null); turn(0); $('#vig').style.opacity = 0; } }
 export function veil(on) { $('#veil').classList.toggle('on', on); }
 export function hudUpdate(race) {
-  const p = race.player; set('speed', String(Math.round(p.speedKmh))); const show = race.mode === 'show'; set('place', show ? fmt(race.score) : String(race.place)); set('of', show ? 'points' : '/' + race.racers.filter((r) => !r.out).length); set('coins', String(race.stats.coins)); set('mult', race.mult > 1 ? 'x' + race.mult : ''); goal(race); set('time', clock(race.time));
+  const p = race.player; set('speed', String(Math.round(p.speedKmh))); const show = race.mode === 'show'; set('place', show ? fmt(race.score) : String(race.place)); set('of', show ? 'points' : '/' + race.racers.filter((r) => !r.out).length); set('mult', race.mult > 1 ? 'x' + race.mult : ''); goal(race); set('time', clock(race.time));
   css('hp', 'width', Math.round(p.hp) + '%'); css('hp', 'background', p.hp > 50 ? '#3fdc7a' : p.hp > 25 ? '#ffc933' : '#ff4a3d'); css('pw', 'width', Math.round(p.power * 20) + '%');
   $('#bBoost').classList.toggle('ready', p.power >= 1); set('jl', p.air ? 'Trick' : 'Jump'); $('#bJump').classList.toggle('air', p.air);
 }
@@ -72,7 +72,7 @@ function bodyPanel(b) {
   const dots = (a, list, cur) => strip('s-' + a, list.map((c, i) => `<button class="dot ${cur === i ? 'on' : ''}" data-a="${a}" data-v="${i}" style="background:${Array.isArray(c) ? `linear-gradient(135deg,${hex(c[1])} 45%,${hex(c[2])} 55%)` : hex(c)}" aria-label="${Array.isArray(c) ? c[0] : 'Skin ' + (i + 1)}"></button>`).join(''));
   if (b.part === 'hair') return top + strip('s-hair', b.hairs.map((n, i) => `<button class="opt ${b.hair === i ? 'on' : ''}" data-a="hair" data-v="${i}">${n}</button>`).join('')) + dots('color', b.colors, b.color);
   if (b.part === 'face') return top + strip('s-face', Array.from({ length: b.faces }, (_, i) => `<button class="opt ${b.face === i ? 'on' : ''}" data-a="face" data-v="${i}">Face ${i + 1}</button>`).join('')) + dots('skin', b.skins, b.skin);
-  return top + `<div class="sl">${b.sliders.map(([k, n, v]) => `<label><span>${n}</span><input type="range" min="0" max="1.4" step="0.05" value="${v}" data-k="${k}"></label>`).join('')}</div><div class="chips lo"><button data-a="shape" data-v="0">Natural</button><button data-a="shape" data-v="1">Default</button><button data-a="shape" data-v="1.4">Maximum</button></div>`;
+  return top + `<div class="sl">${b.sliders.map(([k, n, v]) => `<label><span>${n}</span><input type="range" min="0" max="1" step="0.05" value="${v}" data-k="${k}"></label>`).join('')}</div><div class="chips lo"><button data-a="shape" data-v="0">Slim</button><button data-a="shape" data-v="0.5">Medium</button><button data-a="shape" data-v="1">Strong</button></div>`;
 }
 function wearPanel(w, coins) {
   return chips('part', w.slots, w.slot) + strip('s-' + w.slot, w.list.map((p) => `<button class="it ${p.on ? 'on' : ''}" data-a="try" data-v="${p.id}"><i style="background:linear-gradient(135deg,${hex(p.sw[0])} 50%,${hex(p.sw[1])} 50%)"></i><b>${p.name}</b><small class="${p.kind}">${p.tag}</small><em>${p.owned ? (p.on ? 'Wearing' : 'Owned') : ICON.coin + fmt(p.cost)}</em></button>`).join(''))
@@ -102,6 +102,6 @@ export function over(s) {
   ${s.show && !s.wrecked && s.stars < 3 ? `<p>Next star at ${fmt(s.need[s.stars])}</p>` : ''}${s.record ? '<div class="nb">New best time</div>' : ''}${s.unlocked ? `<div class="nb un">Unlocked: ${s.unlocked}</div>` : ''}
   ${s.wrecked || s.show ? '' : `<ol>${s.table.map((r) => `<li class="${r.me ? 'me' : ''}"><i style="background:${r.col}"></i><b>${r.name}</b><span>${r.t}</span></li>`).join('')}</ol>`}
   <div class="gr ${s.goal.done ? 'ok' : ''}">${ICON.star}<span>${s.goal.name}</span><b>${s.goal.done ? '+' + s.goal.pay : 'Missed'}</b></div>
-  <div class="st"><div><b>${s.picked}</b>Coins</div><div><b>${s.tricks}</b>Tricks</div>${s.show ? '' : `<div><b>${s.downs}</b>Rivals down</div>`}<div><b>${s.crashes}</b>Crashes</div></div><div class="earn">${ICON.coin}+${s.coins}</div>
+  <div class="st"><div><b>${s.hops}</b>Logs hopped</div><div><b>${s.tricks}</b>Tricks</div>${s.show ? '' : `<div><b>${s.downs}</b>Rivals down</div>`}<div><b>${s.crashes}</b>Crashes</div></div><div class="earn">${ICON.coin}+${s.coins}</div>
   ${s.next ? '<button class="btn go" data-a="next">Next race</button>' : ''}<button class="btn ${s.next ? '' : 'go'}" data-a="play">${s.wrecked || s.out ? 'Try again' : 'Race again'}</button><button class="btn off" data-a="menu">Menu</button></div>`;
 }

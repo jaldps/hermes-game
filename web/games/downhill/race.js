@@ -23,7 +23,7 @@ export class Race {
     this.reset();
   }
   reset() {
-    this.go = false; this.count = 3; this.time = 0; this.clock = 0; this.over = false; this.overT = 0; this.finished = []; this.cp = 0; this.order = this.racers.slice(); this.stats = { tricks: 0, air: 0, bumps: 0, coins: 0, downs: 0, berms: 0, pops: 0 };
+    this.go = false; this.count = 3; this.time = 0; this.clock = 0; this.over = false; this.overT = 0; this.finished = []; this.cp = 0; this.order = this.racers.slice(); this.stats = { tricks: 0, air: 0, bumps: 0, hops: 0, downs: 0, berms: 0, pops: 0 };
     this.taken = new Uint8Array(this.items.length); this.itemI = 0; this.score = 0; this.mult = 1; this.multT = 0; this.passed = [0, 0, 0]; this.goalDone = false; this.knocked = false; this.told = false;
     this.racers.forEach((r, i) => { r.reset(this.T.start, GRID[i]); r.power = 1; r.pace = 1; r.draft = 0; r.events.length = 0; r.prevPhi = null; r.lean = 0; r.rag = null; });
   }
@@ -57,14 +57,14 @@ export class Race {
   /** points and counters for what the player does; a combo grows while things keep happening */
   credit(e) {
     const S = this.stats, t = e.t; if (t === 'crash') { this.mult = 1; this.multT = 0; return; }
-    const pts = t === 'trick' ? 200 * e.pw : t === 'pop' ? 60 : t === 'berm' ? 80 : t === 'bigair' ? 100 : t === 'takedown' ? 250 : 0; if (!pts) return;
-    if (t === 'trick') S.tricks++; else if (t === 'pop') S.pops++; else if (t === 'berm') S.berms++; else if (t === 'takedown') S.downs++;
+    const pts = t === 'trick' ? 200 * e.pw : t === 'pop' ? 60 : t === 'berm' ? 80 : t === 'bigair' ? 100 : t === 'takedown' ? 250 : t === 'over' ? 50 : 0; if (!pts) return;
+    if (t === 'trick') S.tricks++; else if (t === 'pop') S.pops++; else if (t === 'berm') S.berms++; else if (t === 'takedown') S.downs++; else if (t === 'over') { S.hops++; this.player.gain(0.3); }
     this.score += Math.round(pts * this.mult); this.mult = Math.min(8, this.mult + (t === 'trick' || t === 'takedown' ? 1 : 0.5)); this.multT = 7;
   }
   collect(dt) {
     if (this.multT > 0 && (this.multT -= dt) <= 0) this.mult = 1;
     const p = this.player, it = this.items; if (p.crashT > 0 || p.finished) return; while (this.itemI < it.length && it[this.itemI].s < p.s - 2) this.itemI++;
-    for (let i = this.itemI; i < it.length && it[i].s < p.s + 1.2; i++) { const o = it[i]; if (this.taken[i] || Math.abs(o.s - p.s) > 1.1 || Math.abs(o.u - p.u) > 0.85 || Math.abs(o.y - p.y - 0.85) > 1.35) continue; this.taken[i] = 1; if (o.k) { p.gain(1); this.on('bolt'); } else { this.stats.coins++; p.gain(0.03); this.score += Math.round(10 * this.mult); this.on('coin'); } }
+    for (let i = this.itemI; i < it.length && it[i].s < p.s + 1.2; i++) { const o = it[i]; if (this.taken[i] || Math.abs(o.s - p.s) > 1.1 || Math.abs(o.u - p.u) > 0.85 || Math.abs(o.y - p.y - 0.85) > 1.35) continue; this.taken[i] = 1; p.gain(1); this.on('bolt'); }
   }
   /** knockout: when everyone still riding but one has passed checkpoint j, the last one is out */
   knock(j) {

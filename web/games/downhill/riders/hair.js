@@ -1,6 +1,7 @@
-// Ten hairstyles for women and five for men, built with the lock / cap tools of Bowbrawl.
-import { lock, cap, mane, spikes, pony, buildHair } from '../../archer/characters/hair.js';
+// Ten hairstyles for women (strands.js) and five for men, built with the lock / cap tools of Bowbrawl.
+import { lock, cap, mane, buildHair } from '../../archer/characters/hair.js';
 import { tint, mix } from '../../archer/characters/parts.js';
+import { hairline, loose, swept, combed, tail as fall, braid, tie } from './strands.js';
 
 const rnd = (s) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const shade = (C, r) => tint(mix(C.hair, C.hair2, r() * 0.7), 0.9 + 0.2 * r());
@@ -13,35 +14,29 @@ function comb(ctx, roots, n = 30) {
     lock(ctx, [p, [p[0] * 0.75 + rt[0] * 0.3, Math.max((p[1] + rt[1]) / 2, p[1]) + hh * up, p[2] * 0.55 + rt[2] * 0.45], rt], 0.026, 0.007, shade(C, r), 0.6, { bind: 'head', n: 8 });
   }
 }
-function tail(ctx, rt, o) {
-  const { H } = ctx.real, { C } = ctx, r = rnd(o.seed);
-  for (let i = 0; i < o.n; i++) {
-    const a = r() * 6.28, q = Math.sqrt(r()), dx = Math.sin(a) * q * 0.07, dz = Math.cos(a) * q * 0.05, l = o.len * (0.78 + 0.22 * r()), ph = r() * 6, out = o.out ?? 0, w = o.wave;
-    lock(ctx, [rt, [rt[0] + out * 0.5 + dx * 0.5, rt[1] + 0.05, rt[2] - 0.03 + dz], [rt[0] + out + dx, H.cy - 0.02, rt[2] - 0.05 + dz], [rt[0] + out + dx + w * Math.sin(ph), H.cy - l * 0.5, rt[2] - 0.07 + dz], [rt[0] + out * 0.8 + dx + w * Math.sin(ph + 3), H.cy - l * 0.82, rt[2] - 0.06 + dz], [rt[0] + out * 0.7 + dx * 0.6, H.cy - l, rt[2] - 0.05 + dz]], 0.026, 0.007, shade(C, r), 0.3, { n: 12, c: [rt[0] + out, rt[2] - 0.05] });
-  }
-}
-/** Chin-length bob, ends turned in. */
-function bob(ctx) {
-  const { H } = ctx.real, { C } = ctx, r = rnd(13), hh = H.top - H.cy;
-  for (let L = 0; L < 2; L++) for (let i = 0; i < 62; i++) {
-    const s = i % 2 ? 1 : -1, a = (54 + 126 * (Math.floor(i / 2) + r() * 0.6) / 31) * Math.PI / 180, sn = Math.sin(a) * s, cs = Math.cos(a), v = 0.02 + 0.014 * L, e = 0.17 - 0.03 * Math.max(0, -cs) + 0.015 * r(), R = (k) => [sn * (H.hw + v) * k, (H.cz - 0.01) + cs * (H.hd + v) * k];
-    const p = [R(0.62), R(1.02), R(1.12), R(1.16), R(1.0)], y = [H.top - hh * 0.03 + v * 0.5, H.cy + hh * 0.42, H.cy - 0.02, H.cy - e * 0.68, H.cy - e];
-    lock(ctx, [[0.02, H.top + 0.008 + L * 0.006, H.cz + H.hd * (0.6 * cs + 0.05)], ...p.map((q, k) => [q[0], y[k], q[1]])], 0.036, 0.007, shade(C, r), 0.6, { n: 13, bind: 'head' });
-  }
-}
-const fringe = (ctx, o = {}) => mane(ctx, { n: 0, len: 0, vol: 0.03, wave: 0, open: 60, part: 1, fringe: 12, seed: 5, ...o });
+/** where a tail is tied and how it hangs from there: a small arc away from the head, then down the back */
+const high = (c) => { const { H } = c.real, hh = H.top - H.cy; return [0, H.cy + hh * 0.86, H.cz - H.hd * 0.92]; };
+const down = (c, rt, len, out = 0.075) => { const z = Math.min(rt[2] - out, -0.17); return [rt, [rt[0], rt[1] + 0.022, rt[2] - out * 0.55], [rt[0], rt[1] - 0.05, rt[2] - out], [rt[0], rt[1] - len * 0.4, lerp(rt[2] - out, z, 0.6)], [rt[0], rt[1] - len * 0.7, z], [rt[0], rt[1] - len, z + 0.01]]; };
+const lerp = (a, b, t) => a + (b - a) * t;
+const pony = (c, o) => { const p = high(c); hairline(c); combed(c, p); tie(c, [p[0], p[1] + 0.012, p[2] - 0.02], o.r * 0.52, -1.08); fall(c, down(c, p, o.len), o.r, o); };
+const pigtail = (c, plait) => {
+  const { H, J } = c.real, hh = H.top - H.cy; hairline(c);
+  for (const s of [1, -1]) { const p = [s * H.hw * 0.72, H.cy - hh * 0.18, H.cz - H.hd * 0.86], sh = J.upperArmL[1]; combed(c, p, s, s > 0 ? 5 : 9); tie(c, [p[0] + s * 0.006, p[1] - 0.012, p[2] - 0.012], 0.019, 0.5, s * 0.3, 0.009);
+    const path = [p, [p[0] + s * 0.02, p[1] - 0.06, p[2] - 0.03], [p[0] + s * 0.03, sh + 0.06, -0.12], [p[0] + s * 0.03, sh - 0.08, -0.155], [p[0] + s * 0.02, sh - (plait ? 0.2 : 0.24), -0.16]];
+    if (plait) { const e = braid(c, path, 0.024, 5); tie(c, e, 0.012, 0, 0, 0.006); fall(c, [e, [e[0], e[1] - 0.03, e[2]], [e[0], e[1] - 0.075, e[2]]], 0.014, { seed: 4, nv: 10 }); } else fall(c, path, 0.036, { seed: s > 0 ? 3 : 13, wave: 0.008, turns: 26 }); }
+};
 const STYLES = {
   f: [
-    ['Waves', (c) => buildHair(c, 'vela')], ['Silk', (c) => buildHair(c, 'straight')], ['High Pony', (c) => buildHair(c, 'highpony')], ['Side Fringe', (c) => buildHair(c, 'nyx')], ['Curly Pony', (c) => buildHair(c, 'sahra')],
-    ['Bob', (c) => { cap(c, c.C.hair, 0.66, 0.02); bob(c); fringe(c, { part: 0.6 }); }],
-    ['Pixie', (c) => { cap(c, c.C.hair, 0.62, 0.012); spikes(c, 330, 0.075, 0.42, 0.012, 6); fringe(c, { part: 0.7, vol: 0.02 }); }],
-    ['Twin Tails', (c) => { const { H } = c.real, hh = H.top - H.cy, R = [1, -1].map((s) => [s * H.hw * 0.92, H.cy + hh * 0.72, H.cz - H.hd * 0.35]); comb(c, R, 34); R.forEach((p, i) => tail(c, p, { n: 30, len: 0.72, wave: 0.02, seed: 51 + i, out: (i ? -1 : 1) * 0.055 })); fringe(c, { part: 0.3 }); }],
-    ['Braid', (c) => {
-      const { H } = c.real, { C } = c, rt = [0, H.cy + 0.01, H.cz - H.hd * 1.02]; comb(c, [rt], 34);
-      for (let k = 0; k < 3; k++) { const pts = []; for (let i = 0; i <= 40; i++) { const t = i / 40, a = t * 34 + k * 2.094, w = 0.034 * (1 - 0.45 * t); pts.push([Math.sin(a) * w, rt[1] - 0.02 - t * 0.78, rt[2] - 0.05 - 0.03 * t + Math.sin(a * 2) * w * 0.45]); } lock(c, pts, 0.03, 0.02, tint(k === 1 ? C.hair2 : C.hair, 0.95 + 0.08 * k), 0.5, { n: 90, m: 6, c: [0, rt[2]] }); }
-      for (const s of [1, -1]) lock(c, [[s * 0.05, H.top - 0.02, H.cz + H.hd * 0.8], [s * H.hw * 0.86, H.cy + 0.05, H.cz + H.hd * 0.86], [s * H.hw * 1.1, H.cy - 0.05, H.cz + H.hd * 0.55], [s * H.hw, H.cy - 0.15, H.cz + H.hd * 0.6]], 0.011, 0.005, C.hair2, 0.1, { bind: 'head' });
-    }],
-    ['Big Curls', (c) => { cap(c, c.C.hair, 0.64, 0.024); mane(c, { n: 66, len: 0.52, vol: 0.12, wave: 0.03, open: 58, part: -0.6, fringe: 10, seed: 33, tail: 0.4 }); }],
+    ['Waves', (c) => { hairline(c); loose(c, { len: 0.44, part: 0.16, vol: 0.022, wave: 0.013, turns: 34, behind: 1, seed: 3 }); }],
+    ['Silk', (c) => { hairline(c); loose(c, { len: 0.6, part: 0, vol: 0.012, behind: 1, amp: 0.0035, clump: 0.018, seed: 8, nv: 34 }); }],
+    ['High Pony', (c) => pony(c, { len: 0.52, r: 0.046, seed: 2 })],
+    ['Side Fringe', (c) => { hairline(c); loose(c, { len: 0.36, part: 0.3, vol: 0.016, wave: 0.006, turns: 22, behind: 1, open: 64, seed: 12 }); swept(c, { side: -1, part: 0.3, a: 34 }); }],
+    ['Wavy Pony', (c) => pony(c, { len: 0.46, r: 0.054, seed: 6, wave: 0.012, turns: 30 })],
+    ['Bob', (c) => { hairline(c); loose(c, { len: 0.17, part: 0.12, vol: 0.017, turn: 0.2, amp: 0.004, open: 56, seed: 5, nv: 24 }); }],
+    ['Long Bob', (c) => { hairline(c); loose(c, { len: 0.235, part: 0.2, vol: 0.02, wave: 0.009, turns: 40, turn: 0.12, open: 58, seed: 21, nv: 26 }); }],
+    ['Pigtails', (c) => pigtail(c, 0)],
+    ['Braid', (c) => { const { H, J } = c.real, hh = H.top - H.cy, p = [0, H.cy + hh * 0.05, H.cz - H.hd * 1.02], y = J.upperArmL[1]; hairline(c); combed(c, p); const e = braid(c, [p, [0, p[1] - 0.07, p[2] - 0.045], [0, y + 0.05, -0.15], [0, y - 0.12, -0.175], [0, y - 0.3, -0.17]], 0.032, 7); tie(c, e, 0.015, 0, 0, 0.007); fall(c, [e, [0, e[1] - 0.04, e[2]], [0, e[1] - 0.09, e[2]]], 0.018, { seed: 4, nv: 10 }); }],
+    ['Curls', (c) => { hairline(c); loose(c, { len: 0.34, part: 0.18, vol: 0.036, wave: 0.014, turns: 46, behind: 1, amp: 0.008, clump: 0.03, seed: 31, nv: 40 }); }],
   ],
   m: [
     ['Buzz', (c) => buildHair(c, 'brock')], ['Spiky', (c) => buildHair(c, 'kaito')], ['Viking', (c) => buildHair(c, 'bjorn')],

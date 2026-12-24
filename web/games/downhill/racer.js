@@ -43,7 +43,7 @@ export class Racer {
     this.s = s; this.u = u; this.v = 0; this.psi = 0; this.y = trackY(this.T, s); this.vy = 0; this.air = false; this.airT = 0;
     this.crashT = 0; this.ghostT = 0; this.hp = 100; this.power = 0; this.boostT = 0; this.finished = false; this.finishTime = 0; this.dnf = false;
     this.cp = 0; this.trick = null; this.trickQueue = 0; this.tricks = 0; this.totalAir = 0; this.topSpeed = 0; this.crashes = 0; this.place = 1;
-    this.steerIn = 0; this.bar = 0; this.slide = 0; this.wob = 0; this.bermT = 0; this.out = false; this.lastCp = -1; this.braking = false; this.pedaling = false; this.jumpBuf = 0; this.lastTape = 0; this.offTrail = false; this.surfaceKind = 0; this.combo = 0;
+    this.steerIn = 0; this.bar = 0; this.slide = 0; this.wob = 0; this.bermT = 0; this.out = false; this.lastCp = -1; this.braking = false; this.pedaling = false; this.jumpBuf = 0; this.lastTape = 0; this.offTrail = false; this.surfaceKind = 0; this.combo = 0; this.hopped = null;
     this.started = false; this.raceTime = 0; this.splits = [];
   }
   /** sideways speed (m/s, + = right) and the most the rider can ask for */
@@ -118,7 +118,14 @@ export class Racer {
       const obs = race.obstacles; let lo = 0, hi = obs.length;
       while (lo < hi) { const m = (lo + hi) >> 1; if (obs[m].s < this.s - 2) lo = m + 1; else hi = m; }
       for (let i = lo; i < obs.length && obs[i].s < this.s + 2; i++) {
-        const o = obs[i]; const ds = o.s - this.s, du = o.u - this.u; const d = Math.hypot(ds, du);
+        const o = obs[i]; const ds = o.s - this.s, du = o.u - this.u;
+        if (o.low) {   // a log: hop over it or go around
+          if (Math.abs(du) > o.r + 0.1 || Math.abs(ds) > 0.4) continue;
+          if (this.air && this.y - this.groundAt(this.s, this.u) > 0.12) { if (this.hopped !== o) { this.hopped = o; this.events.push({ t: 'over' }); } }
+          else if (this.v > 4.5 && this.ghostT <= 0 && this.hopped !== o) { this.crash(o.kind); return; }
+          continue;
+        }
+        const d = Math.hypot(ds, du);
         if (d < o.r + 0.32) {
           if (this.v > 4.5 && this.ghostT <= 0) { this.crash(o.kind); return; }
           this.u -= Math.sign(du || 1) * (o.r + 0.33 - d); this.v *= 0.9;
@@ -240,8 +247,8 @@ export class Racer {
     // obstacles ahead
     const obs = race.obstacles;
     for (const o of obs) {
-      if (o.s < this.s + 1 || o.s > this.s + 22) continue; if (Math.abs(o.u) > tw + 0.6) continue;
-      if (Math.abs(target - o.u) < o.r + 0.75 && A.mistake <= 0) target = o.u + Math.sign(target - o.u || (o.u > 0 ? -1 : 1)) * (o.r + 0.9);
+      if (o.s < this.s + 1 || o.s > this.s + 22) continue; if (Math.abs(o.u) > tw + 0.6 || o.hurdle) continue;
+      if (Math.abs(target - o.u) < o.r + 0.75 && A.mistake <= 0) { const side = Math.sign(target - o.u || -o.u || 1); target = o.u + (side * o.u > 0 && Math.abs(o.u) + o.r + 0.9 > tw - 0.4 ? -side : side) * (o.r + 0.9); }   // never squeeze past where there is no room
     }
     // kickers: hit them (for power) or avoid
     for (const f of T.feats) if (f.type === 'kicker' && f.s0 > this.s && f.s0 < this.s + 25) { target = A.kick ? f.u0 : (Math.abs(target - f.u0) < f.half + 0.4 ? f.u0 - Math.sign(f.u0 || 1) * (f.half + 0.6) : target); }
@@ -251,6 +258,13 @@ export class Racer {
     if (player && A.rough && !this.inRocks && player.crashT <= 0 && player.ghostT <= 0 && Math.abs(player.s - this.s) < 1.6 && Math.abs(player.u - this.u) < 1.6 && A.think > 0.8) target = player.u;
     // racers ahead: pass on the other side
     for (const o of race.racers) if (!this.inRocks && o !== this && o.s > this.s && o.s < this.s + 4 && Math.abs(o.u - this.u) < 1.0) target = o.u + (o.u > 0 ? -1.3 : 1.3);
+    // logs, barrels and the like: pass the nearest one on the side with room
+    let hop = false; for (const o of obs) {
+      if (!o.hurdle || o.s < this.s - 0.4) continue; const ds = o.s - this.s; if (ds > 26) break;
+      let side = Math.sign(this.u - o.u || -o.u || 1); if (side * o.u > 0 && Math.abs(o.u) + o.r + 0.7 > tw - 0.3) side = -side;
+      if (side * (target - o.u) < o.r + 0.7) target = o.u + side * (o.r + 0.85);
+      hop = o.low && Math.abs(this.u - o.u) < o.r + 0.2 && ds < this.v * 0.25 && ds > this.v * 0.06; break;
+    }
     target = clamp(target, -tw + 0.45, tw - 0.45);
     // speed target
     let skill = this.skill * race.rivalSkill;
@@ -261,7 +275,7 @@ export class Racer {
     const uErr = target - this.u;
     const steer = clamp((clamp((uErr - this.lat * 0.25) * 1.9, -4.5, 4.5) - this.slide) / this.latMax(), -1, 1);
     // jumps
-    let jump = false;
+    let jump = hop && !this.air;
     const fi = T.FI[Math.floor(this.s + 1)]; const f = fi >= 0 ? T.feats[fi] : null;
     if (!this.air && f && f.lip !== undefined) { const dl = f.lip - this.s; if (dl > 0.2 && dl < 1.4 && rand() < 0.5 * skill * dt * 60 * 0.2) jump = true; }
     if (this.air && !this.trick && this.airT > 0.08) { const rem = this.predictAir(); if (rem > 0.7 && rand() < 0.06 * skill) jump = true; }
