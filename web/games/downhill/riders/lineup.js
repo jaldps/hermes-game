@@ -16,9 +16,9 @@ export function randomLook(g) {
   look.top = of(W.top); look.bottom = of(W.bottom); look.shoes = of(W.shoes); if (SETS[g].length && Math.random() < 0.25) look.set = pick(SETS[g]).id; return look;
 }
 const far = (a, b) => [16, 8, 0].reduce((s, k) => s + (((a >> k) & 255) - ((b >> k) & 255)) ** 2, 0);
-/** One of Bowbrawl's characters: the face, skin and hair colour are theirs; men also bring their outfits. */
+/** One of Bowbrawl's characters: the face, skin and hair colour are theirs; so are the outfits. */
 function heroLook(c) {
-  const g = c.gender, n = HAIR_COLORS.map((h) => far(h[1], c.palette.hair)); return { ...randomLook(g), face: FACES[g].indexOf(c.id), skin: -1, color: n.indexOf(Math.min(...n)), set: g === 'm' ? pick(c.outfits) : null };
+  const g = c.gender, n = HAIR_COLORS.map((h) => far(h[1], c.palette.hair)); return { ...randomLook(g), face: FACES[g].indexOf(c.id), skin: -1, color: n.indexOf(Math.min(...n)), set: pick(c.outfits) };
 }
 /** One rival that is not in `taken` (names already on the grid). */
 export function randomRival(taken = [], women = 0, men = 0) {

@@ -12,7 +12,7 @@ export const SLIDERS = {
   m: [['muscle', 'Chest'], ['shoulders', 'Shoulders'], ['arms', 'Arms'], ['waist', 'Waist'], ['legs', 'Legs']],
 };
 /** The stored shape steps lead to the outsized Bowbrawl figures; riders only go this far along each of them. */
-const REACH = { f: { bust: 0.36, waist: 0.7, hips: 0.6, glutes: 0.25, thighs: 0.55 }, m: { muscle: 0.4, shoulders: 0.4, arms: 0.4, waist: 0.4, legs: 0.4 } }, STEP = { f: ['bust', 'waist', 'hips', 'glutes', 'thighs'], m: ['muscle', 'shoulders', 'arms', 'waist', 'legs'] };
+const REACH = { f: { bust: 0.6, waist: 0.7, hips: 0.6, glutes: 0.25, thighs: 0.55 }, m: { muscle: 0.4, shoulders: 0.4, arms: 0.4, waist: 0.4, legs: 0.4 } }, STEP = { f: ['bust', 'waist', 'hips', 'glutes', 'thighs'], m: ['muscle', 'shoulders', 'arms', 'waist', 'legs'] };
 const SET = {
   f: { P: base('f0'), D: steps(['f0', 'f1', 'f2', 'f3', 'f4', 'f5']), flat: steps(['f5', 'f6'])[0], J: meta.chars.f5.J, JF: meta.chars.f6.J, heel: 30, own: 'vela' },
   m: { P: base('m0'), D: steps(['m0', 'm1', 'm2', 'm3', 'm4', 'm5']), J: meta.chars.m5.J, J1: meta.chars.m1.J, heel: 0, own: 'brock' },

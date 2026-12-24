@@ -19,7 +19,7 @@ function skull(ctx) {
 const LINE = [[1.2, 0.66], [0.85, 0.63], [0.55, 0.44], [0.32, 0.2], [0.16, 0.07], [-0.08, 0.14], [-0.3, -0.3], [-0.6, -0.72], [-2, -0.78]];
 export function hairline(ctx, inf = 0.011) {
   const { P, H } = ctx.real, h = H.top - H.cy, col = mix(ctx.C.hair, ctx.C.hair2, 0.25);
-  ctx.garment((i) => { if (scalp.headW[i] < 0.5) return -1; const v = (P[i * 3 + 1] - H.cy) / h, w = (P[i * 3 + 2] - H.cz) / H.hd; return Math.min((v - through(LINE, w)) * h, Math.max(H.hw * 0.99 - Math.abs(P[i * 3]), (v - 0.12) * h)); }, inf, col, { smooth: 2, rough: 0.42, kind: 4, outline: 0 });
+  ctx.garment((i) => { if (scalp.headW[i] < 0.5) return -1; const v = (P[i * 3 + 1] - H.cy) / h, w = (P[i * 3 + 2] - H.cz) / H.hd; return Math.min((v - through(LINE, w)) * h, Math.max(H.hw * 0.99 - Math.abs(P[i * 3]), (v - 0.12) * h)); }, inf, col, { smooth: 2, rough: 0.42, kind: 4, outline: 0, coverAt: 0.032 });
 }
 
 /** One surface of hair. cols: a list of point lists (root to tip), next to each other. o: th thickness, amp depth of the ridges, clump their width, loop = closed tube. */
@@ -34,9 +34,10 @@ export function sheet(ctx, cols, o = {}) {
   for (let L = 0; L < layers; L++) for (let i = 0; i < U; i++) for (let k = 0; k <= nv; k++) {
     const t = k / nv, p = at(i, k); n.copy(NR[i * (nv + 1) + k]);
     const r = ridge(i, k), edge = loop ? 1 : sm(0, 0.02, Math.min(arc[i], arc[nu - 1] - arc[i])), end = 1 - sm(0.8, 1, t) * 0.92, root = sm(0, 0.12, t), h = L ? -th * 0.5 * edge * end : (th * 0.5 * edge + amp * (0.35 + 0.65 * t) * (r - 0.4)) * end * (0.4 + 0.6 * root);
-    pos.push(p.x + n.x * h, p.y + n.y * h, p.z + n.z * h); fx.push(4, arc[i] / 0.07 + seed); const hw = o.bind === 'head' ? 0 : sm(J.neck[1] + 0.12, J.neck[1] - 0.12, p.y); si.push(5, 3, 0, 0); sw.push(1 - hw, hw, 0, 0);
+    pos.push(p.x + n.x * h, p.y + n.y * h, p.z + n.z * h); fx.push(4 + 0.45 * Math.max(loop ? 0 : 1 - sm(0, 0.011, Math.min(arc[i], arc[nu - 1] - arc[i])), 0.62 * sm(0.86, 1, t)), arc[i] / 0.07 + seed); const hw = o.bind === 'head' ? 0 : sm(J.neck[1] + 0.12, J.neck[1] - 0.12, p.y); si.push(5, 3, 0, 0); sw.push(1 - hw, hw, 0, 0);
     hue.push(tint(mix(C.hair, C.hair2, cl(0.15 + 0.5 * noise(arc[i] / (W * 1.7) + seed * 3) + 0.2 * t)), (L ? 0.85 : 0.72 + 0.36 * r) * (0.86 + 0.14 * root)));
   }
+  // fx: 4 = hair, the fraction = how loose the strands are here
   const M = nv + 1, quad = (p, q, r, s, f) => (f ? idx.push(p, q, r, q, s, r) : idx.push(p, r, q, q, r, s));
   const flip = turn > 0;   // which way round the first layer faces
   for (let L = 0; L < layers; L++) for (let i = 0; i < U - 1; i++) for (let k = 0; k < nv; k++) { const q = (L * U + i) * M + k; quad(q, q + M, q + 1, q + M + 1, flip !== !!L); }

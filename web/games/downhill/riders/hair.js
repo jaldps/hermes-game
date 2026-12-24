@@ -1,6 +1,7 @@
 // Ten hairstyles for women (strands.js) and five for men, built with the lock / cap tools of Bowbrawl.
 import { lock, cap, mane, buildHair } from '../../archer/characters/hair.js';
 import { tint, mix } from '../../archer/characters/parts.js';
+import { cards } from './cards.js';
 import { hairline, loose, swept, combed, tail as fall, braid, tie } from './strands.js';
 
 const rnd = (s) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -44,8 +45,11 @@ const STYLES = {
     ['Top Knot', (c) => { const { H } = c.real, rt = [0, H.top + 0.005, H.cz - H.hd * 0.55]; comb(c, [rt], 28); const r = rnd(9); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.28, s = Math.sin(a) * 0.045, z = Math.cos(a) * 0.045; lock(c, [[rt[0], rt[1], rt[2]], [s * 1.1, rt[1] + 0.02, rt[2] + z * 1.1], [s, rt[1] + 0.065, rt[2] + z], [s * 0.2, rt[1] + 0.085, rt[2] + z * 0.2]], 0.017, 0.008, shade(c.C, r), 0.6, { bind: 'head', n: 7, up: true }); } }],
   ],
 };
-export const HAIR = { f: STYLES.f.map((s) => s[0]), m: STYLES.m.map((s) => s[0]) };
-export const buildStyle = (ctx, g, i) => (STYLES[g][i] ?? STYLES[g][0])[1](ctx);
+/** cut from photographs of real hair: [name, model] */
+const REAL = { f: [['Long', 'long01'], ['Bob', 'bob01'], ['Ponytail', 'ponytail01'], ['Sleek Bob', 'bob02'], ['Braid', 'braid01'], ['Side Part', 'short03'], ['Pixie', 'short04'], ['Afro', 'afro01'], ['Crop', 'short01'], ['Tousled', 'short02']],
+  m: [['Crop', 'short01'], ['Tousled', 'short02'], ['Swept Back', 'short04'], ['Long', 'long01'], ['Afro', 'afro01']] };
+export const HAIR = { f: REAL.f.map((s) => s[0]), m: REAL.m.map((s) => s[0]) };
+export const buildStyle = (ctx, g, i) => cards(ctx, g, (REAL[g][i] ?? REAL[g][0])[1]);
 /** name, base, highlight, brow */
-export const HAIR_COLORS = [['Copper', 0xd23a1f, 0xff7a3a, 0x7a2a16], ['Black', 0x141218, 0x2f2b38, 0x100e14], ['Blonde', 0xd9ad5c, 0xf8e2a4, 0x7a5a30], ['Chestnut', 0x5a2f1a, 0x9a5a30, 0x34190c], ['Platinum', 0xd4d8e2, 0xffffff, 0x6e6a72], ['Burgundy', 0x5c2036, 0x9c3a5a, 0x3a1420], ['Pink', 0xe05a98, 0xffb0d4, 0x7a2a50], ['Blue', 0x2456c8, 0x62b4ff, 0x16306a], ['Violet', 0x4a2690, 0x9a62ea, 0x2a1650], ['Mint', 0x2aa88a, 0x9af0d0, 0x14564a]];
+export const HAIR_COLORS = [['Copper', 0x9a3c1c, 0xd47a44, 0x5a2614], ['Black', 0x141218, 0x2f2b38, 0x100e14], ['Blonde', 0xc09a62, 0xeedcb0, 0x6e5232], ['Chestnut', 0x5a2f1a, 0x9a5a30, 0x34190c], ['Platinum', 0xd4d8e2, 0xffffff, 0x6e6a72], ['Burgundy', 0x5c2036, 0x9c3a5a, 0x3a1420], ['Pink', 0xe05a98, 0xffb0d4, 0x7a2a50], ['Blue', 0x2456c8, 0x62b4ff, 0x16306a], ['Violet', 0x4a2690, 0x9a62ea, 0x2a1650], ['Mint', 0x2aa88a, 0x9af0d0, 0x14564a]];
 export const SKINS = [0xf7d2bc, 0xf0cdb2, 0xdcab88, 0xd0a482, 0xc48e6a, 0xb07a58, 0x966448];
