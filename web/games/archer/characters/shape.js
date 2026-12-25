@@ -25,9 +25,9 @@ const OWN = {
   brock: { chest: 1, arms: 1, legs: 1 }, kaito: { chest: 0.4, arms: 0.3, legs: 0.3 }, bjorn: { chest: 0.9, arms: 1, legs: 0.7 },
 };
 /** Lowest value of a slider: the tops are cut for each heroine's own bust and stop sitting well below half of it. */
-const free = new Set();
+const free = new Set(), busts = new Map(), _o = [0, 0, 0];   // busts: a form of its own for a fuller bust, see fashionlife/bust.js
 /** Another body made on this mesh (Fashion Life's realistic women): its own values and the step of every slider. */
-export function registerShape(id, own, D) { OWN[id] = own; free.add(id); steps.set(id, D); evened.delete(id); rest.delete(id); for (const k of [...links.keys()]) if (k.startsWith(id + '/')) links.delete(k); }
+export function registerShape(id, own, D, bust = null) { OWN[id] = own; if (bust) busts.set(id, bust); else busts.delete(id); free.add(id); steps.set(id, D); evened.delete(id); rest.delete(id); for (const k of [...links.keys()]) if (k.startsWith(id + '/')) links.delete(k); }
 export const minOf = (id, k) => (free.has(id) ? 0 : k === 'bust' ? Math.round(OWN[id].bust * 10) / 20 : 0);
 /** How much fuller than her own the chosen bust is, 0..1 in small steps. Outfits marked `fits` are cut for it (ctx.grow). */
 export const growOf = (id) => { const o = OWN[id]?.bust; return o === undefined ? 0 : Math.round(Math.min(1, Math.max(0, (shapeOf(id).bust - o) / (SLIDER_MAX - o))) * 20) / 20; };
@@ -95,12 +95,13 @@ function stepsOf(def) {
 const evened = new Map();
 /** How far every skin vertex moves for these values; null = the hero's own body. */
 function moveOf(def, shape) {
-  const own = OWN[def.id], D = stepsOf(def); let out = null;
-  for (const k in own) { const w = Math.min(SLIDER_MAX, Math.max(minOf(def.id, k), shape[k])) - own[k]; if (Math.abs(w) < 1e-4) continue; out ??= new Float32Array(N * 3); const d = D[k]; for (let i = 0; i < out.length; i++) out[i] += d[i] * w; }
-  if (out && def.gender === 'f') {   // cloth over the bust stays one calm surface: compare the evened chests, not the raw ones
+  const own = OWN[def.id], D = stepsOf(def), form = shape.bust > own.bust + 1e-4 ? busts.get(def.id) : null; let out = form ? new Float32Array(N * 3) : null;
+  for (const k in own) { if (form && k === 'bust') continue; const w = Math.min(SLIDER_MAX, Math.max(minOf(def.id, k), shape[k])) - own[k]; if (Math.abs(w) < 1e-4) continue; out ??= new Float32Array(N * 3); const d = D[k]; for (let i = 0; i < out.length; i++) out[i] += d[i] * w; }
+  if (out && def.gender === 'f' && !busts.has(def.id)) {   // cloth over the bust stays one calm surface: compare the evened chests, not the raw ones
     const { P } = bodyOf(def.id), to = P.map((v, i) => v + out[i]); smoothChest(to); if (!evened.has(def.id)) { const q = P.slice(); smoothChest(q); evened.set(def.id, q); } const from = evened.get(def.id); for (let i = 0; i < out.length; i++) out[i] = to[i] - from[i];
   }
   if (out) { const { P, J } = bodyOf(def.id), top = J.thighL[1]; for (let i = 0; i < N; i++) { const q = i * 3, x = P[q], a = Math.abs(x), b = (x + out[q]) * Math.sign(x), m = Math.min(a, 0.012); if (KIND[i] === 1 && armW[i] < 0.5 && P[q + 1] < top && b < m) out[q] = (m - a) * Math.sign(x); } }   // the thighs meet in the middle, they do not cross
+  if (form) { const { P } = bodyOf(def.id), b = Math.min(SLIDER_MAX, shape.bust), all = out.slice(); for (let i = 0; i < N; i++) if (KIND[i] === 1 && armW[i] < 0.5 && form(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], b, own.bust, false, _o)) for (let e = 0; e < 3; e++) all[i * 3 + e] += _o[e]; all.rest = out; all.form = form; all.b = b; all.own = own.bust; return all; }
   return out;
 }
 
@@ -162,13 +163,22 @@ export function applyShape(ch, shape = shapeOf(ch.def.id)) {
   meshes.forEach((m, j) => {
     const g = m.geometry, o = ch._own.m[j], pos = g.attributes.position, nor = g.attributes.normal, A = pos.array, B = nor.array;
     if (!move) { A.set(o.p); B.set(o.n); } else {
-      const L = link(def.id, `${def.id}/${ch.outfit?.id}@${ch.cut}/${j}`, o.p, g.attributes.skinIndex.array, g.attributes.skinWeight.array, g.userData.src), n = A.length / 3;
-      for (let v = 0; v < n; v++) for (let e = 0; e < 3; e++) { let s = 0; for (let k = v * M; k < v * M + M; k++) s += move[L.I[k] * 3 + e] * L.W[k]; A[v * 3 + e] = o.p[v * 3 + e] + s; }
+      const L = link(def.id, `${def.id}/${ch.outfit?.id}@${ch.cut}/${j}`, o.p, g.attributes.skinIndex.array, g.attributes.skinWeight.array, g.userData.src), n = A.length / 3, form = move.form, base = move.rest ?? move, keep = form ? new Float32Array(n).fill(1) : null;
+      for (let v = 0; v < n; v++) for (let e = 0; e < 3; e++) { let s = 0; for (let k = v * M; k < v * M + M; k++) s += base[L.I[k] * 3 + e] * L.W[k]; A[v * 3 + e] = o.p[v * 3 + e] + s; }
+      if (form) { const si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, kd = g.attributes.aFx.array; for (let v = 0; v < n; v++) { if (!L.W[v * M]) continue; let a = 0; for (let e = 0; e < 4; e++) if (ARM.has(si[v * 4 + e])) a += sw[v * 4 + e]; if (a > 0.95) continue; const w = form(o.p[v * 3], o.p[v * 3 + 1], o.p[v * 3 + 2], move.b, move.own, kd[v * 2] !== 1, _o); if (!w) continue; for (let e = 0; e < 3; e++) A[v * 3 + e] += _o[e] * (1 - a); keep[v] = 1 - w * (1 - a); } }
       for (let v = 0; v < n; v++) if (L.T[v]) {   // cloth stands off the skin: that distance turns with the surface
         let ax = 0, ay = 0, az = 0, bx = 0, by = 0, bz = 0, x = o.p[v * 3], y = o.p[v * 3 + 1], z = o.p[v * 3 + 2]; for (let k = v * M; k < v * M + M; k++) { const w = L.W[k]; if (!w) continue; const q = L.I[k] * 3; x -= skin[q] * w; y -= skin[q + 1] * w; z -= skin[q + 2] * w; ax += F0[q] * w; ay += F0[q + 1] * w; az += F0[q + 2] * w; bx += F1[q] * w; by += F1[q + 1] * w; bz += F1[q + 2] * w; }
         const la = Math.hypot(ax, ay, az) || 1, lb = Math.hypot(bx, by, bz) || 1; ax /= la; ay /= la; az /= la; bx /= lb; by /= lb; bz /= lb; const c = ax * bx + ay * by + az * bz; if (c > 0.99999 || c < -0.5) continue;
         const kx = ay * bz - az * by, ky = az * bx - ax * bz, kz = ax * by - ay * bx, d = (kx * x + ky * y + kz * z) / (1 + c);
-        A[v * 3] += x * (c - 1) + ky * z - kz * y + kx * d; A[v * 3 + 1] += y * (c - 1) + kz * x - kx * z + ky * d; A[v * 3 + 2] += z * (c - 1) + kx * y - ky * x + kz * d;
+        const f = keep ? keep[v] : 1; A[v * 3] += (x * (c - 1) + ky * z - kz * y + kx * d) * f; A[v * 3 + 1] += (y * (c - 1) + kz * x - kx * z + ky * d) * f; A[v * 3 + 2] += (z * (c - 1) + kx * y - ky * x + kz * d) * f;
+      }
+      if (def.real) for (let v = 0; v < n; v++) {   // a point in the middle of a skin edge follows the round of the new shape, not the straight line between its ends
+        const k = v * M; if (!L.T[v] || L.W[k + 2] || Math.abs(L.W[k] - 0.5) > 1e-3) continue; const a = L.I[k] * 3, b = L.I[k + 1] * 3; let a0 = 0, b0 = 0, a1 = 0, b1 = 0; for (let e = 0; e < 3; e++) { const h = (skin[b + e] - skin[a + e]) / 2, q = h + (move[b + e] - move[a + e]) / 2; a0 += h * F0[a + e]; b0 -= h * F0[b + e]; a1 += q * F1[a + e]; b1 -= q * F1[b + e]; }
+        for (let e = 0; e < 3; e++) A[v * 3 + e] -= 0.36 * (keep ? keep[v] : 1) * (a1 * F1[a + e] + b1 * F1[b + e] - a0 * F0[a + e] - b0 * F0[b + e]);
+      }
+      if (def.real) {   // the two edges of a seam lie on the same spot and stay together
+        L.seams ??= (() => { const at = new Map(), kd = g.attributes.aFx.array; for (let v = 0; v < n; v++) if (L.T[v] && kd[v * 2] !== 1) { const k = Math.round(o.p[v * 3] * 2e3) + '|' + Math.round(o.p[v * 3 + 1] * 2e3) + '|' + Math.round(o.p[v * 3 + 2] * 2e3), l = at.get(k); if (l) l.push(v); else at.set(k, [v]); } return [...at.values()].filter((l) => l.length > 1); })();
+        for (const l of L.seams) for (let e = 0; e < 3; e++) { let s = 0; for (const v of l) s += A[v * 3 + e] - o.p[v * 3 + e]; s /= l.length; for (const v of l) A[v * 3 + e] = o.p[v * 3 + e] + s; }
       }
       const c = normals(g, A); for (let v = 0; v < A.length; v += 3) { const x = o.n[v] + c[v] - o.c[v], y = o.n[v + 1] + c[v + 1] - o.c[v + 1], z = o.n[v + 2] + c[v + 2] - o.c[v + 2], l = Math.hypot(x, y, z) || 1; B[v] = x / l; B[v + 1] = y / l; B[v + 2] = z / l; }
     }

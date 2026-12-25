@@ -82,6 +82,10 @@ p('slitgown', 'Forest Queen', 'set', 0x4a5236, [1.6, 0, 2.8, 2, 0], 2, 0, 3, 3, 
 p('goddess', 'Marble Goddess', 'set', 0xf0eee8, [2.8, 0, 1.4, 1.6, 0], 3, 0, 2, 3, 0, 'Draped like the statues, only warmer.', F('goddess'));
 p('gala', 'Grand Gala', 'set', 0x5a5c94, [3, 0, 1, 0.9, 0], 3, 1, 1, 4, 0, 'Floor length in evening blue.', F('evening'));
 p('petal', 'White Lace Ball Dress', 'set', 0xf6f2e4, [2.2, 0, 2.7, 0.5, 0], 3, 1, 2, 4, 0, 'An overskirt of lace that opens like a petal.', F('ballgown'));
+p('lacelace', 'Laced Midnight Dress', 'set', 0x232323, [1.8, 0, 1.4, 2.7, 0], 2, 0, 3, 2, 0, 'Lace at the hem, ribbons at the front, long gloves.', { fit: [['lacelace', { lift: 0.3 }], ['lacegloves'], ['bikinislip', { c: 0x141416, lift: -0.45, close: 0.012 }]] });
+p('jessy', 'Slanted Black Dress', 'set', 0x17171b, [2.5, 0, 0.8, 2.6, 0], 2, 0, 2, 2, 0, 'One hem, two lengths, and a window of net at the waist.', { fit: [['jessy', { rough: 0.55, lift: 0.3 }], ['bikinislip', { c: 0x141416, lift: -0.45, close: 0.012 }]] });
+p('netdress', 'Net over Red Lace', 'set', 0x0d0d10, [0.8, 0, 2, 2.9, 0.2], 1, 0, 3, 2, 0, 'A long black net with a red lace two-piece under it.', { fit: [['net', { cut: [4, 0, 0, 0] }], ['netbra'], ['bikinislip', { c: 0x8c1030 }]] });
+p('nurse', 'Stage Nurse Dress', 'set', 0xf6f2f0, [0.4, 0, 2.6, 2.4, 0.4], 0, 0, 3, 2, 0, 'Red cross, short sleeves, costume party ready.', { fit: [['nurse', { lift: 0.4 }], ['nursecuffs', { lift: 0.3 }], ['bikinislip', { c: 0xf2f0ee, lift: -0.45, close: 0.012 }]] });
 // ---- layers
 p('denimjacket', 'Denim Jacket', 'outer', 0x5b7ba6, [0, 0.8, 0.2, 0.2, 3], 0, 2, 3, 1, 2, 'Better every year.');
 p('overshirt', 'Plaid Overshirt', 'outer', 0xb04038, [0, 0.8, 0.3, 0, 3], 0, 2, 3, 1, 11, 'Open, always open.');
@@ -95,6 +99,7 @@ p('duster', 'Silk Duster', 'outer', 0x2f2a63, [1.8, 0, 1.6, 1.7, 0.2], 2, 1, 2, 
 p('puffer', 'Summit Puffer', 'outer', 0xf0b429, [0, 2.6, 1.4, 0, 1.3], 0, 3, 2, 3, 0, 'Built for minus twenty.');
 p('cape', 'Gilt-edged Cape', 'outer', 0x5c1020, [2.2, 0, 2.5, 0.4, 0], 3, 3, 2, 4, 0, 'Shoulders to hip, edged in gold.');
 // ---- head
+p('nursehat', 'Nurse Cap', 'head', 0xf6f2f0, [0.2, 0, 2, 0.8, 0.6], 0, 0, 3, 2, 0, 'Folded, starched, pinned on top.', F('nursehat', { lift: 1.2 }));
 p('specs', 'Round Glasses', 'head', 0x17171c, [1.3, 0, 0.4, 0.5, 1.4], 1, 0, 3, 1, 0, 'She has read the brief. Twice.', { solid: 1 });
 p('shades', 'Oval Shades', 'head', 0x17171c, [0.8, 0.4, 0.9, 1, 1], 1, 0, 3, 1, 0, 'Instant mystery.', { solid: 1 });
 p('beret', 'Beret', 'head', 0x8c1f2e, [1.4, 0, 0.6, 0.2, 1.2], 1, 1, 3, 1, 10, 'Worn as if by accident.');

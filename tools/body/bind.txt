@@ -1,0 +1,10 @@
+# id  obj=file  mats=parts that belong to the garment  body=the body it was made on (measured only)  lm/to = heights on that body / on the natural one, in units of the base mesh (10 cm)
+# TurboSquid, free products; used with permission, as stated by the project owner.
+nurse obj=alyssia.obj mats=__201$ body=__194$ cx=22.9 sh=62 box=-62,62,-1e9,1e9 lm=-250,-23,3,77,117,165,187 to=-8.1,-.3,2.1,4.65,5.95,7.7,8.7 tight=2 skirt=1.8 tris=7500 by=TurboSquid_555017 lic=TurboSquid
+nursecuffs obj=alyssia.obj mats=__201$ body=__194$ cx=22.9 beyond=62 on=arm elbow=118,152,-64 wrist=182,152.5,-66 tris=2500 by=TurboSquid_555017 lic=TurboSquid
+nursehat obj=alyssia.obj mats=__204$ cx=22.9 on=head head=-22,22,-82,-28 lm=224,246.5 to=10.15,11.15 by=TurboSquid_555017 lic=TurboSquid
+lacelace obj=dress.obj mats=^(dress|extra|wire) box=-8.5,8.5,-1e9,1e9 lm=-4.9,10.7,17.6,25.6 to=-.4,4.5,5.95,7.95 patch=^extra:.94:.205;^wire:.94:.315 tight=2 skirt=1.6 tris=12000 by=SexyDress_Model01 lic=TurboSquid
+lacegloves obj=dress.obj mats=^dress beyond=8.5 cut=1.02 on=arm elbow=11.5,13.9,-1.2 wrist=17.4,6.3,-1.7 tris=5000 by=SexyDress_Model01 lic=TurboSquid
+jessy obj=jessy.obj mats=^Material body=^(Body|Head)$ sh=.066 lm=0,.33,.365,.467,.53,.605,.625 to=-8.1,.8,2.1,4.65,5.95,7.85,8.6 uv=2048:.02:.2:.02:.98;2053:.27:.98:.02:.98 tight=2 skirt=1.6 tris=7500 by=Jessy_dress lic=TurboSquid
+net obj=w_net.obj mats=^Knit body=^Mara:(body3|leg2)$ lm=0,.355,.375,.495,.535,.612,.64 to=-8.1,.8,1.9,4.65,5.9,7.8,8.8 tile=1.4 tight=2.4 skirt=1.6 tris=8000 by=Bikini_dress_free lic=TurboSquid
+netbra obj=w_net.obj mats=^(42783|Poly|Material17) body=^Mara:(body3|leg2)$ box=-1e9,1e9,.48,9 lm=0,.355,.375,.495,.535,.612,.64 to=-8.1,.8,1.9,4.65,5.9,7.8,8.8 tile=1.4 tight=2.4 tris=6000 by=Bikini_dress_free lic=TurboSquid

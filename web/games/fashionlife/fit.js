@@ -15,20 +15,40 @@ async function load(id) {
   const h = new Uint32Array(buf, 0, 2), n = h[0], t = h[1]; let o = 8; const pos = [0, 1, 2, 3].map(() => { const a = new Int16Array(buf, o, n * 3); o += n * 6; return a; }), uv = new Int16Array(buf, o, n * 2); o += n * 4; o += n * 2; const idx = new Uint16Array(buf, o, t * 3); o += t * 6;
   const si = new Uint8Array(buf, o, n * 4); o += n * 4; const sw = new Uint8Array(buf, o, n * 4); o += n * 4; const hb = (nBody + 7) >> 3, hide = [0, 1, 2, 3].map((k) => new Uint8Array(buf, o + k * hb, hb));
   let px = null; if (img) { const c = document.createElement('canvas'); c.width = c.height = PX; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, PX, PX); px = g.getImageData(0, 0, PX, PX).data; if (al) { g.drawImage(al, 0, 0, PX, PX); const a = g.getImageData(0, 0, PX, PX).data; for (let i = 0; i < a.length; i += 4) px[i + 3] = a[i]; } }
-  return { id, n, t, pos, uv, idx, si, sw, hide, px, m };
+  return finer({ id, n, t, pos, uv, idx, si, sw, hide, px, m });
+}
+/** Garments with few triangles get up to four times as many: long edges are cut in two and the new points follow the round of the cloth, on each of the four bodies. */
+function finer(f, E = 0.014 / K) {
+  if (f.t > 6500) return f; const { n, idx } = f, uv = Array.from(f.uv), si = Array.from(f.si), sw = Array.from(f.sw), out = [], mid = new Map(), pair = [], L = f.pos[3];
+  const cut = (a, b) => { if (Math.hypot(L[a * 3] - L[b * 3], L[a * 3 + 1] - L[b * 3 + 1], L[a * 3 + 2] - L[b * 3 + 2]) < E) return -1; const k = a < b ? a * 65536 + b : b * 65536 + a, had = mid.get(k); if (had !== undefined) return had; const v = n + pair.length; mid.set(k, v); pair.push([a, b]); return v; };
+  for (let t = 0; t < idx.length; t += 3) {
+    const v = [idx[t], idx[t + 1], idx[t + 2]], e = [cut(v[0], v[1]), cut(v[1], v[2]), cut(v[2], v[0])], c = (e[0] >= 0) + (e[1] >= 0) + (e[2] >= 0); if (!c) { out.push(...v); continue; }
+    if (c === 3) { out.push(v[0], e[0], e[2], e[0], v[1], e[1], e[2], e[1], v[2], e[0], e[1], e[2]); continue; } const r = c === 1 ? e.findIndex((x) => x >= 0) : (e.findIndex((x) => x < 0) + 1) % 3, [a, b, d] = [v[r], v[(r + 1) % 3], v[(r + 2) % 3]], p = e[r], q = e[(r + 1) % 3]; if (c === 1) out.push(a, p, d, p, b, d); else out.push(a, p, d, p, q, d, p, b, q);
+  }
+  for (const [a, b] of pair) { for (let c = 0; c < 2; c++) uv.push((uv[a * 2 + c] + uv[b * 2 + c]) / 2); const w = new Map(); for (const v of [a, b]) for (let e = 0; e < 4; e++) if (sw[v * 4 + e]) w.set(si[v * 4 + e], (w.get(si[v * 4 + e]) ?? 0) + sw[v * 4 + e]); const l = [...w].sort((x, y) => y[1] - x[1]).slice(0, 4), s = l.reduce((x, y) => x + y[1], 0) || 1; for (let e = 0; e < 4; e++) { si.push(l[e]?.[0] ?? 0); sw.push(Math.round((l[e]?.[1] ?? 0) / s * 255)); } }
+  const N = n + pair.length; if (N * 2 > 65535 || N > 30000) return f; const pos = f.pos.map((P) => {
+    const key = new Map(), at = new Uint32Array(n), nor = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const k = P[i * 3] + ',' + P[i * 3 + 1] + ',' + P[i * 3 + 2]; if (!key.has(k)) key.set(k, i); at[i] = key.get(k); }
+    for (let k = 0; k < idx.length; k += 3) { const a = idx[k] * 3, b = idx[k + 1] * 3, c = idx[k + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], q = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]; for (const i of [a, b, c]) for (let e = 0; e < 3; e++) nor[at[i / 3] * 3 + e] += q[e]; }
+    for (let i = 0; i < n * 3; i += 3) { const l = Math.hypot(nor[i], nor[i + 1], nor[i + 2]) || 1; nor[i] /= l; nor[i + 1] /= l; nor[i + 2] /= l; }
+    const Q = new Int16Array(N * 3); Q.set(P); pair.forEach(([a, b], j) => { const A = at[a] * 3, B = at[b] * 3; let da = 0, db = 0; for (let e = 0; e < 3; e++) { const h = (P[b * 3 + e] - P[a * 3 + e]) / 2; da += h * nor[A + e]; db -= h * nor[B + e]; } for (let e = 0; e < 3; e++) Q[(n + j) * 3 + e] = Math.round((P[a * 3 + e] + P[b * 3 + e]) / 2 - 0.36 * (da * nor[A + e] + db * nor[B + e])); }); return Q;
+  });
+  return { ...f, n: N, t: out.length / 3, pos, uv, idx: out, si, sw };
 }
 /** Fetch what a list of garment ids needs; dress() itself is synchronous. */
 export const fetchFits = (ids) => Promise.all(ids.map(async (id) => { if (!files.get(id)?.n) { const p = files.get(id) ?? load(id); files.set(id, p); files.set(id, await p); } }));
 
-/** Cut a garment open along a clean line: [kind, x or half width, height, slope]. 1 = slit in the skirt from height down, 2 = low neckline, 3 = open back */
+/** Cut a garment open along a clean line: [kind, x or half width, height, slope]. 1 = slit in the skirt from height down, 2 = low neckline, 3 = open back.
+ *  [4, 0, 0, 0] = a net: its holes stay open everywhere, so it is only ever listed together with closed pieces worn under it. */
 const openAt = (cut, x, y, z) => cut && (cut[0] === 1 ? z > -0.04 && y < cut[2] && Math.abs(x - cut[1]) < (cut[2] - y) * cut[3] + 0.01 : (cut[0] === 2 ? z > 0 : z < 0) && y > cut[2] && Math.abs(x) < cut[1] + (y - cut[2]) * cut[3]);
 /** Add a garment to the figure being built. o: lift (cm further out), c (colour instead of its own), rough, metal, sheer, cut */
+/** distance of every point of a garment from the nearest skin point */
+function standoff(P, n, B) { const d = new Float32Array(n), m = B.length / 3; for (let i = 0; i < n; i++) { const x = P[i * 3] * K, y = P[i * 3 + 1] * K, z = P[i * 3 + 2] * K; let b = 9; for (let j = 0; j < m; j++) { const dy = B[j * 3 + 1] - y; if (dy > 0.06 || dy < -0.06) continue; const q = (B[j * 3] - x) ** 2 + dy * dy + (B[j * 3 + 2] - z) ** 2; if (q < b) b = q; } d[i] = Math.sqrt(b); } return d; }
 export function sewOn(ctx, hero, id, o = {}) {
   const f = files.get(id); if (!f?.n) throw new Error('not loaded: ' + id); const n = f.n, body = HERO[hero] ?? 3, P = f.pos[body], pos = new Array(n * 6), nor = new Float32Array(n * 3), lift = (o.lift ?? 0) / 100;
   const key = new Map(), w = new Uint32Array(n); for (let i = 0; i < n; i++) { const k = P[i * 3] + ',' + P[i * 3 + 1] + ',' + P[i * 3 + 2]; if (!key.has(k)) key.set(k, i); w[i] = key.get(k); }   // smooth across the seams of the picture
   for (let k = 0; k < f.idx.length; k += 3) { const a = f.idx[k] * 3, b = f.idx[k + 1] * 3, c = f.idx[k + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], q = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]; for (const i of [a, b, c]) { const j = w[i / 3] * 3; for (let e = 0; e < 3; e++) nor[j + e] += q[e]; } }
   const N2 = new Array(n * 6); for (let i = 0; i < n; i++) { const j = w[i] * 3, l = Math.hypot(nor[j], nor[j + 1], nor[j + 2]) || 1; for (let e = 0; e < 3; e++) { const v = nor[j + e] / l, p = P[i * 3 + e] * K + v * lift; N2[i * 3 + e] = v; N2[(n + i) * 3 + e] = -v; pos[i * 3 + e] = p; pos[(n + i) * 3 + e] = p - v * 0.0025; } }
-  const idx = Array.from(f.idx), t = idx.length; for (let k = 0; k < t; k += 3) idx.push(n + idx[k], n + idx[k + 2], n + idx[k + 1]); const sw = Array.from(f.sw, (v) => v / 255), si = Array.from(f.si);
+  let idx = Array.from(f.idx); if (o.close) { const far = (f.far ??= {}); far[body] ??= standoff(P, n, ctx.real.P); idx = idx.filter((_, k) => { const t = k - k % 3; return !(far[body][f.idx[t]] > o.close || far[body][f.idx[t + 1]] > o.close || far[body][f.idx[t + 2]] > o.close); }); }   /* worn under a dress: no bows and loops */ const t = idx.length; for (let k = 0; k < t; k += 3) idx.push(n + idx[k], n + idx[k + 2], n + idx[k + 1]); const sw = Array.from(f.sw, (v) => v / 255), si = Array.from(f.si);
   const g = ctx.rig.addSkinned({ pos, nor: N2, idx, si: [...si, ...si], sw: [...sw, ...sw] }, 0xffffff, { rough: o.rough ?? 0.8, metal: o.metal ?? 0, outline: 0, sheer: !!o.sheer }), C = g.attributes.color.array, col = o.c != null ? new THREE.Color(o.c) : new THREE.Color().setRGB(...f.m.avg, THREE.SRGBColorSpace);
   for (let i = 0; i < n * 2; i++) { const s = i < n ? 1 : 0.6; C[i * 3] = col.r * s; C[i * 3 + 1] = col.g * s; C[i * 3 + 2] = col.b * s; }
   g.userData.fit = { f, own: o.c == null, cut: o.cut }; const B = ctx.real.P, H = f.hide[body], main = (S, W, i) => { let m = 0; for (let e = 1; e < 4; e++) if (W[i * 4 + e] > W[i * 4 + m]) m = e; return S[i * 4 + m]; }, worn = new Set(); for (let i = 0; i < n; i++) worn.add(main(f.si, f.sw, i)); /* a wrist that rests beside the hip is not inside the shorts */ if (!o.sheer) for (let i = 0; i < nBody; i++) if (H[i >> 3] >> (i & 7) & 1 && (!LIMB.has(main(ctx.real.SI, ctx.real.SW, i)) || worn.has(main(ctx.real.SI, ctx.real.SW, i))) && !openAt(o.cut, B[i * 3], B[i * 3 + 1], B[i * 3 + 2])) ctx.covered[i] = 1; return g;
@@ -41,7 +61,7 @@ const BODY = `
 if (vUv4.z > -.5) {
   int ly = int(vUv4.z + .5); vec4 ct = uCut[ly]; float dy = step(1.5, vUv4.w), gd = vUv4.w - 2. * dy;
   if (ct.x > .5) { bool op = ct.x < 1.5 ? (vBind.z > -.04 && vBind.y < ct.z && abs(vBind.x - ct.y) < (ct.z - vBind.y) * ct.w) : vBind.y > ct.z && (ct.x < 2.5 ? vBind.z > 0. : vBind.z < 0.) && abs(vBind.x) < ct.y + (vBind.y - ct.z) * ct.w; if (op) discard; }
-  vec4 tx = texture(uTex, vec3(vUv4.xy, vUv4.z)); if (max(tx.a, smoothstep(.2, .6, gd)) < .5) discard;
+  vec4 tx = texture(uTex, vec3(vUv4.xy, vUv4.z)); float th = .5; if (ct.x > 3.5) th = mix(.5, fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))), smoothstep(.012, .04, length(fwidth(vUv4.xy)))); if (max(tx.a, smoothstep(.2, .6, gd)) < th) discard;
   vec3 a = uAvg[ly]; vec3 r = (tx.rgb + .015) / (a + .015); float l = pow(dot(r, vec3(.3, .6, .1)), .75); diffuseColor.rgb *= clamp(mix(r, mix(vec3(l), r, .12), dy), 0., 3.2);
 }
 if (kd > 20) {   // printed cloth, drawn around the body
@@ -58,7 +78,7 @@ export function pictures(g, parts, B, J, real) {
   const list = [], guard = guardOf(B, J), avg = Array.from({ length: MAXL }, () => new THREE.Vector3(1, 1, 1)), cut = Array.from({ length: MAXL }, () => new THREE.Vector4());
   for (const p of fits) {
     if (list.length >= MAXL) break; const { f, cut: q } = p.userData.fit, at = p.userData.at[1], pos = p.attributes.position.array, ly = (p.userData.fit.ly = list.length), c = new THREE.Color().setRGB(...f.m.avg, THREE.SRGBColorSpace); list.push(f); if (q) cut[ly].set(...q); avg[ly].set(c.r, c.g, c.b);
-    for (let i = 0; i < f.n * 2; i++) { const s = i % f.n, k = (at + i) * 4; U[k] = f.uv[s * 2] / 4096; U[k + 1] = f.uv[s * 2 + 1] / 4096; U[k + 2] = ly; U[k + 3] = f.m.holes ? Math.min(1, guard(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], 0)) : 0; }
+    for (let i = 0; i < f.n * 2; i++) { const s = i % f.n, k = (at + i) * 4; U[k] = f.uv[s * 2] / 4096; U[k + 1] = f.uv[s * 2 + 1] / 4096; U[k + 2] = ly; U[k + 3] = f.m.holes && q?.[0] !== 4 ? Math.min(1, guard(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], 0)) : 0; }
   }
   if (real) for (const p of parts) { const q = p.userData.face, a = p.userData.at?.[1]; if (!q || q.kind === -1) continue; const c = p.attributes.position.count, k = q.kind === -2 ? 32000 : 16000; for (let i = 0; i < c; i++) { const s = i % q.n; U[(a + i) * 4] = q.uv[s * 2] / k; U[(a + i) * 4 + 1] = q.uv[s * 2 + 1] / k; U[(a + i) * 4 + 2] = q.kind; } }
   const L = Math.max(1, list.length), size = list.some((f) => f.px) ? PX : 1, data = new Uint8Array(size * size * 4 * L).fill(255);

@@ -1,4 +1,4 @@
-// The eleven realistic women: who they are, what they love to wear, what they say after work.
+// The seventeen realistic women: who they are, what they love to wear, what they say after work.
 // like: elegant, sporty, extravagant, sensual, casual.  wish: her own ideas, one per commission.
 const W = (n, c, moods, extra, like, role, bio, dream, talk, wish) => ({ n, c, moods, extra, like, hair: 'own', role, bio, dream, talk, wish, real: 1 });
 export const CAST = {
@@ -18,6 +18,30 @@ export const CAST = {
     'Elena spends her days bringing varnished faces back to light. She stands still the way painters like it, and notices when a hem is two millimetres off.', 'To be painted once by somebody who asks her opinion.',
     ['“In a portrait the collar is never an accident.”', '“I found a signature under a repainted sleeve today. A woman’s. Four hundred years late.”', '“They want me to run the workshop. I said yes before I could be careful.”'],
     [['Pearls. Every good portrait has one light in it.', { piece: ['pearls'] }], ['A warm colour, like old varnish.', { color: 'warm' }], ['Satin somewhere. It catches light from the side.', { fabric: 5 }], ['Something at the waist, to draw the line.', { slot: 'waist' }]]),
+  isabella: W('Isabella', '#b0683c', ['fierce', 'serene'], 'mysterious', [2, 0.8, 1, 1.6, 0.6], 'Horse trainer, tango judge',
+    'Isabella, thirty-three, can calm a stallion with one look and has used the same look on three ministers. She walks as if the floor had asked permission.', 'A ranch where no animal is ever sold.',
+    ['“A good jacket and a good horse: neither should fight you.”', '“He asked how long it takes to learn tango. I said: how long do you have?”', '“The gate is up. The first one through it was twenty-six years old and blind. She knew the way.”'],
+    [['Leather. Real weight, clean lines.', { fabric: 3 }], ['Red. One piece is enough.', { color: 'red' }], ['Mark the waist. That is where everything turns.', { slot: 'waist' }], ['It must hold when I turn fast.', { move: 2.2 }]]),
+  emily: W('Emily', '#3f7fd0', ['playful', 'fierce'], 'joyful', [0.4, 1.4, 2, 0.8, 1.4], 'Motorcycle mechanic, comic artist',
+    'Emily is twenty-eight and dyes her hair the exact blue of a gas flame. She fixes engines by day and draws women who fix the world by night.', 'To ride her own bike to the edge of a map.',
+    ['“If it rattles, it is talking. Listen.”', '“Chapter nine: the heroine finally gets a decent night’s sleep. Readers cried.”', '“The road just stopped. There was a sign that said nothing. I drew it. It is yours.”'],
+    [['Blue. Like a flame, not like a tie.', { color: 'cool' }], ['Pockets! Cargo, jeans, I do not care.', { piece: ['cargo', 'jeans'] }], ['A jacket that has survived something.', { slot: 'outer' }], ['Let me move, I work in this.', { move: 2.4 }]]),
+  lilith: W('Lilith', '#a01822', ['mysterious', 'fierce'], 'dreamy', [1.4, 0.2, 2.2, 1.8, 0.2], 'Opera mezzo, horror novelist',
+    'Lilith, thirty-five, only sings the villains, because they get the better songs. She writes ghost stories in the dressing room and leaves the ending on your chair.', 'An opera where the witch wins.',
+    ['“Nobody ever asks the witch what she was cooking.”', '“The tenor fainted. In rehearsal. I had only looked at him in character.”', '“She wins. Opening night, eleven curtain calls. I kept one for you.”'],
+    [['Red, or black, or the argument between them.', { color: 'red' }], ['Lace. It keeps half a secret.', { fabric: 9 }], ['Satin, dark as a stage before the lights.', { fabric: 5 }], ['Something at the throat.', { slot: 'neck' }]]),
+  asia: W('Asia', '#c05040', ['serene', 'mysterious'], 'playful', [1.4, 0.8, 1.4, 1.2, 1], 'Make-up artist, archer on Sundays',
+    'Asia, thirty, paints faces for the stage and says the eyes are the only honest part. Her own eyeshadow has started two fashions and one argument.', 'To paint one face that stops a war.',
+    ['“Look up. No, up. There: now you look like yourself.”', '“I used your thread colour on the lead actress. The critics called it ‘an ember’.”', '“They hung the portrait in the peace room. Nobody has shouted in there since.”'],
+    [['Warm colours. Embers, not fire engines.', { color: 'warm' }], ['Silk or satin. Light has to slide.', { fabric: 5 }], ['Keep the neck clean and give me one good necklace.', { slot: 'neck' }], ['Something of your own making. I can tell.', { own: 1 }]]),
+  julia: W('Julia', '#c8a878', ['dreamy', 'joyful'], 'serene', [1.2, 1, 0.4, 0.4, 2], 'Baker, sunrise photographer',
+    'Julia, thirty-two, gets up at three, bakes until six and photographs whatever the sun does next. She owns nine cameras and one good coat.', 'A year of sunrises, one from every country.',
+    ['“Bread first. Then opinions.”', '“Today it was green. Four seconds. I dropped the croissants.”', '“Number one hundred and ninety-five. I am holding it. My hands smell of flour and it is perfect.”'],
+    [['Wool. It is cold at three in the morning.', { fabric: 10 }], ['Pale colours. Flour shows on black.', { color: 'pastel' }], ['A layer I can take off by noon.', { slot: 'outer' }], ['Jeans. We are old friends.', { piece: ['jeans'] }]]),
+  alyssia: W('Alyssia', '#b03848', ['serene', 'fierce'], 'playful', [1.6, 0.6, 1, 1.6, 1], 'Night nurse, vintage-uniform collector',
+    'Alyssia, thirty-four, has run the night ward for nine years and owns forty uniforms older than she is. Nobody argues with her lipstick.', 'A free clinic with a neon sign you can see from the river.',
+    ['“Red lipstick at four in the morning is a public service.”', '“Uniform thirty-eight came with a letter in the pocket. We found her granddaughter.”', '“The sign is on. You can see it from the bridge. Go and look, I will wait.”'],
+    [['White or grey. Crisp, buttoned.', { color: 'neutral' }], ['Stockings. Good ones.', { slot: 'legs' }], ['One thing in red.', { color: 'red' }], ['A neat waist. I have work to do.', { slot: 'waist' }]]),
   astrid_r: W('Freya', '#7fb0dd', ['serene', 'fierce'], 'joyful', [1.2, 1.4, 0.4, 0.5, 1.6], 'Sailor, winter swimmer',
     'Freya grew up on a ferry. She ties better knots than any tailor and thinks four degrees is a pleasant temperature for a swim.', 'To cross the Atlantic with a crew of women over fifty.',
     ['“My mother steered with one hand and mended with the other.”', '“A sail is only a dress that works for a living.”', '“I have a boat. It leaks. I have never been so happy.”'],

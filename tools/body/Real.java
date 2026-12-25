@@ -17,6 +17,7 @@ public class Real {
     + " buttocks/buttocks-volume-incr " + 1.5 * glutes + " measure/measure-thigh-circ-incr " + 1.3 * (thighs - .25) + " measure/measure-calf-circ-incr " + 1.3 * (calves - .25) + " %upperarm-fat-incr " + 1.1 * (arms - .3) + " %lowerarm-fat-incr " + .8 * (arms - .3) + " "; }
   static final double[] OWN = {.3, .4, .25, .3, .25, .25, .3};
   static String step(int k, double to) { double[] q = OWN.clone(); if (k >= 0) q[k] = to; return body(q[0], q[1], q[2], q[3], q[4], q[5], q[6]); }
+  static final String[][] MORE = {{"shoulders+", "measure/measure-shoulder-dist-incr 1.1"}, {"neck+", "measure/measure-neck-circ-incr .8"}, {"tone+", "macrodetails/universal-female-young-maxmuscle-averageweight .7 stomach/stomach-tone-incr .5"}};
   static final String[] SLIDERS = {"bust", "waist", "hips", "glutes", "thighs", "calves", "arms"};
   /** Faces and face sliders: what is added to the plain face, value 1. */
   static final String[][] FACES = {
@@ -94,6 +95,7 @@ public class Real {
     List<Set<Integer>> nb = new ArrayList<>(); for (int i = 0; i < base.length; i++) nb.add(new TreeSet<>()); for (int[] t : raw) for (int i = 0; i < 3; i++) { nb.get(t[i]).add(t[(i+1)%3]); nb.get(t[(i+1)%3]).add(t[i]); }
 
     List<String[]> todo = new ArrayList<>(); todo.add(new String[]{"base", step(-1, 0)}); for (int i = 0; i < SLIDERS.length; i++) { todo.add(new String[]{SLIDERS[i] + "+", step(i, 1.1)}); todo.add(new String[]{SLIDERS[i] + "-", step(i, 0)}); } for (String[] f : FACES) todo.add(new String[]{f[0], step(-1, 0) + f[1]});
+    if (Boolean.getBoolean("figure")) { todo = new ArrayList<>(todo.subList(0, 1)); for (String[] f : MORE) todo.add(new String[]{f[0], step(-1, 0) + " " + f[1]}); }   // -Dfigure=true: only the extra figure sliders, for Figure.java
     double[][] B0 = null; double[] eye0 = null; double fk = 0, ff = 0, fz = 0; StringBuilder js = new StringBuilder(), ms = new StringBuilder(); ByteArrayOutputStream mb = new ByteArrayOutputStream(); double[][] bases = null; Map<String,double[][]> steps = new LinkedHashMap<>(); int mo = 0;
     for (String[] job : todo) { Ch c = new Ch(job[0], true, 2.18, 1.08, 1.05, 30, job[1]); final String like = job[0].equals("bust+") ? "vela" : "sahra";
       double[][] v = new double[base.length][]; for (int i = 0; i < v.length; i++) v[i] = base[i].clone();

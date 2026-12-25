@@ -16,3 +16,11 @@ They all share one mesh and one texture layout, so nothing is set by hand:
 2. `view.html?m=<m>`, then `import('./pull.js')`: writes `<m>_raw.bin` (head, eyes, lashes, hair). Copy it back to `dev/_tmp/`.
 3. `cc.html?m=<m>`, then `ccfit.js` (finds the landmarks on both heads and fits), `ccbake.js` (skin, and both heads side by side to compare), `ccout.js` (face, skin, hair).
 4. `java Append.java real.bin face_<name>.bin` adds the face and prints the offset for `real.json`; then as in step 4 above.
+
+`run.js` does steps 2 and 3 for the other models too (`any.html?m=<m>`); `trim.js` drops the hair that lies inside the head.
+
+## Clothes of a finished model
+`Bind.java` (in `tools/body/`) lays a garment made for another body on the MakeHuman base and writes a `.mhclo`; `bind.txt` holds the landmarks, `BindTex.java` its pictures, `dress-ts.txt` the options for `Dress.java`.
+
+## A walk
+`gait.html?f=<name>` reads a Mixamo skeleton with one walk; `bake()` in the page returns the data of `web/games/runway/walk_*.js`.

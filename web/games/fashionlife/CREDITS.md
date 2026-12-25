@@ -119,6 +119,27 @@ Source: https://static.makehumancommunity.org/assets/assetpacks/skins01.html . R
 ## Sofia: face, face skin and hair (`f_natural`, `skin_natural`, `bun`)
 "Woman Base Mesh" by Grab3D, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), modified: https://grab3d.com/models/characters/woman-base-character/ . The face was fitted to our body mesh, its colours moved to our texture, the hair cut out and simplified.
 
-## Joy and Hana: face, face skin and hair (`f_joy`, `skin_joy`, `mane_joy`; `f_hana`, `skin_hana`, `mane_hana`)
-Taken from two Reallusion Character Creator characters supplied by the owner of this project as files: `Joy.Fbx` with `textures.zip`, and `Asian_Girl.fbx` with `Asian_Girl.zip` (its metadata names "Signature Studio", CGTrader).
-**Licence not confirmed.** Neither file came with one: check the terms of the place they were obtained from before distributing these six files. Changes: the faces were fitted to our body mesh, their colours moved to our texture (body: `skin_light`), the hair moved to our head and simplified.
+## Women from TurboSquid: face, face skin and hair (`f_<name>`, `skin_<name>`, `mane_<name>`)
+Free TurboSquid products, **used with permission, as stated by the owner of this project**. Changes: the faces were fitted to our body mesh, their colours moved to our texture (body: `skin_light`), the hair moved to our head and simplified. Bodies are ours.
+
+| Here | Product | TurboSquid |
+|---|---|---|
+| Joy | Joy (`Joy.Fbx`, `textures.zip`) | 2362970 |
+| Hana | Beautiful Asian Girl (`Asian_Girl.fbx`) | 2060543 |
+| Isabella | Isabella | 1844217 |
+| Emily | Emily, by OM 3D | 2157992 |
+| Lilith | Demon Girl | 2412981 |
+| Asia | Character woman asian | 1821930 |
+| Julia (face and skin; her hair is `katherine`) | Julia | 761617 |
+| Alyssia | Alissya the Nurse | 555017 |
+
+## Clothes from TurboSquid (`fit/`), same permission
+Bound to our body with `tools/body/Bind.java`, simplified, pictures reduced to one per garment.
+- `lacelace`, `lacegloves`: Sexy Dress, "Model 01". `jessy`: Jessy dress. `net`, `netbra`: free bikini dress. `nurse`, `nursecuffs`, `nursehat`: uniform of Alissya the Nurse (555017).
+
+## Figure sliders
+- "Thick (whole build)": outline measured on `Retopo_famale_model.obj`, supplied by the owner of this project (`tools/body/Figure.java`); no part of that mesh is in the game.
+- Shoulders, neck, muscle tone: **MakeHuman** targets (CC0 1.0). The bust above her own size is original code (`bust.js`).
+
+## Walks (`../runway/gaits.js`, `walk_soft.js`)
+Easy walk, Slow sway, Brisk and Hands on hips: from the walk that comes with Emily (2157992), same permission, laid over our skeleton. Catwalk: original.

@@ -1,0 +1,9 @@
+# Garments made with Bind.java / bind.txt; same options as dress.txt
+nurse ts/nurse tex=tex.png gap=.8
+nursecuffs ts/nursecuffs tex=tex.png gap=.6
+nursehat ts/nursehat tex=tex.png gap=.6
+lacelace ts/lacelace tex=tex.png gap=.8
+lacegloves ts/lacegloves tex=tex.png gap=.5
+jessy ts/jessy tex=tex.png gap=.8
+net ts/net tex=tex.png gap=1.2 sheer=1
+netbra ts/netbra tex=tex.png gap=.6

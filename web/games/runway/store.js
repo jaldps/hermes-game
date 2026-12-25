@@ -1,6 +1,7 @@
 // Saved profile: three models, saved looks and settings.
 import { WARDROBE, HAIR, SHAPE, SLIDER_MAX } from './girl.js';
 import { ALL, isReal, ownFigure, lowest } from './women.js';
+import { WALKS } from './gaits.js';
 import { MANES, FEATURES, FIGURE, HAIR_TONES } from '../fashionlife/real.js';
 const KEY = 'runway.profile';
 export const blank = (hero = 'vela', outfit = '*_shirt') => ({ hero, shape: {}, model: {}, outfit, hair: 'own', colors: {}, gloss: 0, shine: 0, smile: 0.35, bow: false, bowEdit: {}, edits: {} });
@@ -23,5 +24,5 @@ export function randomLook(r = Math.random, o = {}) {
   l.hair = r() < 0.3 ? 'own' : pick(HAIR, r)[0]; if (l.hair !== 'own' || r() < 0.4) l.colors.hair = pick(HAIRS, r); if (r() < 0.6) l.colors.skin = pick(SKINS, r);
   l.colors.lips = pick(LIPS, r); l.colors.eyes = pick(EYES, r); l.colors.shadow = pick(SHADOWS, r); l.smile = r() * 0.8; l.gloss = r() * 0.5;
   for (const [k] of real ? FIGURE : SHAPE) l.shape[k] = Math.max(lowest(hero, k), Math.min(SLIDER_MAX, +(own[k] + (r() - 0.5) * 0.7).toFixed(2)));
-  if (r() < 0.4) l.edits[l.outfit] = { all: { c: pick(COLORS, r), ...(r() < 0.5 ? { m: 1 + Math.floor(r() * 10) } : {}) } }; l.bow = r() < 0.12; return l;
+  if (r() < 0.4) l.edits[l.outfit] = { all: { c: pick(COLORS, r), ...(r() < 0.5 ? { m: 1 + Math.floor(r() * 10) } : {}) } }; l.bow = r() < 0.12; l.walk = pick(WALKS, r).id; return l;
 }

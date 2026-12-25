@@ -15,3 +15,6 @@ Written from posing guides (ideas only, no images used):
 - Back: turned 45 degrees away, looking over the shoulder. Digital Photography School, Wedio, Backstage.
 - Groups: different heights, triangle, the middle one nearer the camera. SLR Lounge.
 - Runway: narrow line of steps, level gaze, pose at the end for a few seconds, half turn. Backstage "How to walk like a model", Groupon, John Casablancas.
+
+## Dresses and walks from finished models
+Laced Midnight Dress, Slanted Black Dress, Net over Red Lace, Stage Nurse Dress, and the walks other than Catwalk: sources and permission in `../fashionlife/CREDITS.md`.

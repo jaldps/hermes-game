@@ -1,0 +1,10 @@
+<!doctype html><html><head><meta charset="utf-8"><title>any</title><link rel="icon" href="data:,">
+<script type="importmap">{"imports":{"three":"../../../../lib/three.module.js","three/addons/":"../../../../lib/addons/"}}</script>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#777}canvas{display:block}</style></head><body><canvas id="c"></canvas><script type="module">
+import * as THREE from 'three'; import { FBXLoader } from 'three/addons/loaders/FBXLoader.js'; import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+try { const f=new URLSearchParams(location.search).get('f'); const mgr=new THREE.LoadingManager(); mgr.setURLModifier(u=>/\.(fbx|obj)$/i.test(u)?u:'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=');
+const g=await new (/fbx/.test(f)?FBXLoader:OBJLoader)(mgr).loadAsync('./'+f); g.updateMatrixWorld(true); const bones={}, all=[]; const v=new THREE.Vector3();
+g.traverse(o=>{ if(o.isBone)bones[o.name]=new THREE.Vector3().setFromMatrixPosition(o.matrixWorld).toArray().map(x=>+x.toFixed(2)); if(o.isMesh)all.push(o); });
+window.info=all.map(o=>{ const G=o.geometry, ms=[].concat(o.material), gr=G.groups.length?G.groups:[{start:0,count:G.attributes.position.count,materialIndex:0}], r={}; for(const q of gr){ const k=ms[q.materialIndex]?.name, e=r[k]??=[0,9e9,-9e9,9e9,-9e9,9e9,-9e9]; e[0]+=q.count/3; for(let i=q.start;i<q.start+q.count;i+=7){ o.getVertexPosition(i,v); v.applyMatrix4(o.matrixWorld); for(let c=0;c<3;c++){ e[1+c*2]=Math.min(e[1+c*2],v.getComponent(c)); e[2+c*2]=Math.max(e[2+c*2],v.getComponent(c)); } } } for(const k in r) r[k]=r[k].map(x=>+x.toFixed(1)).join(' '); return {n:o.name,morph:Object.keys(o.morphTargetDictionary??{}).length,vis:o.visible,r}; });
+Object.assign(window,{THREE,g,bones,all}); window.ready=1; } catch(e){ window.fail=e.stack; }
+</script></body></html>

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { RigBuilder, Character, BONES, createCharacterMaterial } from '../archer/characters/rig.js';
 import { scalp, bodyOf, realProps, makeRealCtx, buildFootwear, buildSkin, mouthOf } from '../archer/characters/realbody.js';
 import { CHARACTERS, OUTFITS, getCharacter } from '../archer/characters/index.js';
+import { walkOf, strideOf, solveWalk } from './gaits.js';
 import { buildBow } from '../archer/characters/body.js';
 import { buildHair, mane, cap, pony } from '../archer/characters/hair.js';
 import { hairline, loose, combed, tail as fall, braid, tie } from '../downhill/riders/strands.js';
@@ -17,6 +18,8 @@ export const MODELS = CHARACTERS.filter((c) => c.gender === 'f');
 const KEYS = new Map();
 for (const o of Object.values(OUTFITS)) if (getCharacter(o.char).gender === 'f') { const k = o.id.slice(o.char.length + 1), all = MODELS.every((m) => OUTFITS[`${m.id}_${k}`]?.name === o.name); const id = all ? '*_' + k : o.id; if (!KEYS.has(id)) KEYS.set(id, { id, name: o.name, by: all ? null : getCharacter(o.char).name, sw: [o.colors?.top ?? 0x888888, o.colors?.bottom ?? o.colors?.trim ?? 0x444444] }); }
 export const WARDROBE = [...KEYS.values()];
+/** Tailored clothes (Fashion Life's fit.js) offered here too, the same cut for everybody: { id, name, sw, colors, build(ctx) }. */
+export function addOutfit(o) { for (const m of MODELS) OUTFITS[`${m.id}_${o.id}`] = { type: 'design', price: 0, fits: false, ...o, id: `${m.id}_${o.id}`, char: m.id }; WARDROBE.push({ id: '*_' + o.id, name: o.name, by: null, sw: o.sw, sewn: true }); }
 export const outfitOf = (hero, id) => OUTFITS[id.startsWith('*_') ? hero + id.slice(1) : id] ?? (id.startsWith('*_') ? OUTFITS['vela' + id.slice(1)] : null) ?? OUTFITS[hero + '_sequin'] ?? OUTFITS.vela_sequin;
 
 export const HAIR = [
@@ -130,7 +133,7 @@ export function buildGirl(look) {
     const e = editsOf(l); if (sigOf(e) !== sig) return false;
     for (const p of pieces) { restyle(p, e(p), guard, skin, tone); for (const q of p.parts) { const [v, o] = q.userData.at, G = (v ? g.veil : g.mesh).geometry; for (const k of ['color', 'aPbr', 'aFx']) { const a = G.attributes[k]; a.array.set(q.attributes[k].array, o * a.itemSize); a.needsUpdate = true; } } } return true;
   };
-  g.pieces = pieces; g.parts = rig.parts; g.look = look; g.armed(look); g.setSmile(look.smile ?? 0.35); g.measure(real); g.palette = colors;
+  g.pieces = pieces; g.parts = rig.parts; g.look = look; g.gait(look.walk); g.armed(look); g.setSmile(look.smile ?? 0.35); g.measure(real); g.palette = colors;
   g.root.traverse((o) => { if (o.isMesh) { o.layers.enable(1); o.frustumCulled = false; } }); return g;
 }
 
@@ -158,11 +161,13 @@ export class Girl extends Character {
   makeup(c) { const u = this.material.userData.u; for (const [k, n] of [['eyes', 'uIris'], ['lips', 'uLip'], ['shadow', 'uShadow'], ['brow', 'uBrow']]) if (c[k] != null) u[n].value.set(c[k]); }
   reshape(shape) { this.look.shape = shape; useShapes({ [this.def.id]: shape }); applyShape(this, { ...ownShape(this.def.id), ...shape }); this.measure({ J: this.J }); }
   _snap() { this.boneList.forEach((b, i) => this.snap[i].copy(b.quaternion)); this.snapP.copy(this.boneList[1].position); this.snapY = this.yawNode.position.y; }
+  /** Her way of walking (gaits.js). */
+  gait(id) { const w = walkOf(id); if (w === this.way) return; if (this.mode === 'strut') { this._snap(); this.blend = 0; this.blendT = 0.5; } this.way = w; }
   walk(t = 0.5) { if (this.mode === 'strut') return; this._snap(); this.blend = 0; this.blendT = t; this.mode = 'strut'; this.pose = null; }
   /** Take a pose (see poses.js); t = seconds to get there, 0 = at once */
   strike(pose, t = 0.6) { this._snap(); this.blend = t > 0 ? 0 : 1; this.blendT = t || 1; this.mode = 'pose'; this.pose = pose; this.poseT = 0; }
   /** World ground speed that matches the steps. */
-  get speed() { const leg = this.len.th + this.len.sh; return 2 * 0.225 * leg / (0.58 * 2 * Math.PI / 5.2) * this.S * this.pace; }
+  get speed() { if (this.way?.d) return strideOf(this.way) * (this.len.th + this.len.sh) * this.S * this.pace; const leg = this.len.th + this.len.sh; return 2 * 0.225 * leg / (0.58 * 2 * Math.PI / 5.2) * this.S * this.pace; }
 
   /** Joint i of the solved pose, moved by a local offset given in the bone's own axes. */
   anchor(name, off, out) { const i = BI[name]; return out.set(off[0], off[1], off[2]).multiplyScalar(this.k).applyQuaternion(this.Q[i]).add(this.P[i]); }
@@ -217,13 +222,14 @@ export class Girl extends Character {
   /** Frame update in two halves, so that models who touch each other can be solved together. */
   begin(dt) {
     this.poseT = (this.poseT ?? 0) + dt; if (this.blend < 1) this.blend = Math.min(1, this.blend + dt / this.blendT);
-    if (this.mode === 'strut') super.update(dt * this.pace); else { this.t += dt; this.yawNode.rotation.y = 0; this.yawNode.position.y = this.B.lift ?? 0; this.place(); this.root.updateMatrixWorld(true); this.solveBody(this.pose, this.t); }
+    if (this.mode === 'strut' && this.way?.d) { const d = this.way.d; this.t += dt; this.walkPhase += dt * this.pace * this.way.pace / d.t * 2 * Math.PI; this.yawNode.rotation.y = 0; this.yawNode.position.y = this.B.lift ?? 0; this.place(); this.root.updateMatrixWorld(true); solveWalk(this, this.way, (this.walkPhase / (2 * Math.PI)) % 1); }
+    else if (this.mode === 'strut') super.update(dt * this.pace); else { this.t += dt; this.yawNode.rotation.y = 0; this.yawNode.position.y = this.B.lift ?? 0; this.place(); this.root.updateMatrixWorld(true); this.solveBody(this.pose, this.t); }
   }
   place() { this.root.rotation.y = this.heading - this.yawNode.rotation.y; }
   end(others) {
-    if (this.mode === 'pose') { this.solveArms(this.pose, this.t, others); this.writePose(); }
+    const own = this.mode === 'strut' && this.way?.d; if (this.mode === 'pose') { this.solveArms(this.pose, this.t, others); this.writePose(); } else if (own) { if (this.way.hold) this.solveArms(this.way.hold, this.t); this.writePose(); }
     if (this.blend < 1) { const e = ease(this.blend); this.boneList.forEach((b, i) => b.quaternion.copy(_q2.copy(this.snap[i]).slerp(b.quaternion, e))); this.boneList[1].position.lerpVectors(this.snapP, this.boneList[1].position, e); }
-    this.place(); this._rigMatrices(); if (this.mode === 'pose' || this.blend < 1) this._holdBow();
+    this.place(); this._rigMatrices(); if (this.mode === 'pose' || own || this.blend < 1) this._holdBow();
   }
   _holdBow() { const h = this.rig[BI.handL]; _q.setFromRotationMatrix(h); this.bowNode.quaternion.copy(_q).multiply(_q2.setFromAxisAngle(Y, -Math.PI / 2)); this.bowNode.position.setFromMatrixPosition(h).addScaledVector(_a.set(0, -1, 0).applyQuaternion(_q), this.B.grip); this.bow.setString(-0.1); this.nock.visible = false; }
   step(dt, others) { this.begin(dt); this.end(others); }

@@ -5,6 +5,7 @@ import { params, vibrate, onBack, onPauseResume, goHome, setOrientation } from '
 import { make, REAL, isReal, ownFigure } from './women.js';
 import { MODELS } from './girl.js';
 import { windowRoom } from '../fashionlife/film.js';
+import { detail } from '../fashionlife/real.js';
 import { STAND, STOPS, BOOK, flip } from './poses.js';
 import { makeProp } from './props.js';
 import { profile, save, randomLook, canSave } from './store.js';
@@ -58,6 +59,7 @@ app.endless = async () => { await runway('endless'); };
 app.show = async () => { await runway('show'); };
 async function runway(mode) {
   leave(); app.mode = 'load'; ui.screen(null); await person(0); const g = app.people[0], my = [g]; let line = [];
+  detail.fine = mode !== 'show';
   if (mode === 'show') {
     if (S.friends) { my.push(await person(1), await person(2)); } const n = S.quality === 'low' ? Math.min(S.guests, 4) : S.guests; app.guests = [];
     const seen = new Set(my.map((q) => q.look.hero)); let photo = S.quality === 'low' ? 1 : 3;   /* each realistic woman brings her own pictures: a few per show, never the same one twice */
@@ -106,6 +108,7 @@ app.studio = async (i) => {   // the dressing room
   const back = app.mode; leave(); app.mode = 'load'; ui.screen(null); app.who = i ?? app.who; const g = await person(app.who, back === 'edit'); place('studio'); show([g]); app.mode = 'edit'; app.stand ??= 0; stand(g, 0); if (back !== 'edit') Object.assign(C, { zoom: 1, z: 1, pan: 0, az: 0.25, a: 0.25, el: 0.05, e: 0.05, cut: 1, view: 'free' }); C.cut = 1; ui.load(null); ui.screen('edit');
 };
 function stand(g, t) { g.root.position.set(0, 0, 0); const p = STAND[app.stand % STAND.length]; g.heading = p.ry ?? 0; g.strike(p, t); }
+app.stroll = () => { const g = app.people[app.who]; if (app.mode !== 'edit' || !g) return; g.walk(0.4); g.heading = 0.35; clearTimeout(app.strollT); app.strollT = setTimeout(() => { if (app.mode === 'edit' && app.people[app.who] === g && g.mode === 'strut') stand(g, 0.6); }, 7000); };   // she shows her walk on the spot
 app.nextStand = () => { app.stand = (app.stand + 1) % STAND.length; stand(app.people[app.who], 0.5); };
 let bT = 0, bN = 0, live = false, again = false, pend = null;
 /** Sew her again and put her in the old one's place, unless something newer is already on its way. */
