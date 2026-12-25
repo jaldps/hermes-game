@@ -4,6 +4,7 @@ Everything here is used offline. "Modified" below means: converted, fitted to th
 
 - **Vela, Nyx, Sahra, their outfits, poses, runway, studio:** Bowbrawl (`../archer/characters/`) and Brawl Girls Modeling (`../runway/`). Imported, not copied.
 - **258 poses of the free studio (`../runway/poses_fc.js`):** Assets from FigureCue (https://figurecue.com), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), changed. Details in `../runway/CREDITS.md`.
+- **342 more poses (`../runway/poses_ref*.js`):** worked out by hand from pictures of the WaveSpeed AI Pose Gallery supplied by the project owner; the pictures are not included. Details in `../runway/CREDITS.md`.
 - **Realistic women:** body, faces and sliders from the **MakeHuman** base mesh and targets (CC0 1.0). The faces are invented; they show no real person.
 - **Pieces without an entry below, jury, story, texts, sheets of `dev/`:** original code of this game.
 - **Music and sounds:** synthesized with the Web Audio API. **Type:** `web/shared/fonts.css`. **three.js** (MIT License), in `web/lib/`.

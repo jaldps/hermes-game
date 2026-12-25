@@ -5,6 +5,7 @@
 - **Audience:** 16 people (`people.*`) baked by `dev/bake_people.html` from Ridgeline's **MakeHuman** bodies, skin and hair photographs (CC0 1.0). They are not pictures of real, identifiable people.
 - **Poses, fabrics, runway, studio, furniture:** original code (`poses.js`, `poses_more.js`, `book.js`, `girl.js`, `fabric.js`, `stage.js`, `props.js`), except the poses below.
 - **258 photo poses (`poses_fc.js`):** Assets from FigureCue (https://figurecue.com), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changed: from the mannequin pictures of the Open Pose Pack v2026.12.09 we worked out joint positions, adapted them to our models, furniture and high heels, corrected many by hand and renamed some. The pictures themselves are not in the game.
+- **342 more poses (`poses_ref.js`, `poses_ref2.js`, `poses_ref3.js`):** postures worked out by hand from pictures of the WaveSpeed AI Pose Gallery (https://wavespeed.ai/free-tools/ai-pose-gallery) supplied by the project owner. The pictures themselves are not in the game.
 - **Music and sounds:** synthesized with the Web Audio API (`audio.js`).
 - **Type:** `web/shared/fonts.css`. **three.js** (MIT License), vendored in `web/lib/`.
 

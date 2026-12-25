@@ -127,7 +127,7 @@ app.photo = async () => { leave(); app.mode = 'load'; ui.screen(null); await per
 async function setPose(step = 0, fam = app.fam) {
   const same = fam === app.fam && !app.props.length; app.fam = fam; const list = BOOK[fam][2]; app.idx = (app.idx + step + list.length) % list.length; const base = list[app.idx], need = peopleIn(base), miss = [0, 1, 2].slice(0, need).filter((i) => !app.people[i]);
   if (miss.length) { for (const i of miss) await person(i, true); ui.load(null); } clearProps(); const G = [0, 1, 2].slice(0, need).map((i) => app.people[i]);
-  app.props = arrange(scene, G, base, app.mirror, same && flows(BOOK[fam][0], base) ? 0.55 : 0); const near = base.crop ? 2 : 1; if (near !== app.near) { C.zoom = near; C.pan = 0; app.near = near; }   // half-length poses are framed from the waist up
+  app.props = arrange(scene, G, base, app.mirror, same && flows(BOOK[fam][0], base) ? 0.55 : 0); const near = base.crop ? 2 : 1; if (near !== app.near) { C.zoom = near; C.pan = 0; app.near = near; } { const e = base.el ?? 0; if (e !== (app.elev ?? 0)) { C.el = e || 0.04; C.az = 0; } app.elev = e; }   // half-length poses are framed from the waist up
   show(G); app.poseName = base.n; app.poseN = list.length; C.fit = 0; ui.sync();
 }
 app.setPose = setPose; app.flipPose = () => { app.mirror = !app.mirror; setPose(0); };
@@ -156,7 +156,7 @@ function camera(dt) {
   const list = on ? app.focus ? [app.focus.g] : app.walkers[0] ? [app.walkers[0].g] : [] : app.models; let fw = 1.7, fh = 3.15;
   if (list.length) {
     const g0 = list[0]; g0.boneList[5].getWorldPosition(_h); if (on) { ctr.set(g0.root.position.x * 0.6, 1.5, g0.root.position.z); if (app.finale) ctr.set(0, 1.45, hall.z1 - 2.2); _h.y += 0.1; }
-    else { lo.set(9, 0, 9); hi.set(-9, 0, -9); const cs = Math.cos(C.a), sn = Math.sin(C.a); let xl = 9, xr = -9, top = 0; for (const g of list) for (let i = 1; i < 18; i++) { g.boneList[i].getWorldPosition(_v); const x = _v.x * cs - _v.z * sn; xl = Math.min(xl, x); xr = Math.max(xr, x); top = Math.max(top, _v.y); lo.min(_v); hi.max(_v); } const t = top + 0.42; fw = Math.max(1.5, xr - xl + 0.75); fh = Math.max(1.55, t + 0.22); ctr.set((lo.x + hi.x) / 2, t / 2 - 0.02, (lo.z + hi.z) / 2); const mid = (xl + xr) / 2 - (ctr.x * cs - ctr.z * sn); ctr.x += mid * cs; ctr.z -= mid * sn; if (list.length > 1) _h.set(ctr.x, top + 0.1, ctr.z); else _h.y += 0.1; }
+    else { lo.set(9, 0, 9); hi.set(-9, 0, -9); const cs = Math.cos(C.a), sn = Math.sin(C.a); let xl = 9, xr = -9, zl = 9, zr = -9, top = 0; for (const g of list) for (let i = 1; i < 18; i++) { g.boneList[i].getWorldPosition(_v); const x = _v.x * cs - _v.z * sn; xl = Math.min(xl, x); xr = Math.max(xr, x); const z = _v.x * sn + _v.z * cs; zl = Math.min(zl, z); zr = Math.max(zr, z); top = Math.max(top, _v.y); lo.min(_v); hi.max(_v); } const t = top + 0.42; fw = Math.max(1.5, xr - xl + 0.75); fh = Math.max(1.55, t + 0.22, (zr - zl + 0.7) * Math.sin(C.e) + t * Math.cos(C.e)); ctr.set((lo.x + hi.x) / 2, t / 2 - 0.02, (lo.z + hi.z) / 2); const mid = (xl + xr) / 2 - (ctr.x * cs - ctr.z * sn); ctr.x += mid * cs; ctr.z -= mid * sn; if (list.length > 1) _h.set(ctr.x, top + 0.1, ctr.z); else _h.y += 0.1; }
     head.lerp(_h, C.cut ? 1 : 1 - Math.exp(-14 * dt)); if (C.cut) head.copy(_h);
   }
   C.H += (fh - C.H) * k; C.W += (fw - C.W) * k; C.z = Math.exp(damp(Math.log(C.z), Math.log(C.zoom), C.cut ? 99 : 7, C.cut ? 1 : dt)); C.pan = clamp(C.pan, -2.4, 1); C.p += (C.pan - C.p) * (C.cut ? 1 : 1 - Math.exp(-12 * dt));
