@@ -44,7 +44,12 @@ const openAt = (cut, x, y, z) => cut && (cut[0] === 1 ? z > -0.04 && y < cut[2] 
 /** Add a garment to the figure being built. o: lift (cm further out), c (colour instead of its own), rough, metal, sheer, cut */
 /** distance of every point of a garment from the nearest skin point */
 function standoff(P, n, B) { const d = new Float32Array(n), m = B.length / 3; for (let i = 0; i < n; i++) { const x = P[i * 3] * K, y = P[i * 3 + 1] * K, z = P[i * 3 + 2] * K; let b = 9; for (let j = 0; j < m; j++) { const dy = B[j * 3 + 1] - y; if (dy > 0.06 || dy < -0.06) continue; const q = (B[j * 3] - x) ** 2 + dy * dy + (B[j * 3 + 2] - z) ** 2; if (q < b) b = q; } d[i] = Math.sqrt(b); } return d; }
+export const FLOWS = new Set(['pleatmini', 'tulle', 'tieredmini', 'asymskirt', 'maxi', 'haltermini', 'sarong', 'skating', 'haltermidi', 'frillparty', 'column', 'slitgown', 'goddess', 'gala', 'petal', 'qipao', 'slip', 'mod']);   // skirts that fall by their weight when she sits (runway/drape.js)
 export function sewOn(ctx, hero, id, o = {}) {
+  if (!FLOWS.has(id) || o.sheer) return sew(ctx, hero, id, o); const was = ctx.covered.slice(), g = sew(ctx, hero, id, o), P = g.attributes.position.array, T = ctx.real.J.thighL[1]; let bot = 9, a = 9, b = -9; for (let i = 0; i < P.length; i += 3) { bot = Math.min(bot, P[i + 1]); if (Math.abs(P[i + 1] - T + 0.15) < 0.05) { a = Math.min(a, P[i + 2]); b = Math.max(b, P[i + 2]); } }
+  if (b > a) { g.userData.shell = { top: T + 0.12, bot, zc: (a + b) / 2 }; ctx.loose ??= new Uint8Array(was.length); for (let i = 0; i < was.length; i++) if (ctx.covered[i] && !was[i]) ctx.loose[i] = 1; } return g;
+}
+function sew(ctx, hero, id, o = {}) {
   const f = files.get(id); if (!f?.n) throw new Error('not loaded: ' + id); const n = f.n, body = HERO[hero] ?? 3, P = f.pos[body], pos = new Array(n * 6), nor = new Float32Array(n * 3), lift = (o.lift ?? 0) / 100;
   const key = new Map(), w = new Uint32Array(n); for (let i = 0; i < n; i++) { const k = P[i * 3] + ',' + P[i * 3 + 1] + ',' + P[i * 3 + 2]; if (!key.has(k)) key.set(k, i); w[i] = key.get(k); }   // smooth across the seams of the picture
   for (let k = 0; k < f.idx.length; k += 3) { const a = f.idx[k] * 3, b = f.idx[k + 1] * 3, c = f.idx[k + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], q = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]; for (const i of [a, b, c]) { const j = w[i / 3] * 3; for (let e = 0; e < 3; e++) nor[j + e] += q[e]; } }

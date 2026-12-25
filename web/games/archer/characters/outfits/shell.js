@@ -38,8 +38,8 @@ export function shell(ctx, t, { top, bot, n = 44, K = 168, pad = () => 0.016, sl
         for (let i = 0; i < poly.length; i++) { const p = poly[i], q = poly[(i + 1) % poly.length], a = at(p), b = at(q); if (a >= 0) o.push(p); if ((a >= 0) !== (b >= 0)) { const u = a / (a - b); o.push(p.map((s, c) => s + (q[c] - s) * u)); } } poly = o; }
       if (poly.length < 3) continue; const v = poly.map((w) => put(w.map((s, c) => [tri[c], s]))); for (let i = 1; i < v.length - 1; i++) out.idx.push(v[0], v[i], v[i + 1], v[0] + 1, v[i + 1] + 1, v[i] + 1);
     }
-    if (out.idx.length) ctx.rig.addSkinned(out, L.col, { rough: 0.6, outline: 0, ...L.look });
-    if (hide && L.hide !== false) for (const i of ids) { const u = Math.atan2(x(i), z(i) - zc); if (y(i) < top - 0.03 && y(i) > bot + 0.03 && Math.min(...L.F(x(i), y(i), z(i), u)) > 0.022) ctx.covered[i] = 1; }
+    if (out.idx.length) { const made = ctx.rig.addSkinned(out, L.col, { rough: 0.6, outline: 0, ...L.look }); if (made) made.userData.shell = { top: H + top, bot: H + bot, zc }; }
+    if (hide && L.hide !== false) for (const i of ids) { const u = Math.atan2(x(i), z(i) - zc); if (y(i) < top - 0.03 && y(i) > bot + 0.03 && Math.min(...L.F(x(i), y(i), z(i), u)) > 0.022) { if (!ctx.covered[i]) (ctx.loose ??= new Uint8Array(ctx.covered.length))[i] = 1; ctx.covered[i] = 1; } }
   }
   return { at(u, Y) { const r = Math.min(n, Math.max(0, Math.round((top - Y) / step))), a = ((Math.round(u / TAU * K) % K) + K) % K, i = (r * K + a) * 3; return [pos[i], pos[i + 1] - H, pos[i + 2]]; }, surf(X, Y) { const r = Math.min(n, Math.max(0, Math.round((top - Y) / step))); let best = 0, e0 = 9; for (let a = 0; a < K; a++) if (dirs[a][1] > 0) { const e = Math.abs(pos[(r * K + a) * 3] - X); if (e < e0) { e0 = e; best = pos[(r * K + a) * 3 + 2]; } } return best; } };
 }

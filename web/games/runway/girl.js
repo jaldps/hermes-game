@@ -10,6 +10,7 @@ import { buildHair, mane, cap, pony } from '../archer/characters/hair.js';
 import { hairline, loose, combed, tail as fall, braid, tie } from '../downhill/riders/strands.js';
 import { applyShape, growOf, useShapes, ownShape, minOf, SLIDERS, SLIDER_MAX } from '../archer/characters/shape.js';
 import { fabricShader } from './fabric.js';
+import { drapery, drape, hang, bends, loosen } from './drape.js';
 
 export { ownShape, minOf, SLIDER_MAX };
 export const SHAPE = SLIDERS.f;
@@ -131,6 +132,8 @@ export function buildGirl(look) {
   outfit.build(ctx); rig.phase = 'shoes'; buildFootwear(ctx);
   const pieces = piecesOf(rig.parts), edits = editsOf(look), J = ctx.real.J, guard = guardOf(B, J); uncover(ctx, pieces, edits, guard);
   rig.phase = 'hair'; const st = look.hair === 'own' ? hair?.style ?? def.id : look.hair; if (def.mane) def.mane(ctx); else if (EXTRA[st]) EXTRA[st](ctx); else buildHair(ctx, st);
+  // legs under a loose skirt are kept: they are needed when the cloth falls another way (drape.js)
+  const loose = new Map(), cellOf = (x, y, z) => `${Math.floor(x / 0.02)}|${Math.floor(y / 0.02)}|${Math.floor(z / 0.02)}`; if (ctx.loose) { const P = ctx.real.P, T = J.thighL[1] - 0.03; ctx.loose.forEach((on, i) => { if (!on || P[i * 3 + 1] > T) return; ctx.covered[i] = 0; const k = cellOf(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]), l = loose.get(k); if (l) l.push(i); else loose.set(k, [i]); }); }
   rig.phase = 'skin'; (def.skin ?? buildSkin)(ctx); if (look.gloss) for (const g of rig.parts) if (g.userData.tag.phase === 'skin') { const q = g.attributes.aPbr.array; for (let i = 0; i < q.length; i += 3) q[i] = Math.max(0.16, q[i] * (1 - 0.62 * look.gloss)); }
   if (look.shine) for (const g of rig.parts) if (g.userData.tag.phase === 'hair') { const q = g.attributes.aPbr.array; for (let i = 0; i < q.length; i += 3) q[i] = Math.max(0.1, q[i] * (1 - 0.75 * look.shine)); }
   const sk = rig.parts.find((g) => g.userData.tag.phase === 'skin').attributes.color.array, skin = [0, 1, 2].map((e) => { let s = 0; for (let i = e; i < sk.length; i += 3) s += sk[i]; return s / (sk.length / 3); }), tone = K.skin != null; for (const p of pieces) restyle(p, edits(p), guard, skin, tone);
@@ -145,6 +148,7 @@ export function buildGirl(look) {
     for (const p of pieces) { restyle(p, e(p), guard, skin, tone); for (const q of p.parts) { const [v, o] = q.userData.at, G = (v ? g.veil : g.mesh).geometry; for (const k of ['color', 'aPbr', 'aFx']) { const a = G.attributes[k]; a.array.set(q.attributes[k].array, o * a.itemSize); a.needsUpdate = true; } } } return true;
   };
   g.pieces = pieces; g.parts = rig.parts; g.look = look; g.gait(look.walk); g.armed(look); g.setSmile(look.smile ?? 0.35); g.measure(real); g.palette = colors;
+  if (rig.parts.some((p) => p.userData.shell)) { const P = ctx.real.P; g.skirted = (A, i) => { const x = A[i * 3], y = A[i * 3 + 1], z = A[i * 3 + 2]; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++) for (const v of loose.get(cellOf(x + a * 0.02, y + b * 0.02, z + c * 0.02)) ?? []) if ((P[v * 3] - x) ** 2 + (P[v * 3 + 1] - y) ** 2 + (P[v * 3 + 2] - z) ** 2 < 1.4e-4) return true; return false; }; }
   g.root.traverse((o) => { if (o.isMesh) { o.layers.enable(1); o.frustumCulled = false; } }); return g;
 }
 
@@ -163,11 +167,21 @@ export class Girl extends Character {
     const J = (this.J = real.J), P = this.mesh.geometry.attributes.position.array, si = this.mesh.geometry.attributes.skinIndex.array, H = J.hips[1], d = (a, b) => Math.hypot(J[a][0] - J[b][0], J[a][1] - J[b][1], J[a][2] - J[b][2]);
     this.len = { ua: d('upperArmL', 'foreArmL'), fa: d('foreArmL', 'handL'), th: d('thighL', 'shinL'), sh: d('shinL', 'footL') }; this.k = H / 1.244; let hipW = 0.2, waistW = 0.1, seat = 0.12, bust = 0.15;
     for (let i = 0; i < P.length; i += 3) { const x = Math.abs(P[i]), y = P[i + 1], z = P[i + 2], b = si[i / 3 * 4]; if (b > 3) { if ((b === 12 || b === 15) && y > H - 0.14) { hipW = Math.max(hipW, x); seat = Math.max(seat, -z); } continue; } if (Math.abs(y - H + 0.02) < 0.05) hipW = Math.max(hipW, x); if (y > H - 0.12 && y < H + 0.08) seat = Math.max(seat, -z); if (y > H + 0.25 && y < H + 0.45) bust = Math.max(bust, z); }
-    this.size = { hipW: Math.min(hipW, 0.36), waistW, seat: Math.min(seat, 0.34), bust: Math.min(bust, 0.36), sole: J.footL[1] + (this.B.lift ?? 0) }; this.field = this.skinPts = this.sat = this.handsOf = null;
+    this.size = { hipW: Math.min(hipW, 0.36), waistW, seat: Math.min(seat, 0.34), bust: Math.min(bust, 0.36), sole: J.footL[1] + (this.B.lift ?? 0) }; this.field = this.bare = this.skinPts = this.sat = this.handsOf = this.cloth = this.draped = null;
+  }
+  /** Loose cloth: hangs as sewn while she walks and stands, and falls anew for every other pose. */
+  _dress() {
+    if (!this.skirted) return; if (this.cloth === null) { this.low(CONTACT); this.field ??= this._field(); this.bare ??= this._field(true); this.cloth = drapery(this, BONES, this.skirted) ?? 0; } if (!this.cloth) return;
+    if (this.mode !== 'pose' || !bends(this)) { hang(this.cloth); this.draped = null; return; } if (this.draped === this.pose && this.sat === this.pose) return; this.draped = this.pose; this.blend = 1; drape(this, this.cloth, this._seat(this.pose));
+  }
+  /** The top of what she sits on, in her own space (the sizes are those of props.js). */
+  _seat(p) {
+    const size = { cube: [0.33, 0.31], bench: [0.9, 0.29], chair: [0.29, 0.27, 0.06], stool: [0.23, 0.23, 0.07] }[p.prop]; if (!size || p.seat == null) return null; const S = this.S;
+    return { y: this.ground + p.seat * this.k, x: (p.propX ?? 0) / S, z: (p.hip?.[2] ?? 0) * this.k + (p.propZ ?? 0) / S, w: size[0] / S, d: size[1] / S, a: p.propY ?? 0, thin: size[2] ? size[2] / S : 0 };
   }
   /** Lowest point of the given bones, as posed, above the floor (skin and clothes, no hair). */
   low(bones) {
-    const pts = (this.skinPts ??= (() => { const l = [], names = BONES; for (const p of this.parts) { const ph = p.userData.tag.phase; if (ph === 'hair') continue; const [v, o] = p.userData.at, G = (v ? this.veil : this.mesh).geometry.attributes, P = G.position.array, si = G.skinIndex.array, n = p.attributes.position.count; for (let i = 0; i < n; i += Math.max(1, Math.floor(n / 1400))) { const q = o + i, b = si[q * 4], j = this.J[names[b]]; if (j) l.push([b, P[q * 3] - j[0], P[q * 3 + 1] - j[1], P[q * 3 + 2] - j[2]]); } } return l; })());
+    const pts = (this.skinPts ??= (() => { const l = [], names = BONES; for (const p of this.parts) { const ph = p.userData.tag.phase; if (ph === 'hair' || p.userData.shell) continue; const [v, o] = p.userData.at, G = (v ? this.veil : this.mesh).geometry.attributes, P = G.position.array, si = G.skinIndex.array, n = p.attributes.position.count; for (let i = 0; i < n; i += Math.max(1, Math.floor(n / 1400))) { const q = o + i, b = si[q * 4], j = this.J[names[b]]; if (j) l.push([b, P[q * 3] - j[0], P[q * 3 + 1] - j[1], P[q * 3 + 2] - j[2]]); } } return l; })());
     let y = 9; for (const [b, x, h, z] of pts) if (bones.has(b)) y = Math.min(y, _c.set(x, h, z).applyQuaternion(this.Q[b]).y + this.P[b].y); return y - this.ground;
   }
   /** On the floor or on the bed, her body touches it whatever her figure: the hips go up or down until it does. */
@@ -188,18 +202,19 @@ export class Girl extends Character {
     }
   }
   /** How far the body and its clothes reach round the spine and the thighs, in rest: what hands and forearms must stay out of. */
-  _field() {
+  _field(bare) {   // bare = without the loose skirt, for poses in which it falls down on her legs
     const J = this.J, P = this.mesh.geometry.attributes.position.array, si = this.mesh.geometry.attributes.skinIndex.array, y0 = J.hips[1] - 0.16, y1 = J.neck[1], N = 30, A = 24, R = new Float32Array(N * A), LT = 10, T = new Float32Array(LT * 2), cap = [this.size.hipW, this.size.seat, this.size.bust];
+    const off = bare ? this.parts.filter((p) => p.userData.shell && !p.userData.at[0]).map((p) => [p.userData.at[1], p.userData.at[1] + p.attributes.position.count]) : [];
     for (let i = 0; i < P.length; i += 3) {
-      const b = si[i / 3 * 4], x = P[i], y = P[i + 1], z = P[i + 2]; if (b >= 1 && b <= 3) { const n = Math.floor((y - y0) / (y1 - y0) * N); if (n < 0 || n >= N) continue; const a = Math.floor((Math.atan2(x, z) / (2 * Math.PI) + 1) * A) % A, r = Math.hypot(x, z); if (r > (z < -0.05 ? cap[1] : Math.max(cap[0], cap[2])) + 0.03) continue; const q = n * A + a; if (r > R[q]) R[q] = r; }
+      if (off.some(([a, b]) => i / 3 >= a && i / 3 < b)) continue; const b = si[i / 3 * 4], x = P[i], y = P[i + 1], z = P[i + 2]; if (b >= 1 && b <= 3) { const n = Math.floor((y - y0) / (y1 - y0) * N); if (n < 0 || n >= N) continue; const a = Math.floor((Math.atan2(x, z) / (2 * Math.PI) + 1) * A) % A, r = Math.hypot(x, z); if (r > (z < -0.05 ? cap[1] : Math.max(cap[0], cap[2])) + 0.03) continue; const q = n * A + a; if (r > R[q]) R[q] = r; }
       else if (b === 12 || b === 13 || b === 15 || b === 16) { const s = b < 15 ? 0 : 1, a = J[s ? 'thighR' : 'thighL'], k = J[s ? 'shinR' : 'shinL'], t = (a[1] - y) / (a[1] - k[1]); if (t < 0 || t > 1.15) continue; const f = Math.min(LT - 1, Math.floor(t * LT)), r = Math.hypot(x - a[0] - (k[0] - a[0]) * t, z - a[2] - (k[2] - a[2]) * t); if (r < 0.24 && r > T[f + s * LT]) T[f + s * LT] = r; }
     }
     for (let n = 0; n < N; n++) for (let a = 0; a < A; a++) if (!R[n * A + a]) R[n * A + a] = Math.max(R[n * A + (a + 1) % A], R[n * A + (a + A - 1) % A], n ? R[(n - 1) * A + a] : 0);
-    return (this.field = { R, T, N, A, LT, y0, y1 });
+    return { R, T, N, A, LT, y0, y1 };
   }
   /** The way out for a point of the arm that is inside the body: out = move, returns how deep it is. */
   _inside(p, pad, out, skip) {
-    const f = this.field ?? this._field(), J = this.J; let best = 0;
+    const f = this.bare && this.mode === 'pose' && bends(this) ? this.bare : (this.field ??= this._field()), J = this.J; let best = 0;
     for (const [i, n, lo, hi] of [[1, 'hips', f.y0, J.spine[1]], [2, 'spine', J.spine[1], J.chest[1]], [3, 'chest', J.chest[1], f.y1]]) {
       const r = _c.copy(p).sub(this.P[i]).applyQuaternion(_q.copy(this.Q[i]).invert()), y = r.y + J[n][1]; if (y < lo || y >= hi) continue; const x = r.x + J[n][0], z = r.z + J[n][2], d = Math.hypot(x, z) || 1e-4, u = (Math.atan2(x, z) / (2 * Math.PI) + 1) * f.A - 0.5, a = Math.floor(u), m = Math.min(f.N - 1, Math.floor((y - f.y0) / (f.y1 - f.y0) * f.N)) * f.A, w = u - a, R = f.R[m + a % f.A] * (1 - w) + f.R[m + (a + 1) % f.A] * w, e = R + pad - d;
       if (e > best) { best = e; out.set(x / d, 0, z / d).applyQuaternion(this.Q[i]).multiplyScalar(e); }
@@ -213,7 +228,7 @@ export class Girl extends Character {
     this.bow.group.traverse((o) => { const M = o.isMesh && o.material; if (!M || seen.has(M)) return; seen.add(M); M.userData.own ??= [M.roughness, M.metalness]; M.roughness = m ? m[0] : M.userData.own[0]; M.metalness = m ? m[1] : M.userData.own[1]; M.transparent = a < 0.99; M.opacity = Math.max(0.1, a); M.needsUpdate = true; });
   }
   makeup(c) { const u = this.material.userData.u; for (const [k, n] of [['eyes', 'uIris'], ['lips', 'uLip'], ['shadow', 'uShadow'], ['brow', 'uBrow']]) if (c[k] != null) u[n].value.set(c[k]); }
-  reshape(shape) { this.look.shape = shape; useShapes({ [this.def.id]: shape }); applyShape(this, { ...ownShape(this.def.id), ...shape }); this.measure({ J: this.J }); }
+  reshape(shape) { if (this.cloth) loosen(this.cloth); this.look.shape = shape; useShapes({ [this.def.id]: shape }); applyShape(this, { ...ownShape(this.def.id), ...shape }); this.measure({ J: this.J }); }
   _snap() { this.boneList.forEach((b, i) => this.snap[i].copy(b.quaternion)); this.snapP.copy(this.boneList[1].position); this.snapY = this.yawNode.position.y; }
   /** Her way of walking (gaits.js). */
   gait(id) { const w = walkOf(id); if (w === this.way) return; if (this.mode === 'strut') { this._snap(); this.blend = 0; this.blendT = 0.5; } this.way = w; }
@@ -295,7 +310,7 @@ export class Girl extends Character {
   end(others) {
     const own = this.mode === 'strut' && this.way?.d; if (this.mode === 'pose') { this.solveArms(this.pose, this.t, others); this.writePose(); } else if (own) { if (this.way.hold) this.solveArms(this.way.hold, this.t); this.writePose(); }
     if (this.blend < 1) { const e = ease(this.blend); this.boneList.forEach((b, i) => b.quaternion.copy(_q2.copy(this.snap[i]).slerp(b.quaternion, e))); this.boneList[1].position.lerpVectors(this.snapP, this.boneList[1].position, e); }
-    this.place(); this._rigMatrices(); if (this.mode === 'pose' || own || this.blend < 1) this._holdBow();
+    this._dress(); this.place(); this._rigMatrices(); if (this.mode === 'pose' || own || this.blend < 1) this._holdBow();
   }
   _holdBow() { const h = this.rig[BI.handL]; _q.setFromRotationMatrix(h); this.bowNode.quaternion.copy(_q).multiply(_q2.setFromAxisAngle(Y, -Math.PI / 2)); this.bowNode.position.setFromMatrixPosition(h).addScaledVector(_a.set(0, -1, 0).applyQuaternion(_q), this.B.grip); this.bow.setString(-0.1); this.nock.visible = false; }
   step(dt, others) { this.begin(dt); this.end(others); }

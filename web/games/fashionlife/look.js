@@ -5,7 +5,7 @@ import { OUTFITS } from '../archer/characters/index.js';
 import { tailor, shell } from './tailor.js';
 import { CUTS, equip } from './garments.js';
 import { PIECE, SLOTS } from './pieces.js';
-import { fetchFits, sewOn, pictures } from './fit.js';
+import { fetchFits, sewOn, FLOWS, pictures } from './fit.js';
 import { isReal, cast, paint, figureOf, knotOf } from './real.js';
 import { film } from './film.js';
 
@@ -27,7 +27,7 @@ const archiveOf = (hero, id) => (id.startsWith('*_') ? OUTFITS[hero + id.slice(1
 /** The order things go on: hose first, coats and hats last. */
 const ORDER = ['legs', 'bottom', 'top', 'set', 'waist', 'hands', 'outer', 'bag', 'neck', 'head'];
 export function dress(d) {
-  const own = d.wear; if (own.set && !PIECE[own.set.id]) delete own.set; if (!own.set) { if (!PIECE[own.top?.id]) own.top = { id: 'tee' }; if (!PIECE[own.bottom?.id]) own.bottom = { id: 'slim' }; }   // a look with a piece that is no longer in the wardrobe is never left undressed
+  const own = d.wear; const fits = (s) => PIECE[own[s]?.id]?.slot === s; if (own.set && !fits('set')) { if (PIECE[own.set.id]?.slot === 'bottom' && !own.bottom) own.bottom = own.set; delete own.set; } if (!own.set) { if (!fits('top')) own.top = { id: 'tee' }; if (!fits('bottom')) own.bottom = { id: 'slim' }; }   // a look with a missing piece, or one in the wrong place, is never left undressed
   let rigParts, J0, B0; const dyes = {}, w = d.wear, base = w.set && PIECE[w.set.id]?.archive ? archiveOf(d.hero, PIECE[w.set.id].archive) : null, id = `${d.hero}_flife`;
   OUTFITS[id] = {
     id, char: d.hero, name: 'Design', type: 'design', fits: base?.fits, hair: base?.hair, bow: base?.bow, colors: { ...(base?.colors ?? {}), ...(w.shoes?.c != null ? { boots: w.shoes.c, sole: w.shoes.c, heel: undefined } : base ? {} : { boots: 0x17171c }), ...(base ? {} : { barefoot: 0, lowShoe: 1 }) },
@@ -36,7 +36,7 @@ export function dress(d) {
       const LOW = ['pleatmini', 'polkaskirt', 'asymskirt', 'miniskirt', 'jeanskirt', 'skater', 'denimshorts', 'lowshorts'].includes(w.bottom?.id); k.tuck = !w.set && (LOW || ['pleat', 'tulle', 'maxi', 'wide', 'bodymini'].concat(w.waist ? ['slim', 'leggings'] : []).includes(w.bottom?.id)); k.tuckHem = LOW ? 0.02 : 0.095; k.cinch = !!w.waist;
       for (const s of ORDER) {
         if (!w[s] || (w.set && (s === 'top' || s === 'bottom'))) continue; const p = PIECE[w[s].id], at = ctx.rig.parts.length; if (!p) continue;
-        if (p.archive) base.build(ctx); else if (p.fit) { for (const [f, o] of p.fit) sewOn(ctx, d.hero, f, { rough: 0.8, ...o }); if (p.also) CUTS[p.also]?.(k, p.color, ctx); } else CUTS[p.cut]?.(k, p.color, ctx); const parts = ctx.rig.parts.slice(at); for (const q of parts) q.userData.raw = Object.fromEntries(KEYS.map((n) => [n, q.attributes[n].array.slice()])); dyes[s] = (v) => { for (const q of parts) for (const n of KEYS) { q.attributes[n].array.set(q.userData.raw[n]); delete q.userData[n]; } dye(parts, { c: v.c, m: v.m || (p.archive || p.solid ? 0 : p.m) }, guard, skin, !!p.archive, p.solid); return parts; }; dyes[s].parts = parts; dyes[s](w[s]);
+        if (p.archive) base.build(ctx); else if (p.fit) { for (const [f, o] of p.fit) sewOn(ctx, d.hero, f, { rough: 0.8, ...o }); if (p.fit.some(([f]) => FLOWS.has(f))) k.briefs(p.color, -0.03);   /* small opaque knickers, as with the other skirts */  if (p.also) CUTS[p.also]?.(k, p.color, ctx); } else CUTS[p.cut]?.(k, p.color, ctx); const parts = ctx.rig.parts.slice(at); for (const q of parts) q.userData.raw = Object.fromEntries(KEYS.map((n) => [n, q.attributes[n].array.slice()])); dyes[s] = (v) => { for (const q of parts) for (const n of KEYS) { q.attributes[n].array.set(q.userData.raw[n]); delete q.userData[n]; } dye(parts, { c: v.c, m: v.m || (p.archive || p.solid ? 0 : p.m) }, guard, skin, !!p.archive, p.solid); return parts; }; dyes[s].parts = parts; dyes[s](w[s]);
       }
     },
   };
