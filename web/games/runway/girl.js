@@ -17,7 +17,7 @@ export const MODELS = CHARACTERS.filter((c) => c.gender === 'f');
 const KEYS = new Map();
 for (const o of Object.values(OUTFITS)) if (getCharacter(o.char).gender === 'f') { const k = o.id.slice(o.char.length + 1), all = MODELS.every((m) => OUTFITS[`${m.id}_${k}`]?.name === o.name); const id = all ? '*_' + k : o.id; if (!KEYS.has(id)) KEYS.set(id, { id, name: o.name, by: all ? null : getCharacter(o.char).name, sw: [o.colors?.top ?? 0x888888, o.colors?.bottom ?? o.colors?.trim ?? 0x444444] }); }
 export const WARDROBE = [...KEYS.values()];
-export const outfitOf = (hero, id) => OUTFITS[id.startsWith('*_') ? hero + id.slice(1) : id] ?? OUTFITS[hero + '_sequin'];
+export const outfitOf = (hero, id) => OUTFITS[id.startsWith('*_') ? hero + id.slice(1) : id] ?? (id.startsWith('*_') ? OUTFITS['vela' + id.slice(1)] : null) ?? OUTFITS[hero + '_sequin'] ?? OUTFITS.vela_sequin;
 
 export const HAIR = [
   ['own', 'Signature'], ['vela', 'Big waves'], ['nyx', 'Long fringe'], ['straight', 'Straight'], ['highpony', 'Sleek pony'], ['sahra', 'Wavy pony'], ['gothpony', 'Dark pony'], ['winepony', 'Mid pony'],
@@ -111,6 +111,7 @@ export function buildGirl(look) {
   const colors = { ...def.palette, ...(outfit.colors ?? {}), ...(look.hair === 'own' ? hair?.colors ?? {} : {}) }, lin = (h) => { const c = deep(new THREE.Color(h), 1.35); return c.convertLinearToSRGB().getHex(); };   // the shared builder darkens colours: a picked one should look like its swatch
   for (const k of ['hair', 'hair2', 'skin']) if (K[k] != null) colors[k] = lin(K[k]); for (const k of ['eyes', 'lips', 'shadow', 'brow']) if (K[k] != null) colors[k] = K[k];
   if (K.hair != null) { colors.hair2 = K.hair2 != null ? colors.hair2 : colors.hair; colors.brow = K.brow ?? new THREE.Color(K.hair).multiplyScalar(0.45).getHex(); colors.streak = 0; }
+  if (def.real) for (const k of ['skin', 'hair', 'hair2', 'eyes', 'lips', 'brow', 'shadow']) colors[k] = def.palette[k];   // her face is her own, whatever outfit she wears
   colors.platform = Math.max(colors.platform ?? 0, 0.085); const B = realProps(def), rig = new PartRig(B); B.lift = colors.platform;
   const ctx = makeRealCtx(rig, def, colors); ctx.track = 'all'; ctx.grow = outfit.fits ? growOf(def.id) : 0;
   outfit.build(ctx); rig.phase = 'shoes'; buildFootwear(ctx);
@@ -129,7 +130,7 @@ export function buildGirl(look) {
     const e = editsOf(l); if (sigOf(e) !== sig) return false;
     for (const p of pieces) { restyle(p, e(p), guard, skin, tone); for (const q of p.parts) { const [v, o] = q.userData.at, G = (v ? g.veil : g.mesh).geometry; for (const k of ['color', 'aPbr', 'aFx']) { const a = G.attributes[k]; a.array.set(q.attributes[k].array, o * a.itemSize); a.needsUpdate = true; } } } return true;
   };
-  g.pieces = pieces; g.look = look; g.armed(look); g.setSmile(look.smile ?? 0.35); g.measure(real); g.palette = colors;
+  g.pieces = pieces; g.parts = rig.parts; g.look = look; g.armed(look); g.setSmile(look.smile ?? 0.35); g.measure(real); g.palette = colors;
   g.root.traverse((o) => { if (o.isMesh) { o.layers.enable(1); o.frustumCulled = false; } }); return g;
 }
 

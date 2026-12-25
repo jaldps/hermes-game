@@ -1,12 +1,13 @@
 // From a design (which piece in each slot, dyed how) to a dressed model.
 import * as THREE from 'three';
-import { buildGirl, outfitOf, restyle, guardOf } from '../runway/girl.js';
+import { buildGirl, restyle, guardOf } from '../runway/girl.js';
 import { OUTFITS } from '../archer/characters/index.js';
 import { tailor, shell } from './tailor.js';
 import { CUTS, equip } from './garments.js';
 import { PIECE, SLOTS } from './pieces.js';
 import { fetchFits, sewOn, pictures } from './fit.js';
-import { isReal, cast, paint, figureOf } from './real.js';
+import { isReal, cast, paint, figureOf, knotOf } from './real.js';
+import { film } from './film.js';
 
 const KEYS = ['color', 'aPbr', 'aFx', 'aOut'], lin = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 /** Load what a design needs before dress() is called. */
@@ -21,10 +22,12 @@ function dye(parts, e, guard, skin, old, solid) {
   if (print) for (const p of parts) if (!p.userData.sheer) { const f = p.attributes.aFx.array; for (let i = 0; i < f.length; i += 2) f[i] = 10 + print; }
   for (const p of parts) for (const k of ['color', 'aPbr', 'aFx', 'aOut']) p.userData[k] = p.attributes[k].array.slice();
 }
+/** Every outfit of Brawl Girls Modeling fits everybody: her own cut if she has one, otherwise the cut it was first made with. */
+const archiveOf = (hero, id) => (id.startsWith('*_') ? OUTFITS[hero + id.slice(1)] ?? OUTFITS['vela' + id.slice(1)] : OUTFITS[id]);
 /** The order things go on: hose first, coats and hats last. */
 const ORDER = ['legs', 'bottom', 'top', 'set', 'waist', 'hands', 'outer', 'bag', 'neck', 'head'];
 export function dress(d) {
-  let rigParts, J0, B0; const dyes = {}, w = d.wear, base = w.set && PIECE[w.set.id]?.archive ? outfitOf(d.hero, PIECE[w.set.id].archive) : null, id = `${d.hero}_flife`;
+  let rigParts, J0, B0; const dyes = {}, w = d.wear, base = w.set && PIECE[w.set.id]?.archive ? archiveOf(d.hero, PIECE[w.set.id].archive) : null, id = `${d.hero}_flife`;
   OUTFITS[id] = {
     id, char: d.hero, name: 'Design', type: 'design', fits: base?.fits, hair: base?.hair, bow: base?.bow, colors: { ...(base?.colors ?? {}), ...(w.shoes?.c != null ? { boots: w.shoes.c, sole: w.shoes.c, heel: undefined } : base ? {} : { boots: 0x17171c }), ...(base ? {} : { barefoot: 0, lowShoe: 1 }) },
     build(ctx) {
@@ -37,7 +40,7 @@ export function dress(d) {
     },
   };
   const g = buildGirl({ hero: d.hero, shape: { ...(isReal(d.hero) ? figureOf(d.hero) : {}), ...(d.shape ?? {}) }, outfit: id, hair: d.hair ?? 'own', colors: d.colors ?? {}, gloss: 0.15, shine: 0.1, smile: d.smile ?? 0.35, bow: false, edits: {} }); g.repaint = null;
-  pictures(g, rigParts, B0, J0, paint(d.hero)); const tones = () => { for (const s in dyes) for (const q of dyes[s].parts) if (q.userData.fit) g.tone(q, w[s]?.c != null); }; tones();
+  pictures(g, rigParts, B0, J0, paint(d.hero)); if (isReal(d.hero)) film(g, knotOf(d.hero)); const tones = () => { for (const s in dyes) for (const q of dyes[s].parts) if (q.userData.fit) g.tone(q, w[s]?.c != null); }; tones();
   /** New colour or fabric for one piece without cutting everything again. */
   g.redye = (slot, v) => { if (!dyes[slot]) return false; const parts = dyes[slot](v); for (const q of parts) if (q.userData.fit) g.tone(q, v.c != null); for (const q of parts) { const [veil, o] = q.userData.at, G = (veil ? g.veil : g.mesh).geometry; for (const k of ['color', 'aPbr', 'aFx']) { const a = G.attributes[k]; a.array.set(q.attributes[k].array, o * a.itemSize); a.needsUpdate = true; } } return true; };
   return g;

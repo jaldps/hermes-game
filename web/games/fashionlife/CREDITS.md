@@ -109,8 +109,16 @@ Source: https://static.makehumancommunity.org/assets/assetpacks/skins01.html . R
 |---|---|---|
 | `skin_fair` | young_caucasian_female2 | MakeHuman team |
 | `skin_light` | young_eurasian_female | onlytheghosts |
+| `skin_natural` | body: young_eurasian_female; face: Woman Base Mesh, see below | onlytheghosts, Grab3D |
 | `skin_asian` | young_asian_female | MakeHuman team |
 | `skin_freckles` | light_skin_female_freckles | Margaret Toigo |
 | `skin_olive` | indian_female_skin | cutoff3d |
 | `skin_bronze`, `skin_brown` | light_skin_female_bronze, darkened | Margaret Toigo |
 | `skin_deep` | young_african_female | MakeHuman team |
+
+## Sofia: face, face skin and hair (`f_natural`, `skin_natural`, `bun`)
+"Woman Base Mesh" by Grab3D, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), modified: https://grab3d.com/models/characters/woman-base-character/ . The face was fitted to our body mesh, its colours moved to our texture, the hair cut out and simplified.
+
+## Joy and Hana: face, face skin and hair (`f_joy`, `skin_joy`, `mane_joy`; `f_hana`, `skin_hana`, `mane_hana`)
+Taken from two Reallusion Character Creator characters supplied by the owner of this project as files: `Joy.Fbx` with `textures.zip`, and `Asian_Girl.fbx` with `Asian_Girl.zip` (its metadata names "Signature Studio", CGTrader).
+**Licence not confirmed.** Neither file came with one: check the terms of the place they were obtained from before distributing these six files. Changes: the faces were fitted to our body mesh, their colours moved to our texture (body: `skin_light`), the hair moved to our head and simplified.

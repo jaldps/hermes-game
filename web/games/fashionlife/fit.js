@@ -2,12 +2,13 @@
 // They join the figure's own mesh, so poses, body sliders, shadows and dyes work as for everything else; their pictures travel in one texture array.
 import * as THREE from 'three';
 import { guardOf } from '../runway/girl.js';
+import { BONES } from '../archer/characters/rig.js';
 import { REAL_GLSL } from './real.js';
 import { unpack } from './unpack.js';
 
 const HERO = { vela: 0, nyx: 1, sahra: 2 }, K = 2.6 / 32000, PX = 512, MAXL = 8;
 export const FIT = await (await fetch(new URL('./fit/fit.json', import.meta.url))).json();
-const files = new Map(), nBody = 13774;
+const files = new Map(), nBody = 13774, LIMB = new Set(BONES.map((b, i) => (/arm|hand|elbow|wrist/i.test(b) ? i : -1)));
 const pic = (u) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = new URL(u, import.meta.url); });
 async function load(id) {
   const m = FIT[id], [buf, img, al] = await Promise.all([unpack(new URL(`./fit/${id}.bin`, import.meta.url)), m.tex ? pic(`./fit/${id}.jpg`) : null, m.holes ? pic(`./fit/${id}_a.jpg`) : null]);
@@ -30,7 +31,7 @@ export function sewOn(ctx, hero, id, o = {}) {
   const idx = Array.from(f.idx), t = idx.length; for (let k = 0; k < t; k += 3) idx.push(n + idx[k], n + idx[k + 2], n + idx[k + 1]); const sw = Array.from(f.sw, (v) => v / 255), si = Array.from(f.si);
   const g = ctx.rig.addSkinned({ pos, nor: N2, idx, si: [...si, ...si], sw: [...sw, ...sw] }, 0xffffff, { rough: o.rough ?? 0.8, metal: o.metal ?? 0, outline: 0, sheer: !!o.sheer }), C = g.attributes.color.array, col = o.c != null ? new THREE.Color(o.c) : new THREE.Color().setRGB(...f.m.avg, THREE.SRGBColorSpace);
   for (let i = 0; i < n * 2; i++) { const s = i < n ? 1 : 0.6; C[i * 3] = col.r * s; C[i * 3 + 1] = col.g * s; C[i * 3 + 2] = col.b * s; }
-  g.userData.fit = { f, own: o.c == null, cut: o.cut }; const B = ctx.real.P, H = f.hide[body]; if (!o.sheer) for (let i = 0; i < nBody; i++) if (H[i >> 3] >> (i & 7) & 1 && !openAt(o.cut, B[i * 3], B[i * 3 + 1], B[i * 3 + 2])) ctx.covered[i] = 1; return g;
+  g.userData.fit = { f, own: o.c == null, cut: o.cut }; const B = ctx.real.P, H = f.hide[body], main = (S, W, i) => { let m = 0; for (let e = 1; e < 4; e++) if (W[i * 4 + e] > W[i * 4 + m]) m = e; return S[i * 4 + m]; }, worn = new Set(); for (let i = 0; i < n; i++) worn.add(main(f.si, f.sw, i)); /* a wrist that rests beside the hip is not inside the shorts */ if (!o.sheer) for (let i = 0; i < nBody; i++) if (H[i >> 3] >> (i & 7) & 1 && (!LIMB.has(main(ctx.real.SI, ctx.real.SW, i)) || worn.has(main(ctx.real.SI, ctx.real.SW, i))) && !openAt(o.cut, B[i * 3], B[i * 3 + 1], B[i * 3 + 2])) ctx.covered[i] = 1; return g;
 }
 
 const HEAD = `varying vec4 vUv4;

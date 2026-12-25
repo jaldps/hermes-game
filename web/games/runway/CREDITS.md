@@ -1,6 +1,7 @@
 # Brawl Girls Modeling: credits
 
 - **Models, outfits, bows:** Bowbrawl's own (`../archer/characters/`), whose bodies are baked from the **MakeHuman** base mesh (CC0 1.0). Some hairstyles come from Ridgeline's `strands.js`. This game imports them; it keeps no copies.
+- **Realistic women:** faces, skins, hair and their material come from Brawl Girls Fashion Life (`../fashionlife/real.js`, `fit.js`, `film.js`, `real/`); sources and licences in `../fashionlife/CREDITS.md`.
 - **Audience:** 16 people (`people.*`) baked by `dev/bake_people.html` from Ridgeline's **MakeHuman** bodies, skin and hair photographs (CC0 1.0). They are not pictures of real, identifiable people.
 - **Poses, fabrics, runway, studio, furniture:** original code (`poses.js`, `girl.js`, `fabric.js`, `stage.js`, `props.js`).
 - **Music and sounds:** synthesized with the Web Audio API (`audio.js`).

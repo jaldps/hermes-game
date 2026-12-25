@@ -2,7 +2,9 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { params, vibrate, onBack, onPauseResume, goHome, setOrientation } from '../../shared/platform.js';
-import { buildGirl } from './girl.js';
+import { make, REAL, isReal, ownFigure } from './women.js';
+import { MODELS } from './girl.js';
+import { windowRoom } from '../fashionlife/film.js';
 import { STAND, STOPS, BOOK, flip } from './poses.js';
 import { makeProp } from './props.js';
 import { profile, save, randomLook, canSave } from './store.js';
@@ -16,7 +18,7 @@ if (params.has('scene') || params.has('autoplay')) canSave.on = false;
 setOrientation('portrait');
 
 const canvas = document.getElementById('view'), R = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); R.toneMapping = THREE.ACESFilmicToneMapping; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
-const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(28, 1, 0.1, 140), pm = new THREE.PMREMGenerator(R); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.background = new THREE.Color(0); scene.fog = new THREE.Fog(0, 18, 46);
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(28, 1, 0.1, 140), pm = new THREE.PMREMGenerator(R); const HALL_ENV = pm.fromScene(new RoomEnvironment(), 0.04).texture, ROOM_ENV = pm.fromScene(windowRoom(), 0.03).texture; scene.environment = HALL_ENV; scene.background = new THREE.Color(0); scene.fog = new THREE.Fog(0, 18, 46);
 const hemi = new THREE.HemisphereLight(0xffffff, 0x8a8088, 1), key = new THREE.DirectionalLight(0xffffff, 3), rim = new THREE.DirectionalLight(0xffffff, 2), pop = new THREE.PointLight(0xffffff, 0, 30, 1.2), aim = new THREE.Object3D(); scene.add(hemi, key, rim, pop, aim); key.target = rim.target = aim; key.castShadow = true; Object.assign(key.shadow.camera, { left: -3.4, right: 3.4, top: 3.6, bottom: -2.4, near: 1, far: 24 }); key.shadow.normalBias = 0.03; key.shadow.bias = -0.0006; key.shadow.radius = 4;
 const hall = createHall(), studio = createStudio(); scene.add(hall.root, studio.root);
 
@@ -26,9 +28,9 @@ const paint = () => new Promise((r) => { let done = false; const f = () => { if 
 // ---------------------------------------------------------------- models
 function drop(g) { if (!g) return; scene.remove(g.root); g.dispose(); }
 /** The girl of place i, built if her look changed. */
-async function person(i, soft) { if (app.people[i]) return app.people[i]; ui.load(i ? 'Dressing your friend…' : 'Getting dressed…', 0.5, soft); await paint(); const g = buildGirl(profile.people[i]); app.people[i] = g; scene.add(g.root); return g; }
+async function person(i, soft) { if (app.people[i]) return app.people[i]; ui.load(i ? 'Dressing your friend…' : 'Getting dressed…', 0.5, soft); await paint(); const g = await make(profile.people[i]); app.people[i] = g; scene.add(g.root); return g; }
 app.dirty = (i) => { drop(app.people[i]); app.people[i] = null; };
-function show(list) { app.models = list; for (const g of app.people) if (g) g.root.visible = list.includes(g); for (const w of app.guests ?? []) w.root.visible = list.includes(w); }
+function show(list) { app.models = list; grade(); for (const g of app.people) if (g) g.root.visible = list.includes(g); for (const w of app.guests ?? []) w.root.visible = list.includes(w); }
 function clearProps() { for (const p of app.props) { scene.remove(p); p.userData.dispose(); } app.props = []; }
 
 // ---------------------------------------------------------------- walking
@@ -58,7 +60,8 @@ async function runway(mode) {
   leave(); app.mode = 'load'; ui.screen(null); await person(0); const g = app.people[0], my = [g]; let line = [];
   if (mode === 'show') {
     if (S.friends) { my.push(await person(1), await person(2)); } const n = S.quality === 'low' ? Math.min(S.guests, 4) : S.guests; app.guests = [];
-    for (let i = 0; i < n; i++) { ui.load(`Backstage: model ${i + 1} of ${n}`, (i + 1) / (n + 1)); await paint(); const q = buildGirl(randomLook(rnd)); q.repaint = null; q.pieces = null; scene.add(q.root); q.root.visible = false; app.guests.push(q); }
+    const seen = new Set(my.map((q) => q.look.hero)); let photo = S.quality === 'low' ? 1 : 3;   /* each realistic woman brings her own pictures: a few per show, never the same one twice */
+    for (let i = 0; i < n; i++) { ui.load(`Backstage: model ${i + 1} of ${n}`, (i + 1) / (n + 1)); await paint(); const free = REAL.filter((w) => !seen.has(w.id)), l = randomLook(rnd, { from: photo > 0 && i % 2 === 0 && free.length ? free : MODELS }); if (isReal(l.hero)) { seen.add(l.hero); photo--; } const q = await make(l); q.repaint = null; q.pieces = null; scene.add(q.root); q.root.visible = false; app.guests.push(q); }
     line = [...app.guests]; line.splice(Math.min(2, line.length), 0, ...my);
   }
   hall.setVenue(S.venue); hall.setMode(mode !== 'show'); place('hall'); show(mode === 'show' ? [] : [g]); app.mode = mode; app.auto = mode === 'home'; app.autoT = 5;
@@ -88,8 +91,15 @@ function finale() {
 // ---------------------------------------------------------------- studio
 function place(where) {
   const st = where === 'studio'; app.where = where; hall.root.visible = !st; studio.root.visible = st;
-  if (st) { const b = studio.set(S.backdrop); scene.background.set(b); scene.fog.far = 90; scene.fog.near = 60; const l = LIGHTS[S.light % LIGHTS.length]; hemi.intensity = l.hemi; hemi.color.set(0xffffff); scene.environmentIntensity = l.env; for (const [L, a] of [[key, l.key], [rim, l.rim]]) { L.color.set(a[0]); L.intensity = a[1]; L.userData.off = new THREE.Vector3(a[2], a[3], a[4]); } }
+  if (st) { const b = studio.set(S.backdrop); scene.background.set(b); scene.fog.far = 90; scene.fog.near = 60; }
   else { const v = VENUES[S.venue % VENUES.length], light = v.hall > 0x808080; scene.background.set(v.hall); scene.fog.color.set(v.fog); scene.fog.near = 16; scene.fog.far = 44; hemi.color.set(v.key); hemi.intensity = light ? 1.2 : 0.55; scene.environmentIntensity = light ? 0.6 : 0.4; key.color.set(v.key); key.intensity = light ? 2.4 : 3.2; key.userData.off = new THREE.Vector3(-2.2, 7, 6); rim.color.set(v.rim); rim.intensity = 2.6; rim.userData.off = new THREE.Vector3(3, 5, -6); }
+  grade();
+}
+/** Realistic women are lit and developed like a photograph; the stylised heroines keep the light they were drawn for. */
+const PHOTO = [{ hemi: 0.22, env: 0.62, key: [0xffe6cc, 2.9, -4.6, 4.6, 5], rim: [0xffe9d6, 0.9, 5, 4.5, -5] }];
+function grade() {
+  const st = app.where === 'studio', g = st ? app.models[0] : app.people[0], real = !!g?.real; R.toneMapping = real ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping; R.toneMappingExposure = real ? (st ? 1.2 : 0.88) : 1; scene.environment = st && real ? ROOM_ENV : HALL_ENV; if (!st) return;
+  const i = S.light % LIGHTS.length, l = (real && PHOTO[i]) || LIGHTS[i]; hemi.intensity = l.hemi; hemi.color.set(0xffffff); scene.environmentIntensity = l.env; for (const [L, a] of [[key, l.key], [rim, l.rim]]) { L.color.set(a[0]); L.intensity = a[1]; L.userData.off = new THREE.Vector3(a[2], a[3], a[4]); }
 }
 app.restage = () => { if (app.where === 'hall') hall.setVenue(S.venue); place(app.where); save(); };
 app.studio = async (i) => {   // the dressing room
@@ -97,13 +107,17 @@ app.studio = async (i) => {   // the dressing room
 };
 function stand(g, t) { g.root.position.set(0, 0, 0); const p = STAND[app.stand % STAND.length]; g.heading = p.ry ?? 0; g.strike(p, t); }
 app.nextStand = () => { app.stand = (app.stand + 1) % STAND.length; stand(app.people[app.who], 0.5); };
-let bT = 0;
+let bT = 0, bN = 0, live = false, again = false, pend = null;
+/** Sew her again and put her in the old one's place, unless something newer is already on its way. */
+async function resew(i) { const n0 = ++bN, l = profile.people[i], n = await make(l); if (n0 !== bN || app.mode !== 'edit' || app.who !== i) { n.dispose(); return false; } n.t = app.people[i]?.t ?? 0; drop(app.people[i]); app.people[i] = n; scene.add(n.root); n.bustWas = l.shape.bust; pend = null; show([n]); stand(n, 0); return true; }
+/** A slider of a realistic face while the finger is still on it. */
+app.quick = async () => { save(); pend = app.who; if (live) { again = true; return; } live = true; do { again = false; try { await resew(app.who); } catch (e) { console.error(e); } await new Promise((r) => setTimeout(r, 30)); } while (again && app.mode === 'edit'); live = false; };
 /** kind: paint (colours, fabric, opacity), shape, makeup, bow, build */
 app.edit = (kind, last = true) => {
   const i = app.who, g = app.people[i], l = profile.people[i]; save(); if (!g) return;
-  if (kind === 'shape') { g.reshape(l.shape); if (last && g.outfit && Math.abs((g.cut ?? 0)) >= 0 && l.shape.bust !== undefined && g.bustWas !== l.shape.bust) { g.bustWas = l.shape.bust; if (g.cut || l.shape.bust > 1) kind = 'build'; } if (kind === 'shape') return; }
-  if (kind === 'makeup') { g.makeup(l.colors); g.setSmile(l.smile); return; } if (kind === 'bow') { g.armed(l); return; } if (kind === 'paint' && g.repaint(l)) return;
-  clearTimeout(bT); bT = setTimeout(async () => { ui.load('Sewing…', 0.7, true); await paint(); const n = buildGirl(l), t = g.t; drop(app.people[i]); app.people[i] = n; scene.add(n.root); n.t = t; n.bustWas = l.shape.bust; show([n]); stand(n, 0); ui.load(null); ui.built(); }, kind === 'build' ? 60 : 160);
+  if (kind === 'shape') { g.reshape(g.real ? { ...ownFigure(l.hero), ...l.shape } : l.shape); if (last && g.outfit && Math.abs((g.cut ?? 0)) >= 0 && l.shape.bust !== undefined && g.bustWas !== l.shape.bust) { g.bustWas = l.shape.bust; if (g.cut || l.shape.bust > 1) kind = 'build'; } if (kind === 'shape') return; }
+  if (kind === 'makeup') { if (!g.real) g.makeup(l.colors); g.setSmile(l.smile); return; } if (kind === 'bow') { g.armed(l); return; } if (kind === 'paint' && g.repaint(l)) return;
+  pend = i; clearTimeout(bT); bT = setTimeout(async () => { ui.load('Sewing…', 0.7, true); await paint(); let ok = true; try { ok = await resew(i); } catch (e) { console.error(e); } if (ok) { ui.load(null); ui.built(); } }, kind === 'build' ? 60 : 160);
 };
 app.photo = async () => { leave(); app.mode = 'load'; ui.screen(null); await person(0); place('studio'); app.mode = 'photo'; await setPose(0); Object.assign(C, { zoom: 1, z: 1, pan: 0, az: 0, a: 0, el: 0.04, e: 0.04, cut: 1, view: 'free' }); ui.load(null); ui.screen('photo'); audio.music.start(); };
 /** Show pose `idx` of the open family; brings in the friends it needs. */
@@ -118,7 +132,7 @@ app.snap = () => {
   audio.sfx.shutter(); vibrate(25); const f = document.getElementById('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); const fr = C.fr; app.full = true; C.fr = null; camera(0); draw(); app.full = false; C.fr = fr;   // the photo is framed on its own, not around the buttons
   canvas.toBlob((b) => { if (!b) return; app.shots.unshift({ url: URL.createObjectURL(b), n: `${app.poseName ?? 'Runway'}` }); while (app.shots.length > 24) URL.revokeObjectURL(app.shots.pop().url); ui.sync(); }, 'image/jpeg', 0.92);
 };
-function leave() { app.walkers = []; app.line = null; app.finale = 0; app.focus = null; app.autoShoot = false; clearProps(); for (const g of app.guests ?? []) drop(g); app.guests = null; for (const g of app.people) if (g) { g.gaze = null; g.pace = 1; } audio.music.stop(); }
+function leave() { if (pend != null) { clearTimeout(bT); bN++; app.dirty(pend); pend = null; }   /* left before the last change was sewn: she is built again on the way */ app.walkers = []; app.line = null; app.finale = 0; app.focus = null; app.autoShoot = false; clearProps(); for (const g of app.guests ?? []) drop(g); app.guests = null; for (const g of app.people) if (g) { g.gaze = null; g.pace = 1; } audio.music.stop(); }
 
 // ---------------------------------------------------------------- camera
 const C = { az: 0, a: 0, el: 0.05, e: 0.05, zoom: 1, z: 1, pan: 0, p: 0, view: 'free', at: new THREE.Vector3(0, 1.4, 0), H: 3.1, W: 1.7, cut: 1, fr: null, autoT: 0, drift: 0 }; app.C = C;
@@ -162,7 +176,7 @@ function tick(dt) {
     if (f?.burst > 0) { f.burst -= dt; if (rnd() < dt * 9) { pop.intensity = 26; pop.position.set((rnd() - 0.5) * 5, 2.2, f.z + 4); audio.sfx.flash(); } }
   } pop.intensity *= Math.exp(-dt * 22);
   if (app.mode === 'photo' && app.autoShoot) { app.shootT = (app.shootT ?? 2.5) - dt; if (app.shootT <= 0) { app.shootT = 2.6; app.snap(); setTimeout(() => app.autoShoot && app.mode === 'photo' && setPose(1), 450); } }
-  const act = app.where === 'hall' ? app.walkers.filter((w) => w.state !== 'gone').map((w) => w.g) : app.models; for (const g of act) { if (g.mode === 'pose') g.gaze = cam.position; else g.gaze = null; g.outline.visible = S.quality !== 'low' && act.length < 5; g.begin(dt); } for (const g of act) g.end(app.models.length > 1 && app.mode === 'photo' ? app.models : act);
+  const act = app.where === 'hall' ? app.walkers.filter((w) => w.state !== 'gone').map((w) => w.g) : app.models; for (const g of act) { if (g.mode === 'pose') g.gaze = cam.position; else g.gaze = null; g.outline.visible = !g.real && S.quality !== 'low' && act.length < 5; g.begin(dt); } for (const g of act) g.end(app.models.length > 1 && app.mode === 'photo' ? app.models : act);
   camera(dt);
 }
 const draw = () => R.render(scene, cam);

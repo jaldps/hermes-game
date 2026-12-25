@@ -1,7 +1,19 @@
-// The eight realistic women: who they are, what they love to wear, what they say after work.
+// The eleven realistic women: who they are, what they love to wear, what they say after work.
 // like: elegant, sporty, extravagant, sensual, casual.  wish: her own ideas, one per commission.
 const W = (n, c, moods, extra, like, role, bio, dream, talk, wish) => ({ n, c, moods, extra, like, hair: 'own', role, bio, dream, talk, wish, real: 1 });
 export const CAST = {
+  sofia: W('Sofia', '#a8906a', ['serene', 'playful'], 'mysterious', [1, 1, 0.6, 1.2, 1.8], 'Sound engineer, plant rescuer',
+    'Sofia records rooms: kitchens, stairwells, the last tram. She says little, hears everything, and has never once been late.', 'A record made only of places that no longer exist.',
+    ['“Stand still a second. This hallway has a beautiful echo.”', '“Somebody threw out a fern. It lives with me now. That makes nineteen.”', '“They are pressing the record. Side B is your sewing machine.”'],
+    [['Denim. It gets better the more you forget it.', { piece: ['denimshorts', 'jeans'] }], ['Something soft, please. Quiet cloth.', { fabric: 1 }], ['One thin chain. Nothing that jingles.', { piece: ['chain'] }], ['I want to be able to run for a tram.', { move: 2.2 }]]),
+  joy: W('Joy', '#8a6a5a', ['fierce', 'mysterious'], 'serene', [1.6, 0.8, 1, 1, 1], 'Architect, night driver',
+    'Joy is thirty-one and has already torn down a building she designed, because it was wrong. She trusts straight lines and empty roads.', 'A house with no corridors and one very long table.',
+    ['“If a seam lies, the whole wall lies.”', '“I drove until the radio lost the city. Best meeting of the week.”', '“They are building the long table house. I am keeping one chair.”'],
+    [['Black. Then a little more black.', { color: 'black' }], ['Leather. It holds its shape and its tongue.', { fabric: 3 }], ['One layer over the top, cut like a plan.', { slot: 'outer' }], ['Something at the waist, to mark the axis.', { slot: 'waist' }]]),
+  hana: W('Hana', '#5a9aa0', ['playful', 'joyful'], 'fierce', [0.8, 1, 1.4, 1.3, 1.4], 'Bass player, radio host',
+    'Hana, twenty-nine, plays bass in two bands that are not allowed to know about each other. Her late show is the only one with a waiting list for insomniacs.', 'To hear a whole stadium hum her bass line.',
+    ['“The bass is the only instrument you wear.”', '“A nurse called at four in the morning just to say it was raining. We talked for an hour.”', '“Both bands found out. Now it is one band with too many guitars.”'],
+    [['Denim that has been to concerts.', { piece: ['denimshorts', 'jeans'] }], ['A colour like a neon sign in the rain.', { color: 'cool' }], ['Leather somewhere, please.', { fabric: 3 }], ['A chain. It keeps time.', { piece: ['chain'] }]]),
   elena: W('Elena', '#c98a5a', ['serene', 'mysterious'], 'dreamy', [2, 0, 0.6, 1, 0.8], 'Restorer of old paintings',
     'Elena spends her days bringing varnished faces back to light. She stands still the way painters like it, and notices when a hem is two millimetres off.', 'To be painted once by somebody who asks her opinion.',
     ['“In a portrait the collar is never an accident.”', '“I found a signature under a repainted sleeve today. A woman’s. Four hundred years late.”', '“They want me to run the workshop. I said yes before I could be careful.”'],

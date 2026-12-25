@@ -38,7 +38,7 @@ Object.assign(HEROES, CAST);
 /** want: elegant, sporty, extravagant, sensual, casual.  arc: feelings, in order.  wish: what she would love to wear for this one. */
 const J = (id, ch, title, who, kind, place, light, want, need, arc, text, wish, o = {}) => ({ id, ch, title, who, kind, place, light, want, need: N(need), arc, text, wish, ...o });
 export const CHAPTERS = [
-  { n: 'A room with one mirror', t: 'You rent two rooms over a noodle bar. One mirror, one lamp, eleven friends who say yes too quickly.' },
+  { n: 'A room with one mirror', t: 'You rent two rooms over a noodle bar. One mirror, one lamp, fourteen friends who say yes too quickly.' },
   { n: 'People start asking', t: 'The noodle bar now takes messages for you. The cook reads them aloud.' },
   { n: 'Everybody has an opinion', t: 'A newspaper calls your work “difficult to ignore”. Nyx frames it. Nobody is sure it was praise.' },
   { n: 'Bigger rooms', t: 'There are people whose job is to open doors for you. Sahra still climbs in through the window.' },

@@ -1,0 +1,6 @@
+const { N, P0, regP, RJ, EYE } = window, post = (n, b) => fetch('http://localhost:8099/' + n, { method: 'POST', mode: 'no-cors', body: b });
+const { unpack } = await import('../../unpack.js'); const old = new Uint8Array(await unpack(new URL('../../real/real.bin', import.meta.url))), { n, m, t } = RJ, M0 = n * 6 + m * 2 + m * 4 + t * 6;
+const I = [], D = []; for (let i = 0; i < N; i++) { const d = [0, 1, 2].map((c) => Math.round((regP[i * 3 + c] - P0[i * 3 + c]) * 1e5)); if (d.some((v) => Math.abs(v) > 3)) { I.push(i); D.push(...d.map((v) => Math.max(-32767, Math.min(32767, v)))); } }
+const add = new Uint8Array(I.length * 8); add.set(new Uint8Array(Uint16Array.from(I).buffer)); add.set(new Uint8Array(Int16Array.from(D).buffer), I.length * 2); const all = new Uint8Array(old.length + add.length); all.set(old); all.set(add, old.length);
+const z = await new Response(new Blob([all]).stream().pipeThrough(new CompressionStream('gzip'))).blob(); await post('real.bin', z); const eye = [0, 1, 2].map((c) => (EYE.c1[c] - EYE.c0[c]).toFixed(5)); window.entry = `"f_natural":{"at":${old.length - M0},"n":${I.length},"eye":[${eye}]}`;
+await post('skin_natural.jpg', await new Promise((r) => window.bk.cv.toBlob(r, 'image/jpeg', .86))); window.saved = [z.size, window.entry, window.bk.avg];

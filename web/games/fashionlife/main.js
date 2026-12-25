@@ -9,6 +9,7 @@ import { makeProp } from '../runway/props.js';
 import * as audio from '../runway/audio.js';
 import { dress, need } from './look.js';
 import { isReal } from './real.js';
+import { windowRoom } from './film.js';
 import { S, save, canSave, copy } from './store.js';
 import { PIECE, LOOKS } from './pieces.js';
 import { judgeLook, judgePlay, meets, fingerprint, total, stars } from './score.js';
@@ -22,7 +23,7 @@ if (params.has('scene') || params.has('autoplay')) canSave.on = false;
 setOrientation('portrait');
 
 const canvas = document.getElementById('view'), R = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); R.toneMapping = THREE.ACESFilmicToneMapping; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
-const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(28, 1, 0.1, 140), pm = new THREE.PMREMGenerator(R); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.background = new THREE.Color(0); scene.fog = new THREE.Fog(0, 18, 46);
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(28, 1, 0.1, 140), pm = new THREE.PMREMGenerator(R); const HALL_ENV = pm.fromScene(new RoomEnvironment(), 0.04).texture, ROOM_ENV = pm.fromScene(windowRoom(), 0.03).texture; scene.environment = ROOM_ENV; scene.background = new THREE.Color(0); scene.fog = new THREE.Fog(0, 18, 46);
 const hemi = new THREE.HemisphereLight(0xffffff, 0x8a8088, 1), key = new THREE.DirectionalLight(0xffffff, 3), rim = new THREE.DirectionalLight(0xffffff, 2), pop = new THREE.PointLight(0xffffff, 0, 30, 1.2), aim = new THREE.Object3D(); scene.add(hemi, key, rim, pop, aim); key.target = rim.target = aim; key.castShadow = true; Object.assign(key.shadow.camera, { left: -3.4, right: 3.4, top: 3.6, bottom: -2.4, near: 1, far: 24 }); key.shadow.normalBias = 0.03; key.shadow.bias = -0.0006; key.shadow.radius = 4;
 let hall = null; const studio = createStudio(); scene.add(studio.root); const getHall = () => { if (!hall) { hall = createHall({ sub: 'FASHION LIFE' }); hall.setMode(false); hall.setLow(S.set.quality === 'low'); hall.setPx(R.getPixelRatio()); scene.add(hall.root); } return hall; };
 
@@ -31,27 +32,35 @@ const paint = () => new Promise((r) => { let done = false; const f = () => { if 
 app.sound = () => { Object.assign(RP.set, { music: S.set.music, sound: S.set.sound, mute: S.set.mute }); audio.volume(); save(); }; app.sound();
 
 // ---------------------------------------------------------------- models
-const lookOf = (id) => copy(LOOKS.find((l) => l.id === id).wear), START = { elena: lookOf('l1'), astrid_r: lookOf('l2'), camila: lookOf('l11'), zuri: lookOf('l16'), mei: lookOf('l5'), layla: lookOf('l30'), priya: lookOf('l24'), lexi: lookOf('l31'), vela: { top: { id: 'sweater', c: 0xd9a34a }, bottom: { id: 'pleat', c: 0x3d5a45 }, legs: { id: 'boots' }, shoes: { id: 'heels', c: 0x3a2016 } }, nyx: { set: { id: 'column', c: 0x2a1238 }, neck: { id: 'ruff' }, hands: { id: 'opera' }, shoes: { id: 'heels' } }, sahra: { top: { id: 'tank', c: 0xf0a82e }, bottom: { id: 'track', c: 0x17303a }, outer: { id: 'bomber', c: 0x0f6b5c }, neck: { id: 'medal' }, shoes: { id: 'heels', c: 0xf4f2ee } } };
+const lookOf = (id) => copy(LOOKS.find((l) => l.id === id).wear), START = { sofia: { top: { id: 'croptank', c: 0xa9c4a8 }, bottom: { id: 'denimshorts' }, neck: { id: 'chain' }, shoes: { id: 'heels' } }, joy: lookOf('l12'), hana: lookOf('l20'), elena: lookOf('l1'), astrid_r: lookOf('l2'), camila: lookOf('l11'), zuri: lookOf('l16'), mei: lookOf('l5'), layla: lookOf('l30'), priya: lookOf('l24'), lexi: lookOf('l31'), vela: { top: { id: 'sweater', c: 0xd9a34a }, bottom: { id: 'pleat', c: 0x3d5a45 }, legs: { id: 'boots' }, shoes: { id: 'heels', c: 0x3a2016 } }, nyx: { set: { id: 'column', c: 0x2a1238 }, neck: { id: 'ruff' }, hands: { id: 'opera' }, shoes: { id: 'heels' } }, sahra: { top: { id: 'tank', c: 0xf0a82e }, bottom: { id: 'track', c: 0x17303a }, outer: { id: 'bomber', c: 0x0f6b5c }, neck: { id: 'medal' }, shoes: { id: 'heels', c: 0xf4f2ee } } };
+delete START.joy.head;   // no sunglasses the first time you meet her
 for (const h in START) START[h].shoes ??= { id: 'heels' }; app.start = START; const blank = (hero) => ({ hero, wear: copy(START[hero]), hair: 'own', colors: {} }); app.blank = blank;
 /** Skirts that fall to the floor or stand off the body: no wide or seated poses in them. */
 const LONG = new Set(['gala', 'petal', 'column', 'slitgown', 'goddess', 'plunge', 'backless', 'haltermidi', 'buttondress', 'sundress', 'shirtdress', 'qipao', 'ballet', 'knitdress', 'maxi', 'pleat', 'polkaskirt', 'asymskirt']), longIn = (w) => LONG.has(w.set ? w.set.id : w.bottom?.id), poseFor = (M, w, sit) => (longIn(w) ? M.stand.filter((q) => q !== STAND[1]) : sit ? [...M.stand, ...M.sit] : M.stand);
 const drop = (g) => { if (g) { scene.remove(g.root); g.dispose(); } };
-const make = async (d) => { const q = { ...d, shape: S.shape[d.hero] ?? {}, model: S.model[d.hero] }; if (isReal(d.hero)) { q.hair = 'own'; q.colors = {}; } await need(q); const g = dress(q); g.root.traverse((o) => { if (o.isMesh) o.castShadow = true; }); scene.add(g.root); return g; };
-function show(list) { for (const g of app.models) if (!list.includes(g)) drop(g); app.models = list; app.girl = list[0]; }
+const make = async (d) => { const q = { ...d, shape: S.shape[d.hero] ?? {}, model: S.model[d.hero] }; if (isReal(d.hero)) { q.hair = 'own'; q.colors = {}; } await need(q); const g = dress(q); g.hero = d.hero; g.root.traverse((o) => { if (o.isMesh) o.castShadow = true; }); scene.add(g.root); return g; };
+function show(list) { for (const g of app.models) if (!list.includes(g)) drop(g); app.models = list; app.girl = list[0]; grade(); }
+/** Realistic women are lit and developed like a photograph; the stylised heroines keep the light they were drawn for. */
+const PHOTO = [{ hemi: 0.22, env: 0.62, key: [0xffe6cc, 2.9, -4.6, 4.6, 5], rim: [0xffe9d6, 0.9, 5, 4.5, -5] }];
+function grade() {
+  const real = app.models.length > 0 && isReal(app.models[0].hero), st = app.where === 'studio'; R.toneMapping = real ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping; R.toneMappingExposure = real ? (st ? 1.2 : 1.35) : 1; if (!st) { scene.environment = HALL_ENV; scene.environmentRotation.y = 0; return; }
+  scene.environment = real ? ROOM_ENV : HALL_ENV; const i = app.light % LIGHTS.length, l = (real && PHOTO[i]) || LIGHTS[i]; hemi.intensity = l.hemi; hemi.color.set(0xffffff); scene.environmentIntensity = l.env; for (const [L, a] of [[key, l.key], [rim, l.rim]]) { L.color.set(a[0]); L.intensity = a[1]; L.userData.off = new THREE.Vector3(a[2], a[3], a[4]); }
+}
 const clearProps = () => { for (const p of app.props) { scene.remove(p); p.userData.dispose(); } app.props = []; };
 function stand(g, pose, t = 0) { clearProps(); g.root.position.set(0, 0, 0); g.heading = pose.ry ?? 0; g.strike(pose, t); if (pose.prop) { const m = makeProp(pose.prop, g.k); m.position.copy(g.root.position); m.userData.set(pose, g); scene.add(m); app.props.push(m); } app.pose = pose; }
 
 // ---------------------------------------------------------------- places
 function place(where, v = 0, light = 0) {
   const st = where === 'studio'; app.where = where; if (!st) getHall(); if (hall) hall.root.visible = !st; studio.root.visible = st;
-  if (st) { const b = studio.set(v); scene.background.set(b); scene.fog.far = 90; scene.fog.near = 60; const l = LIGHTS[light % LIGHTS.length]; hemi.intensity = l.hemi; hemi.color.set(0xffffff); scene.environmentIntensity = l.env; for (const [L, a] of [[key, l.key], [rim, l.rim]]) { L.color.set(a[0]); L.intensity = a[1]; L.userData.off = new THREE.Vector3(a[2], a[3], a[4]); } }
-  else { hall.setVenue(v); const q = VENUES[v % VENUES.length], bright = q.hall > 0x808080; scene.background.set(q.hall); scene.fog.color.set(q.fog); scene.fog.near = 16; scene.fog.far = 44; hemi.color.set(q.key); hemi.intensity = bright ? 1.2 : 0.55; scene.environmentIntensity = bright ? 0.6 : 0.4; key.color.set(q.key); key.intensity = bright ? 2.4 : 3.2; key.userData.off = new THREE.Vector3(-2.2, 7, 6); rim.color.set(q.rim); rim.intensity = 2.6; rim.userData.off = new THREE.Vector3(3, 5, -6); }
+
+  if (st) { const b = studio.set(v); scene.background.set(b); scene.fog.far = 90; scene.fog.near = 60; const l = LIGHTS[light % LIGHTS.length]; hemi.intensity = l.hemi; hemi.color.set(0xffffff); scene.environmentIntensity = l.env; for (const [L, a] of [[key, l.key], [rim, l.rim]]) { L.color.set(a[0]); L.intensity = a[1]; L.userData.off = new THREE.Vector3(a[2], a[3], a[4]); } grade(); }
+  else { hall.setVenue(v); const q = VENUES[v % VENUES.length], bright = q.hall > 0x808080; scene.background.set(q.hall); scene.fog.color.set(q.fog); scene.fog.near = 16; scene.fog.far = 44; hemi.color.set(q.key); hemi.intensity = bright ? 1.2 : 0.55; scene.environmentIntensity = bright ? 0.6 : 0.4; key.color.set(q.key); key.intensity = bright ? 2.4 : 3.2; key.userData.off = new THREE.Vector3(-2.2, 7, 6); rim.color.set(q.rim); rim.intensity = 2.6; rim.userData.off = new THREE.Vector3(3, 5, -6); grade(); }
 }
 app.setPlace = (b, l) => { if (b != null) app.backdrop = b; if (l != null) app.light = l; place('studio', app.backdrop, app.light); };
 
 // ---------------------------------------------------------------- flow
 async function put(d, pose, load = 'Getting dressed…', soft) { ui.load(load, soft); await paint(); let g; try { g = await make(d); } catch (e) { console.error(e); ui.load(null); ui.toast('That piece did not fit', 'Try another one'); return null; } show([g]); stand(g, pose, 0); C.cut = 1; ui.load(null); return g; }
-app.home = async () => { leave(); app.mode = 'load'; app.brief = null; const h = Object.keys(START)[S.book.length % 11], last = [...S.book].reverse().find((b) => b.hero === h); place('studio', [6, 5, 2][S.book.length % 3], 0); await put(last && last.score >= 60 ? { hero: h, wear: last.wear, hair: last.hair, colors: last.colors } : { hero: h, wear: START[h], colors: {} }, STAND[0]); view({ zoom: 1, az: 0.12 }); C.idle = 1; app.mode = 'home'; ui.screen('home'); };
+app.home = async () => { leave(); app.mode = 'load'; app.brief = null; const h = Object.keys(START)[S.book.length % Object.keys(START).length], last = [...S.book].reverse().find((b) => b.hero === h); place('studio', [6, 5, 2][S.book.length % 3], 0); await put(last && last.score >= 60 ? { hero: h, wear: last.wear, hair: last.hair, colors: last.colors } : { hero: h, wear: START[h], colors: {} }, STAND[0]); view({ zoom: 1, az: 0.12 }); C.idle = 1; app.mode = 'home'; ui.screen('home'); };
 app.career = () => { app.mode = 'menu'; ui.screen('career'); }; app.portfolio = () => { app.mode = 'menu'; ui.screen('portfolio'); }; app.people = () => { app.mode = 'menu'; ui.screen('people'); };
 app.openBrief = (b) => { app.brief = b; app.hero = b.hero ?? app.hero; app.mode = 'menu'; ui.screen('brief'); };
 app.call = () => app.openBrief(openCall(S.calls));
@@ -65,6 +74,8 @@ let qB = false, qA = false; app.quick = async () => { if (qB) { qA = true; retur
 /** Her own features (realistic women only); null = as she is. They stay the same in every commission. */
 app.model = (o, live) => { const m = (S.model[app.hero] ??= {}); for (const k in o) if (o[k] == null) delete m[k]; else m[k] = o[k]; save(); if (live) app.quick(); else app.rebuild(); };
 app.look = (id) => { app.mark(); app.design.wear = { ...lookOf(id), shoes: app.design.wear.shoes ?? { id: 'heels' } }; audio.sfx.swish(); app.rebuild(); };
+/** A whole outfit of Brawl Girls Modeling. */
+app.archive = (id) => { app.mark(); app.design.wear = { set: { id }, shoes: app.design.wear.shoes ?? { id: 'heels' } }; audio.sfx.swish(); app.rebuild(); };
 app.mark = () => { app.undo.push(copy({ wear: app.design.wear, hair: app.design.hair, colors: app.design.colors })); if (app.undo.length > 30) app.undo.shift(); };
 app.back = () => { const u = app.undo.pop(); if (!u) return; Object.assign(app.design, u); app.rebuild(); };
 app.wear = (slot, id) => { app.mark(); const w = app.design.wear; if (!id || w[slot]?.id === id) { if (['top', 'bottom', 'shoes'].includes(slot) || (slot === 'set' && !id)) { if (slot === 'set') { delete w.set; w.top ??= { id: 'tee' }; w.bottom ??= { id: 'slim' }; } else return; } else if (slot === 'set') { delete w.set; w.top ??= { id: 'tee' }; w.bottom ??= { id: 'slim' }; } else delete w[slot]; } else { w[slot] = { id }; if (slot === 'top' || slot === 'bottom') { delete w.set; w.top ??= { id: 'tee' }; w.bottom ??= { id: 'slim' }; } } audio.sfx.swish(); app.rebuild(); };
@@ -147,7 +158,7 @@ function camera(dt) {
   C.a += wrap(C.az - C.a) * (C.cut ? 1 : 1 - Math.exp(-9 * dt)); C.e += (C.el - C.e) * (C.cut ? 1 : 1 - Math.exp(-9 * dt));
   const tn = Math.tan(cam.fov * PI / 360), photo = app.full ? Math.min(asp, 0.75) : asp, crop = app.full ? Math.min(1, asp / 0.75) : 1, D0 = Math.max(C.H / (2 * tn * crop), C.W / (2 * tn * photo)) + 0.35, dist = Math.max(0.95, D0 / C.z); _v.copy(ctr).lerp(head, sm(1, 3.4, C.z)); if (list.length === 1 && C.z > 1.2) _v.y = Math.max(_v.y, head.y + 0.27 - (dist - 0.1) * tn * crop); /* her head never leaves the picture */ _v.y = Math.max(0.35, _v.y + C.p); C.at.lerp(_v, C.cut ? 1 : 1 - Math.exp(-9 * dt)); if (on) C.at.z = _v.z; C.cut = 0;
   const ce = Math.cos(C.e); cam.position.set(C.at.x + Math.sin(C.a) * ce * dist, Math.max(0.42, C.at.y + Math.sin(C.e) * dist), C.at.z + Math.cos(C.a) * ce * dist); cam.aspect = asp; cam.setViewOffset(r.w, r.h, -r.x, -r.y, innerWidth, innerHeight); cam.lookAt(C.at); cam.updateMatrixWorld();
-  aim.position.set(C.at.x, 1, C.at.z); for (const L of [key, rim]) { _v.copy(L.userData.off).applyAxisAngle(_h.set(0, 1, 0), C.a); L.position.copy(aim.position).add(_v); } if (!on) studio.face(C.a); aim.updateMatrixWorld();
+  aim.position.set(C.at.x, 1, C.at.z); for (const L of [key, rim]) { _v.copy(L.userData.off).applyAxisAngle(_h.set(0, 1, 0), C.a); L.position.copy(aim.position).add(_v); } if (!on) { studio.face(C.a); scene.environmentRotation.y = scene.environment === ROOM_ENV ? C.a : 0; } aim.updateMatrixWorld();
 }
 
 /** Where her face is on the screen: the timing ring sits there. */
