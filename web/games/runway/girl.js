@@ -140,6 +140,7 @@ export function buildGirl(look) {
 // ------------------------------------------------------------------------------------------------ poses
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Qn = () => new THREE.Quaternion(), _e = new THREE.Euler(), _m = new THREE.Matrix4(), _q = Qn(), _q2 = Qn(), _x = V(), _y = V(), _z = V(), _a = V(), _b = V(), _c = V(), _d = V(), _t = V(), _p = V();
 const PAR = { spine: 'hips', chest: 'spine', neck: 'chest', head: 'neck', upperArmL: 'chest', foreArmL: 'upperArmL', handL: 'foreArmL', upperArmR: 'chest', foreArmR: 'upperArmR', handR: 'foreArmR', thighL: 'hips', shinL: 'thighL', footL: 'shinL', thighR: 'hips', shinR: 'thighR', footR: 'shinR' };
+const setOf = (...l) => new Set(l.map((n) => BI[n])), TORSO = setOf('hips', 'spine', 'chest'), CONTACT = setOf('hips', 'spine', 'chest', 'thighL', 'thighR'), FEET = [setOf('shinL', 'footL'), setOf('shinR', 'footR')], LEGS = [setOf('thighL', 'shinL', 'footL'), setOf('thighR', 'shinR', 'footR')], HANDS = [setOf('foreArmL', 'handL'), setOf('foreArmR', 'handR')];
 const ease = (t) => t * t * (3 - 2 * t), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), X = V(1, 0, 0), Y = V(0, 1, 0);
 
 export class Girl extends Character {
@@ -151,7 +152,21 @@ export class Girl extends Character {
     const J = (this.J = real.J), P = this.mesh.geometry.attributes.position.array, si = this.mesh.geometry.attributes.skinIndex.array, H = J.hips[1], d = (a, b) => Math.hypot(J[a][0] - J[b][0], J[a][1] - J[b][1], J[a][2] - J[b][2]);
     this.len = { ua: d('upperArmL', 'foreArmL'), fa: d('foreArmL', 'handL'), th: d('thighL', 'shinL'), sh: d('shinL', 'footL') }; this.k = H / 1.244; let hipW = 0.2, waistW = 0.1, seat = 0.12, bust = 0.15;
     for (let i = 0; i < P.length; i += 3) { const x = Math.abs(P[i]), y = P[i + 1], z = P[i + 2], b = si[i / 3 * 4]; if (b > 3) { if ((b === 12 || b === 15) && y > H - 0.14) { hipW = Math.max(hipW, x); seat = Math.max(seat, -z); } continue; } if (Math.abs(y - H + 0.02) < 0.05) hipW = Math.max(hipW, x); if (y > H - 0.12 && y < H + 0.08) seat = Math.max(seat, -z); if (y > H + 0.25 && y < H + 0.45) bust = Math.max(bust, z); }
-    this.size = { hipW: Math.min(hipW, 0.36), waistW, seat: Math.min(seat, 0.34), bust: Math.min(bust, 0.36), sole: J.footL[1] + (this.B.lift ?? 0) }; this.field = null;
+    this.size = { hipW: Math.min(hipW, 0.36), waistW, seat: Math.min(seat, 0.34), bust: Math.min(bust, 0.36), sole: J.footL[1] + (this.B.lift ?? 0) }; this.field = this.skinPts = this.sat = this.handsOf = null;
+  }
+  /** Lowest point of the given bones, as posed, above the floor (skin and clothes, no hair). */
+  low(bones) {
+    const pts = (this.skinPts ??= (() => { const l = [], names = BONES; for (const p of this.parts) { const ph = p.userData.tag.phase; if (ph === 'hair') continue; const [v, o] = p.userData.at, G = (v ? this.veil : this.mesh).geometry.attributes, P = G.position.array, si = G.skinIndex.array, n = p.attributes.position.count; for (let i = 0; i < n; i += Math.max(1, Math.floor(n / 1400))) { const q = o + i, b = si[q * 4], j = this.J[names[b]]; if (j) l.push([b, P[q * 3] - j[0], P[q * 3 + 1] - j[1], P[q * 3 + 2] - j[2]]); } } return l; })());
+    let y = 9; for (const [b, x, h, z] of pts) if (bones.has(b)) y = Math.min(y, _c.set(x, h, z).applyQuaternion(this.Q[b]).y + this.P[b].y); return y - this.ground;
+  }
+  /** On the floor or on the bed, her body touches it whatever her figure: the hips go up or down until it does. */
+  settle(pose) {
+    this.sat = pose; this.dip = 0; this.up = [0, 0, 0, 0]; const h = pose.hip?.[1]; if (h == null || pose.seat != null || h > 0.7) return; const prone = (pose.hr?.[0] ?? 0) > 1, on = prone ? TORSO : CONTACT;
+    for (let i = 0; i < 6; i++) {   // knees, shins and shoes stay above the floor too
+      const y = this.low(on); if (!i && y > 0.3) return; const d = 0.004 - y; let far = Math.abs(d) > 0.006 && y < 0.2; if (far) this.dip = clamp(this.dip + d, -0.13, 0.16);
+      for (const [n, l] of [pose.L, pose.R].entries()) if (l.raw && !l.on) { const e = this.low(prone ? LEGS[n] : FEET[n]); if (e < -0.008) { this.up[n] = Math.min(0.3, this.up[n] - e * (prone ? 1.5 : 1)); far = true; } }
+      if (!far) return; this.solveBody(pose, this.t);
+    }
   }
   /** How far the body and its clothes reach round the spine and the thighs, in rest: what hands and forearms must stay out of. */
   _field() {
@@ -206,7 +221,7 @@ export class Girl extends Character {
   solveBody(pose, t) {
     const k = this.k, sz = this.size, br = Math.sin(t * 1.9), sway = Math.sin(t * 0.8), hr = pose.hr ?? [0, 0, 0], legs = [pose.L, pose.R]; let y;
     this.ground = -(this.B.lift ?? 0); const g0 = this.ground, hx = (pose.hip?.[0] ?? 0) * k, hz = (pose.hip?.[2] ?? 0) * k;
-    if (pose.seat != null) y = pose.seat * k + 0.03 + sz.seat * (pose.sit ?? 0.42); else if (pose.hip?.[1] != null) y = pose.hip[1] * k + sz.seat * (pose.fat ?? 0);
+    if (pose.seat != null) y = pose.seat * k + 0.03 + sz.seat * (pose.sit ?? 0.42); else if (pose.hip?.[1] != null) y = pose.hip[1] * k + sz.seat * (pose.fat ?? 0) + (this.sat === pose ? this.dip : 0);
     else { y = 9; for (const [i, l] of legs.entries()) if (!l.free) { const s = i ? -1 : 1, dx = l.a[0] * k - hx - s * this.J.thighL[0], dz = l.a[2] * k - hz; y = Math.min(y, sz.sole + l.a[1] * k + Math.sqrt(Math.max(0.01, (this.len.th + this.len.sh) ** 2 * 0.985 - dx * dx - dz * dz)) + 0.02); } }
     this.P[1].set(hx, y + g0, hz); this.P[0].set(0, 0, 0); this.Q[0].identity();
     this.Q[1].setFromEuler(_e.set(hr[0], hr[1], hr[2] + 0.006 * sway, 'YXZ'));
@@ -215,7 +230,7 @@ export class Girl extends Character {
     if (this.gaze && pose.look !== 0) this._look(pose.look ?? 1);
     for (const [i, l] of legs.entries()) {
       const n = i ? 'R' : 'L', s = i ? -1 : 1, T = _t.set(0, 0, 0).clone();
-      if (l.on) this.anchor(l.on, l.a, T); else { T.set(l.a[0], l.a[1], l.a[2]).multiplyScalar(k); T.y += g0 + (l.raw ? 0 : sz.sole); }
+      if (l.on) this.anchor(l.on, l.a, T); else { T.set(l.a[0], l.a[1], l.a[2]).multiplyScalar(k); T.y += g0 + (l.raw ? (this.sat === pose ? this.up[i] : 0) : sz.sole); }
       const pole = V(...(l.k ?? [s * 0.12, 0, 1])); this._limb('thigh' + n, 'shin' + n, 'foot' + n, T, pole, this.len.th, this.len.sh, 1);
       const f = BI['foot' + n]; if (l.p != null) this.Q[f].copy(this.Q[BI['shin' + n]]).multiply(_q.setFromEuler(_e.set(l.p, l.y ?? 0, 0, 'YXZ'))); else this.Q[f].setFromEuler(_e.set(l.t ?? 0, l.y ?? s * 0.15, 0, 'YXZ'));
     }
@@ -236,7 +251,8 @@ export class Girl extends Character {
       else this.anchor(a.on ?? 'chest', a.a, T);
       const pole = V(...(a.k ?? [s * 0.5, -0.3, -1])).applyQuaternion(this.Q[a.kw ? 0 : BI.chest]), bend = () => this._limb('upperArm' + n, 'foreArm' + n, 'hand' + n, T, pole, this.len.ua, this.len.fa, -1, s * (a.tw ?? 0)); bend();
       if (pose.clear && a.on !== 'side') { const E = this.P[BI['foreArm' + n]], W = this.P[BI['hand' + n]], q = V(), mv = V(), top = V(); for (let i = 0; i < 7; i++) { let deep = 0.006, at = 0; const S = this.P[BI['upperArm' + n]]; let el = 0; for (const t of [0.55, 0.8, 1]) { q.copy(S).lerp(E, t); const e = this._inside(q, 0.04, mv); if (e > el) { el = e; top.copy(mv); } } if (el > 0.01) { pole.normalize().addScaledVector(top, 7); bend(); } for (const t of [0.3, 0.6, 0.9, 1.25]) { q.copy(E).lerp(W, t); const e = this._inside(q, t > 1 ? 0.02 : 0.035, mv, t > 0.7 && a.on === 'thighL' ? 0 : t > 0.7 && a.on === 'thighR' ? 1 : -1); if (e > deep) { deep = e; at = t; top.copy(mv); } } if (!at) break; T.copy(W).addScaledVector(top, Math.min(0.14, deep / Math.max(at, 0.45)) / deep); pole.addScaledVector(top, 1.5); bend(); } }
-      const h = a.h ?? [0, 0, 0]; this.Q[BI['hand' + n]].copy(this.Q[BI['foreArm' + n]]).multiply(_q.setFromEuler(_e.set(h[0], s * h[1], s * h[2], 'YXZ')));
+      const h = a.h ?? [0, 0, 0], i = n === 'L' ? 0 : 1, wrist = () => this.Q[BI['hand' + n]].copy(this.Q[BI['foreArm' + n]]).multiply(_q.setFromEuler(_e.set(h[0], s * h[1], s * h[2], 'YXZ'))); wrist();
+      if (a.on === 'floor' && this.up) { if (this.handsOf !== pose || this.lifted[i] == null) { if (this.handsOf !== pose) { this.handsOf = pose; this.lifted = [null, null]; } this.lifted[i] = 0; for (let j = 0; j < 3; j++) { const e = this.low(HANDS[i]); if (e > -0.006) break; this.lifted[i] -= e; T.y -= e; bend(); wrist(); } } else if (this.lifted[i]) { T.y += this.lifted[i]; bend(); wrist(); } }
     }
   }
   writePose() { for (const n in PAR) { const i = BI[n]; this.boneList[i].quaternion.copy(_q.copy(this.Q[BI[PAR[n]]]).invert()).multiply(this.Q[i]); } this.boneList[1].quaternion.copy(this.Q[1]); this.boneList[1].position.copy(this.P[1]); this.boneList[0].quaternion.identity(); }
@@ -244,7 +260,7 @@ export class Girl extends Character {
   begin(dt) {
     this.poseT = (this.poseT ?? 0) + dt; if (this.blend < 1) this.blend = Math.min(1, this.blend + dt / this.blendT);
     if (this.mode === 'strut' && this.way?.d) { const d = this.way.d; this.t += dt; this.walkPhase += dt * this.pace * this.way.pace / d.t * 2 * Math.PI; this.yawNode.rotation.y = 0; this.yawNode.position.y = this.B.lift ?? 0; this.place(); this.root.updateMatrixWorld(true); solveWalk(this, this.way, (this.walkPhase / (2 * Math.PI)) % 1); }
-    else if (this.mode === 'strut') super.update(dt * this.pace); else { this.t += dt; this.yawNode.rotation.y = 0; this.yawNode.position.y = this.B.lift ?? 0; this.place(); this.root.updateMatrixWorld(true); this.solveBody(this.pose, this.t); }
+    else if (this.mode === 'strut') super.update(dt * this.pace); else { this.t += dt; this.yawNode.rotation.y = 0; this.yawNode.position.y = this.B.lift ?? 0; this.place(); this.root.updateMatrixWorld(true); this.solveBody(this.pose, this.t); if (this.sat !== this.pose) this.settle(this.pose); }
   }
   place() { this.root.rotation.y = this.heading - this.yawNode.rotation.y; }
   end(others) {
