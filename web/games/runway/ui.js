@@ -5,7 +5,7 @@ import { ALL, REAL, isReal, ownFigure, lowest } from './women.js';
 import { looksOf, FACES, SKINS as TONES, MANES, BROWS, LASHES, FEATURES, FIGURE, HAIR_TONES } from '../fashionlife/real.js';
 import { profile, save, copy, blank, randomLook, SKINS, HAIRS, COLORS, LIPS, EYES, SHADOWS } from './store.js';
 import { VENUES, BACKDROPS, LIGHTS } from './stage.js';
-import { BOOK } from './poses.js';
+import { BOOK } from './book.js';
 import { isAndroid } from '../../shared/platform.js';
 
 const css = (h) => '#' + (h >>> 0).toString(16).padStart(6, '0'), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);

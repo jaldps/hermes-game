@@ -68,8 +68,8 @@ const S = STAND, m = (p, at, ry, o = {}) => ({ ...p, at, ry, ...o });
 const ON = (of, s, a, o = {}) => ({ of, on: 'chest', a, k: [s, -0.5, -0.3], h: [0.3, 0, 0.3], ...o });
 /** mirror image of a pose */
 export function flip(p) {
-  const v = (a) => a && [-a[0], a[1], a[2]], r = (a) => a && [a[0], -a[1], -a[2]], leg = (l) => l && { ...l, a: v(l.a), k: v(l.k), y: l.y != null ? -l.y : undefined, on: sw(l.on) }, sw = (b) => (b && /[LR]$/.test(b) ? b.slice(0, -1) + (b.endsWith('L') ? 'R' : 'L') : b), arm = (a) => a && { ...a, a: a.on === 'side' ? a.a : v(a.a), k: v(a.k), on: sw(a.on) };
-  return { ...p, ry: -(p.ry ?? 0), hip: v(p.hip), hr: r(p.hr), sp: r(p.sp), ch: r(p.ch), nk: r(p.nk), hd: r(p.hd), L: leg(p.R), R: leg(p.L), aL: arm(p.aR), aR: arm(p.aL) };
+  const v = (a) => a && [-a[0], a[1], a[2]], r = (a) => a && [a[0], -a[1], -a[2]], leg = (l) => l && { ...l, a: v(l.a), k: v(l.k), y: l.y != null ? -l.y : undefined, on: sw(l.on) }, sw = (b) => (b && /[LR]$/.test(b) ? b.slice(0, -1) + (b.endsWith('L') ? 'R' : 'L') : b), arm = (a) => a && { ...a, sd: a.sd && -a.sd, a: a.on === 'side' ? a.a : v(a.a), k: v(a.k), on: sw(a.on) };
+  return { ...p, wall: sw(p.wall), rail: sw(p.rail), propX: p.propX && -p.propX, propY: p.propY && -p.propY, ry: -(p.ry ?? 0), hip: v(p.hip), hr: r(p.hr), sp: r(p.sp), ch: r(p.ch), nk: r(p.nk), hd: r(p.hd), L: leg(p.R), R: leg(p.L), aL: arm(p.aR), aR: arm(p.aL) };
 }
 export const DUO = [
   { n: 'Back to back', g: [m(S[0], [-0.24, 0], -1.05, { hr: [0, 0, -0.08], sp: [-0.05, 0.1, 0.05], ch: [-0.06, 0.15, 0.04] }), m(flip(S[0]), [0.24, 0], 1.05, { hr: [0, 0, 0.08], sp: [-0.05, -0.1, -0.05], ch: [-0.06, -0.15, -0.04] })] },
@@ -97,4 +97,4 @@ export const TRIO = [
 ];
 /** Stops on the runway: poses that start from both feet on the floor. */
 export const STOPS = [S[0], S[4], S[1], S[3], flip(S[0]), S[8], S[7], S[9]];
-export const BOOK = [['stand', 'Standing', STAND], ['sit', 'Seated', SIT], ['floor', 'Floor', FLOOR], ['back', 'Back', BACK], ['duo', 'Duo', DUO], ['trio', 'Trio', TRIO]];
+

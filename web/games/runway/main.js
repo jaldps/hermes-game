@@ -6,8 +6,8 @@ import { make, REAL, isReal, ownFigure } from './women.js';
 import { MODELS } from './girl.js';
 import { windowRoom } from '../fashionlife/film.js';
 import { detail } from '../fashionlife/real.js';
-import { STAND, STOPS, BOOK, flip } from './poses.js';
-import { makeProp } from './props.js';
+import { STAND, STOPS } from './poses.js';
+import { BOOK, peopleIn, flows, arrange } from './book.js';
 import { profile, save, randomLook, canSave } from './store.js';
 import { createHall, createStudio, VENUES, LIGHTS } from './stage.js';
 import * as audio from './audio.js';
@@ -122,12 +122,12 @@ app.edit = (kind, last = true) => {
   if (kind === 'makeup') { if (!g.real) g.makeup(l.colors); g.setSmile(l.smile); return; } if (kind === 'bow') { g.armed(l); return; } if (kind === 'paint' && g.repaint(l)) return;
   pend = i; clearTimeout(bT); bT = setTimeout(async () => { ui.load('Sewing…', 0.7, true); await paint(); let ok = true; try { ok = await resew(i); } catch (e) { console.error(e); } if (ok) { ui.load(null); ui.built(); } }, kind === 'build' ? 60 : 160);
 };
-app.photo = async () => { leave(); app.mode = 'load'; ui.screen(null); await person(0); place('studio'); app.mode = 'photo'; await setPose(0); Object.assign(C, { zoom: 1, z: 1, pan: 0, az: 0, a: 0, el: 0.04, e: 0.04, cut: 1, view: 'free' }); ui.load(null); ui.screen('photo'); audio.music.start(); };
+app.photo = async () => { leave(); app.mode = 'load'; ui.screen(null); await person(0); place('studio'); app.mode = 'photo'; app.near = 1; await setPose(0); Object.assign(C, { zoom: app.near, z: app.near, pan: 0, az: 0, a: 0, el: 0.04, e: 0.04, cut: 1, view: 'free' }); ui.load(null); ui.screen('photo'); audio.music.start(); };
 /** Show pose `idx` of the open family; brings in the friends it needs. */
 async function setPose(step = 0, fam = app.fam) {
-  const same = fam === app.fam && !app.props.length; app.fam = fam; const list = BOOK[fam][2]; app.idx = (app.idx + step + list.length) % list.length; const base = list[app.idx], P = base.g ?? [base], need = P.length, miss = [0, 1, 2].slice(0, need).filter((i) => !app.people[i]);
-  if (miss.length) { for (const i of miss) await person(i, true); ui.load(null); } clearProps(); const G = [0, 1, 2].slice(0, need).map((i) => app.people[i]); let ps = P; if (app.mirror) ps = P.map((p) => { const q = flip(p); if (p.at) q.at = [-p.at[0], p.at[1]]; return q; });
-  G.forEach((g, i) => { const p = ps[i]; g.root.position.set((p.at?.[0] ?? 0) * g.S, 0, (p.at?.[1] ?? 0) * g.S); g.heading = p.ry ?? 0; g.strike(p, same && need === 1 && !p.prop && fam !== 2 ? 0.55 : 0); if (p.prop) { const m = makeProp(p.prop, g.k); m.position.copy(g.root.position); m.userData.set(app.mirror && p.propY ? { ...p, propY: -p.propY } : p, g); scene.add(m); app.props.push(m); } });
+  const same = fam === app.fam && !app.props.length; app.fam = fam; const list = BOOK[fam][2]; app.idx = (app.idx + step + list.length) % list.length; const base = list[app.idx], need = peopleIn(base), miss = [0, 1, 2].slice(0, need).filter((i) => !app.people[i]);
+  if (miss.length) { for (const i of miss) await person(i, true); ui.load(null); } clearProps(); const G = [0, 1, 2].slice(0, need).map((i) => app.people[i]);
+  app.props = arrange(scene, G, base, app.mirror, same && flows(BOOK[fam][0], base) ? 0.55 : 0); const near = base.crop ? 2 : 1; if (near !== app.near) { C.zoom = near; C.pan = 0; app.near = near; }   // half-length poses are framed from the waist up
   show(G); app.poseName = base.n; app.poseN = list.length; C.fit = 0; ui.sync();
 }
 app.setPose = setPose; app.flipPose = () => { app.mirror = !app.mirror; setPose(0); };

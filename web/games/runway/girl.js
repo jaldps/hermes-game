@@ -151,7 +151,27 @@ export class Girl extends Character {
     const J = (this.J = real.J), P = this.mesh.geometry.attributes.position.array, si = this.mesh.geometry.attributes.skinIndex.array, H = J.hips[1], d = (a, b) => Math.hypot(J[a][0] - J[b][0], J[a][1] - J[b][1], J[a][2] - J[b][2]);
     this.len = { ua: d('upperArmL', 'foreArmL'), fa: d('foreArmL', 'handL'), th: d('thighL', 'shinL'), sh: d('shinL', 'footL') }; this.k = H / 1.244; let hipW = 0.2, waistW = 0.1, seat = 0.12, bust = 0.15;
     for (let i = 0; i < P.length; i += 3) { const x = Math.abs(P[i]), y = P[i + 1], z = P[i + 2], b = si[i / 3 * 4]; if (b > 3) { if ((b === 12 || b === 15) && y > H - 0.14) { hipW = Math.max(hipW, x); seat = Math.max(seat, -z); } continue; } if (Math.abs(y - H + 0.02) < 0.05) hipW = Math.max(hipW, x); if (y > H - 0.12 && y < H + 0.08) seat = Math.max(seat, -z); if (y > H + 0.25 && y < H + 0.45) bust = Math.max(bust, z); }
-    this.size = { hipW: Math.min(hipW, 0.36), waistW, seat: Math.min(seat, 0.34), bust: Math.min(bust, 0.36), sole: J.footL[1] + (this.B.lift ?? 0) };
+    this.size = { hipW: Math.min(hipW, 0.36), waistW, seat: Math.min(seat, 0.34), bust: Math.min(bust, 0.36), sole: J.footL[1] + (this.B.lift ?? 0) }; this.field = null;
+  }
+  /** How far the body and its clothes reach round the spine and the thighs, in rest: what hands and forearms must stay out of. */
+  _field() {
+    const J = this.J, P = this.mesh.geometry.attributes.position.array, si = this.mesh.geometry.attributes.skinIndex.array, y0 = J.hips[1] - 0.16, y1 = J.neck[1], N = 30, A = 24, R = new Float32Array(N * A), LT = 10, T = new Float32Array(LT * 2), cap = [this.size.hipW, this.size.seat, this.size.bust];
+    for (let i = 0; i < P.length; i += 3) {
+      const b = si[i / 3 * 4], x = P[i], y = P[i + 1], z = P[i + 2]; if (b >= 1 && b <= 3) { const n = Math.floor((y - y0) / (y1 - y0) * N); if (n < 0 || n >= N) continue; const a = Math.floor((Math.atan2(x, z) / (2 * Math.PI) + 1) * A) % A, r = Math.hypot(x, z); if (r > (z < -0.05 ? cap[1] : Math.max(cap[0], cap[2])) + 0.03) continue; const q = n * A + a; if (r > R[q]) R[q] = r; }
+      else if (b === 12 || b === 13 || b === 15 || b === 16) { const s = b < 15 ? 0 : 1, a = J[s ? 'thighR' : 'thighL'], k = J[s ? 'shinR' : 'shinL'], t = (a[1] - y) / (a[1] - k[1]); if (t < 0 || t > 1.15) continue; const f = Math.min(LT - 1, Math.floor(t * LT)), r = Math.hypot(x - a[0] - (k[0] - a[0]) * t, z - a[2] - (k[2] - a[2]) * t); if (r < 0.24 && r > T[f + s * LT]) T[f + s * LT] = r; }
+    }
+    for (let n = 0; n < N; n++) for (let a = 0; a < A; a++) if (!R[n * A + a]) R[n * A + a] = Math.max(R[n * A + (a + 1) % A], R[n * A + (a + A - 1) % A], n ? R[(n - 1) * A + a] : 0);
+    return (this.field = { R, T, N, A, LT, y0, y1 });
+  }
+  /** The way out for a point of the arm that is inside the body: out = move, returns how deep it is. */
+  _inside(p, pad, out, skip) {
+    const f = this.field ?? this._field(), J = this.J; let best = 0;
+    for (const [i, n, lo, hi] of [[1, 'hips', f.y0, J.spine[1]], [2, 'spine', J.spine[1], J.chest[1]], [3, 'chest', J.chest[1], f.y1]]) {
+      const r = _c.copy(p).sub(this.P[i]).applyQuaternion(_q.copy(this.Q[i]).invert()), y = r.y + J[n][1]; if (y < lo || y >= hi) continue; const x = r.x + J[n][0], z = r.z + J[n][2], d = Math.hypot(x, z) || 1e-4, u = (Math.atan2(x, z) / (2 * Math.PI) + 1) * f.A - 0.5, a = Math.floor(u), m = Math.min(f.N - 1, Math.floor((y - f.y0) / (f.y1 - f.y0) * f.N)) * f.A, w = u - a, R = f.R[m + a % f.A] * (1 - w) + f.R[m + (a + 1) % f.A] * w, e = R + pad - d;
+      if (e > best) { best = e; out.set(x / d, 0, z / d).applyQuaternion(this.Q[i]).multiplyScalar(e); }
+    }
+    for (let s = 0; s < 2; s++) { if (skip === s) continue; const a = this.P[s ? 15 : 12], k = this.P[s ? 16 : 13], v = _c.copy(k).sub(a), t = _d.copy(p).sub(a).dot(v) / v.lengthSq(); if (t < 0.12 || t > 1.05) continue; const r = _d.copy(p).sub(a).addScaledVector(v, -t), d = r.length() || 1e-4, e = f.T[Math.min(f.LT - 1, Math.floor(t * f.LT)) + s * f.LT] + pad - d; if (e > best) { best = e; out.copy(r).multiplyScalar(e / d); } }
+    return best;
   }
   /** Bow in the hand or not, and its finish. */
   armed(look) {
@@ -210,11 +230,12 @@ export class Girl extends Character {
   solveArms(pose, t, others) {
     for (const n of ['L', 'R']) {
       const s = n === 'L' ? 1 : -1, a = pose['a' + n] ?? { on: 'hips', a: [s * 0.3, -0.02, 0.03] }, T = _t.clone();
-      if (a.of != null && others?.[a.of]) { const o = others[a.of]; o.anchor(a.on, a.a, T); o.yawNode.localToWorld(T); this.yawNode.worldToLocal(T); }
+      if (a.of != null && others?.[a.of]) { const o = others[a.of], d = a.sd ?? s; if (a.on === 'side') T.set(d * (o.size.hipW + a.a[0]), a.a[1] * o.k, a.a[2] * o.k).applyQuaternion(o.Q[1]).add(o.P[1]); else o.anchor(a.on, a.a, T); o.yawNode.localToWorld(T); this.yawNode.worldToLocal(T); }
       else if (a.on === 'side') T.set(s * (this.size.hipW + a.a[0]), 0, 0).add(_a.set(0, a.a[1] * this.k, a.a[2] * this.k)).applyQuaternion(this.Q[1]).add(this.P[1]);   // beside the hip, whatever its width
       else if (a.on === 'floor') { T.set(a.a[0], a.a[1], a.a[2]).multiplyScalar(this.k); T.y += this.ground; }
       else this.anchor(a.on ?? 'chest', a.a, T);
-      const pole = V(...(a.k ?? [s * 0.5, -0.3, -1])).applyQuaternion(this.Q[a.kw ? 0 : BI.chest]); this._limb('upperArm' + n, 'foreArm' + n, 'hand' + n, T, pole, this.len.ua, this.len.fa, -1, s * (a.tw ?? 0));
+      const pole = V(...(a.k ?? [s * 0.5, -0.3, -1])).applyQuaternion(this.Q[a.kw ? 0 : BI.chest]), bend = () => this._limb('upperArm' + n, 'foreArm' + n, 'hand' + n, T, pole, this.len.ua, this.len.fa, -1, s * (a.tw ?? 0)); bend();
+      if (pose.clear && a.on !== 'side') { const E = this.P[BI['foreArm' + n]], W = this.P[BI['hand' + n]], q = V(), mv = V(), top = V(); for (let i = 0; i < 7; i++) { let deep = 0.006, at = 0; const S = this.P[BI['upperArm' + n]]; let el = 0; for (const t of [0.55, 0.8, 1]) { q.copy(S).lerp(E, t); const e = this._inside(q, 0.04, mv); if (e > el) { el = e; top.copy(mv); } } if (el > 0.01) { pole.normalize().addScaledVector(top, 7); bend(); } for (const t of [0.3, 0.6, 0.9, 1.25]) { q.copy(E).lerp(W, t); const e = this._inside(q, t > 1 ? 0.02 : 0.035, mv, t > 0.7 && a.on === 'thighL' ? 0 : t > 0.7 && a.on === 'thighR' ? 1 : -1); if (e > deep) { deep = e; at = t; top.copy(mv); } } if (!at) break; T.copy(W).addScaledVector(top, Math.min(0.14, deep / Math.max(at, 0.45)) / deep); pole.addScaledVector(top, 1.5); bend(); } }
       const h = a.h ?? [0, 0, 0]; this.Q[BI['hand' + n]].copy(this.Q[BI['foreArm' + n]]).multiply(_q.setFromEuler(_e.set(h[0], s * h[1], s * h[2], 'YXZ')));
     }
   }

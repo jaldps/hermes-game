@@ -6,6 +6,7 @@ import { profile as RP, canSave as RC } from '../runway/store.js';
 import { createHall, createStudio, VENUES, LIGHTS } from '../runway/stage.js';
 import { STAND, TRIO } from '../runway/poses.js';
 import { makeProp } from '../runway/props.js';
+import { BOOK, peopleIn, arrange } from '../runway/book.js';
 import * as audio from '../runway/audio.js';
 import { dress, need } from './look.js';
 import { isReal, detail } from './real.js';
@@ -27,7 +28,7 @@ const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(28, 1, 0.1, 1
 const hemi = new THREE.HemisphereLight(0xffffff, 0x8a8088, 1), key = new THREE.DirectionalLight(0xffffff, 3), rim = new THREE.DirectionalLight(0xffffff, 2), pop = new THREE.PointLight(0xffffff, 0, 30, 1.2), aim = new THREE.Object3D(); scene.add(hemi, key, rim, pop, aim); key.target = rim.target = aim; key.castShadow = true; Object.assign(key.shadow.camera, { left: -3.4, right: 3.4, top: 3.6, bottom: -2.4, near: 1, far: 24 }); key.shadow.normalBias = 0.03; key.shadow.bias = -0.0006; key.shadow.radius = 4;
 let hall = null; const studio = createStudio(); scene.add(studio.root); const getHall = () => { if (!hall) { hall = createHall({ sub: 'FASHION LIFE' }); hall.setMode(false); hall.setLow(S.set.quality === 'low'); hall.setPx(R.getPixelRatio()); scene.add(hall.root); } return hall; };
 
-const app = { mode: 'load', S, brief: null, hero: 'elena', design: null, girls: new Map(), models: [], props: [], shots: [], paused: false, t: 0, where: 'studio', backdrop: 6, light: 0, get rnd() { return rnd; } };
+const app = { mode: 'load', S, brief: null, hero: 'elena', design: null, girls: new Map(), models: [], props: [], pals: [], fam: 0, idx: 0, mirror: false, shots: [], paused: false, t: 0, where: 'studio', backdrop: 6, light: 0, get rnd() { return rnd; } };
 const paint = () => new Promise((r) => { let done = false; const f = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(() => requestAnimationFrame(f)); setTimeout(f, 120); });
 app.sound = () => { Object.assign(RP.set, { music: S.set.music, sound: S.set.sound, mute: S.set.mute }); audio.volume(); save(); }; app.sound();
 
@@ -39,7 +40,7 @@ for (const h in START) START[h].shoes ??= { id: 'heels' }; app.start = START; co
 const LONG = new Set(['gala', 'petal', 'column', 'slitgown', 'goddess', 'plunge', 'backless', 'haltermidi', 'buttondress', 'sundress', 'shirtdress', 'qipao', 'ballet', 'knitdress', 'maxi', 'pleat', 'polkaskirt', 'asymskirt']), longIn = (w) => LONG.has(w.set ? w.set.id : w.bottom?.id), poseFor = (M, w, sit) => (longIn(w) ? M.stand.filter((q) => q !== STAND[1]) : sit ? [...M.stand, ...M.sit] : M.stand);
 const drop = (g) => { if (g) { scene.remove(g.root); g.dispose(); } };
 const make = async (d) => { const q = { ...d, shape: S.shape[d.hero] ?? {}, model: S.model[d.hero] }; if (isReal(d.hero)) { q.hair = 'own'; q.colors = {}; } await need(q); const g = dress(q); g.gait(S.walk?.[d.hero]); g.hero = d.hero; g.root.traverse((o) => { if (o.isMesh) o.castShadow = true; }); scene.add(g.root); return g; };
-function show(list) { for (const g of app.models) if (!list.includes(g)) drop(g); app.models = list; app.girl = list[0]; grade(); }
+function show(list) { for (const g of app.models) if (!list.includes(g) && !app.pals.includes(g)) drop(g); for (const g of app.pals) g.root.visible = list.includes(g); app.models = list; app.girl = list[0]; grade(); }
 /** Realistic women are lit and developed like a photograph; the stylised heroines keep the light they were drawn for. */
 const PHOTO = [{ hemi: 0.22, env: 0.62, key: [0xffe6cc, 2.9, -4.6, 4.6, 5], rim: [0xffe9d6, 0.9, 5, 4.5, -5] }];
 function grade() {
@@ -127,9 +128,20 @@ app.next = () => { const b = app.brief; if (b?.call == null && !S.seen.end && BR
 app.finale = async (cast) => { if (!cast) { S.seen.end = 1; save(true); } leave(); app.mode = 'load'; ui.screen(null); place('hall', 0); detail.fine = false; const gs = []; for (const [i, h] of (cast ? Object.keys(cast) : ['vela', 'nyx', 'sahra']).entries()) { ui.load(`The last walk: ${HEROES[h].n}`); await paint(); const e = cast ? { hero: h, wear: { ...lookOf(cast[h]), shoes: { id: 'heels' } }, colors: {} } : S.book.filter((x) => x.hero === h).sort((a, b) => b.score - a.score)[0]; gs.push(await make(e ? { hero: h, wear: e.wear, hair: e.hair, colors: e.colors } : { hero: h, wear: START[h], colors: {} })); } show(gs); const q = TRIO[7].g; gs.forEach((g, i) => { g.root.position.set(q[i].at[0] * g.S * 1.45, 0, hall.z1 - 1.8 + q[i].at[1] * g.S); g.heading = q[i].ry ?? 0; g.strike(q[i], 0); g.setSmile(0.9); }); detail.fine = true; hall.flash = 2; Object.assign(C, { view: 'front', az: 0, a: 0, zoom: 1, z: 1, cut: 1 }); ui.load(null); app.mode = 'end'; ui.screen('end'); audio.music.start(); audio.sfx.applause(6); };
 
 // ---------------------------------------------------------------- free shoot
-app.freeShoot = () => { app.mode = 'free'; clearShots(); app.moodN = 'serene'; app.freePose('serene'); ui.screen('free'); };
-app.freePose = (m) => { const M = MOODS[m], l = poseFor(M, app.design.wear, 1); app.poseI = m === app.moodN ? (app.poseI ?? -1) + 1 : 0; app.moodN = m; stand(app.girl, l[app.poseI % l.length], 0); app.girl.setSmile(M.smile); ui.sync(); };
-app.shoot = () => { snap(MOODS[app.moodN].n); };
+app.freeShoot = () => { app.mode = 'free'; clearShots(); app.moodN = 'serene'; app.near = 1; app.idx = 0; app.mirror = false; ui.screen('free'); app.setPose(0, 0); };
+app.freePose = (m) => { app.moodN = m; for (const g of app.models) g.setSmile(MOODS[m].smile); ui.sync(); };
+/** The friends of a pose for two or three: the latest look of each in the portfolio, or the one she came with. */
+const kin = (h, i) => { const l = Object.keys(START).filter((x) => isReal(x) === isReal(h) && x !== h); return l[((S.pal ?? 0) + i) % l.length]; };
+async function friend(i) { const h = kin(app.hero, i); if (app.pals[i]?.hero === h) return; ui.load(`Calling ${HEROES[h].n}…`); await paint(); const e = [...S.book].reverse().find((b) => b.hero === h), g = await make(e ? { hero: h, wear: e.wear, hair: e.hair, colors: e.colors } : blank(h)), old = app.pals[i]; app.pals[i] = g; if (old) drop(old); }
+let posing = false;
+app.setPose = async (step = 0, fam = app.fam) => {
+  if (posing || app.mode !== 'free') return; posing = true; if (fam !== app.fam) app.idx = 0; app.fam = fam; const list = BOOK[fam][2]; app.idx = (app.idx + step + list.length) % list.length; const base = list[app.idx], me = app.girl;
+  try { for (let i = 0; i < peopleIn(base) - 1; i++) await friend(i); } finally { ui.load(null); posing = false; } if (app.mode !== 'free' || app.girl !== me) { if (app.mode !== 'free') dropPals(); return; }
+  clearProps(); const G = [me, ...app.pals].slice(0, peopleIn(base)); app.props = arrange(scene, G, base, app.mirror); show(G); app.poseName = base.n; app.poseN = list.length; app.pose = base; const near = base.crop ? 1.8 : 1; if (near !== app.near) { C.zoom = near; C.pan = 0; app.near = near; } C.cut = 1; app.freePose(app.moodN);
+};
+app.flipPose = () => { app.mirror = !app.mirror; app.setPose(0); }; app.nextPal = () => { S.pal = (S.pal ?? 0) + 1; save(); app.setPose(0); };
+const dropPals = () => { const l = app.pals; app.pals = []; for (const g of l) { app.models = app.models.filter((x) => x !== g); drop(g); } };
+app.shoot = () => { snap(app.poseName ?? MOODS[app.moodN].n); };
 app.keep = () => { app.entry = { id: Date.now(), hero: app.hero, wear: copy(app.design.wear), hair: app.design.hair, colors: copy(app.design.colors), title: 'Studio day', score: 0, print: [] }; S.book.push(app.entry); if (S.book.length > 40) S.book.shift(); app.cover(app.shots.length - 1); save(true); ui.toast('Saved', 'It is in your portfolio'); };
 const clearShots = () => { app.shots = []; };
 function snap(n) {
@@ -137,7 +149,7 @@ function snap(n) {
   const w = 540, h = 720, c = document.createElement('canvas'); c.width = w; c.height = h; const k = canvas.width / innerWidth, ch = innerHeight * k * 0.98, cw = Math.min(canvas.width, ch * w / h), sh = cw * h / w; c.getContext('2d').drawImage(canvas, (canvas.width - cw) / 2, (canvas.height - sh) / 2, cw, sh, 0, 0, w, h); app.shots.push({ url: c.toDataURL('image/jpeg', 0.86), n, c }); if (app.shots.length > 12) app.shots.shift(); ui.sync();
 }
 app.cover = (i) => { const s = app.shots[i]; if (!s || !app.entry) return; app.result && (app.result.cover = i); const c = document.createElement('canvas'); c.width = 210; c.height = 280; c.getContext('2d').drawImage(s.c, 0, 0, 210, 280); app.entry.img = c.toDataURL('image/jpeg', 0.72); save(); };
-function leave() { P.on = false; clearProps(); audio.music.stop(); if (app.girl) { app.girl.gaze = null; app.girl.pace = 1; } }
+function leave() { P.on = false; clearProps(); dropPals(); audio.music.stop(); if (app.girl) { app.girl.gaze = null; app.girl.pace = 1; } }
 
 // ---------------------------------------------------------------- camera
 const C = { az: 0, a: 0, el: 0.05, e: 0.05, zoom: 1, z: 1, pan: 0, p: 0, at: new THREE.Vector3(0, 1.4, 0), H: 3.1, W: 1.7, cut: 1, fr: null, idle: 0 }; app.C = C;
