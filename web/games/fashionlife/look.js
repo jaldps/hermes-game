@@ -27,6 +27,7 @@ const archiveOf = (hero, id) => (id.startsWith('*_') ? OUTFITS[hero + id.slice(1
 /** The order things go on: hose first, coats and hats last. */
 const ORDER = ['legs', 'bottom', 'top', 'set', 'waist', 'hands', 'outer', 'bag', 'neck', 'head'];
 export function dress(d) {
+  const own = d.wear; if (own.set && !PIECE[own.set.id]) delete own.set; if (!own.set) { if (!PIECE[own.top?.id]) own.top = { id: 'tee' }; if (!PIECE[own.bottom?.id]) own.bottom = { id: 'slim' }; }   // a look with a piece that is no longer in the wardrobe is never left undressed
   let rigParts, J0, B0; const dyes = {}, w = d.wear, base = w.set && PIECE[w.set.id]?.archive ? archiveOf(d.hero, PIECE[w.set.id].archive) : null, id = `${d.hero}_flife`;
   OUTFITS[id] = {
     id, char: d.hero, name: 'Design', type: 'design', fits: base?.fits, hair: base?.hair, bow: base?.bow, colors: { ...(base?.colors ?? {}), ...(w.shoes?.c != null ? { boots: w.shoes.c, sole: w.shoes.c, heel: undefined } : base ? {} : { boots: 0x17171c }), ...(base ? {} : { barefoot: 0, lowShoe: 1 }) },
