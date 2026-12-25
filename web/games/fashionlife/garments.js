@@ -31,6 +31,15 @@ export const CUTS = {
     const { y, z, ab, yn } = k, W = 0xf4f4f2, n = (i) => Math.max(yn - 0.07 - y(i), (ab(i) - 0.075) * 0.8), sh = (i) => (z(i) > -0.01 ? 0.135 : 0.105 + 0.2 * Math.max(0, 0.36 - y(i))) - ab(i) + Math.max(0, 0.36 - y(i)) * 2;
     k.cloth([(i) => y(i) - 0.033, n, sh, k.arm], 0.0115, c, TECH); k.accent(() => { for (const v of [0.215, 0.185]) k.G([...band((i) => y(i) - v - k.d * 0.6, 0.007), k.arm], 0.0135, W, { ...TECH, coverAt: 9 }); });
   },
+  /** Cotton tank rolled up and knotted under the bust, black straps of the bra beside its own. */
+  knotcrop(k, c) {
+    const { x, y, z, ab, yn, d, H } = k, COT = { rough: 0.88 }, nk = (i) => (z(i) > 0 ? 0.418 + d * 0.5 : 0.47) + 0.13 * (ab(i) / 0.108) ** 4 - y(i), sh = (i) => 0.152 - ab(i) + Math.max(0, 0.43 - y(i)) * 1.5, hb = (X, Z) => 0.222 + d * 0.3 + (Z > 0 ? 0.016 * Math.exp(-((X / 0.045) ** 2)) : 0), hem = (i) => y(i) - hb(x(i), z(i));
+    const pull = (X, Y, Z) => { const v = Y - H - 0.24 - d * 0.3, r = Math.hypot(X, v), w = Z > 0 ? sm((0.16 - r) / 0.12) * sm((0.09 - v) / 0.05) : 0; return tint(c, 1 - 0.13 * w * (0.5 + 0.5 * Math.sin(Math.atan2(v + 0.012, Math.abs(X) + 0.004) * 17))); };
+    k.cloth([hem, nk, sh, k.arm], 0.0125, pull, { ...COT, dome: [0.137, 0.366 + d * 0.24, 0.1] }); k.G([hem, (i) => 0.011 - hem(i), k.arm], 0.0148, tint(c, 0.96), { ...COT, coverAt: 9 });
+    const Y = H + 0.232 + d * 0.3, Z = k.front(0, 0.232 + d * 0.3) + 0.024, dk = tint(c, 0.9); k.add('chest', xf(ball(0.021, 0.017, 0.014, 16), [0, Y, Z], [0, 0, 0.35]), c, COT); k.add('chest', xf(torus(0.0155, 0.0062, 20, 8), [0.002, Y + 0.001, Z + 0.004], [0.2, 0.35, 0.5]), dk, COT);
+    for (const [s, a, l] of [[-1, -0.35, 0.05], [1, 0.75, 0.036]]) k.add('chest', xf(ball(0.0105, l / 2, 0.006, 12), [s * 0.012 + Math.sin(a) * l * 0.42, Y - 0.012 - Math.cos(a) * l * 0.42, Z - 0.001], [0.12, 0, a]), c, COT);
+    k.accent(() => { for (const s of [1, -1]) k.G([...band((i) => s * x(i) - 0.158, 0.0045), (i) => y(i) - 0.478, k.arm], 0.0125, 0x141416, { rough: 0.45, coverAt: 9 }); });
+  },
   halter(k, c) {
     const { y, z, ab, yn, H } = k, F = (i) => (z(i) > 0 ? 0.06 + (yn - y(i)) * 0.75 - ab(i) : 0.41 - y(i));
     k.cloth([(i) => y(i) - 0.033, F, (i) => yn + 0.03 - y(i), k.arm], 0.0125, (X, Y) => tint(c, 0.94 + 0.09 * Math.sin((Y - H) * 95 + 160 * X * X)), SATIN); k.G([(i) => y(i) - yn + 0.01, (i) => yn + 0.034 - y(i), (i) => 0.1 - ab(i)], 0.015, tint(c, 0.85), SATIN);
@@ -47,6 +56,20 @@ export const CUTS = {
     k.G([(i) => k.y(i) - yn + 0.005, (i) => yn + 0.07 - k.y(i), (i) => 0.1 - k.ab(i)], (i) => 0.016 + 0.018 * Math.max(0, Math.sin(Math.atan2(k.x(i), k.z(i)) * 14)) * sm((k.y(i) - yn - 0.02) / 0.05), c, { coverAt: 9, relax: 2 }); for (const [a, b] of [[-0.3, 0.12], [0.1, 0.26]]) k.sleeve(c, b, (s) => 0.014 + 0.055 * sm((s - a) / (b - a)), { ...SATIN, coverAt: 9, relax: 4 }, a);
   },
   // ------------------------------------------------------------ bottoms
+  /** Low-rise denim shorts with a turned-up hem; the thong's fuchsia straps run over the hips above the waistband. */
+  lowshorts(k, c) {
+    const { x, y, z, ab, low } = k, DEN = { rough: 0.85 }, f = (i) => sm((z(i) + 0.03) / 0.09), top = (i) => 0.05 - 0.032 * f(i) - 0.03 * f(i) * (1 - sm(ab(i) / 0.15)), T = (i) => top(i) - y(i), hem = (i) => y(i) + 0.215 - 0.02 * sm(ab(i) / 0.2), pale = tint(c, 1.25), stitch = 0xc7a873;
+    const snug = (a) => (i) => a - 0.0055 * (1 - sm(T(i) / 0.03)); k.G([hem, T, low], snug(0.0125), (X, Y, Z) => tint(c, 1 + 0.22 * Math.exp(-(((Math.abs(X) - 0.09) / 0.045) ** 2)) * sm(Z / 0.06) + 0.05 * Math.sin(Y * 210 + 9 * Math.abs(X)) * sm(Z / 0.05)), { ...DEN, relax: 20 }); k.G([hem, (i) => 0.036 - hem(i), low], 0.0165, pale, { ...DEN, coverAt: 9, relax: 4 }); k.G([T, (i) => 0.03 - T(i), low], snug(0.0148), tint(c, 0.94), { ...DEN, coverAt: 9, relax: 4 });
+    k.accent(() => {
+      const L = (F, inf = 0.0162) => k.G([...F, low], inf, stitch, { rough: 0.7, coverAt: 9, relax: 4 }), under = (i) => T(i) - 0.03, front = (i) => z(i) - 0.01;
+      for (const s of [1, -1]) L([...band((i) => T(i) - 0.03 - 0.058 * sm((s * x(i) - 0.066) / 0.075), 0.0016), (i) => s * x(i) - 0.066, (i) => 0.15 - s * x(i), front]);
+      L([...band((i) => x(i) - 0.017 + 0.35 * Math.max(0, T(i) - 0.085), 0.0014), under, (i) => 0.12 - T(i), front]); L([...band((i) => hem(i) - 0.031, 0.0013)], 0.0184);
+      for (const s of [1, -1]) L([...band((i) => Math.max(Math.abs(s * x(i) - 0.085) - 0.045, Math.abs(T(i) - 0.105) - 0.045), 0.0015), (i) => -z(i)]);
+      for (const s of [1, -1]) k.G([...band((i) => s * x(i) - 0.078, 0.005), T, (i) => 0.034 - T(i), low], 0.0205, tint(c, 0.9), { ...DEN, coverAt: 9, relax: 2 }); const PINK = 0xf012c8;
+      const v = -0.012 - 0.014; k.add('hips', xf(ball(0.0105, 0.0105, 0.0045, 16), [0, k.H + v, k.front(0, v) + 0.021], [0, 0, 0]), GOLD, METAL);
+      const line = (i) => y(i) - (f(i) * (0.72 * (ab(i) - 0.062) - 0.012) + (1 - f(i)) * (0.074 + 0.012 * sm((ab(i) - 0.03) / 0.12))), P = { rough: 0.45, coverAt: 9, relax: 4 }; k.G([...band(line, 0.0054), (i) => y(i) - top(i) + 0.012, low], 0.0088, PINK, P); k.G([(i) => 0.006 + 0.55 * Math.max(0, y(i) - 0.045) - ab(i), (i) => -line(i), (i) => y(i) - top(i) + 0.012, (i) => -z(i), low], 0.0088, PINK, P);
+    });
+  },
   wide(k, c) { k.trousers(c, 0.13, k.ankle - 0.045, { flare: 0.085, look: WOOL }); k.waistband(tint(c, 0.9), 0.135, 0.036, 0.0175, WOOL); k.accent(() => k.button('spine', 0, 0.117, GOLD, 0.009, 0.02)); },
   slim(k, c) { k.trousers(c, 0.12, k.ankle + 0.04, { tight: 0.11, ease: 0.003, crease: 0.004, inf: 0.012, look: WOOL }); k.waistband(tint(c, 0.88), 0.125, 0.03, 0.0165, WOOL); },
   track(k, c) { k.trousers(c, 0.05, k.ankle + 0.03, { tight: 0.05, ease: 0.013, crease: 0, look: TECH }); k.waistband(tint(c, 0.8), 0.055, 0.03, 0.019, TECH); k.accent(() => { for (const o of [-0.011, 0.011]) k.G([(i) => 0.0042 - Math.abs(k.z(i) - k.sideZ(k.y(i)) - o), (i) => k.ab(i) - k.sideX(k.y(i)), (i) => k.y(i) - k.ankle - 0.05, (i) => 0.03 - k.y(i), k.low], (i) => 0.0165 + 0.014 * sm((-0.04 - k.y(i)) / 0.12), 0xffffff, { coverAt: 9, relax: 30 }); }); },

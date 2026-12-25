@@ -25,7 +25,7 @@ export function bustOf(P, TRI, skip) {
     let a = x < X0 ? (x - X0) / IN : (x - X0 + 0.62 * Math.max(0, 0.155 - z) * ss(X0, X0 + 0.05, x)) / OUT; const e = (y - Y0) / (y > Y0 ? UP : DOWN), mid = cloth && a < 0 ? Math.min(1, -a) : 0; if (mid) a = -0.56 * Math.sin(mid * Math.PI / 2); const u = Math.hypot(a, e); if (u >= 1) return 0;
     const dz = z - at(x, y), w = (1 - ss(0.5, 1, u)) * ss(-0.13, -0.08, dz) * ss(0, 0.22, g); if (w <= 0) return 0;
     const ax = 0.082 + 0.043 * g, ay = 0.09 + 0.05 * g, az = 0.095 + 0.078 * g, cx = Math.max(X0, ax + 0.004), cy = Y0 - 0.004 - 0.04 * g, cz = 0.105 + 0.02 * g, f = TURN * u, sn = u > 1e-5 ? Math.sin(f) / u : TURN, U = a * sn, V = e * sn, W = Math.cos(f);
-    let nx = U / ax * (1 - mid * mid), ny = V / ay, nz = W / az; const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l; const off = Math.max(cloth ? 0.002 : -0.01, dz);
+    let nx = U / ax * (1 - mid * mid), ny = V / ay, nz = W / az; const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l; const off = cloth ? Math.max(0.004, 0.0125 + 0.3 * (dz - 0.0125)) : Math.max(-0.01, dz);   // cloth lies evenly on the new form: its old distance, kept whole, would push it out below as a frill and ripple it
     let qx = cx + ax * U + nx * off; if (mid) { qx -= mid ** 4 * (cx - ax * Math.sin(TURN * 0.56)); } if (!cloth) qx = Math.max(0.001, qx);
     out[0] = s * (qx - x) * w; out[1] = (cy + ay * V + ny * off - y) * w; out[2] = (cz + az * W + nz * off - z) * w; return w;
   };

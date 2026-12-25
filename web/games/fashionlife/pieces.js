@@ -17,6 +17,7 @@ p('tank', 'Ribbed Tank', 'top', 0x8d9098, [0, 2, 0, 0.8, 2], 0, 0, 3, 1, 0, 'Clo
 p('spaghetti', 'Strappy Cami', 'top', 0xf4f2ee, [0.8, 0.4, 0, 1.8, 1.6], 0, 0, 3, 1, 0, 'Two thin straps and nothing to prove.', T('spaghetti'));
 p('tubetop', 'Tube Top', 'top', 0xf2b8c6, [0.4, 0.4, 0.5, 1.9, 1.4], 0, 0, 3, 1, 0, 'Straight across. Summer in one line.', T('tubetop', { c: 0xf2b8c6 }));
 p('croptank', 'Crop Tank', 'top', 0x17171c, [0, 1.6, 0.2, 1.6, 1.8], 0, 0, 3, 1, 1, 'Short, dark, does its job.', T('croptank', { c: 0x17171c }));
+p('knotcrop', 'Knotted Crop', 'top', 0xd2e2d0, [0, 0.8, 0.2, 2, 2.4], 0, 0, 3, 1, 1, 'Rolled up, tied off, out the door.');
 p('sportbra', 'Studio Sports Top', 'top', 0x9a9da6, [0, 3, 0, 1, 0.8], 0, 0, 3, 1, 0, 'Racer back, wide band.', T('sportbra', { c: 0x9a9da6 }));
 p('tieshirt', 'Tie-front Shirt', 'top', 0xf4f3f0, [0.4, 0.6, 0.3, 1.5, 2.2], 0, 0, 3, 1, 1, 'Sleeves off, hem in a knot.', T('tieshirt'));
 p('offshoulder', 'Off-shoulder Top', 'top', 0xf4f2ee, [1.3, 0, 0.4, 2, 1.4], 1, 1, 3, 1, 0, 'Long sleeves, bare shoulders.', T('offshoulder'));
@@ -38,6 +39,7 @@ p('cargo', 'Cargo Trousers', 'bottom', 0xa08a62, [0, 1.4, 0.2, 0.2, 2.8], 0, 1, 
 p('leggings', 'Motion Leggings', 'bottom', 0x22242c, [0, 3, 0, 0.8, 0.8], 0, 1, 3, 1, 0, 'Second skin with a moving seam.');
 p('track', 'Side-stripe Trousers', 'bottom', 0x1f3a78, [0, 2.8, 0, 0, 1.6], 0, 2, 3, 1, 0, 'Two white stripes and room to run.');
 p('denimshorts', 'Denim Shorts', 'bottom', 0x515a72, [0, 1.2, 0.2, 1.4, 2.6], 0, 0, 3, 1, 0, 'Cut high, finished with a proper hem.', F('denimshorts'));
+p('lowshorts', 'Low-rise Cuffed Shorts', 'bottom', 0x587a8e, [0, 0.8, 0.5, 2.2, 2.4], 0, 0, 3, 1, 2, 'Sits on the hips, with two fuchsia straps above.');
 p('pleatmini', 'Pleated Mini', 'bottom', 0xc65f60, [0.7, 1, 0.8, 1.4, 1.4], 0, 0, 3, 1, 0, 'Red plaid, low waist, plenty of swing.', F('pleatmini'));
 p('jeanskirt', 'Denim Mini', 'bottom', 0x9da7ae, [0, 0.6, 0.3, 1.5, 2.6], 0, 0, 3, 1, 0, 'Washed until it forgot being blue.', F('jeanskirt'));
 p('miniskirt', 'City Mini', 'bottom', 0x33343a, [1.2, 0, 0.3, 2.2, 0.8], 1, 0, 3, 1, 0, 'Short, straight, unapologetic.', F('miniskirt'));
