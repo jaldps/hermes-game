@@ -35,7 +35,7 @@ export class Director {
     const g = id === 'me' ? await this.makeHero() : c.kind === 'guest' ? buildGuest(c.look) : await this.makeModel(c); if (id === 'me') this.heroDirty = false; speaking(g, !g.guest); g.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); if (g.outline) g.outline.visible = false;
     const a = { id, g, sex: g.sex ?? 'f', x: 0, z: 0, h: 0, list: null, i: 0, gt: 0, name: '', mood: 0.3, mouth: 0, seed: id.length * 1.7 + (id.charCodeAt(0) % 7) }; if (id !== 'me' && c.walk) g.gait(c.walk === 'catwalk' ? 'soft' : c.walk); g.root.visible = false; this.scene.add(g.root); this.pool.set(id, a); return a;
   }
-  drop(a) { this.scene.remove(a.g.root); a.g.dispose?.(); }
+  drop(a) { this.unhold(a); this.scene.remove(a.g.root); a.g.dispose?.(); }
   trim(keep) { for (const [id, a] of [...this.pool]) if (!keep.has(id) && !this.on.has(id) && this.pool.size > (this.low() ? 4 : 7)) { this.drop(a); this.pool.delete(id); } }
 
   // ---------------------------------------------------------------- a scene
@@ -53,7 +53,7 @@ export class Director {
     const names = Director.people(sc.beats); names.add('me'); const need = [...names].filter((n) => !this.pool.has(n) || (n === 'me' && this.heroDirty)); const newPlace = this.placeKey !== sc.set + (sc.time ?? 'day');
     if (newPlace || need.length) { this.fadeTo = 1; await this.wait(0.35, true); } for (const a of this.on.values()) this.hide(a); this.on.clear(); this.clearProps(); this.ui.loading(true);
     await new Promise((r) => setTimeout(r, 30)); if (!alive()) return null; this.setPlace(sc.set, sc.time ?? 'day'); this.trim(names); for (const n of need) { await this.load(n); await new Promise((r) => setTimeout(r, 0)); if (!alive()) return null; }
-    this.shot = { k: 'wide', id: null }; this.held = 2; this.cut = 1; this.count = 0; const stage = []; for (const b of sc.beats) { if (b[0] === 'put') stage.push(b); else if (['say', 'enter', 'think', 'choice'].includes(b[0])) break; } for (const b of stage) this.place(b[1], b[2], b[3]); if (newPlace) this.crowd(); this.lead = 'me'; this.ui.loading(false); this.fadeTo = 0; this.update(0.016);
+    this.shot = { k: 'wide', id: null }; this.held = 2; this.cut = 1; this.count = 0; const stage = []; for (const b of sc.beats) { if (b[0] === 'put') stage.push(b); else if (['say', 'enter', 'think', 'choice'].includes(b[0])) break; } for (const b of stage) this.place(b[1], b[2], b[3]); if (sc.empty) { for (const a of this.extras ?? []) this.drop(a); this.extras = []; } else if (newPlace) this.crowd(); this.lead = 'me'; this.ui.loading(false); this.fadeTo = 0; this.update(0.016);
     const r = await this.run(sc.beats, alive, new Set(stage)); if (!alive()) return null; this.ui.say(null); this.playing = false; return { go: r?.go ?? null };
   }
   stop() { this.tokens++; this.playing = false; this.ui.say(null); this.ui.choices(null); this.resume?.(); }
@@ -69,13 +69,15 @@ export class Director {
       else if (k === 'cam') { this.camera(a, c); } else if (k === 'fx') await this.fx(a); else if (k === 'music') this.audio.music.mood?.(a); else if (k === 'wait') await this.wait(a);
       else if (k === 'set') this.state.apply(a); else if (k === 'if') { const r = await this.run(this.state.test(a) ? c ?? [] : d ?? [], alive); if (r?.go) return r; }
       else if (k === 'go') return { go: a };
-      else if (k === 'choice') { const open = a.filter((o) => !o.if || this.state.test(o.if)), list = open.length ? open : [a[a.length - 1]]; this.skip = false; const i = await this.ui.choices(list.map((o) => o.t), list); if (!alive()) return; const o = list[i]; if (o.fx) this.state.apply(o.fx); const r = await this.run(o.beats ?? [], alive); if (r?.go) return r; if (o.go) return { go: o.go }; }
+      else if (k === 'choice') { const open = a.filter((o) => !o.if || this.state.test(o.if)), list = open.length ? open : [a[a.length - 1]]; this.skip = false; const i = await this.choose(list); if (!alive()) return; const o = list[i]; if (o.fx) this.state.apply(o.fx); const r = await this.run(o.beats ?? [], alive); if (r?.go) return r; if (o.go) return { go: o.go }; }
     }
   }
+  /** Which answer; the story may remember it, or give the one it remembers. */
+  choose(list) { return this.ui.choices(list.map((o) => o.t)); }
   wait(s, always) { if (this.skip && !always) return Promise.resolve(); return new Promise((r) => { this.waits ??= []; this.waits.push({ t: s, r }); }); }
 
   // ---------------------------------------------------------------- moving people
-  hide(a) { a.g.root.visible = false; this.unhold(a); a.path = null; a.pair = null; if (a.chair) { this.scene.remove(a.chair); a.chair.userData.dispose(); a.chair = null; } a.seat = null; }
+  hide(a) { a.g.root.visible = false; this.unhold(a); a.path = a.pair = a.slide = null; if (a.chair) { this.scene.remove(a.chair); a.chair.userData.dispose(); a.chair = null; } a.seat = null; }
   free(x, z, who, r = 0.92) { for (const o of this.on.values()) if (o !== who && Math.hypot((o.path?.x ?? o.x) - x, (o.path?.z ?? o.z) - z) < r) return false; return true; }
   target(id, spot) {
     const a = this.pool.get(id), s = this.seats[{ seatA: 'A', seatB: 'B', seatC: 'C' }[spot]]; if (s) { const f = 0.3; let [x, z, ry] = s; if (!this.free(x + Math.sin(ry) * f, z + Math.cos(ry) * f, a, 0.55)) { x += Math.cos(ry) * 0.85; z -= Math.sin(ry) * 0.85; } return { x: x + Math.sin(ry) * f, z: z + Math.cos(ry) * f, ry, seat: 1 }; }
@@ -86,7 +88,7 @@ export class Director {
   }
   partner(a) { let b = this.on.get(a.with); if (b && b !== a && !b.leaving) return b; b = this.on.get(this.lead); if (b && b !== a && !b.leaving) return b; let d = 9e9, r = null; for (const o of this.on.values()) if (o !== a && !o.leaving) { const q = Math.hypot(o.x - a.x, o.z - a.z); if (q < d) { d = q; r = o; } } return r; }
   show(id) { const a = this.pool.get(id); if (!a) return null; if (!this.on.has(id)) { this.on.set(id, a); a.leaving = false; a.with = null; a.g.setSmile(a.mood = 0.3); } a.g.root.visible = true; return a; }
-  place(id, spot, what = 'idle') { const a = this.show(id); if (!a) return; this.release(a); const t = this.target(id, spot); a.path = null; Object.assign(a, { x: t.x, z: t.z, h: t.ry ?? 0, seat: !!t.seat }); a.h = this.face(a); a.want = a.h; this.pose(a, a.seat && !isSit(what) && what === 'idle' ? 'sit' : what, 0); }
+  place(id, spot, what = 'idle') { const a = this.show(id); if (!a) return; this.release(a); const t = this.target(id, spot); a.path = a.slide = null; Object.assign(a, { x: t.x, z: t.z, h: t.ry ?? 0, seat: !!t.seat }); a.h = this.face(a); a.want = a.h; this.pose(a, a.seat && !isSit(what) && what === 'idle' ? 'sit' : what, 0); }
   enter(id, spot = 'mid', from = 'offL') { const had = this.on.has(id), a = this.show(id); if (!a) return; if (!had) { const [x, z] = this.spots[from] ?? this.spots.offL; Object.assign(a, { x, z, h: x < 0 ? PI / 2 : -PI / 2, seat: false }); a.g.walk(0); } this.walk(id, spot); }
   walk(id, spot) { const a = this.show(id); if (!a) return; this.release(a); this.unhold(a); const t = this.target(id, spot); this.go(a, t); }
   go(a, t, then) { if (a.chair) { this.scene.remove(a.chair); a.chair.userData.dispose(); a.chair = null; } a.seat = false; if (Math.hypot(t.x - a.x, t.z - a.z) < 0.25) { a.x = t.x; a.z = t.z; this.arrive(a, t, then); return; }
@@ -104,7 +106,7 @@ export class Director {
   pose(a, what, t = 0.5) {
     const list = poses(what, { sit: a.seat && !isSit(what) ? 'close' : null, sex: a.sex }); a.what = what; a.list = list; a.i = 0; a.gt = 0; a.g.strike(list[0], t); a.turnBy = list.turn ?? 0; a.mood = list.smile ?? 0.3; this.unhold(a); if (list.prop) this.hold(a, ...list.prop); if (a.chair && !a.chair.parent) { a.chair.position.set(a.x, 0, a.z); a.g.heading = a.h; a.chair.userData.set(list[0], a.g); this.scene.add(a.chair); }
   }
-  hold(a, kind, side) { const m = held(kind); if (m.parent && m.userData.of && m.userData.of !== a) m.userData.of.held = null; const g = m.userData.of && m.userData.of !== a && kind === 'glass' ? m.clone() : m; g.userData.of = a; a.held = g; a.hand = side === 'L' ? 8 : 11; this.scene.add(g); g.visible = true; }
+  hold(a, kind, side) { this.unhold(a); const m = held(kind), o = m.parent && [...this.pool.values()].find((q) => q.held === m); let g = m; if (o) { if (kind === 'glass') g = m.clone(); else o.held = null; } a.held = g; a.hand = side === 'L' ? 8 : 11; this.scene.add(g); g.visible = true; }
   unhold(a) { if (a.held) { a.held.parent?.remove(a.held); a.held = null; } }
   release(a) { if (!a.pair) return; const p = a.pair; for (const q of p.who) { q.pair = null; this.unhold(q); if (q !== a && !q.path) this.pose(q, 'idle', 0.6); } const [l, r] = p.who; if (!p.apart) { const [L, Rr] = l.x <= r.x ? [l, r] : [r, l], m = clamp((L.x + Rr.x) / 2, -2, 2); L.slide = { x: m - 0.56, z: L.z }; Rr.slide = { x: m + 0.56, z: Rr.z }; } }
   together(a, b, what) {

@@ -1,6 +1,6 @@
 # Brawl Girls Fashion Life: modo Historia, "El hilo rojo" (The Red Thread)
 
-Documento de diseño. El guion completo, en inglés, está en `web/games/fashionlife/story/script.js`. Este modo se añade a los encargos que ya existen (`story.js`, `cast.js`), que no se tocan.
+Documento de diseño. El guion completo, en inglés, está en `web/games/fashionlife/story/script.js` y su ampliación en `script2.js` (secciones 12 a 16). Este modo se añade a los encargos que ya existen (`story.js`, `cast.js`), que no se tocan.
 
 ## 1. Premisa
 
@@ -141,7 +141,9 @@ El de Ottilie se cruza con el misterio: "la última chica a la que regalé un ve
 - Cada tercera cita puede acabar en pareja, ruptura o lío doble.
 - **Rival que puede ser aliada:** Vesna. Lleva la cuenta de los favores; con amistad suficiente, el día del contrato entran 31 renuncias a la vez.
 
-## 9. Los cinco finales
+## 9. Los finales
+
+Son seis. El sexto, *Names on a Napkin*, tiene su propio camino desde el capítulo 1 y está en la sección 12; se comprueba antes que estos cinco.
 
 Se comprueban en este orden. La decisión `fin` se toma en `last_door`.
 
@@ -216,4 +218,125 @@ Principales, en orden. Las del capítulo 4 dependen del camino.
 
 Vida diaria: `charm_*` (8), `sus_*` (10), `ask_*`, `leak_*` y `own_*` (12), `party_*` (5), `date_*` (9), `friend_*` (12), `rest_*` (4) y `rand_*` (10).
 
-Total: 138 escenas y 158 momentos de elección.
+Total de `script.js`: 138 escenas y 158 momentos de elección. Las de `script2.js` están en la sección 16.
+
+---
+
+# Ampliación (`script2.js`)
+
+Tres personas nuevas del público: **Dario** (m, 11), trompetista del Halfway, llega y se va siempre dejándose algo; **Anselm Roth** (m, 15), joyero, casado con su tienda; **Paloma Serrat** (f, 14), dueña de un yate que nunca ha salido del muelle porque se marea.
+
+## 12. El sexto final: Names on a Napkin
+
+Ella espera un bebé, no sabe de quién es y termina donde empezó: un viernes en el Halfway, desfilando embarazada sobre la tercera tabla. Es un círculo, no un castigo. Nadie la riñe y ella es la única tranquila.
+
+**Se elige jugando, no por accidente.** `drift` crece cada vez que deja en el aire la pregunta "¿somos algo?". Hace falta `drift >= 7` y que, en el capítulo 5, sigan vivas al menos dos relaciones con hombres con los que ha habido "una mañana con dos tazas" (`morn_mateo`, `morn_leo`, `morn_dario`, `morn_bruno`). Con un solo hombre, el camino no se abre. Y en `who_strange` todavía puede decir "es el arenque": entonces era el arenque y el camino se cierra.
+
+| Cap. | Escena | Detrás de | Qué pasa |
+|---|---|---|---|
+| 1 | `who_trumpet` | `bar_open` | Dario pregunta por primera vez "¿somos algo?". Se deja el cepillo de dientes |
+| 1 | `who_calendar` | `mum_first` | El calendario de la carnicería. Tinta, "dentista" para todo lo bueno, o en blanco. Mamá: "tuve una idea muy aproximada de cuándo" |
+| 1 | `who_bakery` | `debut_after` | Las cuatro de la mañana. Quedarse, un beso o que la acompañe tocando |
+| 2 | `who_brush` | `loft_move` | Cinco cepillos para dos personas. La profecía de Lola |
+| 2 | `who_pavement` | `club_after` | Dario se va seis semanas en un crucero y vuelve a preguntar |
+| 3 | `who_pier` | `beach_sunset` | Leo y su barca con agujeros, achicando hasta que sale el sol |
+| 3 | `who_dentist` | `crossroads` | Vesna lee el calendario: "Nueve dentistas en un mes". Cuenta mejor que ella |
+| 4 | `who_doors` | `roads` | Mateo, Leo y Dario coinciden en el piso. Tres salidas en diecinueve segundos, o la verdad |
+| 4 | `who_cups_*` | escenas de medianoche | La mañana siguiente con Mateo, Leo o Dario |
+| 5 | `who_strange` | `tide_fitting` | Se marea con el Tide Dress puesto. Ottilie: "la última chica que lo llevó se puso de ese color" (era su madre, embarazada de ella) |
+| 5 | `who_test`, `who_napkin` | `yuna_truth` | La prueba junto al salero, con Tess y Lola (o Lola al teléfono, si está enfadada). Los nombres en la servilleta, incluido el suyo, y la cuenta de Vesna |
+| 5 | `who_tell` → `who_table` o `who_doorstep` | `gala_after` | Lo cuenta a todos a la vez, uno a uno o a nadie. Mateo se arrodilla con una arandela, Leo compra un cochecito con matrícula, Dario huye y se deja la trompeta, Bruno manda cuarenta peras |
+| 6 | `who_sides` | `contract_war` | Las amigas toman partido: hay una porra en la pizarra del bar. Vesna apostó cien a "datos insuficientes" |
+| 6 | `who_door` | `last_door` | Un sobre con la respuesta: al dobladillo, a la estufa o bajo la mesa coja. Ella decide qué forma tiene su familia |
+| Final | `end_who`, `end_who2` | | Espejo de `bar_open`. Tónica con tres limas. Mamá confiesa que no hubo un saxofón, sino varios: "Te miré y se me olvidó preguntar". Última imagen: ella posando, embarazada, bajo el foco |
+
+`pregnant: true` se pone al empezar `end_who` y no se quita: en este final no aparece el bebé. "home" sigue disponible para quien es fiel a Mateo.
+
+## 13. Testigos
+
+El motor cuenta los romances (`romances`) y, tras fiestas, citas y favores, alguien puede haber visto algo. Siempre es idea de ella ofrecer dinero, un favor, una cena o la verdad; quien pide algo pide dinero o trabajo. `hush_<id>` recuerda el trato y la escena de vuelta depende de él.
+
+| Testigo | Desde | Dinero | Favor | Romance | Qué pasa luego |
+|---|---|---|---|---|---|
+| Tess | 1 | sí | dice que está "en la bodega" | no | Un cliente pide ver los nabos |
+| Yuna | 2 | sí | fregar | no | Con favor es leal; pagada, se le escapa que cobró |
+| Cassian | 2 | sí | aparcamientos | "tendría que facturarle las flores" | **Vuelve a pedir más** ("era la edición de primavera") |
+| Otis | 2 | sí | trípode | **sí** | La expone como volcán número trece: "Dormido" |
+| Ruby | 2 | se ofende | canguro | se ríe | La cubre con cuarenta minutos de tiburones |
+| Vesna | 2 | **emite un recibo** | ensayo de las cinco | no | Dot encuentra el recibo |
+| Bruno | 2 | sí | escuchar lo de las peras | **sí** | Quiere hacerlo oficial con nota de prensa |
+| Quist | 2 | la recepcionista sospecha más | regar 61 helechos | **sí** | Celosa: pone a los cactus los nombres de los otros |
+| Anselm | 2 | sí | lucir diamantes | halagado, pero casado con su tienda | Lo menciona en el trabajo de la joya |
+| Paloma | 2 | sí | dar de comer al gato | **sí** | Suelta amarras para tenerla solo para ella: nueve metros |
+| Lexi | 3 | sí, con contrato | gominolas | se ríe: no le quedan miércoles | Defiende el contrato |
+| Ottilie | 3 | - | ordenar botones | **sí** | Le vacía un cajón |
+| Dot | 3 | **es el titular** | algo mejor el domingo | dice que sí a la cena **y lo publica igual** | Se acuerda de la cena |
+| **Rosa, Imani, Mamá y Gus** | 2-3 | empeora | empeora | empeora | Honestos: solo sirve la verdad. La sorpresa es Gus: guardó un secreto 24 años gratis. Con Gus y Mamá se puede arreglar en la segunda escena |
+
+**Se encuentran por casualidad:** `meet_lift` (Mateo y Leo encerrados en un ascensor), `meet_soup` (Emily y Leo, misma hora, mesas vecinas), `meet_encore` (Leo contrata a Dario para una serenata). **Todo sale a la luz:** `out_cards`, la mala (cuatrocientos invitados y todas las tarjetas dicen "acompañante de {name}"; pierde dinero, reputación y los romances nuevos), y `out_team`, la buena (sus romances forman el equipo ganador del concurso del bar, "Los Dentistas").
+
+## 14. Trabajos de alto nivel
+
+Repetibles; la escena previa cambia a partir de la segunda vez.
+
+| Cap. | Trabajo | Se abre con | Paga |
+|---|---|---|---|
+| 3 | Orchard, the Perfume | Curves | 600 |
+| 3 | A Garage in Every Town (calendario) | Curves + Playsuit Garter | 750 |
+| 4 | Read It First (vídeo de Lexi) | Pink Halo + fama 20 | 850 |
+| 4 | Six Hundred Thousand Glasses (champán) | Hourglass | 900 |
+| 4 | The Ship That Stays (yate) | Gold Lame | 1000 |
+| 4 | Nought to Dinner in Four (salón del automóvil) | Full Bust | 1100 |
+| 5 | Nineteen Steps in the Desert (revista) | Grand Finale | 1500 |
+| 5 | The Northern Tear (joya) | Hourglass + Gilded Strap | 1900 |
+| 6 | The Goddess in Act Three (ópera) | Opera | 3000 |
+
+Trabajos de favor, una vez cada uno y casi sin paga: Cassian, Vesna, Dot, Ottilie, Lexi y Anselm (`j_w_*`).
+
+## 15. Lujos
+
+| Objeto | Precio | Quién puede | En casa | Cada mañana |
+|---|---|---|---|---|
+| The Word MINE, in Pink | 800 | tras Swoonly | neón | redes +1 |
+| A Week Without a Telephone | 1200 | sospecha 40 | - | baja mucho la sospecha, una vez |
+| Nine Songs, Seven of Them Hymns | 1400 | fiestera (3) | gramola | energía +4 |
+| A Brass Telescope | 1800 | fama 20 | telescopio | energía +3 |
+| The Dresser with the Three Mirrors | 2200 | tiene Gilded Strap | tocador | encanto +1 |
+| A Bar of Her Own ● | 2600 | fiestera (5) | barra | energía +6, -20 |
+| One Leg of a Racehorse ● | 2800 | lleva puesto Gold Lame | - | -30 |
+| The Pearls from the Closed Shop ● | 3200 | lleva puesto Mirage Silk | - | - |
+| Nine Fish Who Are Friends | 3400 | Curves | acuario | energía +7, -25 |
+| A Scooter That Rattles in Tune | 3800 | tiene Ring Catsuit | scooter | energía +6 |
+| Woman Leaving a Party ● | 4200 | fama 30 | cuadro | reputación +1 |
+| Herself, in Gold ● | 5200 | Hourglass + Grand Finale | estatua | +40 |
+| Lot Nineteen: A Piano ● | 6000 | tras el ático, fama 30 | piano (el que perdió Leo) | energía +8 |
+| The Lamp from the Honeymoon Suite | 7500 | Full Bust | lámpara de araña | reputación +1 |
+| A Box at the Opera, for Life | 7800 | Opera | - | reputación y encanto +1 |
+| The Very Serious Car ● | 9500 | Grand Finale + revista del desierto | coche | encanto +1, -60 |
+| The Northern Tear | 30000 | lleva Gilded Strap + trabajo de la joya | - | fama +10, encanto +5, una vez |
+
+● tiene escena propia. **Pegas que se descubren después:** Bruno se cuela a tocar el piano, los nueve peces acaban siendo uno, el cuadro es falso (lo pintó Otis, y la espalda es la de su madre), a la estatua le rezan los que van a examinarse, la factura del veterinario se divide entre cuatro patas y el telescopio enseña a Cassian bailando solo.
+
+**Cuatro fiestas más:** `party_yacht` (tener Gold Lame), `party_casino` (si lo lleva puesto, "ha venido vestida de premio"), `party_view` (fama 18) y `party_pool` (Curves).
+
+## 16. Mapa y marcas nuevas
+
+Camino `who_*` y `end_who*` (21); testigos `wit_*` (30); encuentros y revelaciones `meet_*`, `out_*` (5); fiestas (4); trabajos `gig_*`, `job_favour` (10); compras `buy_*` (7); percances `lux_*` (6); azar `rand_*` (4).
+
+Total de `script2.js`: 87 escenas y 97 momentos de elección.
+
+Marcas: `affair_<id>` (Otis, Quist, Bruno, Ottilie, Paloma, Dario), `hush_<id>`, `job_w_<id>`, `drift`, `morn_<id>`, `cand_<id>` (los nombres de la servilleta), `expecting`, `expecting_unknown`, `all_out` ("badly" o "well"), `lux_<objeto>`. `script2.js` nunca cambia `partner`, `fin`, `path` ni `thread`.
+
+## 17. Finales largos y créditos (`script3.js`)
+
+Cada final se ve así: sus dos escenas de siempre, hasta cuatro **epílogos** de personajes que la jugadora ha tratado (`EPILOGUE`: Lola en Lisboa, la deuda de Yuna, Vesna de maestra, el cómic de Emily, Ruby, Lexi, Cassian y Rosa, Otis y la doctora, Tess, la madre y Gus, Dot, y la villa si hay lujos), una **última escena** propia (`coda_<final>`) y unos **créditos** en los que ella posa mientras pasan sus cifras, las fotos que guardó y el reparto. `no` indica en qué finales sobra un epílogo porque ya se cuenta.
+
+`empty: 1` en una escena deja el decorado sin clientes (el bar cerrado).
+
+## 18. Álbum (`album.js`)
+
+- **Finales:** se guardan solos. "Watch" los repite con el cuerpo, la ropa, las marcas y las respuestas de entonces.
+- **Escenas:** la estrella de la barra superior guarda la que se está viendo.
+- **Fotos:** la cámara de la barra superior, en escenas y en casa; y tocando una foto al acabar un trabajo.
+
+Se entra desde Story, desde People o desde la tarjeta del final. Cada cinta guarda el estado del día en que empezó y las respuestas elegidas, no un vídeo. Al repetir, la partida de hoy se aparta y vuelve intacta (`watch()` apaga `canSave` mientras dura). Va en IndexedDB (`fashionlife.album`), con tope de 120 cintas y 240 fotos. Si cambia el texto de una respuesta en el guion, las cintas viejas toman la primera opción en ese punto.

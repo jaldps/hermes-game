@@ -194,6 +194,7 @@ app.leaveEdit = () => { clearProps(); show([]); studio.root.visible = false; pho
 app.tale = async () => { if (tale) return tale; ui.load("Opening the first page…"); await paint(); const { createStory } = await import("./story/game.js"); tale = createStory(app, { scene, cam, R, lights: { hemi, key, rim, pop, aim }, env: ROOM_ENV, audio, S, save, make, draw, flashes: (k) => { if (hall) hall.flash = k; }, hall: (v) => { studio.root.visible = false; if (v < 0) { if (hall) hall.root.visible = false; app.where = "story"; } else place("hall", v); photoLight(); } }); ui.load(null); return tale; };
 app.story = async (me, name) => { const t = await app.tale(); leave(); app.mode = "load"; ui.screen(null); app.leaveEdit(); wideShadow(5.2); app.brief = null; if (me) await t.begin(me, name); else if (t.saved) await t.enter(); else app.storyMenu(); };
 app.storyMenu = async () => { await app.tale(); ui.screen("story"); };
+app.album = async () => { const t = await app.tale(); leave(); ui.screen(null); app.leaveEdit(); wideShadow(5.2); t.openAlbum(); };
 window.__game = { app, get tale() { return tale; }, C, R, scene, cam, tick, draw, get state() { return { mode: app.mode, play: P.on && [P.state, P.n, +(P.z ?? 0).toFixed(1)], calls: R.info.render.calls, tris: R.info.render.triangles, brief: app.brief?.id, hero: app.hero }; } };
 await document.fonts?.load?.("40px 'Bungee'").catch?.(() => 0); requestAnimationFrame(loop);
 const sc = params.get('scene'), at = BRIEFS.find((b) => b.id === params.get('brief')) ?? BRIEFS[0];
