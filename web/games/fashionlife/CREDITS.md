@@ -145,3 +145,6 @@ Bound to our body with `tools/body/Bind.java`, simplified, pictures reduced to o
 
 ## Walks (`../runway/gaits.js`, `walk_soft.js`)
 Easy walk, Slow sway, Brisk and Hands on hips: from the walk that comes with Emily (2157992), same permission, laid over our skeleton. Catwalk: original.
+
+## Dances
+Recorded motion shared with Brawl Girls Modeling (`../runway/dances.js`): sources in `../runway/CREDITS.md`.

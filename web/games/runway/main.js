@@ -8,6 +8,7 @@ import { windowRoom } from '../fashionlife/film.js';
 import { detail } from '../fashionlife/real.js';
 import { STAND, STOPS } from './poses.js';
 import { BOOK, peopleIn, flows, arrange } from './book.js';
+import { danceTo } from './dances.js';
 import { profile, save, randomLook, canSave } from './store.js';
 import { createHall, createStudio, VENUES, LIGHTS } from './stage.js';
 import * as audio from './audio.js';
@@ -35,10 +36,13 @@ function show(list) { app.models = list; grade(); for (const g of app.people) if
 function clearProps() { for (const p of app.props) { scene.remove(p); p.userData.dispose(); } app.props = []; }
 
 // ---------------------------------------------------------------- walking
+const ONSTAGE = ['snake', 'arms', 'rumba', 'booty', 'twerk', 'belly'];   // the pole stays in the studio
 class Walker {
   constructor(g, o = {}) { Object.assign(this, { g, x: 0, z: 0, dir: 0, state: 'walk', t: 0, hold: 0, stop: -1, heel: 0, lane: 0, me: false }, o); this.hd = this.dir; g.walk(0); g.heading = this.hd; g.root.position.set(this.x, 0, this.z); g.gaze = null; }
   pose(i) { this.stop = i ?? (this.stop + 1) % STOPS.length; this.state = 'pose'; this.t = 0; this.g.strike(STOPS[this.stop], 0.55); audio.sfx.swish(); if (hall.flash < 1) this.burst = 1.6; }
   walk() { this.state = 'walk'; this.g.walk(0.45); }
+  /** Dances on the spot, a different dance every time, until she is told something else. */
+  dance() { this.stop = 0; this.state = 'pose'; this.t = 0; this.nd = ((this.nd ?? -1) + 1) % ONSTAGE.length; const d = danceTo(ONSTAGE[this.nd]); this.g.strike(d, 0.5); ui.toast('DANCE', d.n); audio.sfx.swish(); this.burst = 1.6; }
   turn() { this.dir = wrap(this.dir + PI) > 0 ? wrap(this.dir + PI) : wrap(this.dir + PI) + 2 * PI; this.spin = 1; if (this.state === 'pose') { this.state = 'pivot'; this.t = 0; this.g.walk(0.3); } audio.sfx.swish(); }
   update(dt) {
     const g = this.g; this.t += dt; const want = this.dir + (this.state === 'pose' ? STOPS[this.stop].ry ?? 0 : 0); let d = wrap(want - this.hd); if (Math.abs(Math.abs(d) - PI) < 0.05) d = PI; const step = clamp(d, -3.1 * dt, 3.1 * dt); this.hd = wrap(this.hd + step); g.heading = this.hd; const face = Math.max(0, Math.cos(d));
@@ -51,7 +55,7 @@ class Walker {
 const me = () => app.walkers.find((w) => w.me);
 app.cmd = (c) => {   // player's orders on the runway
   const w = me(); if (!w || w.state === 'gone') return; vibrate(12);
-  if (c === 'pose') { w.manual = true; w.pose(); } else if (c === 'turn') { w.turn(); } else if (c === 'walk') { if (w.state !== 'walk') { w.manual = false; if (app.mode === 'show' && Math.cos(w.dir) > 0 && w.z > hall.z1 - 1.4) w.dir = PI; w.walk(); } else { w.manual = true; w.pose(); } } ui.sync();
+  if (c === 'pose') { w.manual = true; w.pose(); } else if (c === 'dance') { w.manual = true; app.auto = false; w.dance(); } else if (c === 'turn') { w.turn(); } else if (c === 'walk') { if (w.state !== 'walk') { w.manual = false; if (app.mode === 'show' && Math.cos(w.dir) > 0 && w.z > hall.z1 - 1.4) w.dir = PI; w.walk(); } else { w.manual = true; w.pose(); } } ui.sync();
 };
 
 app.home = async () => { await runway('home'); };
@@ -159,10 +163,11 @@ function camera(dt) {
     else { lo.set(9, 0, 9); hi.set(-9, 0, -9); const cs = Math.cos(C.a), sn = Math.sin(C.a); let xl = 9, xr = -9, zl = 9, zr = -9, top = 0; for (const g of list) for (let i = 1; i < 18; i++) { g.boneList[i].getWorldPosition(_v); const x = _v.x * cs - _v.z * sn; xl = Math.min(xl, x); xr = Math.max(xr, x); const z = _v.x * sn + _v.z * cs; zl = Math.min(zl, z); zr = Math.max(zr, z); top = Math.max(top, _v.y); lo.min(_v); hi.max(_v); } const t = top + 0.42; fw = Math.max(1.5, xr - xl + 0.75); fh = Math.max(1.55, t + 0.22, (zr - zl + 0.7) * Math.sin(C.e) + t * Math.cos(C.e)); ctr.set((lo.x + hi.x) / 2, t / 2 - 0.02, (lo.z + hi.z) / 2); const mid = (xl + xr) / 2 - (ctr.x * cs - ctr.z * sn); ctr.x += mid * cs; ctr.z -= mid * sn; if (list.length > 1) _h.set(ctr.x, top + 0.1, ctr.z); else _h.y += 0.1; }
     head.lerp(_h, C.cut ? 1 : 1 - Math.exp(-14 * dt)); if (C.cut) head.copy(_h);
   }
-  C.H += (fh - C.H) * k; C.W += (fw - C.W) * k; C.z = Math.exp(damp(Math.log(C.z), Math.log(C.zoom), C.cut ? 99 : 7, C.cut ? 1 : dt)); C.pan = clamp(C.pan, -2.4, 1); C.p += (C.pan - C.p) * (C.cut ? 1 : 1 - Math.exp(-12 * dt));
+  const calm = !on && list[0]?.mode === 'pose' && list[0].pose?.clip; if (calm) { fh = Math.max(fh, 3.0); fw += 0.35; } const kk = calm && !C.cut ? 1 - Math.exp(-1.4 * dt) : k;   // dancers move inside the picture, the picture stays
+  C.H += (fh - C.H) * kk; C.W += (fw - C.W) * kk; C.z = Math.exp(damp(Math.log(C.z), Math.log(C.zoom), C.cut ? 99 : 7, C.cut ? 1 : dt)); C.pan = clamp(C.pan, -2.4, 1); C.p += (C.pan - C.p) * (C.cut ? 1 : 1 - Math.exp(-12 * dt));
   if (C.view === 'auto') { C.autoT -= dt; C.az += C.drift * dt; if (C.autoT <= 0) { const w = app.focus ?? app.walkers[0], n = Math.floor(rnd() * 6); C.autoT = 4.5 + rnd() * 2.5; C.drift = (rnd() - 0.5) * 0.14; C.az = (w?.dir ?? 0) + [0, 0.55, -0.6, 1.25, -1.2, PI - 0.4][n]; C.zoom = [1, 1.35, 1.9, 1, 1.15, 1][n]; C.el = [0.04, 0.02, 0.05, 0.22, 0.2, 0.1][n]; C.a = C.az - 0.05; C.e = C.el; C.z = C.zoom; } }
   C.a += wrap(C.az - C.a) * (C.cut ? 1 : 1 - Math.exp(-9 * dt)); const elMin = on ? 0.3 * Math.abs(Math.sin(C.a)) ** 2 : -0.04; C.e += (Math.max(C.el, elMin) - C.e) * (C.cut ? 1 : 1 - Math.exp(-9 * dt));
-  const tn = Math.tan(cam.fov * PI / 360), t = sm(1, 3.6, C.z), D0 = Math.max(C.H / (2 * tn), C.W / (2 * tn * asp)) + 0.35, dist = Math.max(0.95, D0 / C.z); _v.copy(ctr).lerp(head, t); _v.y = Math.max(0.35, _v.y + C.p); C.at.lerp(_v, C.cut ? 1 : 1 - Math.exp(-(on ? 9 : 8) * dt)); if (on) C.at.z = _v.z; C.cut = 0;
+  const tn = Math.tan(cam.fov * PI / 360), t = sm(1, 3.6, C.z), D0 = Math.max(C.H / (2 * tn), C.W / (2 * tn * asp)) + 0.35, dist = Math.max(0.95, D0 / C.z); _v.copy(ctr).lerp(head, t); _v.y = Math.max(0.35, _v.y + C.p); C.at.lerp(_v, C.cut ? 1 : 1 - Math.exp(-(on ? 9 : calm ? 1.8 + 5 * t : 8) * dt)); if (on) C.at.z = _v.z; C.cut = 0;
   if (C.view === 'pit' && on) { cam.position.set(0, 1.75, hall.endless ? C.at.z + 9 : hall.z1 + 4.4); const d = cam.position.distanceTo(C.at); cam.userData.fov = clamp(2 * Math.atan(C.H / 2 / d / C.z) * 180 / PI, 6, 60); }
   else { cam.userData.fov = 28; const ce = Math.cos(C.e); cam.position.set(C.at.x + Math.sin(C.a) * ce * dist, Math.max(0.42, C.at.y + Math.sin(C.e) * dist), C.at.z + Math.cos(C.a) * ce * dist); }
   const fov = cam.userData.fov; if (Math.abs(cam.fov - fov) > 0.01) cam.fov = C.view === 'pit' ? damp(cam.fov, fov, 5, dt) : 28; cam.aspect = asp; cam.setViewOffset(r.w, r.h, -r.x, -r.y, W, H); cam.lookAt(C.at); cam.updateMatrixWorld();

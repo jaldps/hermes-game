@@ -5,6 +5,7 @@ import { RigBuilder, Character, BONES, createCharacterMaterial } from '../archer
 import { scalp, bodyOf, realProps, makeRealCtx, buildFootwear, buildSkin, mouthOf } from '../archer/characters/realbody.js';
 import { CHARACTERS, OUTFITS, getCharacter } from '../archer/characters/index.js';
 import { walkOf, strideOf, solveWalk } from './gaits.js';
+import { solveDance } from './dances.js';
 import { buildBow } from '../archer/characters/body.js';
 import { buildHair, mane, cap, pony } from '../archer/characters/hair.js';
 import { hairline, loose, combed, tail as fall, braid, tie } from '../downhill/riders/strands.js';
@@ -172,7 +173,7 @@ export class Girl extends Character {
   /** Loose cloth: hangs as sewn while she walks and stands, and falls anew for every other pose. */
   _dress() {
     if (!this.skirted) return; if (this.cloth === null) { this.low(CONTACT); this.field ??= this._field(); this.bare ??= this._field(true); this.cloth = drapery(this, BONES, this.skirted) ?? 0; } if (!this.cloth) return;
-    if (this.mode !== 'pose' || !bends(this)) { hang(this.cloth); this.draped = null; return; } if (this.draped === this.pose && this.sat === this.pose) return; if (this.pose.ls && this.draped?.ls === this.pose.ls) { this.draped = this.pose; return; }   /* another gesture over the same legs */ this.draped = this.pose; this.blend = 1; drape(this, this.cloth, this._seat(this.pose));
+    if (this.mode !== 'pose' || this.pose.clip || !bends(this)) { hang(this.cloth); this.draped = null; return; } if (this.draped === this.pose && this.sat === this.pose) return; if (this.pose.ls && this.draped?.ls === this.pose.ls) { this.draped = this.pose; return; }   /* another gesture over the same legs */ this.draped = this.pose; this.blend = 1; drape(this, this.cloth, this._seat(this.pose));
   }
   /** The top of what she sits on, in her own space (the sizes are those of props.js). */
   _seat(p) {
@@ -214,7 +215,7 @@ export class Girl extends Character {
   }
   /** The way out for a point of the arm that is inside the body: out = move, returns how deep it is. */
   _inside(p, pad, out, skip) {
-    const f = this.bare && this.mode === 'pose' && bends(this) ? this.bare : (this.field ??= this._field()), J = this.J; let best = 0;
+    const f = this.bare && this.mode === 'pose' && !this.pose.clip && bends(this) ? this.bare : (this.field ??= this._field()), J = this.J; let best = 0;
     for (const [i, n, lo, hi] of [[1, 'hips', f.y0, J.spine[1]], [2, 'spine', J.spine[1], J.chest[1]], [3, 'chest', J.chest[1], f.y1]]) {
       const r = _c.copy(p).sub(this.P[i]).applyQuaternion(_q.copy(this.Q[i]).invert()), y = r.y + J[n][1]; if (y < lo || y >= hi) continue; const x = r.x + J[n][0], z = r.z + J[n][2], d = Math.hypot(x, z) || 1e-4, u = (Math.atan2(x, z) / (2 * Math.PI) + 1) * f.A - 0.5, a = Math.floor(u), m = Math.min(f.N - 1, Math.floor((y - f.y0) / (f.y1 - f.y0) * f.N)) * f.A, w = u - a, R = f.R[m + a % f.A] * (1 - w) + f.R[m + (a + 1) % f.A] * w, e = R + pad - d;
       if (e > best) { best = e; out.set(x / d, 0, z / d).applyQuaternion(this.Q[i]).multiplyScalar(e); }
@@ -253,6 +254,7 @@ export class Girl extends Character {
   }
   /** Hips, back, head and legs. */
   solveBody(pose, t) {
+    if (pose.clip) return solveDance(this, pose);
     const k = this.k, sz = this.size, br = Math.sin(t * 1.9), sway = Math.sin(t * 0.8), legs = [pose.L, pose.R]; let y, hr = pose.hr ?? [0, 0, 0];
     this.ground = -(this.B.lift ?? 0); const g0 = this.ground, hx = (pose.hip?.[0] ?? 0) * k, hz = (pose.hip?.[2] ?? 0) * k;
     if (pose.seat != null) y = pose.seat * k + 0.03 + sz.seat * (pose.sit ?? 0.42); else if (pose.hip?.[1] != null) y = pose.hip[1] * k + sz.seat * (pose.fat ?? 0) + (this.sat === pose ? this.dip : 0);
@@ -287,6 +289,7 @@ export class Girl extends Character {
   }
   /** Arms last: they may rest on the legs or on another model. */
   solveArms(pose, t, others) {
+    if (pose.clip) return;   // solved with the rest of her
     for (const n of ['L', 'R']) {
       const s = n === 'L' ? 1 : -1, a = pose['a' + n] ?? { on: 'hips', a: [s * 0.3, -0.02, 0.03] }, T = _t.clone();
       if (a.of != null && others?.[a.of]) { const o = others[a.of], d = a.sd ?? s; if (a.on === 'side') T.set(d * (o.size.hipW + a.a[0]), a.a[1] * o.k, a.a[2] * o.k).applyQuaternion(o.Q[1]).add(o.P[1]); else o.anchor(a.on, a.a, T); o.yawNode.localToWorld(T); this.yawNode.worldToLocal(T); }
@@ -304,7 +307,7 @@ export class Girl extends Character {
   begin(dt) {
     this.poseT = (this.poseT ?? 0) + dt; if (this.blend < 1) this.blend = Math.min(1, this.blend + dt / this.blendT);
     if (this.mode === 'strut' && this.way?.d) { const d = this.way.d; this.t += dt; this.walkPhase += dt * this.pace * this.way.pace / d.t * 2 * Math.PI; this.yawNode.rotation.y = 0; this.yawNode.position.y = this.B.lift ?? 0; this.place(); this.root.updateMatrixWorld(true); solveWalk(this, this.way, (this.walkPhase / (2 * Math.PI)) % 1); }
-    else if (this.mode === 'strut') super.update(dt * this.pace); else { this.t += dt; this.yawNode.rotation.y = 0; this.yawNode.position.y = this.B.lift ?? 0; this.place(); this.root.updateMatrixWorld(true); this.solveBody(this.pose, this.t); if (this.sat !== this.pose) this.settle(this.pose); }
+    else if (this.mode === 'strut') super.update(dt * this.pace); else { this.t += dt; this.yawNode.rotation.y = 0; this.yawNode.position.y = this.B.lift ?? 0; this.place(); this.root.updateMatrixWorld(true); this.solveBody(this.pose, this.t); if (!this.pose.clip && this.sat !== this.pose) this.settle(this.pose); }
   }
   place() { this.root.rotation.y = this.heading - this.yawNode.rotation.y; }
   end(others) {

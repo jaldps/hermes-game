@@ -6,10 +6,12 @@ import * as REF2 from './poses_ref2.js';
 import * as REF3 from './poses_ref3.js';
 import FC from './poses_fc.js';
 import { makeProp, bedTop } from './props.js';
+import { DANCE_BOOK } from './dances.js';
 
 const fc = (test) => FC.filter((q) => test(q[2], q[3])).map(([, n, , , p]) => ({ n, ...p })), ACTION = ['stand-bend', 'stand-lunge', 'run', 'stairs', 'inverted'];
 export const BOOK = [
   ['fashion', 'Fashion', [...STAND, ...fc((f, s) => (f === 'standing' || s === 'walk') && !ACTION.includes(s)), ...REF.R_FASHION]],
+  ['dance', 'Dances', DANCE_BOOK],
   ['glamour', 'Glamour & pin-up', [...GLAM, ...REF.R_GLAMOUR]],
   ['boudoir', 'Boudoir', [...BOUDOIR, ...REF.R_BOUDOIR]],
   ['couples', 'Couples', [...COUPLES, ...REF3.R_COUPLE]],
@@ -24,7 +26,7 @@ export const BOOK = [
   ['trio', 'Trio', TRIO],
 ];
 export const peopleIn = (p) => p.g?.length ?? 1;
-const STILL = new Set(['fashion', 'glamour', 'upper', 'back']);
+const STILL = new Set(['dance', 'fashion', 'glamour', 'upper', 'back']);
 /** Can she move from the pose before into this one, or does the picture cut? */
 export const flows = (fam, p) => STILL.has(fam) && !p.g && !p.prop && !p.wall && !p.rail && !p.bed;
 /** Put the models in place, solve them, and build what they sit, lie or lean on. Returns the furniture, already in the scene. */

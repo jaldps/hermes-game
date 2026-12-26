@@ -1,0 +1,31 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Dance</title><link rel="icon" href="data:,">
+<!-- Turns recorded dances (FBX with a named skeleton) into web/games/runway/dance_data.js. Copy this page next to a folder "m" with the recordings and "lib" with three.js, open it, call bake(). Only the motion is read. -->
+<script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script></head><body><script type="module">
+import * as THREE from 'three'; import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+const PX = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==', mgr = new THREE.LoadingManager(); mgr.setURLModifier((u) => (/\.fbx/i.test(u) ? u : PX));
+const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'upperArmL', 'foreArmL', 'handL', 'upperArmR', 'foreArmR', 'handR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR'], FPS = 20;
+const MIX = { hips: 'Hips', spine: 'Spine1', chest: 'Spine2', neck: 'Neck', head: 'Head', upperArmL: 'LeftArm', foreArmL: 'LeftForeArm', handL: 'LeftHand', upperArmR: 'RightArm', foreArmR: 'RightForeArm', handR: 'RightHand', thighL: 'LeftUpLeg', shinL: 'LeftLeg', footL: 'LeftFoot', thighR: 'RightUpLeg', shinR: 'RightLeg', footR: 'RightFoot' };
+const MW = { hips: 'Core', spine: 'Belly', chest: 'Chest', neck: 'Neck', head: 'Head', upperArmL: 'L_Hand_B', foreArmL: 'L_Hand_C', handL: 'L_Hand_D', upperArmR: 'R_Hand_B', foreArmR: 'R_Hand_C', handR: 'R_Hand_D', thighL: 'L_Leg_B', shinL: 'L_Leg_C', footL: 'L_Leg_D', thighR: 'R_Leg_B', shinR: 'R_Leg_C', footR: 'R_Leg_D' };
+const P = (m) => new THREE.Vector3().setFromMatrixPosition(m), Qm = (m) => { const p = new THREE.Vector3(), r = new THREE.Quaternion(), s = new THREE.Vector3(); m.decompose(p, r, s); return r; };
+/** Read one recording: per frame the direction of every bone (seen from the pose of rest), the middle of the hip joints and both ankles in leg lengths. */
+window.read = async (file, { map = MIX, clip, staff } = {}) => {
+  const g = await new FBXLoader(mgr).loadAsync('./m/' + file + '.fbx'), B = {}, bind = {}; g.updateMatrixWorld(true);
+  g.traverse((o) => { if (o.isBone) { const n = o.name.replace(/^mixamorig\d*:?/, ''); if (!B[n] || (o.children.length > B[n].children.length)) B[n] = o; } }); for (const n in B) bind[n] = B[n].matrixWorld.clone();
+  g.traverse((o) => { if (o.isSkinnedMesh) o.skeleton.bones.forEach((b, i) => { bind[b.name.replace(/^mixamorig\d*:?/, '')] = o.matrixWorld.clone().multiply(o.bindMatrix.clone().invert()).multiply(o.skeleton.boneInverses[i].clone().invert()); }); });
+  const nx = {}; for (const s of ['L', 'R']) { nx['upperArm' + s] = 'foreArm' + s; nx['foreArm' + s] = 'hand' + s; nx['thigh' + s] = 'shin' + s; nx['shin' + s] = 'foot' + s; }
+  const rest = {}, dn = new THREE.Vector3(0, -1, 0); for (const k of BONES) { const b = bind[map[k]]; if (!b) throw Error('no ' + map[k]); const A = new THREE.Quaternion(), f = /^hand/.test(k) ? 'foreArm' + k[4] : k; if (nx[f]) A.setFromUnitVectors(dn, P(bind[map[nx[f]]]).sub(P(bind[map[f]])).normalize()); rest[k] = Qm(b).invert().multiply(A); }
+  const c = clip ? g.animations.find((a) => a.name === clip) : g.animations.reduce((a, b) => (b.tracks.length > a.tracks.length || a.duration < 0.1 ? b : a)), mx = new THREE.AnimationMixer(g); mx.clipAction(c).play();
+  const L = (a, b) => P(bind[map[a]]).distanceTo(P(bind[map[b]])), leg = L('thighL', 'shinL') + L('shinL', 'footL'), n = Math.round(c.duration * FPS), F = [];
+  for (let i = 0; i < n; i++) { mx.setTime(Math.min(c.duration - 1e-4, i / FPS)); g.updateMatrixWorld(true); const w = (k) => B[map[k]].matrixWorld, h = P(w('thighL')).add(P(w('thighR'))).multiplyScalar(0.5), f = { q: {}, h: h.toArray().map((x) => x / leg) }; for (const k of BONES) f.q[k] = Qm(w(k)).multiply(rest[k]); for (const s of ['L', 'R']) { f[s] = P(w('foot' + s)).sub(h).toArray().map((x) => x / leg); f['w' + s] = P(w('hand' + s)).sub(h).toArray().map((x) => x / leg); } if (staff) f.st = P(B[staff].matrixWorld).toArray().map((x) => x / leg); F.push(f); }
+  return { n, t: c.duration, F, leg, ankle: Math.min(P(bind[map.footL]).y, P(bind[map.footR]).y) / leg, bindLeg: P(bind[map.thighL]).sub(P(bind[map.footL])).toArray().map((x) => +(x / leg).toFixed(2)) };
+};
+/** Turn it into numbers: 20 moments a second, each 17 directions (x y z w / 32767) and three points (/ 10000 leg lengths): middle of the hip joints over the floor, left and right ankle from there. */
+window.pack = (r, { back } = {}) => {
+  const F = r.F, low = F.flatMap((f) => [f.h[1] + f.L[1], f.h[1] + f.R[1]]).sort((a, b) => a - b), floor = low[Math.floor(low.length * 0.03)], step = (a, b) => BONES.reduce((s, k) => s + a.q[k].angleTo(b.q[k]), 0) / 17, usual = F.slice(1).map((f, i) => step(F[i], f)).sort((a, b) => a - b)[F.length >> 1], gap = step(F[F.length - 1], F[0]), X = !back && gap > usual * 3 && gap > 0.06 ? 10 : 0, n = F.length - X, mid = [0, 2].map((e) => { const v = F.map((f) => f.h[e]); return (Math.min(...v) + Math.max(...v)) / 2; }), out = new Int16Array(n * 77);
+  const lerp = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t); let last = {};
+  for (let i = 0; i < n; i++) { let f = F[i]; if (i < X) { const e = F[n + i], t = (i + 0.5) / X, k = t * t * (3 - 2 * t); f = { q: Object.fromEntries(BONES.map((b) => [b, e.q[b].clone().slerp(F[i].q[b], k)])), h: lerp(e.h, F[i].h, k), L: lerp(e.L, F[i].L, k), R: lerp(e.R, F[i].R, k) }; }
+    let o = i * 77; for (const b of BONES) { const q = f.q[b].clone().normalize(); if (last[b] && last[b].dot(q) < 0) q.set(-q.x, -q.y, -q.z, -q.w); last[b] = q; for (const x of q.toArray()) out[o++] = Math.round(x * 32767); } for (const x of [f.h[0] - mid[0], f.h[1] - floor, f.h[2] - mid[1], ...f.L, ...f.R]) out[o++] = Math.round(x * 10000); }
+  let s = ""; const u = new Uint8Array(out.buffer); for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return { n, joined: X, gap: +gap.toFixed(3), usual: +usual.toFixed(3), d: btoa(s), out };
+};
+window.THREE = THREE; window.MW = MW; window.BONES = BONES; window.FPS = FPS; window.__ready = 1;
+</script></body></html>
