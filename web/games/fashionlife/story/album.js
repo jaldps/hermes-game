@@ -1,10 +1,10 @@
-// Her album: endings and scenes that can be watched again exactly as they were lived, and photographs. Pictures are too big for the
+// Her album: the doors of the chapters, endings and scenes that can be watched again exactly as they were lived, and photographs. Pictures are too big for the
 // career file, so they have a drawer of their own (IndexedDB); tests and browsers without one keep them in memory.
 import { canSave } from '../store.js';
-const FULL = { tapes: 120, photos: 240 }, mem = { tapes: new Map(), photos: new Map() }; let db = null;
+const FULL = { tapes: 120, photos: 240, chapters: 60 }, mem = { tapes: new Map(), photos: new Map(), chapters: new Map() }; let db = null;
 const open = () => (db ??= new Promise((r) => {
   if (!canSave.on || !self.indexedDB) return r(null);
-  try { const q = indexedDB.open('fashionlife.album', 1); q.onupgradeneeded = () => { for (const k in mem) q.result.createObjectStore(k, { keyPath: 'id' }); }; q.onsuccess = () => r(q.result); q.onerror = q.onblocked = () => r(null); } catch (e) { r(null); }
+  try { const q = indexedDB.open('fashionlife.album', 2); q.onupgradeneeded = () => { for (const k in mem) if (!q.result.objectStoreNames.contains(k)) q.result.createObjectStore(k, { keyPath: 'id' }); }; q.onsuccess = () => r(q.result); q.onerror = q.onblocked = () => r(null); } catch (e) { r(null); }
 }));
 const ask = async (kind, mode, f) => { const b = await open(); if (!b) return undefined; return new Promise((r, no) => { const t = b.transaction(kind, mode), q = f(t.objectStore(kind)); t.oncomplete = () => r(q.result ?? null); t.onerror = t.onabort = () => no(t.error); }); };
 export const album = {

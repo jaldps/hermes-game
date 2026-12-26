@@ -340,3 +340,19 @@ Cada final se ve así: sus dos escenas de siempre, hasta cuatro **epílogos** de
 - **Fotos:** la cámara de la barra superior, en escenas y en casa; y tocando una foto al acabar un trabajo.
 
 Se entra desde Story, desde People o desde la tarjeta del final. Cada cinta guarda el estado del día en que empezó y las respuestas elegidas, no un vídeo. Al repetir, la partida de hoy se aparta y vuelve intacta (`watch()` apaga `canSave` mientras dura). Va en IndexedDB (`fashionlife.album`), con tope de 120 cintas y 240 fotos. Si cambia el texto de una respuesta en el guion, las cintas viejas toman la primera opción en ese punto.
+
+## 19. La cuarta entrega (`script4.js` textos, `life.js` reglas)
+
+Todo lo que recuerda `life.js` va en `S.story.x`; las partidas antiguas lo crean al cargar.
+
+- **Cassandra** (cara de la agencia y novia de Cassian, que la usa). Orden: `cas_enter` (cap. 2), `cas_orders`, `cas_sofa`, `cas_crack`, `cas_book`, `cas_kiss` (opcional) y `cas_last`. Cada 4 a 6 días prepara una jugada: un trabajo, una amiga, un secreto o un romance. Se avisa con `tip_*` y hay tres días para adelantarse desde su página; si sale bien, `foil_*` o `cas_trap`; si no, `cas_job`, `tempt_*`, `cas_secret` o `steal_*`. Tres salidas: libre, dueña o de vuelta con él.
+- **Memoria.** `deed_<id>` guarda lo último que ella le hizo a cada persona (plantar, sobornar, defender, mentir, cumplir, cuidar, herir, decir la verdad). La próxima vez que hablan en una escena de diario, esa persona saluda con la frase de `HELLO`. Las escenas `def_*` dan ocasión de defender a una amiga.
+- **Romances.** A los 5 días sin verse, `cool_*`; a los 9, `other_*`; con dudas y varios romances, `jeal_*`. Llamar gana dos días. `eve_*` y `hang_*` son citas y tardes que se pueden repetir.
+- **Semana.** Cada 5 a 7 días llegan dos o tres invitaciones para la misma noche. A quien se deja plantado se le dice la verdad, una excusa o nada.
+- **Dudas.** `doubt_<id>` de 0 a 100 por persona. Con 40 o más pregunta (`doubt_*`), y hay que repetir la excusa que oyó. Las parejas de `TALKS` se cuentan las cosas.
+- **Ropa.** `look` vale `gala`, `daring`, `discreet` o `casual` según las prendas. `DRESSED` añade respuestas a escenas que ya existían, con su etiqueta.
+- **Embarazo.** Señales `sign_*` desde el capítulo 5 y escenas `exp_*`; la barriga crece por días; trabajos `g_round`, `g_high` y `g_names`.
+- **Trabajos.** Tipo nuevo `dance` (`d_bar`, `d_club`, `d_stage`, `d_rival`, `g_dance`). Imprevistos en `MISHAPS`, como mucho uno por trabajo. Resaca o copas de más en `STATES`, la mañana siguiente a una noche larga. `mis_admirer` es una escena rara: ella lo para y él paga las consecuencias.
+- **Poses.** Cada familia sube con el uso (3, 7 y 12): más margen y más puntos, y al final es su estilo y llegan encargos `sty_*`.
+- **Mapa.** Al empezar cada capítulo se guarda el estado (`chapters` en el álbum). Volver atrás conserva la partida de ahora como "Where you left off". `FORKS` lista los caminos.
+- **Cámara y pantalla.** Un dedo gira, dos acercan o desplazan, la rueda acerca; un toque pasa el texto. "Give the camera back" la devuelve. La pantalla gira con el móvil; en la app hay un botón para girarla y un ajuste para fijarla.

@@ -1,7 +1,7 @@
 // The director: plays the scenes of script.js with living people. Beats move, turn and gesture the cast, place the camera and wait for the reader.
 import * as THREE from 'three';
 import { furnish, buildSet, HALLSPOTS, HALLSEATS } from './sets.js';
-import { poses, isSit, PAIRS } from './gestures.js';
+import { poses, isSit, isDance, PAIRS } from './gestures.js';
 import { buildGuest, speaking } from './people.js';
 import { flip } from '../../runway/poses.js';
 import { makeProp } from '../../runway/props.js';
@@ -62,6 +62,7 @@ export class Director {
   async run(beats, alive, done) {
     for (const b of beats) {
       if (!alive()) return; if (done?.has(b)) continue; const [k, a, c, d, e] = b;
+      if (k === 'say' && a !== 'me' && this.hello) { const h = this.hello(a, this.sceneId); if (h && (await this.run(h, alive))?.go) return; if (!alive()) return; }
       if (k !== "say" && k !== "think" && k !== "narr") this.ui.hush?.(); if (k === 'put') this.place(a, c, d); else if (k === 'enter') { this.enter(a, c, d); await this.wait(0.5); }
       else if (k === 'walk') { this.walk(a, c); await this.wait(0.7); } else if (k === 'exit') { this.exit(a, c); await this.wait(0.35); }
       else if (k === 'do') { this.act(a, c, d); await this.wait(PAIRS[c] ? 1.7 : 1.0); }
@@ -69,7 +70,7 @@ export class Director {
       else if (k === 'cam') { this.camera(a, c); } else if (k === 'fx') await this.fx(a); else if (k === 'music') this.audio.music.mood?.(a); else if (k === 'wait') await this.wait(a);
       else if (k === 'set') this.state.apply(a); else if (k === 'if') { const r = await this.run(this.state.test(a) ? c ?? [] : d ?? [], alive); if (r?.go) return r; }
       else if (k === 'go') return { go: a };
-      else if (k === 'choice') { const open = a.filter((o) => !o.if || this.state.test(o.if)), list = open.length ? open : [a[a.length - 1]]; this.skip = false; const i = await this.choose(list); if (!alive()) return; const o = list[i]; if (o.fx) this.state.apply(o.fx); const r = await this.run(o.beats ?? [], alive); if (r?.go) return r; if (o.go) return { go: o.go }; }
+      else if (k === 'choice') { const open = a.filter((o) => !o.if || this.state.test(o.if)), list = open.length ? open : [a[a.length - 1]]; this.skip = false; const i = await this.choose(list); this.onPick?.(list[i], list); if (!alive()) return; const o = list[i]; if (o.fx) this.state.apply(o.fx); const r = await this.run(o.beats ?? [], alive); if (r?.go) return r; if (o.go) return { go: o.go }; }
     }
   }
   /** Which answer; the story may remember it, or give the one it remembers. */
@@ -99,7 +100,7 @@ export class Director {
   /** A gesture, alone or together with somebody. */
   act(id, what, other) {
     const a = this.show(id); if (!a) return; if (PAIRS[what]) { const b = other && this.show(other) || this.partner(a); if (b) return this.together(a, b, what); what = 'idle'; } if (other) a.with = other; if (a.path) { a.after = what; return; } this.release(a);
-    if (isSit(what) && !a.seat) { a.seat = true; const m = makeProp('cube', a.g.k); a.chair = m; } else if (a.seat && ['dance', 'look_back', 'kneel_ring', 'hip', 'proud', 'belly', 'wave'].includes(what)) { a.seat = false; const f = 0.45; this.unchair(a); this.go(a, { x: a.x + Math.sin(a.h) * f, z: a.z + Math.cos(a.h) * f + 0.2, ry: null }, () => this.pose(a, what, 0.5)); return; }
+    if (isSit(what) && !a.seat) { a.seat = true; const m = makeProp('cube', a.g.k); a.chair = m; } else if (a.seat && (isDance(what) || ['look_back', 'kneel_ring', 'hip', 'proud', 'belly', 'wave'].includes(what))) { a.seat = false; const f = 0.45; this.unchair(a); this.go(a, { x: a.x + Math.sin(a.h) * f, z: a.z + Math.cos(a.h) * f + 0.2, ry: null }, () => this.pose(a, what, 0.5)); return; }
     this.pose(a, what, 0.5);
   }
   unchair(a) { if (a.chair) { this.scene.remove(a.chair); a.chair.userData.dispose(); a.chair = null; } }
@@ -125,9 +126,15 @@ export class Director {
   }
   async tell(kind, text) { this.speaker = null; await this.ui.say({ kind, who: kind === 'think' ? this.nameOf('me') : '', text: this.fill(text), skip: () => this.skip }); }
   nameOf(id) { return id === 'me' ? this.state.name : this.cast[id]?.n ?? id; }
-  fill(t) { return String(t).replaceAll('{name}', this.state.name); }
+  fill(t) { return String(t).replace(/\{(\w+)\}/g, (m, k) => (k === 'name' ? this.state.name : this.state.flag(k) || m)); }
 
   // ---------------------------------------------------------------- camera
+  /** The player takes the camera: from here on it goes round what it was looking at, until it is given back. */
+  grab() { if (this.mine || !this.on.size) return this.mine; const d = _c.copy(this.eye).sub(this.look), r = Math.max(0.6, d.length()); return (this.mine = { at: this.look.clone(), az: Math.atan2(d.x, d.z), el: Math.asin(clamp(d.y / r, -1, 1)), r, x: 0, y: 0, s: null }); }
+  drag(dx, dy) { const m = this.grab(); if (!m) return; const max = this.hallOn ? 9 : this.set?.open ? 1.15 : 1.45; m.az = clamp(m.az - dx * 0.0075, -max, max); m.el = clamp(m.el + dy * 0.005, -0.16, 0.85); }
+  zoomBy(k) { const m = this.grab(); if (m) m.r = clamp(m.r / k, 0.75, 9); }
+  slideBy(dx, dy) { const m = this.grab(); if (!m) return; const u = m.r / innerHeight * 0.62; m.at.x = clamp(m.at.x - Math.cos(m.az) * dx * u, -4, 4); m.at.z += Math.sin(m.az) * dx * u; m.at.y = clamp(m.at.y + dy * u, 0.35, 2.6); }
+  release_() { this.mine = null; this.cut = 1; }
   camera(k, id) { this.shot = { k, id: id ?? this.shot.id, t0: this.t, side: ((this.side = (this.side ?? 1) * -1)) }; this.held = 2; this.cut = 1; }
   /** Between the shots of the script the camera follows the talk by itself. */
   auto(a) { if (this.held-- > 0) return; const n = this.on.size, cyc = n > 1 ? ['two', 'close', 'over', 'close', 'two', 'orbit'] : ['close', 'low', 'orbit']; this.cyc = ((this.cyc ?? -1) + 1) % cyc.length; const k = cyc[this.cyc]; if (this.shot.k === k && this.shot.id === a.id) return; this.shot = { k, id: a.id, t0: this.t, side: ((this.side = (this.side ?? 1) * -1)) }; this.cut = 1; this.held = k === 'two' ? 1 : 0; }
@@ -148,8 +155,10 @@ export class Director {
     else { if (list.length) { let l = 9, q = -9, zz = 0; for (const o of list) { l = Math.min(l, o.x); q = Math.max(q, o.x); zz += o.z; } T.set((l + q) / 2, 1.32, zz / list.length); ww = Math.max(2.4, q - l + 1.5); if (port) ww = Math.min(ww, 4.4); } hh = 2.95; az = 0.13 * Math.sin(t * 0.16 + 0.6); el = 0.045; }
     const wantOff = this.clear(a, sh, T, az, max); sh.off = this.cut || sh.off == null ? wantOff : sh.off + (wantOff - sh.off) * Math.min(1, dt * 2); az += sh.off;
     const dist = Math.max(hh / (2 * tn), ww / (2 * tn * asp)) + 0.15; if (el > 0.2 && this.set && !this.set.open) el = Math.min(el, Math.asin(clamp((3.95 - T.y) / dist, 0.05, 1))); const ce = Math.cos(el); _c.set(T.x + Math.sin(az) * ce * dist, T.y + Math.sin(el) * dist, T.z + Math.cos(az) * ce * dist); const lim = this.set?.open ? 9 : this.hallOn ? 8 : 5.9; _c.x = clamp(_c.x, -lim, lim); _c.y = Math.max(0.28, _c.y);
-    const k = this.cut ? 1 : 1 - Math.exp(-(sh.k === "track" ? 9 : 3.2) * dt); this.look.lerp(T, k); this.eye.lerp(_c, k); this.cut = 0; cam.position.copy(this.eye); if (this.shake > 0) { this.shake -= dt; const s = this.shake * 0.06; cam.position.x += Math.sin(this.t * 61) * s; cam.position.y += Math.sin(this.t * 47) * s; }
-    cam.aspect = asp; cam.setViewOffset(r.w, r.h, -r.x, -r.y, W, H); cam.near = 0.1; cam.lookAt(this.look); cam.updateMatrixWorld(); const { key, rim, aim } = this.lights; aim.position.set(clamp(this.look.x, -1.5, 1.5), 1, clamp(this.look.z, -1, 1)); for (const L of [key, rim]) L.position.copy(aim.position).add(L.userData.off); aim.updateMatrixWorld();
+    const M = this.mine; if (M) { if (this.hallOn && a) { M.at.z += a.z - (M.z0 ?? a.z); M.z0 = a.z; } const c = Math.cos(M.el); T.copy(M.at); let r = M.r; if (this.set && !this.set.open && M.el > 0.05) r = Math.min(r, Math.max(0.75, (4.1 - T.y) / Math.sin(M.el))); _c.set(T.x + Math.sin(M.az) * c * r, Math.max(0.2, T.y + Math.sin(M.el) * r), T.z + Math.cos(M.az) * c * r); _c.x = clamp(_c.x, -lim, lim); }
+    const k = this.cut ? 1 : 1 - Math.exp(-(M ? 16 : sh.k === "track" ? 9 : 3.2) * dt); this.look.lerp(T, k); this.eye.lerp(_c, k); this.cut = 0; cam.position.copy(this.eye); if (this.shake > 0) { this.shake -= dt; const s = this.shake * 0.06; cam.position.x += Math.sin(this.t * 61) * s; cam.position.y += Math.sin(this.t * 47) * s; }
+    if (this.set?.dark && this.set.light) { const q = clamp((Math.atan2(this.eye.x - this.look.x, this.eye.z - this.look.z) - 0.75) / 0.6, 0, 1); this.scene.environmentIntensity = this.set.light.env * (1 - 0.85 * q); } /* from far to the right a polished floor would mirror a window that isn't there */
+    cam.aspect = asp; cam.setViewOffset(r.w, r.h, -r.x, -r.y, W, H); cam.near = 0.1; cam.lookAt(this.look); if (this.sway) cam.rotateZ(Math.sin(this.t * 1.15) * 0.07 * this.sway + Math.sin(this.t * 0.7) * 0.03 * this.sway); cam.updateMatrixWorld(); const { key, rim, aim } = this.lights; aim.position.set(clamp(this.look.x, -1.5, 1.5), 1, clamp(this.look.z, -1, 1)); for (const L of [key, rim]) L.position.copy(aim.position).add(L.userData.off); aim.updateMatrixWorld();
   }
   /** Step aside when somebody stands between the lens and the one we look at. */
   clear(a, sh, T, az, max) {
@@ -179,11 +188,11 @@ export class Director {
       const p = a.path, q = p.pts?.[0], tx = q ? q[0] : p.x, tz = q ? q[1] : p.z, dx = tx - a.x, dz = tz - a.z, d = Math.hypot(dx, dz), th = Math.atan2(dx, dz), turn = wrap(th - a.h); a.h += clamp(turn, -5.5 * dt, 5.5 * dt); g.pace = 1.15; const v = g.speed * dt * Math.max(0, Math.cos(turn)) * (g.blend ?? 1); a.x += Math.sin(th) * Math.min(v, d); a.z += Math.cos(th) * Math.min(v, d); const n = Math.floor(g.walkPhase / PI); if (n !== a.heel) { a.heel = n; if (!a.extra) this.audio.sfx.heel(a.sex === 'm' ? 0.35 : 0.8); }
       if (d - v < 0.05) { if (q) p.pts.shift(); else { g.pace = 1; this.arrive(a, p, p.then); if (a.after && !a.leaving && !a.pair) { this.act(a.id, a.after); } a.after = null; } }
     } else {
-      if (a.slide) { a.x = damp(a.x, a.slide.x, 7, dt); a.z = damp(a.z, a.slide.z, 7, dt); if (Math.hypot(a.x - a.slide.x, a.z - a.slide.z) < 0.004) a.slide = null; } if (!a.pair && !a.extra) { if (!a.seat) a.want = this.face(a) + (a.turnBy ?? 0) * (this.face(a) < 0 ? -1 : 1); a.h += wrap((a.want ?? a.h) - a.h) * (1 - Math.exp(-4.5 * dt)); } else if (a.pair) a.h += wrap((a.want ?? a.h) - a.h) * (1 - Math.exp(-7 * dt));
-      if (a.list && a.list.length > 1) { a.gt += dt; const quick = a.speaking || !TALK.includes(a.what); if (a.gt > a.list.t * (0.82 + 0.4 * Math.abs(Math.sin(a.i * 2.3 + a.seed))) && quick) { a.gt = 0; a.i = (a.i + 1) % a.list.length; g.strike(a.list[a.i], Math.min(0.7, a.list.t * 0.72)); } }
+      if (a.slide) { a.x = damp(a.x, a.slide.x, 7, dt); a.z = damp(a.z, a.slide.z, 7, dt); if (Math.hypot(a.x - a.slide.x, a.z - a.slide.z) < 0.004) a.slide = null; } if (!a.pair && !a.extra) { if (!a.seat) a.want = this.face(a) + (a.turnBy ?? 0) * (this.face(a) < 0 ? -1 : 1); a.h += wrap((a.want ?? a.h) - a.h) * (1 - Math.exp(-(isDance(a.what) ? 8 : 4.5) * dt)); } else if (a.pair) a.h += wrap((a.want ?? a.h) - a.h) * (1 - Math.exp(-7 * dt));
+      if (a.list && a.list.length > 1) { a.gt += dt; const quick = a.speaking || !TALK.includes(a.what); if (a.gt > a.list.t * (isDance(a.what) ? 1 : 0.82 + 0.4 * Math.abs(Math.sin(a.i * 2.3 + a.seed))) && quick) { a.gt = 0; a.i = (a.i + 1) % a.list.length; if (isDance(a.what)) a.turnBy = a.list[a.i].tb ?? 0; g.strike(a.list[a.i], Math.min(0.7, a.list.t * 0.72)); } }
     }
     g.root.position.set(a.x, 0, a.z); g.heading = a.h; const o = a.extra ? null : this.speaker && this.speaker !== a ? this.speaker : this.partner(a); if (!a.path && !a.extra) { const e = (a.eyes ??= V(a.x, 2, a.z + 3)); if (o) this.headOf(o, _b); else _b.copy(this.cam.position); if (a.what === 'look_back' || a.what === 'camera') _b.copy(this.cam.position); const w = Math.sin(this.t * 0.31 + a.seed * 3); if (w > 0.94) _b.x += 0.7; e.lerp(_b, 1 - Math.exp(-6 * dt)); g.gaze = e; } else g.gaze = null;
-    a.mouth = damp(a.mouth, a.speaking && this.ui.typing?.() ? 0.25 + 0.75 * Math.abs(Math.sin(this.t * 13 + a.seed) * Math.sin(this.t * 7.3)) : 0, 22, dt); if (g.talk) g.talk.value = a.mouth; a.sm = damp(a.sm ?? a.mood, a.mood * (a.speaking ? 0.75 : 1), 5, dt); g.setSmile(a.sm); if (g.belly) g.belly.value = damp(g.belly.value, a.id === 'me' && this.state.flag('pregnant') ? 1 : 0, 9, dt);
+    a.mouth = damp(a.mouth, a.speaking && this.ui.typing?.() ? 0.25 + 0.75 * Math.abs(Math.sin(this.t * 13 + a.seed) * Math.sin(this.t * 7.3)) : 0, 22, dt); if (g.talk) g.talk.value = a.mouth; a.sm = damp(a.sm ?? a.mood, a.mood * (a.speaking ? 0.75 : 1), 5, dt); g.setSmile(a.sm); if (g.belly) g.belly.value = damp(g.belly.value, a.id === 'me' ? this.bump?.() ?? (this.state.flag('pregnant') ? 1 : 0) : 0, 9, dt);
   }
   carry(a) { const g = a.held, h = a.g.boneList[a.hand]; h.updateWorldMatrix(true, false); g.scale.setScalar(a.g.S * 1.05); if (g.userData.chest) { a.g.boneList[3].getWorldPosition(g.position); a.g.boneList[8].getWorldPosition(_b); a.g.boneList[11].getWorldPosition(_c); g.position.copy(_b).add(_c).multiplyScalar(0.5); g.position.y += 0.07; g.rotation.set(0, a.h, 0.12); return; } g.userData.p0 ??= g.position.clone(); _b.copy(g.userData.p0); h.localToWorld(_b); g.position.copy(_b); if (g.userData.up) g.rotation.set(0, a.h, 0); else if (g.userData.level) { a.g.boneList[5].getWorldQuaternion(g.quaternion); } else { h.getWorldQuaternion(g.quaternion); } }
 }

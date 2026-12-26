@@ -45,6 +45,7 @@ const PEOPLE = [
   ['m', M, 0, 2, 1, 1, () => tee(0x1d1d22, { to: 1.92 }), 0x24242a, 0x141414, 0.2],
   ['f', F, 1, 4, 2, 3, () => blazer(0x2a2a30, 0x2a2a30), 0x26262c, 0x161616, 0.3],
   ['m', { ...M, waist: 0.7 }, 2, 1, 2, 1, () => tee(0x3a4a3c, { to: 0.75 }), 0x2a2d36, 0x1a1a1a, 0.2],
+  ['m', { ...M, waist: 0.75, shoulders: 0.35 }, 1, 1, 4, 0, () => blazer(0x6a5a48, 0xdfe6ee, { tie: 0x2a4a3a }), 0x3a332c, 0x2a1c14, 0.3],
 ];
 
 /** One of them, with the interface of a model (walk, strike, begin, end, gaze). */

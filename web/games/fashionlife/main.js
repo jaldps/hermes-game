@@ -21,7 +21,7 @@ RC.on = false;   // the runway game keeps its own settings; here its sound follo
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), PI = Math.PI, wrap = (a) => { a = (a + PI) % (2 * PI); return (a < 0 ? a + 2 * PI : a) - PI; }, sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 let seed = +(params.get('seed') ?? 0) || (Math.random() * 1e9 | 0); const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 if (params.has('scene') || params.has('autoplay')) canSave.on = false;
-setOrientation('portrait');
+setOrientation(S.set.turn || 'any');   // the phone may stand or lie, in every scene
 
 const canvas = document.getElementById('view'), R = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); R.toneMapping = THREE.ACESFilmicToneMapping; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(28, 1, 0.1, 140), pm = new THREE.PMREMGenerator(R); const HALL_ENV = pm.fromScene(new RoomEnvironment(), 0.04).texture, ROOM_ENV = pm.fromScene(windowRoom(), 0.03).texture; scene.environment = ROOM_ENV; scene.background = new THREE.Color(0); scene.fog = new THREE.Fog(0, 18, 46);
