@@ -5,6 +5,8 @@ import { poses, isSit, isDance, PAIRS } from './gestures.js';
 import { buildGuest, speaking } from './people.js';
 import { flip } from '../../runway/poses.js';
 import { makeProp } from '../../runway/props.js';
+import { BELLY } from './moves7.js';
+import { swell, WALK7 } from './poses7.js';
 
 const PI = Math.PI, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => { a = (a + PI) % (2 * PI); return (a < 0 ? a + 2 * PI : a) - PI; }, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const BRIEF = ["look_back", "shrug", "point", "surprise", "wave", "nod", "shake_head", "cheers", "angry", "plead", "applaud", "laugh"];
@@ -143,7 +145,7 @@ export class Director {
     const { cam } = this, W = innerWidth, H = innerHeight, r = this.ui.free(), asp = r.w / r.h, port = H > W; cam.fov = port ? 36 : 29; const tn = Math.tan(cam.fov * PI / 360); let sh = this.shot, a = this.on.get(sh.id) ?? this.on.get('me') ?? [...this.on.values()][0]; const t = this.t - (sh.t0 ?? 0), list = [...this.on.values()].filter((o) => !o.leaving && Math.abs(o.x) < 4.2);
     if (sh.k === "over" && a?.path) sh = { ...sh, k: "low" };
     let T = _a.set(0, 1.35, 0), hh = 2.9, ww = 3, az = 0, el = 0.05; const max = this.set?.open ? 0.75 : 1.05;
-    if (!a) sh = { k: 'wide' }; if (sh.k === 'close' && a) { this.headOf(a, T); T.y -= 0.14; hh = 1.0; ww = 0.85; az = clamp(a.g.heading * 0.72, -max, max) + 0.05 * Math.sin(t * 0.3); el = 0.02; hh *= 1 - Math.min(0.12, t * 0.012); }
+    if (!a) sh = { k: 'wide' }; if (sh.k === 'close' && a) { this.headOf(a, T); const two = a.id === 'me' ? clamp((a.g.belly?.value ?? 0) * 1.6 - 0.4, 0, 1) : 0; T.y -= 0.14 + two * 0.2; hh = 1.0 + two * 0.5; ww = 0.85; az = clamp(a.g.heading * 0.72, -max, max) + 0.05 * Math.sin(t * 0.3); el = 0.02; hh *= 1 - Math.min(0.12, t * 0.012); }
     else if (sh.k === 'two' && a) { const b = this.partner(a) ?? a; this.headOf(a, T); this.headOf(b, _b); const d = Math.abs(T.x - _b.x), dz = Math.abs(T.z - _b.z), dy = Math.abs(T.y - _b.y); T.add(_b).multiplyScalar(0.5); T.y = Math.min(T.y, 2.3) - 0.34; ww = Math.max(1.15, d + 0.95); hh = 1.55 + dz * 0.2 + dy * 1.25; az = 0.1 * Math.sin(t * 0.22) + (sh.side ?? 1) * 0.12; el = 0.03; }
     else if (sh.k === 'low' && a) { T.set(a.x, this.headY(a) * 0.56, a.z); hh = 2.75; ww = 1.3; az = clamp(a.g.heading * 0.5, -0.6, 0.6) + (sh.side ?? 1) * (0.28 - t * 0.02); el = -0.11; }
     else if (sh.k === 'orbit' && a) { T.set(a.x, this.headY(a) * 0.62, a.z); hh = 2.2; ww = 1.3; az = clamp((sh.side ?? 1) * (0.75 - t * 0.13), -0.75, 0.75); el = 0.07; }
@@ -183,7 +185,8 @@ export class Director {
     this.frame(dt);
   }
   live(a, dt) {
-    const g = a.g; if (a.manual && !a.path) { g.root.position.set(a.x, a.y ?? 0, a.z); g.heading = a.h; g.gaze = this.cam.position; a.sm = damp(a.sm ?? 0.3, a.mood, 5, dt); g.setSmile(a.sm); if (g.talk) g.talk.value = 0; return; }
+    const g = a.g; if (a.id === 'me' && g.belly) { const two = g.belly.value > 0.3; if (two && g.way !== WALK7) { a.way = g.way; g.way = WALK7; } else if (!two && a.way) { g.way = a.way; a.way = null; } }
+    if (a.manual && !a.path) { if (g.belly && a.id === 'me') { g.belly.value = this.bump?.() ?? 0; swell.k = BELLY.value = g.belly.value || 0.6; } g.root.position.set(a.x, a.y ?? 0, a.z); g.heading = a.h; g.gaze = this.cam.position; a.sm = damp(a.sm ?? 0.3, a.mood, 5, dt); g.setSmile(a.sm); if (g.talk) g.talk.value = 0; return; }
     if (a.path) {
       const p = a.path, q = p.pts?.[0], tx = q ? q[0] : p.x, tz = q ? q[1] : p.z, dx = tx - a.x, dz = tz - a.z, d = Math.hypot(dx, dz), th = Math.atan2(dx, dz), turn = wrap(th - a.h); a.h += clamp(turn, -5.5 * dt, 5.5 * dt); g.pace = 1.15; const v = g.speed * dt * Math.max(0, Math.cos(turn)) * (g.blend ?? 1); a.x += Math.sin(th) * Math.min(v, d); a.z += Math.cos(th) * Math.min(v, d); const n = Math.floor(g.walkPhase / PI); if (n !== a.heel) { a.heel = n; if (!a.extra) this.audio.sfx.heel(a.sex === 'm' ? 0.35 : 0.8); }
       if (d - v < 0.05) { if (q) p.pts.shift(); else { g.pace = 1; this.arrive(a, p, p.then); if (a.after && !a.leaving && !a.pair) { this.act(a.id, a.after); } a.after = null; } }
@@ -192,7 +195,7 @@ export class Director {
       if (a.list && a.list.length > 1) { a.gt += dt; const quick = a.speaking || !TALK.includes(a.what); if (a.gt > a.list.t * (0.82 + 0.4 * Math.abs(Math.sin(a.i * 2.3 + a.seed))) && quick) { a.gt = 0; a.i = (a.i + 1) % a.list.length; g.strike(a.list[a.i], Math.min(0.7, a.list.t * 0.72)); } }
     }
     g.root.position.set(a.x, 0, a.z); g.heading = a.h; const o = a.extra ? null : this.speaker && this.speaker !== a ? this.speaker : this.partner(a); if (!a.path && !a.extra) { const e = (a.eyes ??= V(a.x, 2, a.z + 3)); if (o) this.headOf(o, _b); else _b.copy(this.cam.position); if (a.what === 'look_back' || a.what === 'camera') _b.copy(this.cam.position); const w = Math.sin(this.t * 0.31 + a.seed * 3); if (w > 0.94) _b.x += 0.7; e.lerp(_b, 1 - Math.exp(-6 * dt)); g.gaze = e; } else g.gaze = null;
-    a.mouth = damp(a.mouth, a.speaking && this.ui.typing?.() ? 0.25 + 0.75 * Math.abs(Math.sin(this.t * 13 + a.seed) * Math.sin(this.t * 7.3)) : 0, 22, dt); if (g.talk) g.talk.value = a.mouth; a.sm = damp(a.sm ?? a.mood, a.mood * (a.speaking ? 0.75 : 1), 5, dt); g.setSmile(a.sm); if (g.belly) g.belly.value = damp(g.belly.value, a.id === 'me' ? this.bump?.() ?? (this.state.flag('pregnant') ? 1 : 0) : 0, 9, dt);
+    a.mouth = damp(a.mouth, a.speaking && this.ui.typing?.() ? 0.25 + 0.75 * Math.abs(Math.sin(this.t * 13 + a.seed) * Math.sin(this.t * 7.3)) : 0, 22, dt); if (g.talk) g.talk.value = a.mouth; a.sm = damp(a.sm ?? a.mood, a.mood * (a.speaking ? 0.75 : 1), 5, dt); g.setSmile(a.sm); if (g.belly && a.id === 'me') BELLY.value = swell.k = g.belly.value > 0.15 ? g.belly.value : 0.6; if (g.belly) g.belly.value = damp(g.belly.value, a.id === 'me' ? this.bump?.() ?? (this.state.flag('pregnant') ? 1 : 0) : 0, 9, dt);
   }
   carry(a) { const g = a.held, h = a.g.boneList[a.hand]; h.updateWorldMatrix(true, false); g.scale.setScalar(a.g.S * 1.05); if (g.userData.chest) { a.g.boneList[3].getWorldPosition(g.position); a.g.boneList[8].getWorldPosition(_b); a.g.boneList[11].getWorldPosition(_c); g.position.copy(_b).add(_c).multiplyScalar(0.5); g.position.y += 0.07; g.rotation.set(0, a.h, 0.12); return; } g.userData.p0 ??= g.position.clone(); _b.copy(g.userData.p0); h.localToWorld(_b); g.position.copy(_b); if (g.userData.up) g.rotation.set(0, a.h, 0); else if (g.userData.level) { a.g.boneList[5].getWorldQuaternion(g.quaternion); } else { h.getWorldQuaternion(g.quaternion); } }
 }

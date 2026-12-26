@@ -1,7 +1,8 @@
 // The free stage: she and whoever is with her, in any place. Clothes to try on, every pose of the book, every dance, a camera and a film.
 // Shopping with the girls, the sticker booth in Tokyo, the rushes by the pool and the sittings for magazine covers all happen here.
 import { PIECE, PIECES } from '../pieces.js';
-import { BOOK, arrange, peopleIn } from '../../runway/book.js';
+import { BOOK as BOOK_, arrange, peopleIn } from '../../runway/book.js';
+import { POSES7, facedown } from './poses7.js';
 import { STAND } from '../../runway/poses.js';
 import { DANCES, danceTo } from '../../runway/dances.js';
 import { makeProp } from '../../runway/props.js';
@@ -9,7 +10,7 @@ import { esc, money } from './screens.js';
 import { album, film, canFilm } from './album.js';
 
 const pick = (l) => l[Math.floor(Math.random() * l.length)], clamp = (v, a, b) => Math.min(b, Math.max(a, v)), css = (c) => '#' + (c ?? 0xffffff).toString(16).padStart(6, '0');
-const FAMS = BOOK.map(([id, n]) => [id, n]), COL = ['#ffd35c', '#ff9ec4', '#9cc4ff', '#8fd3c8', '#d9b3ff', '#ffb38a'];
+const BOOK = [...BOOK_, POSES7], FAMS = BOOK.map(([id, n]) => [id, n]), COL = ['#ffd35c', '#ff9ec4', '#9cc4ff', '#8fd3c8', '#d9b3ff', '#ffb38a'];
 /** Price of a look nobody sells elsewhere. */
 export const priceOf = (p) => Math.round((60 + p.st.reduce((a, b) => a + b, 0) * 42 + (p.f ?? 0) * 60) / 10) * 10;
 export const TRY = () => PIECES.filter((p) => p.slot === 'set');
@@ -57,14 +58,15 @@ export function createStage(h) {
     const el = ui.over(`<div class="game stagebar"><div class="say">${esc(A.say)}</div>${more ? `<div class="whos">${[['all', 'Everybody'], ...A.all.map((a) => [a.id, name(a.id).split(' ')[0]])].map(([id, n]) => `<button class="btn p ${A.sel === id ? 'on' : ''}" data-a="sel:${id}">${esc(n)}</button>`).join('')}</div>` : ''}<div class="cards p stg">${A.look !== false ? b('look', 'Clothes', A.shop ? 'try anything' : 'what she owns', 0) : ''}${b('pose', 'Pose', 'the whole book', 1)}${b('next', 'Another', 'of the same kind', 4)}${b('dance', 'Dance', 'pole, too', 2)}${b('photo', 'Photo', A.frames ? `frame: ${FRAMES[A.fr][0]}` : `${A.shots} taken`, 3)}${A.frames ? b('fr', 'Frame', 'next one', 0) : ''}${canFilm() ? b('film', A.rec ? 'Stop' : 'Film', A.rec ? 'recording' : 'up to 20 seconds', 5) : ''}${b('done', A.doneText ?? 'Done', '', 0)}</div></div>`, { sel: (id) => { A.sel = id; draw(); }, look: () => (A.rec ? 0 : clothes()), pose: () => (A.rec ? 0 : poses()), next: () => { const f = A.fam; for (const a of chosen()) { if (a.dance) dance(pick(DANCES.filter((q) => q.id !== a.dance)).id, [a]); else strike(a, pick(solo(f))); } if (A.sel === 'all' && more && A.grp) together(pick(group())); frame(); }, dance: () => dances(), photo: () => photo(), fr: () => { const k = Object.keys(FRAMES); A.fr = k[(k.indexOf(A.fr) + 1) % k.length]; draw(); }, film: () => record(), done: () => close() });
     keep(el.querySelector('.game'));
   }
-  const solo = (f) => (BOOK.find((q) => q[0] === f) ?? BOOK[0])[2].filter((p) => peopleIn(p) === 1), group = () => BOOK.filter(([k]) => ['couples', 'two', 'trio'].includes(k)).flatMap((q) => q[2]).filter((p) => peopleIn(p) === A.all.length);
+  const solo = (f) => (BOOK.find((q) => q[0] === f) ?? BOOK[0])[2].filter((p) => peopleIn(p) === 1 && !(facedown(p) && h.two?.on() && chosen().some((a) => a.id === 'me'))), group = () => BOOK.filter(([k]) => ['couples', 'two', 'trio', ...(h.two?.on() ? ['bump'] : [])].includes(k)).flatMap((q) => q[2]).filter((p) => peopleIn(p) === A.all.length);
   function sheet(title, html, map) { ui.keep = 0; ui.page(title, html, map, () => { ui.clear(); top(); draw(); }); }
   function poses() {
-    const fams = FAMS.filter(([k]) => solo(k).length), n = A.all.length; A.open ??= A.fam; const grp = n > 1, rows = A.open === 'grp' ? group() : solo(A.open);
+    const fams = FAMS.filter(([k]) => solo(k).length && (k !== 'bump' || h.two?.on())).sort((a, b) => (b[0] === 'bump') - (a[0] === 'bump')), n = A.all.length; A.open ??= A.fam; const grp = n > 1, rows = A.open === 'grp' ? group() : solo(A.open);
     sheet('Poses', `<div class="tabs3">${grp ? `<button class="btn ${A.open === 'grp' ? 'on' : ''}" data-a="fam:grp">All together (${group().length})</button>` : ''}${fams.map(([k, t]) => `<button class="btn ${A.open === k ? 'on' : ''}" data-a="fam:${k}">${esc(t)} (${solo(k).length})</button>`).join('')}</div><div class="names">${rows.map((p, i) => `<button class="btn" data-a="p:${i}">${esc(p.n)}</button>`).join('')}</div>`, { fam: (k) => { A.open = k; poses(); }, p: (i) => { const p = rows[+i]; if (A.open === 'grp') { A.sel = 'all'; A.grp = 1; together(p); } else { A.fam = A.open; A.grp = 0; for (const a of chosen()) strike(a, p); } ui.clear(); top(); frame(); draw(); } });
   }
-  function dance(id, who = chosen()) { A.grp = 0; for (const a of who) strike(a, danceTo(id)); if (DANCES.find((q) => q.id === id)?.pole && who.length > 1) for (const [i, a] of who.entries()) a.home = [-1, 1, 0][i] * 1.3; }
-  function dances() { sheet('Which dance?', `<div class="names">${DANCES.map((q, i) => `<button class="btn big" data-a="d:${q.id}" style="border-left:8px solid ${COL[i % 6]}">${esc(q.n)}</button>`).join('')}<button class="btn big" data-a="mix">Everybody their own</button></div>`, { d: (id) => { dance(id); go(); }, mix: () => { const l = [...DANCES].sort(() => Math.random() - 0.5); A.all.forEach((a, i) => dance(l[i % l.length].id, [a])); go(); } }); const go = () => { ui.clear(); top(); frame(); draw(); h.danced?.(); }; }
+  function dance(id, who = chosen()) { A.grp = 0; for (const a of who) strike(a, id === 'sway' ? { ...danceTo('belly'), n: 'Slow sway', sp: 0.7 } : danceTo(id)); if (DANCES.find((q) => q.id === id)?.pole && who.length > 1) for (const [i, a] of who.entries()) a.home = [-1, 1, 0][i] * 1.3; }
+  const steps = () => (h.two?.on() ? [{ id: 'sway', n: 'Slow sway' }, ...DANCES.filter((q) => !q.pole && !['twerk', 'booty'].includes(q.id))] : DANCES);
+  function dances() { sheet('Which dance?', `<div class="names">${steps().map((q, i) => `<button class="btn big" data-a="d:${q.id}" style="border-left:8px solid ${COL[i % 6]}">${esc(q.n)}</button>`).join('')}<button class="btn big" data-a="mix">Everybody their own</button></div>`, { d: (id) => { dance(id); go(); }, mix: () => { const l = [...steps()].sort(() => Math.random() - 0.5); A.all.forEach((a, i) => dance(l[i % l.length].id, [a])); go(); } }); const go = () => { ui.clear(); top(); frame(); draw(); h.danced?.(); }; }
   /** Everything in the shop may be tried on. What she takes home is paid for. */
   function clothes() {
     const id = A.sel === 'all' ? 'me' : A.sel, mine = id === 'me', cur = (mine ? h.trying.me ?? T.s.me.wear : h.trying[id])?.set?.id, l = TRY().filter((p) => A.shop || own(p)), tab = (A.ctab ??= A.shop ? 'all' : 'all'), st = ['Elegant', 'Sporty', 'Extravagant', 'Sensual', 'Casual'], top_ = (p) => st[p.st.indexOf(Math.max(...p.st))], rows = l.filter((p) => tab === 'all' || top_(p) === tab || (tab === 'mine' && own(p)));

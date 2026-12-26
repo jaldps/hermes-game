@@ -1316,7 +1316,7 @@ paz: I did the room. There's one thing in it they don't expect. They always open
 paz: Lesson one is the biscuit. There isn't always one. We always have one. [laugh]
 {/}
 {/}
-{nico_done}
+{nico_done=!two7}
 paz: There's a boat in the harbour that's called Paz. He's never dared to paint over it. [laugh]
 {/}
 #close mum

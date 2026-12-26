@@ -372,3 +372,19 @@ Textos en `script5.js` (casa) y `script6.js` (viajes), escritos con el lenguaje 
 - **Portadas.** `MAGS`: 18 revistas inventadas, cinco diseños y tres titulares. El pago depende de la ropa, la pose y, en algunas, la figura. Se guardan como fotos con `kind: 'cover'`.
 - **Álbum.** Hasta 2000 fotos y 60 videos (IndexedDB). Cada foto lleva `who`, y con eso se arma el portafolio de cada chica.
 - **Finales nuevos.** `sisters` ("Two Names on the Door") y `paz` ("The Other Miss Reyes"). Las puertas se añaden a la última pregunta con `LAST_DOOR`.
+
+Dos reglas que se pasan por alto: los trabajos grandes de la historia dejan de uno a tres días libres entre sí (`mainAt`), así que una vida dura de 37 a
+50 días y unas 150 escenas; y algunos trabajos dicen qué figura buscan (`wish()` en `world.js`): +50 % si la tiene, +15 % si casi.
+
+## 21. Dos a la vez (embarazo)
+
+`script7.js` (textos), `two.js` (reglas), `moves7.js` (gestos y parejas), `poses7.js` (26 fotos, el baile lento `dance_sway` y el andar).
+
+- **Tres entradas, una por vida** (`bump_career`): `first` empieza en el capítulo 1 o 2 con un ex; `second`, en el 3 o 4, con un padre que es de otra
+  (`exp_who` = `nico` o `cassian`); `event` se ofrece varias veces desde el día 4 (un amante, el ex o nadie sabe quién). En la prueba decide el jugador:
+  "Two lines" o "One line", que cierra esa puerta y deja las demás abiertas.
+- **Finales**: `one` ("Let Out") y `two7` ("An Unlikely Household"). Con `event` siguen abiertos todos los demás, con la barriga y una escena `bump_<final>`.
+- **La barriga** (`dir.bump`): de 0,2 a 0,86 a lo largo de la historia. `BELLY.value` y `swell.k` se actualizan en cada cuadro y las manos la siguen.
+- **Mientras dura**: ni copas, ni cirugía, ni pole, ni `dance_low`, ni poses boca abajo (`facedown`) (esos trabajos pasan a `dance_sway`), ni ofertas para pasar la noche. A cambio, trabajos
+  propios (`MISSIONS7`), tres clientes privados (`pc7_`, `pn7_`: mano en la barriga, el doble; distancia, la mitad; baile lento, precio completo), la
+  familia de poses "Two at once" e incidentes (`MISHAPS7`), más frecuentes. La página "Two at once", en Go out, lo resume con la semana.

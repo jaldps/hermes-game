@@ -59,7 +59,7 @@ export const MOVES = {
   dance_pole: [['Down', 'one hand on the brass', 'pole', 0], ['Sway', 'low', 'pole', 1.4], ['Rise', 'not too fast', 'pole', 2.8], ['Lean back', 'trust the arm', 'pole', 3.9]],
 };
 /** Move k of a dance as a pose; mir = the other way round. */
-export const moveOf = (style, k, mir = false) => { const [, , id, from] = MOVES[style][k]; return danceTo(id, { from, ...(mir && { mir: 1 }) }); };
+export const moveOf = (style, k, mir = false) => { const [, , id, from, pace] = MOVES[style][k]; return danceTo(id, { from, ...(pace && { sp: pace }), ...(mir && { mir: 1 }) }); };
 /** What the player may choose from. */
 export const STYLES = { dance_pole: ['Pole', 'One hand on the brass'], dance_show: ['Slow and sure', 'Make them wait'], dance_belly: ['Belly dance', 'Arms up, once round the room'], dance_low: ['Low and loud', 'Twerk, and stay there'], dance_samba: ['Samba', 'Let go of your knees'], dance_club: ['Club steps', 'Shoulders and elbows'], dance_bar: ['Bar twist', 'Mind the glasses'], dance_stage: ['Stage dance', 'To the back row'] };
 export const isDance = (n) => n === 'dance' || !!MOVES[n];

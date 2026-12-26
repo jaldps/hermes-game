@@ -1,6 +1,8 @@
 // The bigger life: stories that go on by themselves, the sister and whom she goes out with, private clients, shopping with the girls, and seven cities.
 // The words are in script5.js and script6.js. What it remembers lies in the save under S.story.x.
-import { LINES, CLIENTS } from './script5.js';
+import { LINES, CLIENTS as PRIVATE } from './script5.js';
+import { CLIENTS7 } from './script7.js';
+import { NOT_NOW } from './two.js';
 import { CITIES, DONE_CITY, EVES, TOAST, TIPSY } from './script6.js';
 import { STYLES } from './gestures.js';
 import { PIECE } from '../pieces.js';
@@ -9,7 +11,7 @@ import { album } from './album.js';
 import { esc, money } from './screens.js';
 
 const rnd = Math.random, pick = (l) => l[Math.floor(rnd() * l.length)], clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const HOME_CLIENTS = ['holt', 'odile', 'varga'], SHOPPERS = ['vesna', 'yuna', 'lexi', 'lola', 'ruby', 'tess', 'paz', 'mum', 'emily', 'imani'];
+const CLIENTS = { ...PRIVATE, ...CLIENTS7 }, HOME_CLIENTS = ['holt', 'odile', 'varga'], SHOPPERS = ['vesna', 'yuna', 'lexi', 'lola', 'ruby', 'tess', 'paz', 'mum', 'emily', 'imani'];
 export const CARDS = [['The Lamp', 'Somebody is looking at you kindly. Let them.', { charm: 1 }], ['The Tin', 'What is lost is in the kitchen.', { energy: 14 }], ['Two Cups', 'Ring the one who does not ring.', { rep: 2 }], ['The Stairs', 'Mind the third one.', { energy: -5 }], ['The Coin', 'It comes back, with a friend.', { cash: 160 }], ['The Closed Door', 'It was never locked. You were only tired.', { heat: -10 }], ['The Peacock', 'Tonight they will all talk about it.', { fame: 1, heat: 3 }], ['The Thread', 'It holds.', { friend_mum: 1 }], ['The Moon, Upside Down', 'Do nothing on a Tuesday.', { rep: 1 }]];
 
 const above = (v, a, b) => (v >= b ? 2 : v >= a ? 1 : 0), FIG = {
@@ -21,7 +23,7 @@ const above = (v, a, b) => (v >= b ? 2 : v >= a ? 1 : 0), FIG = {
 
 /** h: { T, SC, S, ui, dir, jobs, life, stage, covers, play, pass, go, hubBack, panel, unlock, lovers, city page helpers } */
 export function createWorld(h) {
-  const { T, SC, S, ui, life } = h, x = () => life.x(), now = () => T.s.day * 2 + T.s.night, city = () => T.flag('city') || '', C = () => CITIES[city()], name = (id) => SC.CAST[id]?.n ?? id, alive = () => h.on();
+  const { T, SC, S, ui, life, two } = h, x = () => life.x(), now = () => T.s.day * 2 + T.s.night, city = () => T.flag('city') || '', C = () => CITIES[city()], name = (id) => SC.CAST[id]?.n ?? id, alive = () => h.on();
   const work = (m) => { h.setMode('job'); ui.clear(); ui.top(null); return h.jobs.run(m); };
   const use = (o) => Object.assign(h, o), pazOk = () => T.flag('paz_here') && !T.flag('paz_gone') && !T.flag('paz_war');
 
@@ -30,15 +32,15 @@ export function createWorld(h) {
   function next(line, last, per) { for (const s of line) { if (T.s.seen[s.scene] || !SC.SCENES[s.scene] || !T.test(s.need)) continue; return now() >= (last ?? -99) + s.gap * per ? s.scene : null; } return null; }
   async function events() {
     const q = x(), at = (q.lineAt ??= {}); if (city()) { const w = C(), s = next(w.story, at[city()], 1); if (s) { at[city()] = now(); await h.play(s); return true; } return false; }
-    if (T.s.stats.vodka) { T.s.stats.vodka = 0; } if ((q.after ??= []).length && q.after[0].day <= T.s.day) { const e = q.after.shift(); T.save(); if (T.test(e.need)) { await h.play(e.scene); return true; } }
-    if ((at.any ?? -9) >= now() - (rnd() < 0.5 ? 1 : 0)) return false; const two = crossing(); if (two) { at.any = now(); await meetTwo(two); return true; }
+    if (T.s.stats.vodka) { T.s.stats.vodka = 0; } if (await two.events()) { at.any = now(); return true; } if ((q.after ??= []).length && q.after[0].day <= T.s.day) { const e = q.after.shift(); T.save(); if (T.test(e.need)) { await h.play(e.scene); return true; } }
+    if ((at.any ?? -9) >= now() - (rnd() < 0.5 ? 1 : 0)) return false; const both = crossing(); if (both) { at.any = now(); await meetTwo(both); return true; }
     const keys = Object.keys(LINES).sort((a, b) => (at[a] ?? -99) - (at[b] ?? -99)); if (!T.flag('paz_here')) keys.sort((a, b) => (b === 'paz') - (a === 'paz')); for (const k of keys) { const s = next(LINES[k], at[k], 2); if (s) { at[k] = at.any = now(); await h.play(s); return true; } } return false;
   }
 
   // ---------------------------------------------------------------- what they measure at the door
   const shape = () => ({ bust: 0.4, waist: 0.4, hips: 0.4, glutes: 0.4, ...(S.shape[T.s.me.hero] ?? {}) });
   /** The figure a job is looking for: its name, how near she is (2 there, 1 nearly, 0 not), and who says so. */
-  function wish(m) { const k = JOB_FIG[m.id] ?? (m.city ? CITY_FIG[m.city] : null); if (!k || !['show', 'shoot', 'dance', 'live'].includes(m.type)) return null; const [n, who, tip, f] = FIG[k], q = f(shape()); return { n, who, tip, q, up: q === 2 ? 0.5 : q === 1 ? 0.15 : 0 }; }
+  function wish(m) { if (two.on()) return null; const k = JOB_FIG[m.id] ?? (m.city ? CITY_FIG[m.city] : null); if (!k || !['show', 'shoot', 'dance', 'live'].includes(m.type)) return null; const [n, who, tip, f] = FIG[k], q = f(shape()); return { n, who, tip, q, up: q === 2 ? 0.5 : q === 1 ? 0.15 : 0 }; }
   const wishText = (m) => { const w = wish(m); return !w ? '' : w.q === 2 ? `They want ${w.n}. She has it: 50% more.` : `They want ${w.n}: 50% more for it${w.q ? ', 15% as she is' : ''}. ${name(w.who).split(' ').slice(-1)[0]}: “${w.tip}”`; };
 
   // ---------------------------------------------------------------- Paz and whoever else is hers
@@ -50,17 +52,23 @@ export function createWorld(h) {
   }
 
   // ---------------------------------------------------------------- private clients
-  const clients = () => { const w = T.get('whisper'); if (city()) return C().client && T.s.seen[C().story[0].scene] ? [C().client] : []; return HOME_CLIENTS.filter((id, i) => i === 0 || (id === 'odile' ? w >= 1 || T.get('fame') >= 18 : w >= 2 || (w >= 1 && T.get('fame') >= 25))); };
-  const clientsOpen = () => (city() ? clients().length : T.s.done.m_beach ? clients().length : 0), rest = (id) => Math.max(0, (x().pv?.[id] ?? -9) + 5 - T.s.day);
+  const clients = () => { if (two.on()) return city() ? [] : two.clients(); const w = T.get('whisper'); if (city()) return C().client && T.s.seen[C().story[0].scene] ? [C().client] : []; return HOME_CLIENTS.filter((id, i) => i === 0 || (id === 'odile' ? w >= 1 || T.get('fame') >= 18 : w >= 2 || (w >= 1 && T.get('fame') >= 25))); };
+  const clientsOpen = () => (city() || two.on() ? clients().length : T.s.done.m_beach ? clients().length : 0), rest = (id) => Math.max(0, (x().pv?.[id] ?? -9) + 5 - T.s.day);
   function clientPage(back) {
     ui.keep = 0; const w = T.get('whisper'), b = T.get('brands'); ui.page('Private showings', `<p>A house, a chair, twelve looks, and somebody used to getting what they ask for. A dance is a dance, it stops when she stops, and she knows where the door is.</p>${clients().map((id) => { const c = CLIENTS[id], n = T.flag('night_' + id), r = rest(id); return `<div class="row2"><div><b>${esc(name(id))}</b><p>${esc(SC.CAST[id].role)}</p><p>From ${money(fee(id) / 2)} to ${money(fee(id) * 2)}${n === 'yes' ? ' · She stayed once' : n === false ? ' · She went home' : ''}</p></div>${r ? `<p>Again in ${r} days</p>` : `${pazOk() && T.get('friend_paz') >= 4 && T.flag('paz_said') !== false && T.s.seen['pv_' + id] ? `<button class="btn" data-a="b:${id}">Take Paz along</button>` : ''}<button class="btn hot" data-a="c:${id}">Go</button>`}</div>`; }).join('')}<p class="note">${w ? `${w} ${w === 1 ? 'person has' : 'people have'} been passing her name on. ` : 'Nobody passes her name on yet. '}${b < 0 ? `${-b} respectable ${b === -1 ? 'house has' : 'houses have'} stopped ringing.` : b > 0 ? `${b} respectable ${b === 1 ? 'house' : 'houses'} would like to hear from her.` : ''}</p>`, { c: (id) => h.go(() => showing(id)), b: (id) => h.go(() => showing(id, true)) }, back);
   }
   const fee = (id) => Math.round(CLIENTS[id].pay * (1 + Math.min(0.6, T.get('whisper') * 0.1)) / 10) * 10;
   async function showing(id, both) {
-    const c = CLIENTS[id], base = fee(id); if (T.get('energy') < 20) { ui.note('Too tired for company', 'dn'); return; } T.apply({ pv: '', pv_night: '' }); if (!await h.play('pv_' + id) || !alive()) return; const how = T.flag('pv') || 'cold'; if (both && !await h.play('pv_both')) return; if (!alive()) return; ui.top(null); (x().pv ??= {})[id] = T.s.day;
+    const c = CLIENTS[id], base = fee(id); if (T.get('energy') < 20) { ui.note('Too tired for company', 'dn'); return; } if (two.on() && two.CLIENTS7[id]) return admired(id, base); T.apply({ pv: '', pv_night: '' }); if (!await h.play('pv_' + id) || !alive()) return; const how = T.flag('pv') || 'cold'; if (both && !await h.play('pv_both')) return; if (!alive()) return; ui.top(null); (x().pv ??= {})[id] = T.s.day;
     const m = how === 'pole' ? { id: '__pv', n: `An evening at ${name(id)}'s`, type: 'dance', by: id, goal: { set: c.set, steps: 'dance_pole', moves: 12, score: 50 } } : { id: '__pv', n: `An evening at ${name(id)}'s`, type: 'show', by: id, goal: { set: c.set, host: id, rivals: 0, score: 46, ...(both ? { with: ['paz'] } : {}) } };
     h.sober(); const r = await work(m); if (!r || !alive()) return; const pay = Math.round(base * ({ close: 2, cold: 0.5, pole: 1 }[how]) * (both ? 1.5 : 1) * (r.pass ? 1 : 0.5) / 10) * 10; T.apply({ cash: pay, energy: -14 }); if (both) T.apply({ friend_paz: 1 });
     if (r.pass && !both && T.flag('night_' + id) !== 'no2') { if (T.flag('night_' + id) === false) T.s.flags['night_' + id] = 'no2'; if (!await h.play('pn_' + id) || !alive()) return; await night(id, base); } h.pass(-4);
+  }
+  /** Somebody who admires a woman who arrives in twos: her terms, a slow evening, and what they offer at the door. */
+  async function admired(id, base) {
+    const c = CLIENTS[id]; T.apply({ pv: '' }); if (!await h.play('pc7_' + id) || !alive()) return; const how = T.flag('pv') || 'cold'; ui.top(null); (x().pv ??= {})[id] = T.s.day;
+    const m = how === 'sway' ? { id: '__pv', n: `An evening at ${name(id)}'s`, type: 'dance', by: id, goal: { set: c.set, steps: 'dance_sway', moves: 10, score: 46 } } : { id: '__pv', n: `An evening at ${name(id)}'s`, type: 'show', by: id, goal: { set: c.set, host: id, rivals: 0, score: 44 } };
+    h.sober(); const r = await work(m); if (!r || !alive()) return; T.apply({ cash: Math.round(base * ({ close: 2, cold: 0.5, sway: 1 }[how] ?? 1) * (r.pass ? 1 : 0.5) / 10) * 10, energy: -12 }); if (r.pass) T.apply(c.brings); if (r.pass && !T.s.seen['pn7_' + id] && !await h.play('pn7_' + id)) return; if (alive()) h.pass(-4);
   }
   async function night(id, base) {
     const v = T.flag('pv_night'); if (v === 'yes') { T.apply({ cash: Math.round(base * 0.8) }); perk(id); const n = T.get('whisper'); if (n === 1) ui.note('Two new names in her telephone', 'up'); T.s.gossip = 1; }
@@ -118,14 +126,14 @@ export function createWorld(h) {
 
   // ---------------------------------------------------------------- the page behind "Go out", and the planner abroad
   function outPage(back) {
-    ui.keep = 0; const card = (a, n, t, on = true) => `<button class="job ${on ? 'open' : ''}" data-a="${a}" ${on ? '' : 'disabled style="opacity:.5"'}><b>${n}</b><span>${t}</span></button>`; ui.page('Out and about', `<div class="jobs">${card('shop', 'Shopping with the girls', 'Try things on, pose, dance, photos, films, presents')}${card('covers', 'Magazine covers', 'Eighteen titles. Choose the pose, the clothes and the layout')}${card('clients', 'Private showings', clientsOpen() ? 'Demanding people, in their own houses' : 'Somebody will have to hear of her first', clientsOpen())}${card('travel', 'Travel', 'Moscow, Tokyo, Los Angeles, Mexico, Rio, New York, Shanghai')}${card('dance', 'Dance somewhere', 'Any dance, any place, by herself. The pole, too')}${card('girls', 'Portfolios', 'The photos, covers and films of every girl')}${card('album', 'Album', 'Endings, scenes, photos and films')}${card('map', 'Map', 'Roads taken')}</div>`, { shop: () => together(() => outPage(back)), covers: () => h.covers.page(() => outPage(back)), clients: () => clientPage(() => outPage(back)), travel: () => travelPage(() => outPage(back)), dance: () => h.go(() => alone()), girls: () => h.albumPage('girls', () => outPage(back)), album: () => h.albumPage('ends', () => outPage(back)), map: () => h.albumPage('map', () => outPage(back)) }, back);
+    ui.keep = 0; const card = (a, n, t, on = true) => `<button class="job ${on ? 'open' : ''}" data-a="${a}" ${on ? '' : 'disabled style="opacity:.5"'}><b>${n}</b><span>${t}</span></button>`; ui.page('Out and about', `<div class="jobs">${card('shop', 'Shopping with the girls', 'Try things on, pose, dance, photos, films, presents')}${card('covers', 'Magazine covers', 'Eighteen titles. Choose the pose, the clothes and the layout')}${card('clients', 'Private showings', clientsOpen() ? 'Demanding people, in their own houses' : 'Somebody will have to hear of her first', clientsOpen())}${card('travel', 'Travel', 'Moscow, Tokyo, Los Angeles, Mexico, Rio, New York, Shanghai')}${card('dance', 'Dance somewhere', 'Any dance, any place, by herself. The pole, too')}${card('girls', 'Portfolios', 'The photos, covers and films of every girl')}${card('album', 'Album', 'Endings, scenes, photos and films')}${card('map', 'Map', 'Roads taken')}${two.on() ? card('two', 'Two at once', `Week ${two.weeks()}. What it brings, and what it costs`) : ''}</div>`, { shop: () => together(() => outPage(back)), covers: () => h.covers.page(() => outPage(back)), clients: () => clientPage(() => outPage(back)), travel: () => travelPage(() => outPage(back)), dance: () => h.go(() => alone()), girls: () => h.albumPage('girls', () => outPage(back)), two: () => two.page(() => outPage(back)), album: () => h.albumPage('ends', () => outPage(back)), map: () => h.albumPage('map', () => outPage(back)) }, back);
   }
   /** An evening of dancing alone, any style. */
   async function alone(set) {
-    const places = [['club', 'The Neon', 'Lights, a brass pole, strangers'], ['bar', 'The Halfway', 'Gus holds the door'], ['beach', 'The beach', 'Nobody, and the sea'], ['penthouse', 'Somebody’s penthouse', 'A party she was half invited to'], ['loft', 'At home', 'In front of the big window']]; const p = set ? [set] : places[await h.panel('Where?', 'By herself tonight, and no hurry.', places.map((q) => [q[1], q[2]]))]; if (!alive()) return; const st = await style('dance_pole', 'What does she dance?'); if (!alive()) return; h.sober();
+    const places = [['club', 'The Neon', 'Lights, a brass pole, strangers'], ['bar', 'The Halfway', 'Gus holds the door'], ['beach', 'The beach', 'Nobody, and the sea'], ['penthouse', 'Somebody’s penthouse', 'A party she was half invited to'], ['loft', 'At home', 'In front of the big window']]; const p = set ? [set] : places[await h.panel('Where?', 'By herself tonight, and no hurry.', places.map((q) => [q[1], q[2]]))]; if (!alive()) return; const st = await style(two.on() ? 'dance_sway' : 'dance_pole', 'What does she dance?'); if (!alive()) return; h.sober();
     const r = await work({ id: '__alone', n: STYLES[st][0], type: 'dance', by: 'bruno', goal: { set: p[0], steps: st, moves: 12, score: 44 } }); if (!r || !alive()) return; T.apply(r.pass ? { charm: 1, energy: -10, ...(p[0] === 'club' || p[0] === 'penthouse' ? { fame: 1, heat: st === 'dance_pole' || st === 'dance_low' ? 4 : 2, cash: 60 + Math.round(r.score) } : p[0] === 'bar' ? { cash: 40 + Math.round(r.score / 2), friend_gus: 1 } : { heat: -4, energy: 6 }) } : { energy: -10 }); h.pass(0);
   }
-  async function style(asked, title = 'Which dance?') { const l = Object.keys(STYLES).sort((a, b) => (b === asked) - (a === asked)); return l[await h.panel(title, asked && title === 'Which dance?' ? 'What they asked for comes first. She decides.' : 'Whatever the feet want.', l.map((k) => [STYLES[k][0], STYLES[k][1]]))]; }
+  async function style(asked, title = 'Which dance?') { const l = Object.keys(STYLES).filter((k) => (two.on() ? !NOT_NOW.includes(k) : k !== 'dance_sway')).sort((a, b) => (b === asked) - (a === asked)); return l[await h.panel(title, asked && title === 'Which dance?' ? 'What they asked for comes first. She decides.' : 'Whatever the feet want.', l.map((k) => [STYLES[k][0], STYLES[k][1]]))]; }
   function buttons() {
     const c = C(), done = T.flag(DONE_CITY[city()]), pz = pazOk() && !T.flag('paz_abroad'); return [['work', 'Work', `${h.jobsHere()} jobs`, h.jobsHere()], ['party', 'Party', 'the local way', T.s.seen[c.story[0].scene]], ['date', 'Date', h.people('date').length || 'nobody yet', h.people('date').length], ['only', c.only[0] === 'wish' ? 'Cards' : c.only[1], c.only[2], T.s.seen[c.story[Math.min(1, c.story.length - 1)].scene]], ['clients', 'Client', c.client ? name(c.client) : '', clientsOpen()], ['covers', 'Covers', 'magazines', 1], ...(c.body ? [['shop:surgery', 'Clinic', name(c.doctor), T.s.seen[c.story[0].scene]]] : [['together', 'Photos', 'with the girls', 1]]), ['mirror', 'Mirror', 'her look', 1], ['rest', 'Rest', '+energy', 1], pz ? ['paz', 'Send for Paz', 'your sister', 1] : ['together', 'Photos', T.flag('paz_abroad') ? 'Paz is here' : 'with the girls', 1], ['log', 'Phone', 'people', 1], ['home', 'Fly home', done ? 'until next time' : 'the story waits', 1]].filter((b, i, l) => l.findIndex((q) => q[0] === b[0]) === i);
   }
