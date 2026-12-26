@@ -1,6 +1,10 @@
 // Photographic look for the realistic women: how skin, hair and cloth answer to light, soft contact shade, and the light of the studio.
 // Everything happens in the one material of the figure, so it costs no extra draw calls.
 import * as THREE from 'three';
+import { BONES } from '../archer/characters/rig.js';
+
+// the shade is measured once, with the arms down: what only their closeness darkens must not travel with a raised arm
+const ARM = BONES.map((b) => (/^(foreArm|hand|finger|thumb)/.test(b) ? 0.72 : /^upperArm/.test(b) ? 0.6 : 0));
 
 /** Contact shade: the dressed figure is poured into a coarse grid once, and every point looks outwards to see how much of the sky her own body, hair and clothes cover. */
 export function occlude(geo, knot) {
@@ -12,9 +16,10 @@ export function occlude(geo, knot) {
   while (q) { const v = st[--q], x = v % X; for (let e = 0; e < 6; e++) { const w = v + dir[e]; if (w < 0 || w >= V || solid[w] || (e === 0 && x === X - 1) || (e === 1 && x === 0)) continue; solid[w] = 2; st[q++] = w; } }
   let F = new Float32Array(V); for (let i = 0; i < V; i++) F[i] = solid[i] === 2 ? 0 : 1;
   const blur = (src, r) => { let a = src; for (const [s, L] of [[1, X], [X, Y], [X * Y, Z]]) { const b = new Float32Array(V), w = 1 / (2 * r + 1); for (let i = 0; i < V; i++) { if (((i / s) | 0) % L) continue; let t = 0; for (let k = 0; k <= r; k++) t += a[i + k * s]; for (let k = 0; k < L; k++) { b[i + k * s] = t * w; if (k + r + 1 < L) t += a[i + (k + r + 1) * s]; if (k - r >= 0) t -= a[i + (k - r) * s]; } } a = b; } return a; };
+  const SI = geo.attributes.skinIndex?.array, SW = geo.attributes.skinWeight?.array, FX = geo.attributes.aFx?.array, skin = (i) => !FX || FX[i * 2] < 1.5;
   const f1 = blur(F, 1), f2 = blur(F, 3), f3 = blur(f2, 4), out = new Float32Array(n);
   const get = (f, x, y, z) => { x = (x - O[0]) / S - 0.5; y = (y - O[1]) / S - 0.5; z = (z - O[2]) / S - 0.5; const i = x | 0, j = y | 0, k = z | 0; if (x < 0 || y < 0 || z < 0 || i > X - 2 || j > Y - 2 || k > Z - 2) return 0; const u = x - i, v = y - j, w = z - k, b = i + X * (j + Y * k), m = (a, c, t) => a + (c - a) * t; return m(m(m(f[b], f[b + 1], u), m(f[b + X], f[b + X + 1], u), v), m(m(f[b + X * Y], f[b + X * Y + 1], u), m(f[b + X * Y + X], f[b + X * Y + X + 1], u), v), w); };
-  for (let i = 0; i < n; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], a = N[i * 3], b = N[i * 3 + 1], c = N[i * 3 + 2], s = (f, d) => get(f, x + a * d, y + b * d, z + c * d); out[i] = Math.max(0.04, (1 - 0.75 * s(f1, 0.045)) * (1 - 0.8 * s(f2, 0.09)) * (1 - 0.75 * s(f3, 0.17))); }
+  for (let i = 0; i < n; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], a = N[i * 3], b = N[i * 3 + 1], c = N[i * 3 + 2], s = (f, d) => get(f, x + a * d, y + b * d, z + c * d); out[i] = Math.max(0.04, (1 - 0.75 * s(f1, 0.045)) * (1 - 0.8 * s(f2, 0.09)) * (1 - 0.75 * s(f3, 0.17))); let arm = 0; if (SI) for (let e = 0; e < 4; e++) arm += SW[i * 4 + e] * ARM[SI[i * 4 + e]]; if (skin(i) && out[i] < arm) out[i] += (arm - out[i]) * 0.9; }
   const T = strands(geo, n, knot), A = new Float32Array(n * 4); for (let i = 0; i < n; i++) { A[i * 4] = T[i * 3]; A[i * 4 + 1] = T[i * 3 + 1]; A[i * 4 + 2] = T[i * 3 + 2]; A[i * 4 + 3] = out[i]; }
   geo.setAttribute('aAo', new THREE.BufferAttribute(A, 4)); return out;
 }
