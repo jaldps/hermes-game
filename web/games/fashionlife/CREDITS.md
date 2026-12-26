@@ -148,3 +148,10 @@ Easy walk, Slow sway, Brisk and Hands on hips: from the walk that comes with Emi
 
 ## Dances
 Recorded motion shared with Brawl Girls Modeling (`../runway/dances.js`): sources in `../runway/CREDITS.md`.
+
+## Faces, skin and hair from Sketchfab (`f_<name>`, `skin_<name>`, `mane_<name>`)
+[CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/), **modified**: the faces were fitted to our body mesh, their colours moved to our texture and evened out (body: `skin_light`), the hair cut out, mirrored or simplified. Bodies are ours; the names here are invented.
+
+| Here | Work | Author |
+|---|---|---|
+| Ruby (Mum) | [Red Head Beauty](https://sketchfab.com/3d-models/red-head-beauty-e689a63ba4444248bb8b4dc64cc26113) | [Orendi.Csaba](https://sketchfab.com/Orendi.Csaba) |

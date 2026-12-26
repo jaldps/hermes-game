@@ -10,7 +10,7 @@ export const GRAND = { bust: 1.72, waist: 1.3, hips: 1.4, glutes: 1.85, thighs: 
 
 // id: [face, skin, mane, hair, iris, lips, figure, age, more]
 const FACE = {
-  mum: ['lilith', 'olive', 'updo', 0x4a4040, 0x4a3020, 0xa8323c, GRAND, 0.9, { lips: 0.45, lipK: 0.7, brow: 'brow_arch', lash: 'lash_full', cheeks: 0.3 }],
+  mum: ['ruby', 'ruby', 'mane_ruby', 0x943a10, 0x4a5a38, 0xb0383c, GRAND, 0.35, { lipK: 0.2, brow: 'none', lash: 'lash_full' }],
   paz: ['latina', 'olive', 'keylth', 0x3a2016, 0x5a3a1c, 0xc05058, { ...CURVY, bust: 0.75, glutes: 0.9 }, 0, { eyes: 0.3, lips: 0.2, nose: -0.2 }],
   quist: ['european', 'fair', 'bobbangs', 0xb0b2b8, 0x5a7a90, 0xa03a44, TRIM, 0.7, { cheeks: 0.4, jaw: 0.2 }],
   ottilie: ['nordic', 'light', 'bun', 0x6a6468, 0x5a6a60, 0x8a1a28, { ...TRIM, bust: 0.35 }, 1, { cheeks: 0.8, nose: 0.2, jaw: -0.2, slant: 0.3 }],
