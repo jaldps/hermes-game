@@ -46,6 +46,8 @@ export const WOMEN = [
 const byId = new Map(WOMEN.map((w) => [w.id, w])), texs = new Map(), heads = new Map(), state = new Map(), BI = Object.fromEntries(BONES.map((b, i) => [b, i])), base = CHARACTERS.find((c) => c.id === 'sahra').body;
 /** Where pinned hair is gathered, if she wears it that way. */
 export const knotOf = (id) => (state.get(id)?.look.mane === 'bun' ? [0, 2.146, -0.074] : null);
+/** Somebody of the story: a face, a skin and a figure of her own, kept apart from the models the player can choose. */
+export const hire = (id, name, title, look, figure) => { if (!byId.has(id)) byId.set(id, { id, name, title, extra: 1, look: { face: "european", skin: "light", tone: 1, mane: "hazel", hair: 0x4a2c1c, iris: 0x4a3524, lipC: 0xa04c48, lipK: 0.5, brow: "brow_soft", lash: "lash_soft", ...look }, figure }); };
 export const isReal = (id) => byId.has(id); export const WOMAN = (id) => byId.get(id);
 /** Everything the player can change about her, on top of who she is. */
 export const looksOf = (id, own) => { const l = { ...byId.get(id).look, ...(own ?? {}) }; if (!MANES.some(([k]) => k === l.mane)) l.mane = byId.get(id).look.mane; return l; };
@@ -106,12 +108,19 @@ export async function cast(id, own) {
 }
 export const figureOf = (id) => ({ ...R.own, ...byId.get(id).figure });
 /** Pictures and values her material needs. */
-export const paint = (id) => { const s = state.get(id); if (!s) return null; const a = new THREE.Color().setRGB(...AVG[s.look.skin], THREE.SRGBColorSpace); return { deep: Math.min(1, Math.max(0, (a.r * 0.3 + a.g * 0.6 + a.b * 0.1 - 0.03) / 0.25)), skin: texs.get(`skin_${s.look.skin}.jpg`), hair: texs.get(`${s.look.mane}.jpg`), brow: texs.get(`${s.look.brow}.jpg`) ?? texs.get(`${s.look.lash ?? 'lash_soft'}.jpg`), lash: texs.get(`${s.look.lash ?? 'lash_soft'}.jpg`), avg: new THREE.Vector3(a.r, a.g, a.b), lipK: s.look.lipK }; };
+export const paint = (id) => { const s = state.get(id); if (!s) return null; const a = new THREE.Color().setRGB(...AVG[s.look.skin], THREE.SRGBColorSpace); return { age: s.look.age ?? 0, deep: Math.min(1, Math.max(0, (a.r * 0.3 + a.g * 0.6 + a.b * 0.1 - 0.03) / 0.25)), skin: texs.get(`skin_${s.look.skin}.jpg`), hair: texs.get(`${s.look.mane}.jpg`), brow: texs.get(`${s.look.brow}.jpg`) ?? texs.get(`${s.look.lash ?? 'lash_soft'}.jpg`), lash: texs.get(`${s.look.lash ?? 'lash_soft'}.jpg`), avg: new THREE.Vector3(a.r, a.g, a.b), lipK: s.look.lipK }; };
 export const REAL_GLSL = `if (kd == 1) {
   skinK = 1.; vec3 sk = texture2D(uSkin, vUv4.xy).rgb; vec3 tone = diffuseColor.rgb; diffuseColor.rgb *= sk / uSkinAvg; skL = dot(sk / uSkinAvg, vec3(.3, .6, .1)); vec2 e = vec2(abs(vBind.x) - uEye.x, vBind.y - uEye.y); float face = smoothstep(uEye.z - .05, uEye.z - .02, vBind.z);
   float lp = smoothstep(.22, .6, vFx.y) * face; vec3 lc = uLip * (.35 + .75 * clamp(skL * 1.25, .3, 1.5)); diffuseColor.rgb = mix(diffuseColor.rgb, lc, lp * uLipK); fxR = -.22 * lp;
   float lid = smoothstep(.030, .012, length((e - vec2(.002, .008)) / vec2(1.3, .75))) * smoothstep(-.002, .004, e.y); diffuseColor.rgb *= mix(vec3(1.), vec3(.6, .5, .5), lid * face * .55);
   float ck = exp(-dot((e - vec2(.016, -.04)) / vec2(.022, .016), (e - vec2(.016, -.04)) / vec2(.022, .016))); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.06, .8, .78), ck * face * .4);
+  if (uAge > 0. && face > 0.) {   // fine lines: beside the nose and mouth, at the outer corners of the eyes, under them, on the forehead
+    float ax = abs(vBind.x), my = vBind.y - uMouth.y, t = clamp((my + .006) / .046, 0., 1.), cx = mix(.034, .0185, t) + .004 * sin(t * 3.14), ln = exp(-pow((ax - cx) / .0017, 2.)) * smoothstep(-.014, .006, my) * smoothstep(.046, .03, my);
+    vec2 q = e - vec2(.026, -.001); float an = atan(q.y, q.x), rr = length(q); ln += .75 * pow(max(0., cos(an * 11.)), 10.) * smoothstep(.002, .007, rr) * smoothstep(.022, .010, rr) * step(abs(an), .75) * step(0., q.x);
+    ln += .5 * exp(-pow((e.y + .0165 - .22 * abs(e.x) * abs(e.x) / .03) / .0012, 2.)) * smoothstep(.024, .010, abs(e.x));
+    float fy = e.y - .052 + .003 * sin(ax * 40.); ln += .35 * exp(-pow((fract(fy / .0125) - .5) / .10, 2.)) * smoothstep(-.004, .004, fy) * smoothstep(.036, .028, fy) * smoothstep(.05, .02, ax);
+    diffuseColor.rgb *= mix(vec3(1.), vec3(.62, .5, .46), clamp(ln, 0., 1.) * uAge);
+  }
   fxR += .06 * (n3(vBind * 420.) - .5) - .05 * face * uDeep + .1 * (1. - uDeep);
 } else if (kd == 2) {
   vec3 c = vec3(vBind.x > 0. ? uEye.x : -uEye.x, uEye.yz), d = normalize(vBind - c); float a = acos(clamp(d.z, -1., 1.)), th = atan(d.y, d.x);

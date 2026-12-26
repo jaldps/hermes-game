@@ -356,3 +356,19 @@ Todo lo que recuerda `life.js` va en `S.story.x`; las partidas antiguas lo crean
 - **Poses.** Cada familia sube con el uso (3, 7 y 12): más margen y más puntos, y al final es su estilo y llegan encargos `sty_*`.
 - **Mapa.** Al empezar cada capítulo se guarda el estado (`chapters` en el álbum). Volver atrás conserva la partida de ahora como "Where you left off". `FORKS` lista los caminos.
 - **Cámara y pantalla.** Un dedo gira, dos acercan o desplazan, la rueda acerca; un toque pasa el texto. "Give the camera back" la devuelve. La pantalla gira con el móvil; en la app hay un botón para girarla y un ajuste para fijarla.
+
+## 20. La quinta entrega: la hermana, los clientes y siete ciudades
+
+Textos en `script5.js` (casa) y `script6.js` (viajes), escritos con el lenguaje corto de `write.js`. Las reglas están en `world.js`; el escenario libre, en `stage.js`; las portadas, en `covers.js`.
+
+- **Líneas que avanzan solas.** `LINES` (Paz, Nico, Vesna, trabajo, madre) enseña una escena como mucho cada medio día, con los días de descanso que dice cada una. Lo que ya pasó queda en `S.story.seen`.
+- **Paz.** Mayor de edad (22). `paz_path`: `charm` (abrir puertas con su encanto), `work` (trabajar) u `own` (lo suyo). `friend_paz`, `paz_need` (deudas), `paz_skill` y `paz_star` deciden qué acepta y cómo termina. Con `charm` puede salir con alguien que ya sale con la protagonista (`two_<id>`): compartir por separado, dejar que elija, ceder o un duelo de pole o de pasarela.
+- **Nico.** El novio rico de Paz. `affair_nico`, `nico_gifts`; salidas en `nico_done`: `told`, `silent`, `quit`, `found`, `warned`.
+- **Clientes privados.** `CLIENTS`. Antes del desfile se acuerda el trato: bailar cerca cobra el doble, sin contacto cobra la mitad, un pole cobra lo normal. Después, `pn_<id>` ofrece pasar la noche (fundido a negro): `whisper` abre clientes y `brands` cuenta las marcas respetables, que suben o bajan. A Paz se le cuenta siempre qué es antes de que conteste.
+- **Viajes.** `CITIES`: Moscú, Tokio, Los Ángeles, México, Río, Nueva York y Shanghái. Fuera hay otro planificador; el tiempo con la gente de casa se detiene. Cada ciudad tiene arco, romances, cliente, fiesta, clínica (menos México) y algo propio: brindis, cabina de fotos, rodaje, cartas, escuela de samba, la valla con su portada y un vestido a medida.
+- **Vodka.** En Moscú se brinda antes de trabajar (`TOAST`). El nivel cambia la cámara, los puntos y el guión (`TIPSY`). Siempre hay té; embarazada, solo té.
+- **Bailes.** En cualquier trabajo de baile se elige el estilo (`STYLES`), pole incluido. En "Party" y "Go out" puede bailar sola.
+- **Go out.** Compras con las chicas (probar, regalar, posar, bailar, foto y video), portadas, clientes, viajes, portafolios, álbum y mapa.
+- **Portadas.** `MAGS`: 18 revistas inventadas, cinco diseños y tres titulares. El pago depende de la ropa, la pose y, en algunas, la figura. Se guardan como fotos con `kind: 'cover'`.
+- **Álbum.** Hasta 2000 fotos y 60 videos (IndexedDB). Cada foto lleva `who`, y con eso se arma el portafolio de cada chica.
+- **Finales nuevos.** `sisters` ("Two Names on the Door") y `paz` ("The Other Miss Reyes"). Las puertas se añaden a la última pregunta con `LAST_DOOR`.

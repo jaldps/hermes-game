@@ -48,6 +48,40 @@ const PEOPLE = [
   ['m', { ...M, waist: 0.75, shoulders: 0.35 }, 1, 1, 4, 0, () => blazer(0x6a5a48, 0xdfe6ee, { tie: 0x2a4a3a }), 0x3a332c, 0x2a1c14, 0.3],
 ];
 
+// more men for the wider world, each with a head of his own: WARP [jaw, chin, nose, nose width, cheeks, brow]
+const EVE = (coat, shirt, tie) => () => blazer(coat, shirt, tie ? { tie } : {});
+PEOPLE.push(
+  ['m', { ...M, muscle: 0.35, shoulders: 0.4 }, 0, 2, 2, 2, EVE(0x1a2440, 0xf4f4f2), 0xd8d0c0, 0x5a3a26, 0.45],            // nico
+  ['m', { ...M, waist: 0.65 }, 1, 1, 0, 4, EVE(0x141418, 0xf4f4f2, 0x7a1428), 0x141418, 0x101012, 0.2],                     // holt
+  ['m', { ...M, waist: 0.35, muscle: 0.05 }, 2, 3, 2, 1, () => blazer(0x3a1a24, 0x141418, { turtle: 1 }), 0x1a1a1e, 0x141414, 0.05],  // varga
+  ['m', { ...M, shoulders: 0.45 }, 2, 0, 3, 2, () => knit(0x2a3a4a), 0x3a3a44, 0x3a261a, 0.3],                               // maxim
+  ['m', { ...M, muscle: 0.5, waist: 0.85, shoulders: 0.6 }, 2, 1, 0, 4, EVE(0x2a2028, 0xe8e4dc, 0x3a0f18), 0x1c1a20, 0x141414, 0.1], // viktor
+  ['m', { ...M, muscle: 0.1 }, 1, 2, 1, 1, () => tee(0xf4f4f2, { to: 1.9 }), 0x1c1c22, 0x141418, 0.3],                       // kenji
+  ['m', { ...M, waist: 0.5 }, 1, 1, 2, 4, EVE(0x3a3e46, 0xf0f0ee, 0x23252f), 0x33363e, 0x141414, 0.15],                      // tanabe
+  ['m', { ...M, muscle: 0.8, shoulders: 0.7, arms: 0.8 }, 0, 3, 1, 2, () => tee(0xb03028, { to: 0.7 }), 0x34507a, 0x5a3a26, 0.45],   // jax
+  ['m', { ...M, waist: 0.8 }, 0, 4, 2, 4, () => tee(0xf0a878, { v: 0.14, to: 0.8 }), 0xf0ece2, 0xe0dcd4, 0.55],              // sterling
+  ['m', { ...M, shoulders: 0.45, muscle: 0.3 }, 1, 4, 3, 1, () => blazer(0x141418, 0xf4f0e4, { tie: 0xb01228 }), 0x141418, 0x101012, 0.4],  // rafael
+  ['m', { ...M, waist: 0.7, shoulders: 0.4 }, 2, 5, 0, 4, () => blazer(0x7a5a3a, 0xf4ead8), 0xd8c8a8, 0x5a3a26, 0.25],       // aurelio
+  ['m', { ...M, muscle: 0.7, shoulders: 0.6, arms: 0.55 }, 0, 5, 3, 2, () => tee(0x2ac0c8, { v: 0.12, to: 0.6 }), 0xf0e4c8, 0xd8c8b4, 0.6], // caio
+  ['m', { ...M, muscle: 0.6, shoulders: 0.55, arms: 0.7 }, 1, 6, 0, 1, () => tee(0xf4f4f0, { v: 0.1, to: 0.65 }), 0x1a5a8a, 0xe8e4dc, 0.6],  // davi
+  ['m', { ...M, waist: 1 }, 2, 5, 2, 4, () => tee(0xf0ead8, { v: 0.12, to: 0.8 }), 0xe8e0d0, 0xb09070, 0.5],                 // americo
+  ['m', { ...M, muscle: 0.15 }, 0, 6, 4, 1, () => blazer(0x23232a, 0x7a2a34, { turtle: 1 }), 0x1c1c22, 0x141414, 0.35],      // theo
+  ['m', { ...M, shoulders: 0.5, waist: 0.55 }, 1, 0, 2, 3, EVE(0x33404e, 0xf4f4f2, 0xb08a3a), 0x2c3644, 0x1a1210, 0.15],     // harlan
+  ['m', { ...M, shoulders: 0.35, muscle: 0.25 }, 1, 2, 2, 1, EVE(0xf0ece2, 0x1a1a20), 0x17171c, 0x101012, 0.4],              // wei
+  ['m', { ...M, waist: 0.55 }, 2, 1, 0, 1, () => blazer(0x101014, 0x101014, { turtle: 1 }), 0x101014, 0x0c0c0e, 0.05],        // gu
+);
+const WARP = { 1: [0.2, 0.5, 0.6, -0.4, 0.4, 0.3], 3: [0.8, 0.2, 0.3, 0.9, 0.2, 0.2], 5: [0.3, 0.4, 0.2, 0, 0.6, 0], 7: [0.4, 0.1, -0.3, 0.1, 0, 0.1], 9: [0.9, -0.3, 0.2, 0.6, 0.8, -0.2], 11: [0.1, 0.4, 0.5, -0.1, 0.3, 0.4], 13: [-0.4, 0.5, 0.8, 0, 0.1, 0.5], 15: [-0.3, 0.7, 1, -0.3, 0.5, 0.3], 16: [0.7, 0.1, 0.4, 0.6, 0.3, 0], 17: [0.35, 0.35, -0.2, -0.4, 0.5, 0], 18: [0.1, 0.8, 0.9, -0.3, 0.9, 0.5], 19: [-0.7, 0.4, 0.7, -0.5, 0.8, 0.4], 20: [-0.2, 0.2, 0.2, -0.2, 0.6, 0.2], 21: [1, 0.6, 0.5, 0.8, 0.4, 0.8], 22: [-0.3, -0.2, -0.6, 0.2, 0.5, -0.3], 23: [0.1, -0.1, -0.3, 0.5, 0.7, 0], 24: [0.8, 0.7, 0.1, 0.2, 0.2, 0.5], 25: [0.6, -0.2, 0.3, 0.7, 0.9, -0.2], 26: [0.1, 0.3, 0.3, 0, 0.4, 0.2], 27: [0.5, 0.5, 0.9, 0.5, 0.4, 0.6], 28: [0.3, 0.3, -0.2, 0.2, 0.5, 0], 29: [0.2, 0.1, -0.1, 0.9, 0.4, 0.1], 30: [0.9, -0.1, 0.4, 1, 0.8, 0], 31: [-0.5, 0.1, 0, 0.6, 0.5, 0], 32: [0.6, 0.9, 0.4, -0.5, 0.6, 0.6], 33: [0.1, 0.2, -0.4, 0.1, 0.7, 0], 34: [0.5, 0, -0.2, 0.4, 1, 0.4] };
+/** Bends the head of a finished guest a little: jaw, chin, nose, cheekbones and brow ridge. The eyes stay where they are. */
+function warp(r, w) {
+  if (!w) return; const [jaw, chin, nose, wide, cheek, brow] = w, E = r.J.eyeL, hd = BONES.indexOf('head'), g01 = (v) => Math.exp(-v * v), sm = (a, b, x) => { const t = c01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+  for (const m of [r.mesh, r.veil]) { if (!m) continue; const G = m.geometry.attributes, P = G.position.array, si = G.skinIndex.array, sw = G.skinWeight.array, kd = G.aFx?.array; for (let i = 0; i < P.length / 3; i++) {
+    let hw = 0; for (let e = 0; e < 4; e++) if (si[i * 4 + e] === hd) hw += sw[i * 4 + e]; if (hw < 0.02 || (kd && kd[i * 2] === 2)) continue; const x = P[i * 3], a = Math.abs(x), s = Math.sign(x) || 1, dy = P[i * 3 + 1] - E[1], z = P[i * 3 + 2], front = sm(E[2] - 0.09, E[2] - 0.02, z); if (dy > 0.06 || z < E[2] - 0.16) continue;
+    const j = sm(-0.03, -0.075, dy) * hw; P[i * 3] += s * a * jaw * 0.13 * j; const c = g01((dy + 0.115) / 0.024) * g01(a / 0.035) * front * hw; P[i * 3 + 1] -= chin * 0.009 * c; P[i * 3 + 2] += chin * 0.007 * c;
+    const n = g01(a / 0.014) * sm(0.004, -0.02, dy) * sm(-0.062, -0.046, dy) * front * hw; P[i * 3 + 2] += nose * 0.0085 * n; P[i * 3 + 1] -= nose * 0.003 * n; const nw = g01((a - 0.016) / 0.01) * g01((dy + 0.042) / 0.011) * front * hw; P[i * 3] += s * wide * 0.0045 * nw;
+    const k = g01((a - 0.056) / 0.018) * g01((dy + 0.03) / 0.017) * hw; P[i * 3] += s * cheek * 0.004 * k; P[i * 3 + 2] += cheek * 0.0035 * k; const b = g01((dy - 0.022) / 0.009) * g01((a - 0.03) / 0.028) * front * hw; P[i * 3 + 2] += brow * 0.0055 * b;
+  } G.position.needsUpdate = true; }
+}
+
 /** One of them, with the interface of a model (walk, strike, begin, end, gaze). */
 class Guest extends Girl {
   constructor(r, id, sex) {
@@ -67,7 +101,7 @@ class Guest extends Girl {
 export const sexOf = (n) => PEOPLE[n][0];
 export function buildGuest(n) {
   const [g, shape, face, skin, hair, color, top, legs, shoes, smile] = PEOPLE[n], id = 's' + n, r = buildRider({ g, body: shape, face, skin, hair, color, top: put(g, 'top', id, top()), bottom: put(g, 'bottom', id, long(legs)), shoes: put(g, 'shoes', id, shoeOf(g, shoes, n === 3 ? 0xe8e8e4 : 0x18181a), true) }, 'story' + n, { smile });
-  const q = new Guest(r, n, g); q.smile = smile; return q;
+  warp(r, WARP[n]); const q = new Guest(r, n, g); q.smile = smile; return q;
 }
 
 /** Lips that move: her lower lip and chin go down a little and the gap between the lips opens. Works on every face of the games. */

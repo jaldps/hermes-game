@@ -53,10 +53,15 @@ export const MOVES = {
   dance_bar: [['Rumba', 'small steps', 'rumba', 0], ['Hips', 'side to side', 'belly', 6.6], ['Arms', 'mind the glasses', 'arms', 8.9], ['Step up', 'knees high', 'booty', 0.3]],
   dance_stage: [['Reach', 'to the back row', 'arms', 10.9], ['Snake', 'from head to heel', 'snake', 0.6], ['Whirl', 'all the way round', 'belly', 3.2], ['Get low', 'and stay there', 'twerk', 3.6]],
   dance_show: [['Arms up', 'slowly', 'belly', 0.8], ['Rumba', 'big hips', 'rumba', 0], ['Turn', 'make them wait', 'belly', 3.2], ['Hair', 'both hands', 'snake', 4.4]],
+  dance_samba: [['Step up', 'knees first', 'booty', 0.3], ['Hips', 'both of them', 'rumba', 0], ['Get low', 'let go of your knees', 'twerk', 3.6], ['Whirl', 'feathers and all', 'belly', 3.2]],
+  dance_belly: [['Arms up', 'slowly', 'belly', 0.8], ['Whirl', 'once round the room', 'belly', 3.2], ['Hips', 'side to side', 'belly', 6.6], ['Snake', 'from head to heel', 'snake', 0.6]],
+  dance_low: [['Shake', 'knees apart', 'twerk', 0], ['Get low', 'and stay there', 'twerk', 3.6], ['Step up', 'knees high', 'booty', 2.2], ['Bounce', 'on the spot', 'booty', 0.3]],
   dance_pole: [['Down', 'one hand on the brass', 'pole', 0], ['Sway', 'low', 'pole', 1.4], ['Rise', 'not too fast', 'pole', 2.8], ['Lean back', 'trust the arm', 'pole', 3.9]],
 };
 /** Move k of a dance as a pose; mir = the other way round. */
 export const moveOf = (style, k, mir = false) => { const [, , id, from] = MOVES[style][k]; return danceTo(id, { from, ...(mir && { mir: 1 }) }); };
+/** What the player may choose from. */
+export const STYLES = { dance_pole: ['Pole', 'One hand on the brass'], dance_show: ['Slow and sure', 'Make them wait'], dance_belly: ['Belly dance', 'Arms up, once round the room'], dance_low: ['Low and loud', 'Twerk, and stay there'], dance_samba: ['Samba', 'Let go of your knees'], dance_club: ['Club steps', 'Shoulders and elbows'], dance_bar: ['Bar twist', 'Mind the glasses'], dance_stage: ['Stage dance', 'To the back row'] };
 export const isDance = (n) => n === 'dance' || !!MOVES[n];
 const LEGS = { pop: { hr: [0.02, 0, 0.12], ...POP }, tog: { hr: [0.01, 0, 0.02], ...TOG }, rel: { hr: [0.02, 0, 0.06], ...REL }, x: { hr: [0.02, 0, 0.08], ...X }, apart: { hr: [0, 0, 0], ...APART(0.15) }, dance: { hr: [0.03, 0, 0], L: LEG(0.14, 0.02, { y: 0.3, k: [0.12, 0, 1] }), R: LEG(-0.14, 0, { y: -0.3, k: [-0.12, 0, 1] }) }, knee: { hr: [0.02, 0, 0], ...HALF }, man: { hr: [0, 0, 0.02], ...APART(0.13) }, man2: { hr: [0, 0, 0.05], L: LEG(0.09, 0, { y: 0.12 }), R: FREE(-0.17, 0.1, { k: [-0.12, 0, 1], y: -0.3 }) } };
 const seat = (o) => ({ seat: 0.6, hip: [0, null, -0.18], hr: [0.03, 0, 0], ...o }), SEATS = { close: { f: seat(SLANT(-1)), m: seat(S2(0.17, 0.34)) }, cross: { f: seat(SX), m: seat({ L: LEG(0.1, 0.34, { k: [0.1, 0.6, 1] }), R: RAW(0.15, 0.62, 0.24, [-0.9, 0.4, 0.8], 0.2) }) }, back: { f: seat({ ...flipLegs(SX), hr: [-0.16, 0, 0], hip: [0, null, -0.1] }), m: seat({ ...S2(0.2, 0.4), hr: [-0.16, 0, 0], hip: [0, null, -0.1] }) }, sad: { f: seat({ ...S2(0.06, 0.28), hr: [0.16, 0, 0] }), m: seat({ ...S2(0.16, 0.3), hr: [0.22, 0, 0] }) } };
@@ -88,3 +93,5 @@ export const PAIRS = {
   face_off: () => ({ s: 0, g: [m({ ...face(0.06), ...APART(0.13) }, [-0.42, 0], W, HP(1), at(-0.1, 0.3, 0.42, [-1, -0.6, 0], [-0.2, 0, 0]), { hd: [0.04, 0, 0] }), m({ ...face(0.02), ...APART(0.12) }, [0.42, 0], -W, XA(1), XA(-1), { hd: [-0.06, 0, 0.04] })] }),
   slap_air: () => ({ s: 0, g: [m({ hr: [0, 0, 0], sp: [-0.04, 0.3, 0], ch: [-0.04, 0.4, 0], ...APART(0.12) }, [-0.5, 0], W - 0.7, at(0.3, 0.2, 0.3, [1, -0.6, 0]), hd(-1, 0.3, 0.1, 0.35, [-1, -0.4, 0], [0, 0, 0]), { hd: [0, 0.3, 0] }), m({ hr: [-0.04, 0, 0], sp: [-0.06, 0, 0], ch: [-0.06, 0, 0], ...APART(0.1) }, [0.5, 0], -W, LIPS(1), at(-0.2, 0.05, 0.3, [-1, -0.6, 0]), { hd: [-0.1, 0, 0] })] }),
 };
+/** Movements written elsewhere (moves7.js) are learnt here, once, before the story starts. */
+export function learn({ gestures = {}, pairs = {}, moves = {}, styles = {}, sits = {} }) { Object.assign(SITTING, sits); Object.assign(G, gestures); Object.assign(PAIRS, pairs); Object.assign(MOVES, moves); Object.assign(STYLES, styles); cache.clear(); }
