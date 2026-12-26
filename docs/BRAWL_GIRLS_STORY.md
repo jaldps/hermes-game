@@ -1,0 +1,219 @@
+# Brawl Girls Fashion Life: modo Historia, "El hilo rojo" (The Red Thread)
+
+Documento de diseño. El guion completo, en inglés, está en `web/games/fashionlife/story/script.js`. Este modo se añade a los encargos que ya existen (`story.js`, `cast.js`), que no se tocan.
+
+## 1. Premisa
+
+Port Amparo, un pueblo de puerto. Los viernes, en el bar The Halfway, {name} (Nina por defecto, 23 años) gana siempre el concurso de pasarela sobre una tarima que cojea. Una noche una cazatalentos la mira, pero no le mira el cuerpo: le mira el **dobladillo**. "¿Quién te cosió eso?" Su madre, a mano, con hilo rojo, por dentro.
+
+De esa pregunta sale todo: una carrera (pasarela, revista o redes), amigas, rivales, amores que se cruzan y un secreto de hace 24 años. El vestido más famoso del mundo, el **Tide Dress** de la gran diseñadora Ottilie Vane, lo hizo en realidad la madre de la protagonista. Lo llevó una sola vez, lo dejó en una silla y se fue a casa en bata, embarazada de ella.
+
+**Tema:** quién es dueño de tu nombre y de tu imagen. Aparece en la cláusula 14 del contrato, en las fotos retocadas, en las canciones de Lexi, en las portadas de Ruby y en la etiqueta del vestido.
+
+**Tono:** sensual, cómico y con corazón. Coqueteo, besos y fundidos a negro; nada explícito. Todos los personajes son adultos. El juego no regaña: cirugía, revistas atrevidas, favores o quedarse con el novio de la amiga son decisiones con consecuencias, no sermones.
+
+## 2. La protagonista
+
+{name} siempre conserva el cuerpo, la cara, el pelo y la ropa que ponga la jugadora. Por eso ningún diálogo describe su ropa, salvo "el dobladillo" y "el hilo rojo".
+
+- **Quiere:** se decide en la segunda escena (que la miren, dinero para su madre, o salir del pueblo) y vuelve en la última.
+- **Su don:** se va un instante antes de que acabe la pose. Cree que es natural; en realidad su madre le enseñó su propia forma de andar mientras le ponía alfileres.
+- **Su defecto:** se va antes del final también con las personas.
+
+## 3. Personajes
+
+### Mujeres con cuerpo de modelo (8)
+
+| id | Nombre | Cuerpo | Carácter y voz | Quiere | Secreto |
+|---|---|---|---|---|---|
+| lola | Lola | camila | Mejor amiga, camarera. Ruidosa, jura por Santa Rita | Una peluquería con fuente | La aceptaron en una academia de Lisboa y no se lo ha dicho a su novio |
+| vesna | Vesna | astrid_r | Abre todos los desfiles. Seca, lo cuenta todo con números | No llegar nunca tarde ni quedarse sin sitio | Paga la casa y los estudios de su hermano; sigue enamorada de Emily |
+| imani | Imani | zuri | Dirige la escuela. "Otra vez" es su palabra más cariñosa | Que alguien entienda la pose como una frase | Su primer marido fue Cassian, que le facturó la luna de miel |
+| emily | Emily | emily | La Emily de `cast.js`: mecánica y dibujante de cómics, pelo azul | Terminar su cómic | La heroína que dibuja es la protagonista |
+| lexi | Lexi | lexi | La Lexi de `cast.js`: cantante, lee contratos por gusto. Reina de Swoonly | Recuperar sus canciones | Se manda flores a sí misma en directo |
+| ruby | Ruby | vela | Estrella de Scarlet Hour, madre de un niño de seis años, descarada y protectora | Elegir ella la foto | Cobra lo mismo que en su primera portada |
+| yuna | Yuna | hana | Compañera de piso, 22 años, pide perdón y siempre tiene hambre | Pagar su deuda | Es The Loose Thread, la cuenta anónima de cotilleos |
+| tess | Tess | sofia | La nueva del bar, 21 años. Callada, hace una sola pregunta y es la exacta | Saber qué hacer con las manos | Practica la pasarela cuando el bar cierra |
+
+Solo Lexi y Emily son las mismas mujeres de los encargos. Los otros seis cuerpos hacen personajes nuevos, con nombre propio, y no contradicen las biografías existentes.
+
+### Personas del público (11)
+
+| id | Nombre | Sexo, look | Papel | Quiere | Secreto |
+|---|---|---|---|---|---|
+| rosa | Rosa Quill | f, 0 | Cazatalentos honesta, habla como si pagara por palabra | Reparar algo | Hace 24 años vio que faltaba el nombre de Marisol y avisó tarde |
+| cass | Cassian Thorne | m, 1 | Dueño de la agencia; sus cumplidos parecen facturas | Venderla con todos los nombres dentro | Escribió la cláusula 14 que echó a la madre; compra los cotilleos |
+| ottilie | Ottilie Vane | f, 10 | Diseñadora famosa, trata las telas como personas | Que no se sepa, y que se sepa | 24 cheques a Marisol en un cajón, sin enviar |
+| mum | Mamá (Marisol Reyes) | f, 12 | Costurera, pocas palabras y muy buenas | Que alguien diga su nombre en voz alta | Hizo el Tide Dress |
+| mateo | Mateo | m, 7 | Carpintero de escenarios, novio de Lola | No ser "el equipaje de nadie" | Un teatro le ofreció trabajo y no cogió el teléfono |
+| leo | Leo Castell | m, 5 | Editor de Scarlet Hour, se ríe de sí mismo | Salvar la revista de su abuela | Está arruinado |
+| gus | Gus | m, 3 | Dueño del bar, mezcla los refranes | Que todos coman | Llevó a Marisol a Port Amparo en su furgoneta |
+| quist | Dra. Quist | f, 6 | Cirujana franca y graciosa | Una segunda clínica | Prefiere sus plantas a su piso |
+| dot | Dot Finch | f, 8 | Periodista de larga memoria | Saber por qué se fue aquella chica | Era su primera crónica y se la recortaron |
+| otis | Otis | m, 13 | Fotógrafo de poquísimas palabras | Su exposición de volcanes | Tarda once meses en notar que coquetean con él |
+| bruno | Bruno Falk | m, 9 | Mánager de Lexi, encantado de oírse | Ser "complicado" | Cuenta lo que no debe si alguien le escucha |
+
+## 4. Las tres carreras
+
+| Camino | Quién la guía | Conflicto | Misiones propias |
+|---|---|---|---|
+| Pasarela (`run`) | Imani y Vesna | La ponen en el sitio de Vesna: aceptarlo, compartirlo o preguntarle | You Float, I Cut; Forty-Four Metres; The Grand Season |
+| Revista sensual (`mag`) | Ruby y Leo | Le retocan el cuerpo sin permiso; la revista está a punto de venderse | Whose Waist Is That?; Three on a Sofa; Number Six Hundred |
+| Influencer (`inf`, app inventada **Swoonly**) | Lexi | Publicidad falsa, peleas fingidas, no saber apagar el móvil | The Night Bus; Enormous; Eleven Million |
+
+Durante los capítulos 1 a 3 las opciones suman puntos en las tres. Al final del capítulo 3 (`crossroads`) la jugadora se compromete con una.
+
+## 5. Estructura
+
+1. **The Halfway.** Bar, tarjeta, madre, contrato con la cláusula 14, primeras fotos, escuela y debut.
+2. **Girls Who Say Yes.** Piso con Yuna, Lexi, Ruby, el Neon, Emily y Vesna. Aparece The Loose Thread. Lola confiesa lo de Lisboa; Mateo, lo del teatro.
+3. **The Tide.** Ottilie reconoce el hilo rojo. Clínica, playa con Leo y Ruby, azotea y elección de carrera.
+4. **Three Roads.** Dos misiones de la carrera elegida. Tess viene a preguntar por las manos. Fiesta en el ático: a medianoche hay que elegir.
+5. **The Red Thread.** Filtración, el vestido, la verdad de la madre, la de Rosa y la de Yuna. En la gala se decide qué hacer con el secreto.
+6. **Whose Name Is on the Door.** Cassian quiere vender su nombre. Lola antes de irse, la misión final y la última puerta.
+
+**El misterio y sus pistas:** la pregunta de Rosa; la madre se pincha; Rosa dice "ella siempre leía"; Imani nota que esas frases no son de costurera; el cajón de Ottilie; "la última chica a la que regalé un vestido me dejó otro"; Leo guarda una foto de una espalda; Gus dice "tu madre lo dijo igual". Para la filtradora: el cotilleo sabe que el hilo es *rojo*, y publica un chiste que solo oyeron tres personas.
+
+## 6. Misiones y desbloqueos
+
+"Op." es opcional. Una partida solo con lo obligatorio tiene 17 misiones; con opcionales, unas 21.
+
+| Cap. | Misión | Tipo | Desbloquea |
+|---|---|---|---|
+| 1 | Clean Face, Flat Shoes | fotos | Satin Crop |
+| 1 | The Hip Is the Verb | curso | poses de moda |
+| 1 | Third on the List | desfile Noir & Gold | Black Patent, Neon Club |
+| 2 | Half a Second Late | directo | Lemon String, poses de torso |
+| 2 | It's Your Sofa | curso | poses boudoir, Violetta, dúo con Ruby |
+| 2 | The Fourth Plank | desfile Neon | Sequin Night, andar sway, azotea |
+| 2 op. | Two Girls from Port Amparo | fotos a dúo | **dúo con Lola**, Denim Strap |
+| 2 op. | About Some Shelves | cita | historia de Mateo |
+| 3 | What Other Girls Are Afraid Of | diseñadora | **Violet Latex, Red Vinyl** |
+| 3 op. | The Volume Up | **cirujana** | curvas |
+| 3 | The Ring and the Harness | diseñadora | **Night Harness, Playsuit Garter**, poses de espalda |
+| 3 | The Sun Is Leaving | fotos con Ruby | White Teardrop |
+| 3 op. | Page Forty | cita | romance con Emily |
+| 3 | Wind from the West | desfile azotea | Laced Midnight, White Gallery |
+| 4 run | You Float, I Cut | curso | poses de acción, dúo con Vesna |
+| 4 run | Forty-Four Metres | desfile White Gallery | Mercury Body, andar akimbo |
+| 4 mag | Whose Waist Is That? | fotos | Net over Red Lace, poses tumbada |
+| 4 mag | Three on a Sofa | fotos a trío | **trío Ruby + Yuna**, Silvana |
+| 4 inf | The Night Bus | directo | Pink Moto |
+| 4 inf | Enormous | fotos con Lexi | **dúo con Lexi**, Racer Red |
+| 4 op. | One Towel, No Husbands | fotos a trío | **trío Lola + Yuna**, poses de rodillas |
+| 4 op. | The Page Called Opera | cirujana | reloj de arena y resto del catálogo |
+| 4 | One Mouth, One Midnight | fiesta | Crystal Black, pareja |
+| 5 | The Tide Dress | diseñadora | Turquoise Tide |
+| 5 | Small, Small, Long | cita con la madre | la verdad |
+| 5 | Twenty-Four Tides | desfile Emerald Garden | Mirage Silk, Emerald Garden |
+| 6 op. | A Tray of Ice | cita con Lola | reconciliación |
+| 6 | Una final por carrera | desfile, fotos o directo | la última puerta |
+
+Además hay **5 trabajos sueltos** repetibles para los días libres y **4 encargos de favor** (gratis o casi), que aparecen cuando alguien se cobra un secreto.
+
+## 7. Dinero, encanto, secretos y sospechas
+
+**Dinero.** Empieza con 150. Sin gastar nada se acaba con unos 8.000; la tienda entera cuesta más, así que hay que elegir. La tienda (`SHOP`) tiene 5 pasos de cirugía, 12 conjuntos, 5 cursos, 4 regalos y 3 cosas de casa.
+
+**Encanto (`charm`).** Sube con coqueteos, fiestas, cursos y cirugía. Con la cirujana, la diseñadora, el jefe o el fotógrafo ella puede *elegir* coquetear por un descuento: 30 %, 60 % o gratis según su nivel. Siempre empieza ella, se queda en una mirada, un baile o un beso, y en toda escena puede parar sin castigo. A veces sale mal y tiene gracia: Gus cree que se le ha metido algo en el ojo y avisa a su madre.
+
+**Secretos.** Cada favor de Quist, Ottilie, Cassian u Otis deja un secreto. Después piden algo a cambio, y **siempre es trabajo**:
+
+| Respuesta | Resultado |
+|---|---|
+| Hacer el trabajo gratis | Secreto saldado; cansa y no paga |
+| Pagar lo ahorrado | Secreto saldado, sin más |
+| Negarse | Puede filtrarse y bajar la reputación |
+| Contarlo ella misma | Se acaba para siempre; pierde poca reputación, o incluso gana, y gana respeto |
+
+El de Ottilie se cruza con el misterio: "la última chica a la que regalé un vestido me dejó otro". El de Cassian se cruza con el capítulo 6: si ella ya lo contó, su libro verde no sirve de nada.
+
+**Sospecha (`heat`, 0 a 100).** Sube con cada favor, con los móviles y con las dobles vidas; baja con el descanso. A 40, 70 y 90 alguien pregunta. **La buena respuesta es la que coincide con lo que pasó de verdad:** cada cita de encanto guarda dónde estuvo (terraza, coche, puerto) y qué bebió (sidra, champán, té). Quien prestó atención se salva. Quien falla pierde dinero, reputación o confianza, y se abre otro hilo. Siempre puede decir la verdad.
+
+**Días libres (`LIFE`).** Dos huecos por día: trabajar, fiesta (5), citas (3 por romance), amigas (2 por cada una de 6), curso, descanso (4), tienda o clínica. Hay 10 sucesos al azar. Si vive de fiesta, Rosa se presenta en el piso: "He tenido que describirte de memoria".
+
+## 8. Relaciones y triángulos
+
+- **Primer triángulo: {name}, Lola y Mateo.** Lola se quiere ir y no se atreve a decirlo; él está solo aunque tenga pareja. No es un premio: "No digas que me has robado. No soy una bicicleta". Se puede contar a Lola antes, y duele pero sana, o besarle a escondidas: Lola aparece con una bandeja de hielo.
+- **Segundo triángulo: {name}, Emily y Vesna.** Vesna dejó a Emily con una lista numerada de razones y se arrepiente. Se puede quedar con Emily, dejar que Vesna diga su frase o hacerse a un lado.
+- **Donde se cruzan:** en la fiesta del ático están todos. Elegir a uno hiere a quien esperaba: si besa a Mateo, Emily cancela "la página 41"; si elige a Emily, Mateo ya había dejado a Lola por ella.
+- **Tercer romance:** Leo, con el dinero y las portadas de por medio.
+- Cada tercera cita puede acabar en pareja, ruptura o lío doble.
+- **Rival que puede ser aliada:** Vesna. Lleva la cuenta de los favores; con amistad suficiente, el día del contrato entran 31 renuncias a la vez.
+
+## 9. Los cinco finales
+
+Se comprueban en este orden. La decisión `fin` se toma en `last_door`.
+
+| Final | Condición exacta | Resumen |
+|---|---|---|
+| 1. The House with the Good Lamp | `fin: home` y `partner: mateo` | Pedida en la playa, boda y, un año después, embarazada: da cursos online de modelaje desde casa y hace shows de poses en directo. Tess lleva la agenda, Mateo sale en el plano. Termina con el bebé |
+| 2. Halfway to Everything (sorpresa) | `fin: house`, `marisol_named` y `friend_vesna >= 3` | Funda la casa de moda REYES con su madre y Vesna en un almacén de pescado. Ottilie pide trabajo cosiendo dobladillos. El primer desfile es en el bar, y ella lo mira desde el taburete de Rosa |
+| 3. Supermodel | `fin: road` y `path: run` | París, la pasarela más larga del mundo, el último desfile de Vesna |
+| 4. Scarlet Hour | `fin: road` y `path: mag` | Portada y directora de la revista con Ruby. Cassian viene a pedir trabajo: el espejo necesita limpieza |
+| 5. Closed for Dinner | siempre disponible (llega quien siguió `inf`) | Dueña de un tercio de Swoonly, en el antiguo despacho de Cassian. Una tarde apaga el directo ante once millones y se va a cenar |
+
+- `partner: mateo` exige `love_mateo >= 3` en la fiesta y no romper después. Los puntos salen de escenas opcionales, así que hay que buscarlos.
+- `marisol_named` se consigue en la gala, sacando el hilo a la luz o haciendo que Ottilie lo diga.
+- Reputación, encanto, pareja y dinero cambian frases dentro de los finales, pero no los cierran: se llega a los cinco coqueteando siempre o nunca.
+
+## 10. Consecuencias que vuelven
+
+★ marca las inesperadas.
+
+| Elección | Marca | Dónde vuelve |
+|---|---|---|
+| ★ Qué contestar a la mesa nueve | `nine` | Era la Dra. Quist de vacaciones; lo recuerda en la clínica |
+| ★ El chiste de los presidentes y las papadas | `chin_joke` | Sale publicado, llaman embajadas, delata a Yuna y un ministro la pide para una foto |
+| ★ Leer, corregir o burlarse del poema del camarero | `poem` | Es sobrino de Dot; cambia cómo la trata en el capítulo 5 |
+| ★ Preguntar por los maridos de Imani | `imani_husband` | El primero era Cassian; sirve para tumbar el contrato |
+| ★ Ser amable con Tess | `friend_tess` | Vende a Cassian una mentira sobre lirios que lo delata; si no, le vende una verdad |
+| ★ Dar comida a las limpiadoras | `cleaners`, `shred_bag` | Le entregan los papeles triturados de Cassian |
+| ★ Empujar a Lola al frente de la foto | `lola_front` | La academia de Lisboa la enmarca |
+| ★ Firmar el programa de la fila dos | `signed_row2` | Esa compradora hace el primer pedido de la casa Reyes |
+| ★ Contar a Bruno la caída de Yuna | `bruno_yuna` | Yuna acaba con película propia |
+| ★ Regalar el zapato y la canción | `cheap_roses` | Las flores anónimas de Lexi traen un zapato y una pera |
+| Dar a Yuna todo el bocadillo | `roll` | No envió la peor foto |
+| Prestarle cien | `lent_yuna` | Primera página de su carpeta |
+| "Sigues siendo mi compañera" | `still_flatmate` | Dejó de escribir ese día |
+| Preguntar quién la llama | `saw_calls` | "No hay ningún dentista" |
+| Dejar ver, guardar o enmarcar la factura | `bill_seen`, `bill_framed` | Se filtra, o la doctora se emociona |
+| Leer el contrato con mamá | `clause_out` | Gana el capítulo 6 en el acto |
+| Preguntar por la cláusula 14 | `asked_clause` | "Dije que me acordaría" |
+| Leer la página nueve en el sofá | `page_nine` | Reconoce el hueco del contrato |
+| Coser el tirante de Vesna | `helped_vesna` | Vesna reconoce la puntada en el Tide Dress |
+| Darle el abrigo | `gave_coat` | Lo devuelve remendado con hilo rojo |
+| Caerse once veces con ella | `falls` | Imani se entera y vuelve en París |
+| Media tarta | `cake` | Vesna lleva la lista de tartas que ha comido |
+| Compartir el puesto de París | `split_slot` | Abren juntas |
+| Preguntar por la rodilla de Imani | `asked_knee` | Lleva su viejo número en el zapato |
+| Su "no" en el estudio | `my_rule` | Las fotos retocadas |
+| "Pide el doble" | `ruby_double` | Ruby lo pide de verdad, en su nombre |
+| Preguntar por el niño y los cangrejos | `ruby_boy` | Sostiene el reflector en la portada final |
+| Preguntar por el volcán | `volcano` | Otis cancela justo ese |
+| Contar el secreto de Lisboa | `told_secret` | Lola lo sabe y duele |
+| Dinero en la maleta | `suitcase` | "¿Quién esconde dinero en un calcetín roto?" |
+| Decirle que la ciudad es solitaria | `told_lonely` | Llama a las siete incluso cuando la odia |
+| Meterse en el armario | `wardrobe` | Está en la casa nueva, con la puerta abierta |
+| Vender el té | `sold_tea` | Pepita solo quería hablar |
+| Vivir de fiesta | `wild` | El portero devuelve el zapato; Rosa se presenta |
+| Horquillas para todas | `hairpins` | Las llevan en el White Gallery |
+| Rima para la canción | `song_line` | El dos por ciento le compra un sillón |
+| Vuelo de un día para Tess | `tess_flew` | La tarjeta de embarque en su zapato |
+| Deseo de la primera noche | `want` | La última escena en el bar |
+
+## 11. Mapa de escenas
+
+Principales, en orden. Las del capítulo 4 dependen del camino.
+
+- **1:** `bar_open` → `street_card` → `mum_first`; `agency_first`, `studio_polaroids`; `school_first`, `school_after`; `backstage_debut`, `debut_after` (o `debut_fail`)
+- **2:** `loft_move`; `lexi_meet`, `lexi_after`; `ruby_meet`, `ruby_after`; `club_neon`, `club_after`; op. `lola_shoot`, `lola_shoot_after`, `cafe_mateo`
+- **3:** `atelier_open`, `atelier_praise`, `atelier_hem`; `beach_call`, `beach_sunset`; `backstage_rooftop`, `crossroads`; op. `clinic_visit`, `clinic_after`, `street_emily`
+- **4:** `roads`; run `run_class_b`, `run_white_after`; mag `mag_cover_b`, `mag_trio_after`; inf `inf_live_after`, `inf_collab_b`; `penthouse_party` → `mid_mateo`, `mid_emily`, `mid_leo` o `mid_alone`; op. `trio_b`, `clinic_two`
+- **5:** `thread_leak`; `tide_fitting`, `tide_hem`; `mum_truth` → `rosa_truth` → `yuna_truth`; `gala_before`, `gala_after`
+- **6:** `contract_war`; op. `lola_reckoning`; `fin_run_b`, `fin_mag_b` o `fin_inf_b`; `last_door`
+- **Finales:** `end_home`, `end_house`, `end_run`, `end_mag`, `end_inf`, cada uno con una segunda parte en otro decorado (`..2`)
+
+Vida diaria: `charm_*` (8), `sus_*` (10), `ask_*`, `leak_*` y `own_*` (12), `party_*` (5), `date_*` (9), `friend_*` (12), `rest_*` (4) y `rand_*` (10).
+
+Total: 138 escenas y 158 momentos de elección.

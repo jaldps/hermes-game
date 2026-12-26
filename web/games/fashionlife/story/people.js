@@ -1,0 +1,84 @@
+// The men and women around her: scouts, designers, friends' boyfriends. The bodies, skin, hair and clothes are those of the runway audience
+// (Ridgeline's riders, MakeHuman CC0; see runway/dev/bake_people.html), but alive: they stand, walk, sit and talk with the models' own pose solver.
+import * as THREE from 'three';
+import { Girl } from '../../runway/girl.js';
+import { walkOf } from '../../runway/gaits.js';
+import { buildRider } from '../../downhill/riders/rider.js';
+import { WARDROBE } from '../../downhill/riders/wardrobe.js';
+import { scalp } from '../../archer/characters/realbody.js';
+import { BONES } from '../../archer/characters/rig.js';
+
+// ---- clothes for an evening out, cut with the same tools as the riding gear ----
+const c01 = (v) => Math.min(1, Math.max(0, v));
+const kit = (c) => { const { P, J } = c.real, arm = c.armShare; return { J, arm, X: (i) => Math.abs(P[i * 3]), Y: (i) => P[i * 3 + 1], Z: (i) => P[i * 3 + 2], sh: J.upperArmL[1], hip: J.hips[1] }; };
+const cut = (c, F, inf, parts, o) => { for (const [col, f] of parts) c.garment([...F, ...[].concat(f ?? [])], inf, col, { rough: 0.7, relax: 14, ...o }); for (let i = 0; i < scalp.N; i++) if (scalp.KIND[i] === 1 && F.every((g) => g(i) > 0.014)) c.covered[i] = 1; };
+const body = (c, o) => { const k = kit(c), F = [(i) => k.Y(i) - k.hip - (o.low ?? -0.02), (i) => k.J.neck[1] + (o.collar ?? -0.01) - k.Y(i), (i) => ((o.arm ?? 0.5) - k.arm(i)) * 0.12]; if (o.cut) F.push(o.cut(k)); cut(c, F, o.inf ?? 0.014, o.parts(k), o.mat); return k; };
+const sleeve = (c, col, to, inf = 0.018, o) => { c.limbShell('upperArm', -0.06, Math.min(1.03, to), col, inf, { rough: 0.7, ...o }); if (to > 1) c.limbShell('foreArm', -0.03, to - 1, col, inf, { rough: 0.7, ...o }); };
+const vee = (deep, w) => (k) => (i) => (k.Z(i) > 0 ? k.J.neck[1] - 0.01 - deep + k.X(i) * deep / w - k.Y(i) : 1), openFront = (deep) => (k) => (i) => (k.Z(i) > 0 ? k.X(i) - 0.012 - 0.085 * c01((k.Y(i) - k.sh + deep) / deep) : 1);
+const blazer = (col, shirt, o = {}) => (c) => {
+  body(c, { collar: o.turtle ? 0.055 : 0.012, inf: 0.01, low: 0, parts: () => [[shirt]] }); body(c, { inf: 0.03, low: -0.05, arm: 0.42, collar: 0.012, cut: openFront(0.36), parts: (k) => { const l = (i) => (k.Z(i) > 0 && k.Y(i) > k.sh - 0.33 ? 0.05 + 0.085 * c01((k.Y(i) - k.sh + 0.36) / 0.36) - k.X(i) : -1); return [[col, (i) => -l(i)], [o.lapel ?? col, l]]; } }); sleeve(c, col, 1.93, 0.049); c.limbShell('foreArm', 0.9, 0.98, shirt, 0.026, { rough: 0.7, coverAt: 9 });
+  if (o.tie) { const k = kit(c); c.garment([(i) => (k.Z(i) > 0 ? 0.022 - k.X(i) : -1), (i) => k.J.neck[1] + 0.005 - k.Y(i), (i) => k.Y(i) - k.hip - 0.08], 0.021, o.tie, { rough: 0.45, coverAt: 9 }); }
+};
+const tee = (col, o = {}) => (c) => { body(c, { inf: 0.017, collar: -0.005, ...(o.v ? { cut: vee(o.v, 0.075) } : {}), parts: o.parts ?? (() => [[col]]) }); sleeve(c, o.arm ?? col, o.to ?? 0.7, 0.028); };
+const knit = (col) => (c) => { body(c, { inf: 0.022, collar: 0.06, parts: () => [[col]], mat: { rough: 0.95, relax: 26 } }); sleeve(c, col, 1.93, 0.036, { rough: 0.95, relax: 14 }); };
+const stripes = (a, b) => ({ parts: (k) => { const s = (i) => Math.sin((k.Y(i) - k.hip) * 105) * 0.01 + 0.002; return [[a, (i) => -s(i)], [b, s]]; }, arm: a, to: 1.9 });
+const long = (col, rough = 0.8) => (c) => { const k = kit(c), y0 = k.J.thighL[1] - (k.J.thighL[1] - k.J.footL[1]) * 0.96; cut(c, [(i) => k.Y(i) - y0, (i) => k.hip + 0.045 - k.Y(i), (i) => 0.05 - k.arm(i)], 0.014, [[col]], { rough }); };
+const put = (g, slot, id, build, flat) => { if (!WARDROBE[g][slot].some((p) => p.id === id)) WARDROBE[g][slot].push({ id, name: id, build, flat }); return id; };
+const shoeOf = (g, col, sole) => (c) => { const src = WARDROBE[g].shoes.find((p) => p.id === 'runner').build, G = c.garment, M = c.limbShell, A = c.rig.add, m = (h) => (h === 0xf4f4f0 ? sole : col); c.limbShell = (a, b, d, h, ...r) => M.call(c, a, b, d, m(h), ...r); c.garment = (f, i, h, ...r) => G.call(c, f, i, m(h), ...r); c.rig.add = (b, g2, h, ...r) => A.call(c.rig, b, g2, typeof h === 'number' ? m(h) : h, ...r); src(c); c.limbShell = M; c.garment = G; delete c.rig.add; };
+
+// sex, body, face, skin, hair, hair colour, top, colour of the legs, colour of the shoes, smile
+const F = { bust: 0.35, waist: 0.35, hips: 0.4, glutes: 0.1, thighs: 0.3 }, M = { muscle: 0.15, shoulders: 0.25, arms: 0.15, waist: 0.3, legs: 0.2 };
+const PEOPLE = [
+  ['f', F, 0, 1, 0, 3, () => blazer(0x23242c, 0xf2efe8), 0x1d1e26, 0x141416, 0.35],
+  ['m', M, 0, 2, 0, 1, () => blazer(0x26304a, 0xf4f4f2, { tie: 0x6a1426 }), 0x222b42, 0x1a1210, 0.1],
+  ['f', { ...F, hips: 0.6, bust: 0.5 }, 1, 5, 7, 1, () => knit(0xb4552e), 0x2c4468, 0x3a2418, 0.5],
+  ['m', { ...M, waist: 0.8 }, 2, 0, 2, 3, () => tee(0x4a5a48), 0x34507a, 0xd8d4cc, 0.15],
+  ['f', F, 2, 0, 1, 2, () => tee(0xf0ece4, stripes(0xf0ece4, 0x2a3350)), 0x33363e, 0xe8e4dc, 0.4],
+  ['m', { ...M, muscle: 0.4, arms: 0.5 }, 1, 6, 4, 1, () => blazer(0x55504a, 0x17171b, { turtle: 1 }), 0x2a2826, 0x15130f, 0.2],
+  ['f', { ...F, waist: 0.1 }, 0, 3, 3, 1, () => blazer(0xc9b089, 0x1c1a1e), 0xc2a983, 0x2a201a, 0.4],
+  ['m', M, 1, 3, 1, 3, () => tee(0x8a2f36, { to: 1.92 }), 0x3a3a40, 0xe0dcd4, 0.35],
+  ['f', { ...F, hips: 0.7, thighs: 0.6 }, 2, 6, 8, 1, () => tee(0x246a62, { v: 0.12, to: 1.9 }), 0x1c1c22, 0x1a1616, 0.4],
+  ['m', { ...M, waist: 0.6 }, 0, 1, 3, 2, () => knit(0x3c4450), 0x6a5a44, 0x3a261a, 0.35],
+  ['f', F, 1, 2, 6, 4, () => blazer(0x7a1f38, 0x18161a), 0x18161a, 0x121114, 0.15],
+  ['m', { ...M, shoulders: 0.5 }, 2, 4, 0, 0, () => tee(0xe6e2da, { to: 0.75 }), 0x2f4a72, 0x5a3a26, 0.45],
+  ['f', { ...F, bust: 0.2 }, 0, 0, 9, 0, () => knit(0xe4ddd0), 0x3c5a86, 0xd8c8b4, 0.3],
+  ['m', M, 0, 2, 1, 1, () => tee(0x1d1d22, { to: 1.92 }), 0x24242a, 0x141414, 0.2],
+  ['f', F, 1, 4, 2, 3, () => blazer(0x2a2a30, 0x2a2a30), 0x26262c, 0x161616, 0.3],
+  ['m', { ...M, waist: 0.7 }, 2, 1, 2, 1, () => tee(0x3a4a3c, { to: 0.75 }), 0x2a2d36, 0x1a1a1a, 0.2],
+];
+
+/** One of them, with the interface of a model (walk, strike, begin, end, gaze). */
+class Guest extends Girl {
+  constructor(r, id, sex) {
+    const lift = r.lift ?? 0; r.mesh.scale.setScalar(1);
+    super({ mesh: r.mesh, bones: r.bones, outline: r.outline, veil: r.veil }, { lift, headR: 0.1, neckY: 1.4, neckLen: 0.1, armOut: 0.1, grip: 0 }, { group: new THREE.Group(), setString() {} }, { id: 'guest' + id, scale: sex === 'm' ? 1.2 : 1.19 });
+    this.guest = true; this.sex = sex; this.parts = []; this.outline?.removeFromParent(); this.outline = { visible: false }; this.bowNode.visible = false; this.measure({ J: r.J }); this.gait(sex === 'm' ? 'brisk' : 'soft'); this.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; o.layers.enable(1); } });
+  }
+  low(bones) {
+    const p = (this.skinPts ??= (() => { const G = this.mesh.geometry.attributes, P = G.position.array, si = G.skinIndex.array, l = []; for (let i = 0; i < P.length / 3; i += Math.max(1, Math.floor(P.length / 24000))) { const b = si[i * 4], j = this.J[BONES[b]]; if (j) l.push([b, P[i * 3] - j[0], P[i * 3 + 1] - j[1], P[i * 3 + 2] - j[2]]); } return l; })());
+    const v = new THREE.Vector3(); let y = 9; for (const [b, x, h, z] of p) if (bones.has(b)) y = Math.min(y, v.set(x, h, z).applyQuaternion(this.Q[b]).y + this.P[b].y); return y - this.ground;
+  }
+  walk(t = 0.5) { if (!this.way?.d) this.way = walkOf('soft'); super.walk(t); }
+  _holdBow() {}
+  setSmile(k) { this.mesh.material.userData.u.uSmile.value = k; }
+  dispose() { for (const m of [this.mesh, this.veil]) if (m) { m.geometry.dispose(); m.material.dispose(); m.skeleton?.dispose?.(); } }
+}
+export const sexOf = (n) => PEOPLE[n][0];
+export function buildGuest(n) {
+  const [g, shape, face, skin, hair, color, top, legs, shoes, smile] = PEOPLE[n], id = 's' + n, r = buildRider({ g, body: shape, face, skin, hair, color, top: put(g, 'top', id, top()), bottom: put(g, 'bottom', id, long(legs)), shoes: put(g, 'shoes', id, shoeOf(g, shoes, n === 3 ? 0xe8e8e4 : 0x18181a), true) }, 'story' + n, { smile });
+  const q = new Guest(r, n, g); q.smile = smile; return q;
+}
+
+/** Lips that move: her lower lip and chin go down a little and the gap between the lips opens. Works on every face of the games. */
+export function speaking(g, belly) {
+  const seen = new Set(), u = { value: 0 }, b = { value: 0 }, at = { value: new THREE.Vector3(0, (g.J?.spine?.[1] ?? 1.35) + 0.02, 0.06) }; g.root.traverse((o) => {
+    const m = o.isMesh && o.material; if (!m || seen.has(m) || !m.userData.u?.uMouth) return; seen.add(m); const was = m.onBeforeCompile, key = m.customProgramCacheKey?.bind(m);
+    m.onBeforeCompile = (s, r) => {
+      was?.call(m, s, r); s.uniforms.uTalk = u; if (belly) { s.uniforms.uBelly = b; s.uniforms.uBat = at; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float uBelly; uniform vec3 uBat;").replace("#include <skinning_vertex>", "if (uBelly > 0.) { vec3 bq = position - uBat; float be = exp(-bq.x * bq.x / .022 - bq.y * bq.y / .02) * smoothstep(-.02, .07, bq.z); transformed += vec3(bq.x * .5, -.014, .25) * be * uBelly; }\n#include <skinning_vertex>"); } if (!/uniform vec3[^;]*uMouth/.test(s.vertexShader) || !s.fragmentShader.includes('vBind')) return;
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTalk;').replace('#include <skinning_vertex>', `if (uTalk > 0. && aFx.x > .5 && aFx.x < 1.5 && position.z > 0.) { vec2 tq = vec2(position.x, position.y - uMouth.y); if (tq.y < .012) { float dn = smoothstep(.003, -.006, tq.y) * smoothstep(-.075, -.03, tq.y); transformed.y -= uTalk * .013 * dn * exp(-tq.x * tq.x / .0011); transformed.z -= uTalk * .004 * dn * exp(-tq.x * tq.x / .0011); } }
+#include <skinning_vertex>`);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTalk;').replace(['lights_physical_fragment', 'normal_fragment_maps', 'metalnessmap_fragment', 'alphatest_fragment'].map((q) => `#include <${q}>`).find((q) => s.fragmentShader.includes(q)), (q) => 'if (uTalk > 0. && vFx.x > .5 && vFx.x < 1.5 && vBind.z > 0.) { float tx = abs(vBind.x) / (uMouth.x * .8), ty = vBind.y - uMouth.y, th = uTalk * .0046 * max(0., 1. - tx * tx); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.09, .02, .02), smoothstep(.0009, -.0004, abs(ty + .0008) - th) * step(tx, 1.) * .94); }\n' + q);
+    };
+    m.customProgramCacheKey = () => (key?.() ?? '') + '|talk' + (belly ? 1 : 0); m.needsUpdate = true;
+  }); g.talk = u; if (belly) g.belly = b;
+}

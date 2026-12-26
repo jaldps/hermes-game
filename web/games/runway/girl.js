@@ -172,7 +172,7 @@ export class Girl extends Character {
   /** Loose cloth: hangs as sewn while she walks and stands, and falls anew for every other pose. */
   _dress() {
     if (!this.skirted) return; if (this.cloth === null) { this.low(CONTACT); this.field ??= this._field(); this.bare ??= this._field(true); this.cloth = drapery(this, BONES, this.skirted) ?? 0; } if (!this.cloth) return;
-    if (this.mode !== 'pose' || !bends(this)) { hang(this.cloth); this.draped = null; return; } if (this.draped === this.pose && this.sat === this.pose) return; this.draped = this.pose; this.blend = 1; drape(this, this.cloth, this._seat(this.pose));
+    if (this.mode !== 'pose' || !bends(this)) { hang(this.cloth); this.draped = null; return; } if (this.draped === this.pose && this.sat === this.pose) return; if (this.pose.ls && this.draped?.ls === this.pose.ls) { this.draped = this.pose; return; }   /* another gesture over the same legs */ this.draped = this.pose; this.blend = 1; drape(this, this.cloth, this._seat(this.pose));
   }
   /** The top of what she sits on, in her own space (the sizes are those of props.js). */
   _seat(p) {
