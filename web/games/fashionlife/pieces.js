@@ -60,6 +60,9 @@ p('romper', 'Halter Romper', 'set', 0xf0f0ee, [0.6, 1.2, 0.8, 1.9, 1.2], 0, 0, 3
 p('tracksuit', 'Podium Tracksuit', 'set', 0xe0452c, [0, 3, 0.4, 0, 1.8], 0, 2, 3, 1, 0, 'Zip to the chin, ready for the anthem.');
 p('swimsuit', 'One-piece Swimsuit', 'set', 0xe4a33c, [0.4, 1.8, 0.4, 2, 0.8], 0, 0, 3, 1, 0, 'Built for the pool, fine on the terrace.', F('swimsuit'));
 p('bikini', 'Printed Bikini', 'set', 0xd6a883, [0.2, 1.2, 0.8, 2.6, 1], 0, 0, 3, 1, 0, 'Tied at the hips. Bring sunscreen.', { fit: [['bikinitop'], ['bikinislip']] });
+// What somebody wears where a piece of her outfit is missing: a bra, and the owner's own briefs (onyxBrief in realbody.js).
+p('bra', 'Bra', 'top', 0xf4eee8, [0.2, 0.4, 0.6, 2.4, 0.8], 0, 0, 3, 1, 0, 'Two cups and two strings. A beginning.', { fit: [['bikinitop', { c: 0xf4eee8 }]] });
+p('briefs', 'Briefs', 'bottom', 0xf4eee8, [0.2, 0.6, 0.6, 2.4, 0.8], 0, 0, 3, 1, 0, 'Bound at the waist, satin, always opaque.', { fit: [['bikinislip']] });
 p('knitdress', 'Off-duty Tube Dress', 'set', 0xa85a34, [1.2, 0, 0, 1.9, 1.8], 1, 1, 2, 1, 10, 'Soft rib from chest to knee.', F('tubedress', { c: 0xa85a34 }));
 p('mfmini', 'Halter Mini', 'set', 0x201e20, [1.4, 0.2, 0.9, 2.6, 0.2], 1, 0, 3, 1, 0, 'High neck above, bare waist below.', F('mfmini'));
 p('haltermini', 'Swing Halter Dress', 'set', 0x642a2a, [1.4, 0, 0.4, 2.2, 0.8], 1, 0, 3, 1, 0, 'Deep neck, little pleats at the hem.', F('haltermini'));

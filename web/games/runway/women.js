@@ -30,8 +30,8 @@ async function build(l) {
   if (l.wear) {
     const design = { ...l, wear: structuredClone(l.wear) };
     if (!design.wear.set) {
-      design.wear.top ??= { id: 'tee' };
-      design.wear.bottom ??= { id: 'slim' };
+      design.wear.top ??= { id: 'bra' };
+      design.wear.bottom ??= { id: 'briefs' };
     }
     design.wear.shoes ??= { id: 'heels' };
     if (isReal(l.hero)) { design.hair = 'own'; design.colors = {}; }

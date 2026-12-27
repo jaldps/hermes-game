@@ -83,7 +83,7 @@ export function createUI(app, { audio, goHome }) {
       const w = look().wear ??= { shoes: { id: 'heels' } };
       if (id) w[slot] = { id }; else delete w[slot];
       if (slot === 'top' || slot === 'bottom') delete w.set;
-      if (!w.set) { w.top ??= { id: 'tee' }; w.bottom ??= { id: 'slim' }; }
+      if (!w.set) { w.top ??= { id: 'bra' }; w.bottom ??= { id: 'briefs' }; }
       app.edit('build'); page(true);
     },
     cloth: (i) => { look().wear[slot].m = +i; app.edit('build'); page(true); },

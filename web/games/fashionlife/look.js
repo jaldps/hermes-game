@@ -11,7 +11,7 @@ import { film } from './film.js';
 
 const KEYS = ['color', 'aPbr', 'aFx', 'aOut'], lin = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 /** Load what a design needs before dress() is called. */
-const whole = (own) => { const fits = (s) => PIECE[own[s]?.id]?.slot === s; if (own.set && !fits('set')) { if (PIECE[own.set.id]?.slot === 'bottom' && !own.bottom) own.bottom = own.set; delete own.set; } if (!own.set) { if (!fits('top')) own.top = { id: 'tee' }; if (!fits('bottom')) own.bottom = { id: 'slim' }; } };   // a look with a missing piece, or one in the wrong place, is never left undressed
+const whole = (own) => { const fits = (s) => PIECE[own[s]?.id]?.slot === s; if (own.set && !fits('set')) { if (PIECE[own.set.id]?.slot === 'bottom' && !own.bottom) own.bottom = own.set; delete own.set; } if (!own.set) { if (!fits('top')) own.top = { id: 'bra' }; if (!fits('bottom')) own.bottom = { id: 'briefs' }; } };   // a look with a missing piece, or one in the wrong place, is never left undressed
 export const need = (d) => (whole(d.wear), Promise.all([isReal(d.hero) ? cast(d.hero, d.model) : 0, needWear(d.wear)]));
 const needWear = (wear) => fetchFits([...new Set(Object.entries(wear).flatMap(([s, w]) => (wear.set && (s === 'top' || s === 'bottom') ? [] : (PIECE[w?.id]?.fit ?? []).map((f) => f[0]))))]);
 /** Dye the parts one piece is made of; metal and accents keep their colour, unless the whole piece is metal (solid). */
