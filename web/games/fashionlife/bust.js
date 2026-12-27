@@ -30,8 +30,11 @@ export const chest = (x, y, z) => { const a = row(HALF, y), b = row(FRONT, y) - 
 let last = null, lastG = NaN, lastD = NaN;
 function solid(g, drop) {
   if (g === lastG && drop === lastD) return last; lastG = g; lastD = drop;
-  const p = Math.max(0, g), long = drop * Math.min(1, p / 0.9), far = Math.max(0, g - 1.375), yaw = 0.06 + 0.12 * p + 0.06 * long, tilt = 0.04 + 0.05 * p + 0.3 * long;
-  const ax = 0.08 + 0.031 * g, low = 0.083 + 0.035 * g, high = 0.092 + 0.04 * g - 0.022 * far + 0.03 * long, az = 0.094 + 0.074 * g, rear = 0.074 + 0.022 * g, cy = Y0 - 0.004 + 0.006 * g - 0.05 * long, cz = 0.104 + 0.022 * g;
+  // Blend in the wider C profile above the base shape. Keep reductions
+  // unchanged and use the same surface for skin, fabric and normals.
+  const c = ss(0, 1.9, g);
+  const p = Math.max(0, g), long = drop * Math.min(1, p / 0.9), far = Math.max(0, g - 1.375), yaw = 0.06 + (0.12 - 0.065 * c) * p + 0.06 * long, tilt = 0.04 + 0.05 * p + (0.3 - 0.062 * c) * long;
+  const ax = 0.08 + (0.031 + 0.018 * c) * g, low = 0.083 + (0.035 + 0.008 * c) * g, high = 0.092 + 0.04 * g - 0.022 * far + 0.03 * long, az = 0.094 + (0.074 + 0.007 * c) * g, rear = 0.074 + (0.022 + 0.029 * c) * g, cy = Y0 - 0.004 + 0.006 * g - 0.05 * long, cz = 0.104 + 0.022 * g;
   const cw = Math.cos(yaw), sw = Math.sin(yaw), ct = Math.cos(tilt), st = Math.sin(tilt), gap = 0.005 + 0.004 * ss(0, 1, p) + 0.004 * long, cx = Math.hypot(ax * cw, az * sw) + gap;   // the line between them stays open at any size
   // axes: X outwards, Y up, Z to the tip
   const X = [cw, 0, -sw], Z = [sw * ct, -st, cw * ct], Y = [sw * st, ct, cw * st];

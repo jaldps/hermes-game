@@ -98,13 +98,46 @@ function stepsOf(def) {
   for (const [k, f] of extra) if (k in OWN[def.id]) r[k] = f(k, def.id, r); steps.set(def.id, r); return r;
 }
 const evened = new Map();
+// Vela, Nyx and Sahra use native morph targets. Give their enlarged
+// silhouettes the C profile before fitting garments to the moved body.
+const bustWeights = new WeakMap();
+function widenBust(P, step, amount) {
+  if (!(amount > 0)) return;
+  let weights = bustWeights.get(step);
+  if (!weights) {
+    weights = new Float32Array(N);
+    let peak = 0;
+    for (let i = 0; i < N; i++) {
+      if (KIND[i] !== 1 || armW[i] >= .4) continue;
+      const j = i * 3;
+      weights[i] = Math.hypot(step[j], step[j+1], step[j+2]);
+      peak = Math.max(peak, weights[i]);
+    }
+    if (!peak) return;
+    for (let i = 0; i < N; i++) weights[i] = ss(.025, .5, weights[i] / peak);
+    bustWeights.set(step, weights);
+  }
+  for (let i = 0; i < N; i++) {
+    if (!weights[i]) continue;
+    const j = i * 3, x = P[j], y = P[j+1], z = P[j+2];
+    const weight = weights[i]
+      * ss(.015, .13, z) * ss(1.22, 1.41, y) * (1 - ss(1.68, 1.82, y));
+    const k = amount * weight;
+    P[j] += Math.sign(x) * .055 * k * ss(.01, .22, Math.abs(x));
+    P[j+1] += .012 * k * Math.tanh((y - 1.54) / .095);
+    P[j+2] += .013 * k;
+  }
+}
+
 /** How far every skin vertex moves for these values; null = the hero's own body. */
 function moveOf(def, shape) {
   const own = OWN[def.id], D = stepsOf(def), made = busts.get(def.id), on = made ? made.on(shape.bust, own.bust) : 0, form = on > 0 ? made : null; let out = form ? new Float32Array(N * 3) : null;
   for (const k in own) { const w = (Math.min(maxOf(k), Math.max(minOf(def.id, k), shape[k])) - own[k]) * (form && k === 'bust' ? 1 - on : 1); if (Math.abs(w) < 1e-4) continue; out ??= new Float32Array(N * 3); const d = D[k]; for (let i = 0; i < out.length; i++) out[i] += d[i] * w; }
   if (out) rounds.get(def.id)?.(out, bodyOf(def.id).P, shape);
   if (out && def.gender === 'f' && !busts.has(def.id)) {   // cloth over the bust stays one calm surface: compare the evened chests, not the raw ones
-    const { P } = bodyOf(def.id), to = P.map((v, i) => v + out[i]); smoothChest(to); if (!evened.has(def.id)) { const q = P.slice(); smoothChest(q); evened.set(def.id, q); } const from = evened.get(def.id); for (let i = 0; i < out.length; i++) out[i] = to[i] - from[i];
+    const { P } = bodyOf(def.id), to = P.map((v, i) => v + out[i]); smoothChest(to);
+    widenBust(to, D.bust, ss(own.bust, maxOf('bust'), shape.bust));
+    if (!evened.has(def.id)) { const q = P.slice(); smoothChest(q); evened.set(def.id, q); } const from = evened.get(def.id); for (let i = 0; i < out.length; i++) out[i] = to[i] - from[i];
   }
   if (out) { const { P, J } = bodyOf(def.id), top = J.thighL[1]; for (let i = 0; i < N; i++) { const q = i * 3, x = P[q], a = Math.abs(x), b = (x + out[q]) * Math.sign(x), m = Math.min(a, 0.012); if (KIND[i] === 1 && armW[i] < 0.5 && P[q + 1] < top && b < m) out[q] = (m - a) * Math.sign(x); } }   // the thighs meet in the middle, they do not cross
   if (form) { const { P } = bodyOf(def.id), b = Math.min(maxOf('bust'), shape.bust), S = evenBody(def.id), all = out.slice(); for (let i = 0; i < N; i++) if (KIND[i] === 1 && armW[i] < 0.5 && form(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], b, own.bust, false, _o, shape.drop, S[i * 3], S[i * 3 + 1], S[i * 3 + 2])) for (let e = 0; e < 3; e++) all[i * 3 + e] += _o[e]; all.rest = out; all.form = form; all.b = b; all.drop = shape.drop; all.own = own.bust; return all; }

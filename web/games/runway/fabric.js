@@ -24,8 +24,10 @@ const PROFILE = `
 uniform vec4 uClothPeak;
 varying float vTop;
 vec2 clothProfile(float r2) {
-  vec2 widths = vec2(.00059, .00017);
-  vec2 height = vec2(.0036, .0056) * exp(-r2 / widths);
+  // Scale both the vertex displacement and the shading on larger cups.
+  float scale = 1. + .34 * smoothstep(.12, .29, uClothPeak.z);
+  vec2 widths = vec2(.00059, .00017) * scale * scale;
+  vec2 height = vec2(.0036, .0056) * scale * exp(-r2 / widths);
   return vec2(height.x + height.y, -dot(height,1. / widths));
 }
 `;
@@ -43,7 +45,7 @@ const PRESSURE = `
   float radius2 = dot(offsetTop,offsetTop);
   float gradientTop = clothProfile(radius2).y;
   float strength = vTop * uClothPeak.w * smoothstep(uClothPeak.z,uClothPeak.z+.035,vBind.z)
-                 * (1.-smoothstep(.006,.018,px));
+                 * (1.-smoothstep(.009,.024,px));
   vec2 slope = 2.*gradientTop*vec2(dot(offsetTop,dFdx(offsetTop)),dot(offsetTop,dFdy(offsetTop)));
   vec3 dxTop = dFdx(-vViewPosition), dyTop = dFdy(-vViewPosition);
   if (strength > .001 && radius2 < .0036) {
@@ -69,5 +71,5 @@ export function fabricShader(m, veil) {
     s.fragmentShader = s.fragmentShader.replace('float roughnessFactor =', 'float laceK = 0.; ' + CLOTH + 'float roughnessFactor =').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + BUMP)
       .replace('outgoingLight += uRim * fr * uRimAmt;', 'outgoingLight += uRim * fr * uRimAmt; outgoingLight += (diffuseColor.rgb * 1.6 + .04) * sheen * pow(1. - nv, 2.) + vec3(1., .97, .9) * glint * (.4 + 1.6 * diffuseColor.rgb);');
   };
-  m.customProgramCacheKey = () => key + (veil ? '-veil2' : m.userData.clothPeak.value.z ? '-fab4-top' : '-fab3'); return m;
+  m.customProgramCacheKey = () => key + (veil ? '-veil2' : m.userData.clothPeak.value.z ? '-fab5-top' : '-fab3'); return m;
 }
