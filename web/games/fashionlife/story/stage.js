@@ -96,8 +96,8 @@ export function createStage(h) {
   function close(v) { if (!A) return; const a = A; if (a.rec) a.rec.stop(); A = null; for (const q of a.all) { clearOf(q); q.manual = 0; q.y = 0; } dir.group = null; dir.clearProps(); dir.release_(); ui.clear(); ui.keep = 0; ui.top(null); if (!a.wearOut) undress(); a.r({ shots: a.shots, films: a.films, last: a.last, fam: a.fam, value: v }); }
   return {
     get on() { return !!A; }, close, shot, undress,
-    privateWear(id) {
-      h.trying[id] = { top: { id: id === 'me' ? 'patchX' : 'patchHeart' }, bottom: { id: 'briefs' }, shoes: h.trying[id]?.shoes ?? { id: 'heels' } };
+    privateWear(id, style) {
+      h.trying[id] = { top: { id: style === 'Heart' || id === 'paz' ? 'patchHeart' : 'patchX' }, bottom: { id: 'briefs' }, shoes: h.trying[id]?.shoes ?? { id: 'heels' } };
       if (id === 'me') dir.heroDirty = true;
       else {
         const actor = dir.pool.get(id);

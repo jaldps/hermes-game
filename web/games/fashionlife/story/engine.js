@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { furnish, buildSet, HALLSPOTS, HALLSEATS } from './sets.js';
 import { poses, isSit, isDance, PAIRS } from './gestures.js';
 import { buildGuest, speaking } from './people.js';
-import { flip, inTrousers } from '../../runway/poses.js';
+import { danceTo } from '../../runway/dances.js';
+import { HEEL_UP, flip, inTrousers } from '../../runway/poses.js';
 import { makeProp } from '../../runway/props.js';
 import { held, carry } from './held.js';
 import { BELLY } from './moves7.js';
@@ -65,6 +66,17 @@ export class Director {
         }
         await this.wait(.85);
       }
+      else if (k === 'encore') {
+        if (a) this.encore(a,c);
+        else {
+          this.exchange = null;
+          for (const actor of this.on.values()) if (actor.what === 'encore') {
+            this.unchair(actor);
+            actor.seat = false;
+            this.pose(actor,'idle',.45);
+          }
+        }
+      }
       else if (k === 'exchange') this.exchange = a && c ? { [a]: c, [c]: a } : null;
       else if (k === 'do') {
         this.act(a, c, d);
@@ -92,7 +104,7 @@ export class Director {
     let [x, z] = this.spots[spot] ?? this.spots.mid; const s0 = Math.sign(x) || 1; if (!spot?.startsWith?.('off')) for (const [dx, dz] of [[0, 0], [0.95 * s0, -0.25], [-0.95 * s0, -0.35], [0.5 * s0, -1.25], [1.7 * s0, -0.7]]) if (this.free(x + dx, z + dz, a)) { x += dx; z += dz; break; } return { x, z, ry: null };
   }
   face(a) {   // three quarters to the one she is with, never her back to the reader
-    if (a.seat) return a.h; const o = this.partner(a), t = o ? Math.atan2(o.x - a.x, o.z - a.z) : -a.x * 0.12; return clamp(wrap(t) * 0.66, -1.05, 1.05);
+    if (a.seat || a.what === 'encore') return a.h; const o = this.partner(a), t = o ? Math.atan2(o.x - a.x, o.z - a.z) : -a.x * 0.12; return clamp(wrap(t) * 0.66, -1.05, 1.05);
   }
   partner(a) { let b = this.on.get(a.with); if (b && b !== a && !b.leaving) return b; b = this.on.get(this.lead); if (b && b !== a && !b.leaving) return b; let d = 9e9, r = null; for (const o of this.on.values()) if (o !== a && !o.leaving) { const q = Math.hypot(o.x - a.x, o.z - a.z); if (q < d) { d = q; r = o; } } return r; }
   show(id) { const a = this.pool.get(id); if (!a) return null; if (!this.on.has(id)) { this.on.set(id, a); a.leaving = false; a.with = null; a.g.setSmile(a.mood = 0.3); } a.g.root.visible = true; return a; }
@@ -109,6 +121,34 @@ export class Director {
     const a = this.show(id); if (!a) return; if (PAIRS[what]) { const b = other && this.show(other) || this.partner(a); if (b) return this.together(a, b, what); what = 'idle'; } if (other) a.with = other; if (a.path) { a.after = what; return; } this.release(a);
     if (isSit(what) && !a.seat) { a.seat = true; const m = makeProp(CALM.has(what) && this.atHome(a) ? 'bench' : 'cube', a.g.k); a.chair = m; } else if (a.seat && (isDance(what) || ['look_back', 'kneel_ring', 'hip', 'proud', 'belly', 'wave'].includes(what))) { a.seat = false; const f = 0.45; this.unchair(a); this.go(a, { x: a.x + Math.sin(a.h) * f, z: a.z + Math.cos(a.h) * f + 0.2, ry: null }, () => this.pose(a, what, 0.5)); return; }
     this.pose(a, what, 0.5);
+  }
+  // Keep both performers in the normal dialogue loop for speech, gaze and
+  // blinking. Attach each prop to its actor so hide() also clears an interrupted cue.
+  encore(dancer, watcher) {
+    const lead = this.on.get(dancer), seated = this.on.get(watcher);
+    if (!lead || !seated) return;
+    const clip = danceTo('pole', { from:this.t });
+    const poses = [0,1,0,-1].map(s => ({
+      ...HEEL_UP, prop:'chair', propZ:.08,
+      sp:[.02+.035*s,.02,.02], ch:[.1+.045*s,.02+.035*s,.02],
+      hd:[-.12-.07*s,.08+.055*s,.06+.04*s]
+    }));
+    const set = (a,x,z,h,list) => {
+      this.release(a);
+      this.unhold(a);
+      this.unchair(a);
+      Object.assign(a,{ x,z,h,want:h,seat:a===seated,what:'encore',list,
+        gt:0,i:0,turnBy:0,slide:null,path:null,mood:.75 });
+      a.g.heading = h;
+      a.g.strike(list[0],.35);
+      const prop = a.chair = makeProp(list[0].prop,a.g.k);
+      prop.position.set(x,0,z);
+      prop.userData.set(list[0],a.g);
+      this.scene.add(prop);
+    };
+    set(lead,-.94,.75,1.05,[clip]);
+    set(seated,1.14,.9,-1.12,Object.assign(poses,{t:1.15}));
+    this.exchange = { [dancer]:watcher, [watcher]:dancer };
   }
   unchair(a) { if (a.chair) { this.scene.remove(a.chair); a.chair.userData.dispose(); a.chair = null; } }
   atHome(a) { return !a.g.guest && AT_HOME.has(a.id) && !(a.g.belly?.value > 0.15) && !this.carries?.(a.id); }

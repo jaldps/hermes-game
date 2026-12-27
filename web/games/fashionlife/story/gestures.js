@@ -105,6 +105,16 @@ function guidedDance(step) {
     invite: [.02, .12, guide(1,.14,.12), guide(-1,.14,.12), side(1,.12,.08,.055), side(-1,.12,.08,.055)],
     hip: [-.09, -.13, HP(1), { on: 'chest', a: [-.115,.395,.135], k: [-1,-.8,-.2] }, side(1,-.01,-.065,-.006), side(-1,.145,.045,-.04)],
     guide: [.065, .08, { on: 'chest', a: [.135,.39,.125], k: [1,-.65,-.1] }, guide(-1,.265,.04), side(1,.125,.025,-.03), side(-1,.235,.055,-.06)],
+    close: [.025,.04,
+      {on:'chest',a:[.12,.31,.225],k:[1,-.55,-.25],h:[.1,-.22,.52]},
+      guide(-1,.12,.08),
+      {of:0,on:'chest',a:[.12,.31,.19],k:[1,-.55,-.3],h:[.12,-.22,.48]},
+      side(-1,.13,.07,-.04)],
+    lower: [-.035,.055,
+      {on:'hips',a:[.04,.012,.19],k:[1,-.6,-.25],h:[.08,-.3,.24]},
+      guide(-1,.21,.07),
+      {of:0,on:'hips',a:[.04,.012,.15],k:[1,-.65,-.25],h:[.08,-.3,.24]},
+      side(-1,.14,.065,-.045)],
     part: [-.025, .22, guide(1,.035,.04), guide(-1,.055,.055), side(1,.11,-.15,.11), side(-1,.11,-.15,.11)],
   }[step];
   return { dance: true, s: .62, g: [
@@ -117,6 +127,8 @@ function guidedDance(step) {
 export const PAIRS = {
   dance_invite: () => guidedDance('invite'),
   dance_hip: () => guidedDance('hip'),
+  guide_close: () => guidedDance('close'),
+  guide_lower: () => guidedDance('lower'),
   dance_guide: () => guidedDance('guide'),
   dance_part: () => guidedDance('part'),
   hug: () => ({ hug: [1, 1, 0.1], s: 0.6, g: [m({ ...face(0.09), ...TOG }, [-0.3, 0], W, waist(1, 1), flat(1, -1, 0.16), { hd: [0.04, 0.05, -0.16] }), m({ ...face(0.07), ...TOG }, [0.3, 0], -W, shoulder(0, 1), flat(0, -1, 0.24), { hd: [0.02, 0, -0.14] })] }),

@@ -135,6 +135,19 @@ const BUILD = {
     k.box(2.6, 0.012, 9, 0, 0.004, 1.2, 0xb02a3a, RUG, 0.95, k.room); k.at(-2.7, 0.1, 0.7); k.box(1.0, 0.72, 0.9, 0, 0, 0, 0xe8e0d0, PANEL, 0.6); k.at(2.7, 0.1, -0.7); k.box(1.0, 0.72, 0.9, 0, 0, 0, 0xe8e0d0, PANEL, 0.6); k.at(); k.plant(-5.8, -3.4, 2.1).box(0.6, 1.2, 0.5, 5.8, 0, -3.8, 0x2a2a30, PLAIN, 0.4);
     return { seats: { ...S0, A: [-2.7, 0.1, 0.7], B: [2.7, 0.1, -0.7] } };
   },
+  suite(k, t) {
+    k.floor(0x604533, FLOOR).walls(0x604154, PLAIN, .82, {hole:[2.15,.72,5.45,3.65]});
+    k.frame(2.15,.72,5.45,3.65,0x352732,4);
+    k.board(5,4,3.8,0,-D-1,city(t,{ high:.5,seed:28 }));
+    k.bed(-.9,-2.55,0,0x9b455b,{head:0x532737});
+    for (const x of [-2.8,1]) {
+      k.table(x,-3.5,.48,.65,0x482e24,PANEL);
+      k.lamp(x,1.55,-3.5,0xffcd95,.32);
+    }
+    k.chair(3.6,-1.9,-.65,0xc18a74).plant(-4.8,-3.6,2.4);
+    k.put(new THREE.CircleGeometry(2.5,48).rotateX(-PI/2).translate(0,.012,.1),0xc9a78f,RUG,1,k.room);
+    return {dark:true};
+  },
   loft(k, t) {
     k.floor(0x7a5234, FLOOR, 0.45).walls(0x9a5e48, BRICK, 0.9, { hole: [1.6, 0.8, 5.0, 2.9], side: 0xe8dfd2, sideT: PLAIN }); k.frame(1.6, 0.8, 5.0, 2.9, 0x1e1c1e, 5); k.board(8, 5, 1.6, -0.2, -D - 1.2, city(t, { high: 0.45, seed: 14 })); k.sofa(-2.7, -1.2, 0.5, 2.3, 0x3f6f78, { pillow: 0xe0a040, pillow2: 0xd06a5a }).chair(2.8, 0, -0.75, 0xd8a24a).table(-0.5, -0.9, 0.55, 0.5, 0x5a3a24, PANEL); k.put(new THREE.CircleGeometry(2.6, 40).rotateX(-PI / 2).translate(-0.6, 0.012, -0.4), 0xd8c4a8, RUG, 1, k.room); k.plant(-5.6, -3.6, 2.4).plant(5.4, -3.5, 1.9).rail(-5.6, 0.8, 1.35, 1.9, [0xc83a5a, 0x2a2a30, 0xf0d0a0, 0x3a6a8a, 0xe8e8e8]).lamp(-2.2, 3.1, -1.8, 0xffdca8, 0.2).board(2.2, 1.6, W - 0.05, 1.5, 0, posters([['#f0a060', '#c03a5a', 'SEA'], ['#5a8ac0', '#1a2a5a', 'MOON']]), { ry: -PI / 2 });
     return { seats: { A: [-2.75, -1.05, 0.5], B: [2.8, 0, -0.75], C: [-2.1, -1.35, 0.5] }, dark: t === 'night' };

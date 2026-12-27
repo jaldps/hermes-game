@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 // Adhesive tops follow the same skinned surface as the torso. Positions
 // are in the deformed bind pose, so moving the arms can't drag the print.
 function placement(g, shape, out) {
@@ -43,8 +44,17 @@ if (kd == 1 && vBind.z > uPatch.w) {
 export function adhesive(g, style, shape) {
   const m = g.mesh.material, base = m.onBeforeCompile, key = m.customProgramCacheKey();
   const center = m.userData.clothPeak.value.clone();
-  placement(g, shape, center);
-  g.updateAdhesive = next => placement(g, next, center);
+  // The stickers are printed on the skinned body; share the garment relief
+  // shader but restrict its displacement to torso vertices.
+  const geo = g.mesh.geometry, fx = geo.attributes.aFx;
+  const mask = new Float32Array(fx.count);
+  for (let i = 0; i < fx.count; i++) mask[i] = fx.getX(i) === 1 ? 1 : 0;
+  geo.setAttribute('aTop', new THREE.BufferAttribute(mask, 1));
+  g.updateAdhesive = next => {
+    placement(g, next, center);
+    m.userData.clothPeak.value.set(center.x, center.y, center.w, 1);
+  };
+  g.updateAdhesive(shape);
   m.onBeforeCompile = (s,r) => {
     base.call(m,s,r);
     s.uniforms.uPatch = { value:center };
@@ -54,6 +64,6 @@ export function adhesive(g, style, shape) {
     s.fragmentShader = 'uniform vec4 uPatch; uniform bool uHeart;\n' +
       s.fragmentShader.replace(hook, pattern+hook);
   };
-  m.customProgramCacheKey = () => key+'-adhesive2';
+  m.customProgramCacheKey = () => key+'-adhesive3';
   m.needsUpdate = true;
 }
