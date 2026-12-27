@@ -10,7 +10,7 @@ import { buildBow } from '../archer/characters/body.js';
 import { buildHair, mane, cap, pony } from '../archer/characters/hair.js';
 import { hairline, loose, combed, tail as fall, braid, tie } from '../downhill/riders/strands.js';
 import { applyShape, growOf, useShapes, ownShape, minOf, SLIDERS, SLIDER_MAX } from '../archer/characters/shape.js';
-import { topFit, fabricDetail } from './topfit.js';
+import { topFit, fabricDetail, isFittedTop } from './topfit.js';
 import { fabricShader } from './fabric.js';
 import { drapery, drape, hang, bends, loosen } from './drape.js';
 
@@ -132,6 +132,7 @@ export function buildGirl(look) {
   colors.platform = Math.max(colors.platform ?? 0, 0.085); const B = realProps(def), rig = new PartRig(B); B.lift = colors.platform;
   const ctx = makeRealCtx(rig, def, colors); ctx.track = 'all'; ctx.grow = outfit.fits ? growOf(def.id) : 0;
   const shape = { ...ownShape(def.id), ...look.shape };
+  ctx.fittedTop = isFittedTop(look);
   topFit(ctx, shape, look.fixedTop ? growOf(def.id) : 0);
   outfit.build(ctx); rig.phase = 'shoes'; buildFootwear(ctx);
   const pieces = piecesOf(rig.parts), edits = editsOf(look), J = ctx.real.J, guard = guardOf(B, J, rig.parts.some(p=>p.userData.brief==='satin')); uncover(ctx, pieces, edits, guard);
@@ -153,6 +154,7 @@ export function buildGirl(look) {
   const bow = buildBow({ ...(def.bow ?? {}), ...(outfit.bow ?? {}), ...(K.bow != null ? { wood: K.bow } : {}), ...(K.bowTrim != null ? { trim: K.bowTrim, gem: K.bowTrim } : {}) }); bow.drawLen = 0.66; bow.arrowLen = 1.35;
   const g = new Girl(parts, B, bow, def); const sigOf = (e) => pieces.filter((p) => isSee(e(p))).map((p) => p.key).join(), sig = sigOf(edits); g.outfit = { ...outfit, id: `${outfit.id}|${st}|${sig}|${ctx.crop}|${shape.drop ?? 0}` }; g.cut = ctx.grow; g.round = !!outfit.round; g.parts = rig.parts;
   { const at = [0, 0]; for (const p of rig.parts) { const v = p.userData.sheer ? 1 : 0; p.userData.at = [v, at[v]]; at[v] += p.attributes.position.count; } }
+  g.fittedTop = ctx.fittedTop;
   applyShape(g, shape);
   fabricDetail(g, look, shape, ownShape(def.id).bust);
  

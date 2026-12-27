@@ -5,6 +5,8 @@ import * as THREE from 'three';
 const tops = new Set(['teebubble','teeadvisory','teegameover','teeblushx','teenine','teegothic',
   'lilactank','midnightband','petalstrap','satin','knotcrop','croptee','tubetop','sportbra',
   'croptank','highcrop','bra','bikini']);
+export const fittedTop = look => look.topPiece ?? look.outfit?.replace(/^.*?_/, '');
+export const isFittedTop = look => tops.has(fittedTop(look));
 const clamp = x => Math.min(1, Math.max(0,x));
 const smooth = x => { const v=clamp(x); return v*v*(3-2*v); };
 
@@ -23,7 +25,7 @@ export function topFit(ctx, shape, growth) {
 // The relief belongs to the opaque garment. No skin, jewellery or sheer
 // surface is displaced. Coordinates stay attached to the skinned fabric.
 export function fabricDetail(g, look, shape, own) {
-  const name = g.topPiece ??= look.topPiece ?? look.outfit?.replace(/^.*?_/, '');
+  const name = g.topPiece ??= fittedTop(look);
   if (!tops.has(name)) return;
   const geo = g.mesh.geometry;
   if (!geo.attributes.aTop) {
