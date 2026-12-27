@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createPeople, BENCH } from './people.js';
+import { createSitter } from './sitter.js';
 export const VENUES = [
   { n: 'Noir & Gold', hall: 0x07070b, fog: 0x07070b, floor: 0x17161b, slab: 0x1c1a20, strip: 0xffc65c, beam: 0xffe2a8, arch: 0xd8a848, key: 0xfff0d8, rim: 0xffb060, people: 0x24222b },
   { n: 'Neon Club', hall: 0x0a0418, fog: 0x12062a, floor: 0x140a26, slab: 0x1a1030, strip: 0xff3fae, beam: 0x7a5cff, arch: 0x2de2ff, key: 0xffe8f4, rim: 0x40c8ff, people: 0x241640 },
@@ -29,7 +30,7 @@ export function createHall({ sub = 'MODELING' } = {}) {
   G.arch = plain([box(0.16, TOP + H, 0.16, W, (TOP - H) / 2, 0), box(0.16, TOP + H, 0.16, -W, (TOP - H) / 2, 0), box(W * 2 + 0.16, 0.16, 0.16, 0, TOP, 0), box(W * 2 + 0.16, 0.1, 0.1, 0, TOP - 0.45, 0), ...Array.from({ length: 13 }, (_, i) => box(0.05, 0.45, 0.05, -W + i * W / 6, TOP - 0.22, 0)), box(0.1, 0.1, L, 2.6, TOP, L / 2), box(0.1, 0.1, L, -2.6, TOP, L / 2)]);
   const lamps = [], beams = []; for (const x of [2.6, -2.6]) for (const z of [0, L / 3, L * 2 / 3]) { lamps.push(new THREE.CylinderGeometry(0.16, 0.2, 0.12, 14).translate(x, TOP - 0.18, z)); const h = TOP - 0.2, c = new THREE.CylinderGeometry(0.14, 1.0, h, 18, 1, true).translate(0, -h / 2, 0).rotateZ(-Math.sign(x) * 0.28).translate(x, TOP - 0.2, z).toNonIndexed(), p = c.attributes.position, a = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) a.fill(0.13 * Math.max(0, p.getY(i) / TOP) ** 1.7, i * 3, i * 3 + 3); c.setAttribute('color', new THREE.BufferAttribute(a, 3)); c.deleteAttribute('uv'); beams.push(c); }
   G.lamp = plain(lamps); G.beam = mergeGeometries(beams);
-  G.bench = plain([1, -1].flatMap((s) => [box(0.5, 0.09, L - 0.3, s * 3.17, -H + BENCH - 0.045, 0), ...[-5, -2.5, 0, 2.5, 5].map((z) => box(0.4, BENCH - 0.09, 0.08, s * 3.17, -H + (BENCH - 0.09) / 2, z))])); const crowd = createPeople(H); root.add(crowd.root);
+  G.bench = plain([1, -1].flatMap((s) => [box(0.5, 0.09, L - 0.3, s * 3.17, -H + BENCH - 0.045, 0), ...[-5, -2.5, 0, 2.5, 5].map((z) => box(0.4, BENCH - 0.09, 0.08, s * 3.17, -H + (BENCH - 0.09) / 2, z))])); const crowd = createPeople(H); root.add(crowd.root); const sitter = createSitter(); root.add(sitter.root);
   const seg = (parts) => { const g = new THREE.Group(); for (const k of parts) { const m = new THREE.Mesh(G[k], M[k]); m.receiveShadow = k === 'slab'; if (k === 'beam') { m.renderOrder = 5; m.name = 'beam'; } g.add(m); } root.add(g); return g; };
   const segs = Array.from({ length: 6 }, () => seg(['slab', 'strip', 'bench', 'arch', 'lamp', 'beam'])), floor = new THREE.Mesh(new THREE.PlaneGeometry(90, 120).rotateX(-Math.PI / 2).translate(0, -H, 0), M.floor); root.add(floor);
   // the front of a real show: rounded end, press pit, wall with the name and a door
@@ -48,7 +49,7 @@ export function createHall({ sub = 'MODELING' } = {}) {
     root, L, H, SLAB, z0: -11, z1: 11, venue: null,
     setVenue(i) { const v = VENUES[i % VENUES.length]; this.venue = v; M.slab.color.set(v.slab); M.strip.color.set(v.strip); M.arch.color.set(v.arch); M.lamp.color.set(v.beam); crowd.color.set(v.people).lerp(new THREE.Color(0xffffff), v.hall > 0x808080 ? 0.9 : 0.5); M.bench.color.set(v.slab).multiplyScalar(0.6); M.floor.color.set(v.floor); M.beam.color.set(v.beam); M.beam.opacity = v.hall > 0x808080 ? 0.12 : 0.5; logo(v); return v; },
     setMode(endless) { this.endless = endless; front.visible = !endless; if (!endless) { const n = 2; segs.forEach((g, i) => { g.visible = i < n; g.position.z = (i - (n - 1) / 2) * L; }); end.position.z = ring.position.z = n * L / 2; wall.position.z = -n * L / 2 - 0.02; press.position.z = n * L / 2 + 4.6; press.rotation.y = 0; floor.position.z = 0; } else segs.forEach((g) => (g.visible = true)); },
-    crowd, update(dt, z, camZ, look = 0, x = 0) { crowd.update(dt, at.set(x, 1.4, z), camZ + look * 8, this.endless); fm.uniforms.t.value += dt; if (this.endless) { const c = Math.round((z * 0.55 + camZ * 0.45) / L); segs.forEach((g, i) => { g.position.z = (c + i - Math.floor(segs.length / 2)) * L; }); flashes.position.z = c * L; floor.position.z = c * L; } else flashes.position.z = 0; },
+    crowd, sitter, update(dt, z, camZ, look = 0, x = 0) { crowd.update(dt, at.set(x, 1.4, z), camZ + look * 8, this.endless); sitter.update(dt, camZ, this.endless); fm.uniforms.t.value += dt; if (this.endless) { const c = Math.round((z * 0.55 + camZ * 0.45) / L); segs.forEach((g, i) => { g.position.z = (c + i - Math.floor(segs.length / 2)) * L; }); flashes.position.z = c * L; floor.position.z = c * L; } else flashes.position.z = 0; },
     set flash(k) { fm.uniforms.amt.value = k; }, get flash() { return fm.uniforms.amt.value; }, setPx(p) { fm.uniforms.px.value = p; }, setLow(low) { root.traverse((o) => { if (o.name === 'beam') o.visible = !low; }); },
   };
 }
