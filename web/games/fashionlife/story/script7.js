@@ -2258,6 +2258,7 @@ for (const [id, c] of Object.entries(CLIENTS7)) SCENES7['pc7_' + id] = { set: c.
     { t: 'One hand. Here. Double.', fx: { pv: 'close', charm: 1, heat: 3 }, beats: [['do', 'me', 'feel', id], ['cam', 'orbit', 'me'], ['wait', 2], ['say', id, c.close, 'surprise'], ['think', c.think]] },
     { t: 'You may look. Half.', fx: { pv: 'cold', rep: 2 }, beats: [['do', 'me', 'proud'], ['say', id, c.cold, 'nod']] },
     { t: c.swayAsk, fx: { pv: 'sway', fame: 1 }, beats: [['do', 'me', 'slow_dance', id], ['fx', 'spotlight'], ['wait', 2.2], ['say', id, c.sway, 'laugh']] },
+    { t: 'No hands. But the two of us know what that pole is for.', fx: { pv: 'pole', fame: 1 }, beats: [['do', 'me', 'flirt'], ['fx', 'spotlight'], ['say', id, 'Both of you? On THAT? ...I shall hold my breath. The full fee, naturally.', 'surprise']] },
   ]],
 ] };
 
@@ -2405,6 +2406,6 @@ export const COSTS7 = [
   { t: 'Dizzy under the lamps', d: 'Now and then the floor looks comfortable. Sitting down in time costs points and saves the evening.' },
   { t: 'Zips, shoes and Tuesday', d: 'What fitted last week does not. Bring red thread.' },
   { t: 'Houses that stop ringing', d: 'Some brands go in a flatter direction. They send a plant.' },
-  { t: 'No pole, no surgery, no champagne', d: 'The brass has a rest, Dr. Quist sends flowers, and Gus has laid in ginger beer.' },
+  { t: 'No surgery, no champagne', d: 'Dr. Quist sends flowers, and Gus has laid in ginger beer.' },
   { t: 'People who can count', d: 'If the father belongs to somebody else, somebody will do the sum.' },
 ];

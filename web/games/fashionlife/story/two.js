@@ -4,7 +4,7 @@ import { esc } from './screens.js';
 
 const rnd = Math.random, pick = (l) => l[Math.floor(rnd() * l.length)], clamp = (v, a, b) => Math.min(b, Math.max(a, v)), { CLIENTS7, MISHAPS7, PERKS7, COSTS7 } = SEVEN;
 /** What a woman who carries a child is not asked to dance. */
-export const NOT_NOW = ['dance_pole', 'dance_low'];
+export const NOT_NOW = ['dance_low'];
 const FATHER = { ex: 'Her ex', unknown: 'Nobody knows', nico: 'Her sister’s boyfriend', cassian: 'Cassandra’s boyfriend' };
 
 export function createTwo(h) {

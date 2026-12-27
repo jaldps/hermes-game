@@ -2,6 +2,7 @@
 // Women get a photographic face of their own through hire(); the men are guests with a face shape each (people.js, WARP).
 import { hire } from '../real.js';
 import { CAST7 as NEW7 } from './script7.js';
+import { CAST8 as NEW8 } from './script8.js';
 
 // ---------------------------------------------------------------- figures (the sliders end at 1.4; a hired figure may go on)
 const SLIM = { bust: 0.06, waist: 0.35, hips: 0.06, glutes: 0.06, thighs: 0, calves: 0, arms: 0 }, TRIM = { bust: 0.45, waist: 0.6, hips: 0.4, glutes: 0.45, thighs: 0.15 }, CURVY = { bust: 0.95, waist: 0.95, hips: 0.9, glutes: 0.95, thighs: 0.45, calves: 0.3 }, FULL = { bust: 1.3, waist: 1.05, hips: 1.1, glutes: 1.25, thighs: 0.6, calves: 0.35 };
@@ -27,6 +28,8 @@ const FACE = {
   thais: ['afro', 'bronze', 'ashley', 0x3a2016, 0x5a3a1c, 0xb03a4c, { ...FULL, bust: 1.1, glutes: 1.4 }, 0.6, { lips: 0.3 }], jussara: ['afro', 'deep', 'mane_lilith', 0x1a100c, 0x4a2a12, 0x9a2440, { ...FULL, glutes: 1.4 }, 0, { cheeks: 0.4, lips: 0.4 }], bia: ['latina', 'bronze', 'ashley', 0xb8884a, 0x7a9a4a, 0xd05a68, { ...FULL, bust: 1.05 }, 0, { eyes: 0.3, mouth: 0.4 }], luana: ['indian', 'olive', 'mane_isabella', 0x17100d, 0x3a2010, 0xc0405c, { ...FULL, bust: 1.0, glutes: 1.35 }, 0, { lips: 0.5 }], moura: ['isabella', 'bronze', 'updo', 0x2a1710, 0x4a3018, 0xb04a58, FULL, 0.5, { cheeks: 0.4 }],
   bianca: ['arab', 'fair', 'mane_joy', 0xd8d8dc, 0x6a7a80, 0x8a1424, TRIM, 0.85, { cheeks: 0.8, mouth: -0.2 }], sloane: ['european', 'fair', 'adrienne', 0x8a1016, 0x5a9a7a, 0xb01c34, CURVY, 0, { slant: 0.5, cheeks: 0.4 }], june: ['natural', 'freckles', 'mane_emily', 0x9a4a24, 0x6a8a4a, 0xb8605c, TRIM, 0, { mouth: 0.4 }], adler: ['afrique', 'afrique', 'updo', 0x3a3030, 0x3a2010, 0x8a2c3c, CURVY, 0.6, HERS],
   lin: ['asian', 'asian', 'bun', 0x6a6460, 0x2a1810, 0xa0242c, SLIM, 1, { cheeks: 0.5, nose: 0.2 }], xiaoyu: ['asian', 'fair', 'mane_hana', 0x14100f, 0x3a2214, 0xd05a6a, SLIM, 0, { eyes: 0.4, jaw: -0.4 }], lan: ['hana', 'asian', 'keylth', 0x1a1210, 0x3a2414, 0xc0505c, { ...SLIM, bust: 0.16 }, 0, { mouth: 0.3, jaw: -0.2 }], zhao: ['mei', 'light', 'bobbangs', 0x201814, 0x2a1a12, 0xb0505a, SLIM, 0.4, { eyes: -0.1, jaw: 0.2 }],
+  // private clients: the perfumer, the dealer and the contessa
+  noor: ['arab', 'olive', 'mane_lilith', 0x1a1210, 0x5a4a20, 0x9a2a3c, CURVY, 0.4, { eyes: 0.3, lips: 0.4 }], sabine: ['european', 'fair', 'bobbangs', 0xc8c4bc, 0x6a8a98, 0xa02a3a, SLIM, 0.65, { cheeks: 0.7, slant: 0.2 }], valentina: ['latina', 'olive', 'updo', 0xd8d4d0, 0x4a5a3a, 0xa81426, FULL, 1, { cheeks: 0.6, nose: 0.3 }],
   // two at once: the sculptor, the midwife and the lady with the tights
   perpetua: ['arab', 'olive', 'bobbangs', 0x8a8c90, 0x6a4a2a, 0x8a4a40, { ...TRIM, bust: 0.7, hips: 0.6 }, 1, { nose: 0.7, cheeks: 0.6, jaw: 0.4 }], midge: ['natural', 'freckles', 'braid', 0x9a6a4a, 0x6a8a6a, 0xb8605c, { ...TRIM, bust: 0.6 }, 0.85, { cheeks: 0.3, mouth: 0.3 }], delphine: ['nordic', 'fair', 'bun', 0xe8dcc0, 0x7a92a8, 0xa86a68, SLIM, 0.7, { cheeks: 0.7, lips: -0.3 }],
 };
@@ -82,3 +85,6 @@ const LOOK7 = { gabe: 35, aldous: 36, basil: 37 }, WEAR7 = {
   delphine: ['catwalk', [W({ set: ['column', 0xb8bcc2], neck: 'pearls' }), W({ set: ['cocktail', 0xa8acb4] })]],
 };
 export const CAST7 = Object.fromEntries(Object.entries(NEW7).map(([id, c]) => [id, WEAR7[id] ? person(id, c.n, c.role, ...WEAR7[id]) : { n: c.n, role: c.role, kind: 'guest', sex: c.sex, look: LOOK7[id] }]));
+/** The clients of script8.js. */
+const LOOK8 = { bastian: 38, dorian: 39, rocco: 40, lucan: 41, emeric: 42 }, WEAR8 = { noor: ['sway', [W({ set: ['slitgown', 0x5a2a12] }), W({ set: ['backless', 0x3a1a3a] })]], sabine: ['catwalk', [W({ set: ['column', 0x141418] }), W({ top: ['turtle', 0xf2f0ea], bottom: ['wide', 0x1c1c22] })]], valentina: ['sway', [W({ set: ['plunge', 0x1a4a3a], neck: 'pearls' }), W({ set: ['haltermidi', 0x5a0f1c], neck: 'pearls' })]] };
+export const CAST8 = Object.fromEntries(Object.entries(NEW8).map(([id, c]) => [id, WEAR8[id] ? person(id, c.n, c.role, ...WEAR8[id]) : { ...c, kind: 'guest', sex: 'm', look: LOOK8[id] }]));

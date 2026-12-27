@@ -1238,19 +1238,21 @@ const CLIENT = {
 };
 export const CLIENTS = CLIENT;
 const L = (id, t, g) => ['say', id, t, ...(g ? [g] : [])];
-for (const [id, c] of Object.entries(CLIENT)) {
-  const seat = c.set === 'hollywood' || c.set === 'rio' ? 'right' : 'right';
-  SCENES5['pv_' + id] = { set: c.set, time: 'night', beats: [['put', id, seat, 'idle'], ['enter', 'me', 'mid', 'offL'], ['cam', 'wide'], ['music', 'soft'], L(id, c.hi), ['cam', 'two', id], L(id, c.ask, 'explain'), ['cam', 'close', 'me'], ['think', 'It is a dance. It stops when I stop. I have the good shoes on, and the door is behind me and to the left. I always look where the door is.'], ['choice', [
+/** The two scenes every private client has: the welcome (pv_) and the offer at the door (pn_). */
+export function evenings(list, to) { for (const [id, c] of Object.entries(list)) {
+  const seat = 'right';
+  to['pv_' + id] = { set: c.set, time: 'night', beats: [['put', id, seat, 'idle'], ['enter', 'me', 'mid', 'offL'], ['cam', 'wide'], ['music', 'soft'], L(id, c.hi), ['cam', 'two', id], L(id, c.ask, 'explain'), ['cam', 'close', 'me'], ['think', 'It is a dance. It stops when I stop. I have the good shoes on, and the door is behind me and to the left. I always look where the door is.'], ['choice', [
     { t: 'Dance with them, close. Double.', fx: { pv: 'close', heat: 6, charm: 1 }, beats: [['do', 'me', 'slow_dance', id], ['cam', 'orbit', 'me'], ['wait', 2.4], L(id, c.close, 'shy')] },
     { t: 'Keep the carpet between us. Half.', fx: { pv: 'cold', rep: 2 }, beats: [['do', 'me', 'proud'], L(id, c.cold, 'shrug')] },
     { t: 'No hands. But I do know what that pole is for.', fx: { pv: 'pole', fame: 1 }, beats: [['do', 'me', 'flirt'], ['fx', 'spotlight'], L(id, c.pole, 'surprise')] },
   ]]] };
-  SCENES5['pn_' + id] = { set: c.set, time: 'night', beats: [['put', id, 'right', 'think'], ['put', 'me', 'mid', 'idle'], ['cam', 'two', id], ['music', 'soft'], L(id, c.offer, 'talk'), ['cam', 'close', 'me'], ['choice', [
+  to['pn_' + id] = { set: c.set, time: 'night', beats: [['put', id, 'right', 'think'], ['put', 'me', 'mid', 'idle'], ['cam', 'two', id], ['music', 'soft'], L(id, c.offer, 'talk'), ['cam', 'close', 'me'], ['choice', [
     { t: 'Stay the night', fx: { pv_night: 'yes', ['night_' + id]: 'yes' }, beats: [['do', 'me', 'hold_hands', id], ['wait', 1], ['fx', 'fade'], ['narr', c.yes], ['set', { whisper: 1, rep: -7, brands: -1, heat: 14, charm: 1, fame: 1 }], ['narr', `What it opened: ${c.perk} What it closed: two houses with clean windows have stopped returning calls.`]] },
-    { t: 'Thank you, no. The car, please.', fx: { pv_night: 'no', ['night_' + id]: 'no', rep: 4, brands: 1 }, beats: [['do', 'me', 'nod'], L(id, c.no), ['think', 'The word went down in the lift ahead of me. By the morning somebody with clean windows had heard it.']] },
-    { t: 'I have a sister. She might like the walking.', if: { paz_here: true, paz_gone: false, paz_war: false, ['pazfor_' + id]: false }, fx: { pv_night: 'paz', ['night_' + id]: 'paz', ['pazfor_' + id]: true, pv_name: c.n, paz_offer: id }, beats: [L(id, c.paz, 'think')] },
+    { t: 'Thank you, no. The car, please.', fx: { pv_night: 'no', ['night_' + id]: false, rep: 4, brands: 1 }, beats: [['do', 'me', 'nod'], L(id, c.no), ['think', 'The word went down in the lift ahead of me. By the morning somebody with clean windows had heard it.']] },
+    ...(c.paz ? [{ t: 'I have a sister. She might like the walking.', if: { paz_here: true, paz_gone: false, paz_war: false, ['pazfor_' + id]: false }, fx: { pv_night: 'paz', ['night_' + id]: 'paz', ['pazfor_' + id]: true, pv_name: c.n, paz_offer: id }, beats: [L(id, c.paz, 'think')] }] : []),
   ]]] };
-}
+} }
+evenings(CLIENT, SCENES5);
 /** The evening with both of them: paid for two. */
 SCENES5.pv_both = { set: 'mansion', time: 'night', beats: [['put', 'paz', 'left', 'hip'], ['put', 'me', 'right', 'proud'], ['cam', 'wide'], ['music', 'bar'], L('paz', "Two of us, one carpet. Which of us is the good one?"), L('me', "Whoever gets to the olives last.", 'laugh'), ['do', 'paz', 'proud'], ['fx', 'flash'], ['wait', 1.2], ['narr', 'They walked it like a card trick: first the one, then the other, then nobody could say which had been which.'], ['set', { friend_paz: 1, paz_need: -1, paz_skill: 1 }], ['if', { paz_uneasy: true }, [L('paz', "I kept looking for the door. You'd told me where it was. That helped.", 'shy'), ['set', { paz_uneasy: false }]], [L('paz', "He clapped in the wrong places. I bowed in the wrong places. It evened out.", 'laugh')]]] };
 
