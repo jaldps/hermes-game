@@ -101,6 +101,6 @@ export function openCall(n) {
 }
 /** She puts something together herself: her taste, the brief, and what is in the wardrobe. */
 export function herIdea(hero, S, r = Math.random) {
-  const like = HEROES[hero].like, sc = (p) => { const d = p.st.reduce((s, v, i) => s + v * like[i], 0) / (Math.hypot(...p.st) || 1) / Math.hypot(...like); return d + r() * 0.35; }, best = (slot) => PIECES.filter((p) => p.slot === slot && free(p, S) && (!p.archive || p.archive.startsWith('*') || p.archive.startsWith(hero))).sort((a, b) => sc(b) - sc(a))[0], wear = {};
+  const like = HEROES[hero]?.like ?? [1, 1, 1, 1, 1], sc = (p) => { const d = p.st.reduce((s, v, i) => s + v * like[i], 0) / (Math.hypot(...p.st) || 1) / Math.hypot(...like); return d + r() * 0.35; }, best = (slot) => PIECES.filter((p) => p.slot === slot && free(p, S) && (!p.archive || p.archive.startsWith('*') || p.archive.startsWith(hero))).sort((a, b) => sc(b) - sc(a))[0], wear = {};
   if (r() < 0.45) wear.set = { id: best('set').id }; else { wear.top = { id: best('top').id }; wear.bottom = { id: best('bottom').id }; } const extra = ['outer', 'head', 'neck', 'waist', 'bag', 'hands', 'legs'].sort(() => r() - 0.5).slice(0, 2); for (const s of extra) { const p = best(s); if (p) wear[s] = { id: p.id }; } wear.shoes = { id: 'heels' }; return wear;
 }

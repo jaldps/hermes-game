@@ -60,7 +60,7 @@ export function sew(ctx) {
     },
     /** Tight mini skirt from height v above the hips; always over opaque briefs that end below its top edge. */
     mini(v, leg, col, o = {}) {
-      ctx.garment([(i) => y(i) + 0.16 - 0.92 * Math.max(0, ab(i) - 0.035), (i) => v - 0.02 - y(i), low], 0.008, o.under ?? 0x15131a, { rough: 0.5, outline: 0, coverAt: 0.002, relax: 12, sub: 1 }); const rig = ctx.rig, add = rig.addSkinned; rig.addSkinned = function (d, c, q) { return add.call(this, d, c, { ...q, metal: o.metal ?? 0 }); };
+      ctx.skirtBrief(v - 0.02); const rig = ctx.rig, add = rig.addSkinned; rig.addSkinned = function (d, c, q) { return add.call(this, d, c, { ...q, metal: o.metal ?? 0 }); };
       try { return ctx.tightSkirt(design(v), leg, (k, X, Y, Z) => (typeof col === 'function' ? col(X, Y, Z, k) : col), { rough: o.rough ?? 0.5, n: o.n ?? 24, pad: o.pad ?? 0.016, flare: o.flare }); } finally { rig.addSkinned = add; }
     },
     /** Small stones sitting on finished cloth, one per cell of `gap`. keep: share of cells that get one. */

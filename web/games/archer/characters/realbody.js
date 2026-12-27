@@ -178,18 +178,51 @@ export function makeRealCtx(rig, def, colors) {
     }
     if (opts.sub && opts.relax) settle(20, 2, 4);
     if (opts.dome) dome();   // again on the fine mesh: the smoothing above can pull small points out of it
+    // Fine fabric relief is applied after subdivision so smoothing doesn't erase it.
+    if (opts.relief) for (let i = 0; i < pos.length; i += 3) opts.relief(pos, i);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); for (const v of g.attributes.normal.array) nor.push(v);
     const rim = new Map(), rimOf = (i) => { if (!rim.has(i)) { rim.set(i, pos.length / 3); pos.push(...inner[i]); src?.push(src[i]); nor.push(nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]); for (let c = 0; c < 4; c++) { si.push(si[i * 4 + c]); sw.push(sw[i * 4 + c]); } } return rim.get(i); };
-    for (const [a, b] of hem) { const c = rimOf(a), d = rimOf(b); idx.push(a, d, b, a, c, d, a, b, d, a, d, c); }
+    if (!opts.surfaceOnly) for (const [a, b] of hem) { const c = rimOf(a), d = rimOf(b); idx.push(a, d, b, a, c, d, a, b, d, a, d, c); }
     let lined = null; if (opts.lining) { lined = inner.map((q) => opts.lining(q[0], q[1], q[2])); for (const [i, r] of rim) lined[r] = lined[i]; }   // measured on the skin, like the cups themselves
-    rig.addSkinned({ pos, nor, idx, si, sw, src, hem, rim, lined }, opts.colorAt ? (x, y, z) => opts.colorAt(x, y, z) : color, opts);
+    return rig.addSkinned({ pos, nor, idx, si, sw, src, hem, rim, lined }, opts.colorAt ? (x, y, z) => opts.colorAt(x, y, z) : color, opts);
   }
   const y = (i) => P[i * 3 + 1], x = (i) => P[i * 3], z = (i) => P[i * 3 + 2];
   // upper edge of the ultra low shorts: lowest at the front, rising to the hips and the back
   const lowTop = (i) => J.hips[1] - 0.032 + 0.22 * (Math.hypot(x(i), 0.05) - 0.05) + 0.05 * Math.min(1, Math.max(0, (0.04 - z(i)) / 0.12));
   const wrapCol = (color, un) => (typeof color === 'function' ? (X, Y, Z) => color(...un(X, Y, Z)) : color);
 
+  // Use one opaque lining even when both a skirt and its outfit request it.
+  let underlayer;
+  function onyxBrief(top = -0.012, lift = 0.009) {
+    if (underlayer) return underlayer;
+    const waist = Math.max(-0.055, Math.min(-0.012, top));
+    const h = i => y(i) - J.hips[1], hip = i => 0.05 - armW[i];
+    const edge = i => {
+      const u = Math.min(1, Math.max(0, (h(i) + 0.132) / (waist + 0.132)));
+      const f = Math.min(1, Math.max(0, (z(i) + 0.03) / 0.09));
+      const front = 0.021 + 0.042 * u + 0.13 * u ** 4;
+      const back = 0.011 + 0.009 * u + 0.17 * u ** 9;
+      return Math.min(h(i) + 0.132, back + f*f*(3-2*f) * (front - back) - Math.abs(x(i)));
+    };
+    const finish = { outline: 0, sub: 1, relax: 14, rough: 0.32, metal: 0.06, coverAt: 0.002 };
+    const fields = [edge, i => waist - h(i), hip];
+    const panel = garment(fields, lift, colors.skin, finish);
+    if (!panel) return;
+    panel.userData.brief = 'satin';
+    // Bind the leg openings and run a continuous band around the hips.
+    const trim = new THREE.Color(colors.skin).multiplyScalar(0.42).getHex();
+    const binding = { ...finish, rough: 0.53, coverAt: 9, surfaceOnly: true };
+    const hem = garment([...fields, i => 0.006 - edge(i)], lift + 0.002, trim, binding);
+    const band = lift < 0.005 ? null : garment([i => waist + 0.003 - h(i), i => h(i) - waist + 0.008, hip],
+      lift + 0.0025, trim, { ...binding, surfaceOnly: false });
+    for (const g of [hem, band]) if (g) g.userData.brief = 'binding';
+    underlayer = panel;
+    return panel;
+  }
+
   const ctx = {
+    onyxBrief,
+    skirtBrief(top = -0.03) { return onyxBrief(Math.min(top, -0.028), 0.002); },
     rig, B, J: OJ, C: colors, def, F: def.face ?? {}, real: R, garment, covered, mapY, armShare: (i) => armS[i],
     torsoShell(a, b, color, inf = 0.014, opts = {}) {
       const Y0 = mapY(a), Y1 = mapY(b), fl = opts.flare;
@@ -206,18 +239,16 @@ export function makeRealCtx(rig, def, colors) {
           (i) => inf * 0.6 + (arm ? 1 : Math.min(1, Math.max(0, (Math.abs(x(i)) - 0.012) / 0.05))) * (opts.flare ? opts.flare * 0.8 * (j[1] - from * M.L - y(i)) / ((to - from) * M.L) : 0), wrapCol(color, un), { ...opts, flare: undefined });
       }
     },
-    /** Halter bikini: lined triangle cups + under-band + neck straps, and a high-cut bottom with full seat. */
+    /** Halter bikini: lined triangle cups + under-band + neck straps, and a high-cut bottom with a bound waist. */
     bikini(color, trim, o = {}) {
-      let a = -1, yc = 9; for (let i = 0; i < N; i++) if (KIND[i] === 1 && armW[i] < 0.2 && footW[i] < 0.1) { if (y(i) > waist + 0.08 && y(i) < J.upperArmL[1] - 0.05 && x(i) > 0.03 && (a < 0 || z(i) > z(a))) a = i; }
-      yc = J.hips[1] - 0.115;
+      let a = -1; for (let i = 0; i < N; i++) if (KIND[i] === 1 && armW[i] < 0.2 && footW[i] < 0.1) { if (y(i) > waist + 0.08 && y(i) < J.upperArmL[1] - 0.05 && x(i) > 0.03 && (a < 0 || z(i) > z(a))) a = i; }
       let sx = 0, sy = 0, sn = 0; for (let i = 0; i < N; i++) if (KIND[i] === 1 && armW[i] < 0.2 && x(i) > 0.02 && y(i) > waist + 0.08 && z(i) > z(a) - 0.05) { sx += x(i); sy += y(i); sn++; }
       const ax = sx / sn, ay = sy / sn, G = 1 + 4 * Math.max(0, z(a) - 0.187), yb = ay - 0.085 * G, yt = Math.min(ay + 0.15 * G, J.upperArmL[1] - 0.02), xt = ax * 0.92, M = { rough: 0.35, ...o }, ab = (i) => Math.abs(x(i)), t = (i) => (y(i) - yb) / (yt - yb);
       garment([(i) => y(i) - yb, (i) => yt - y(i), (i) => z(i) - 0.02, (i) => (ab(i) - 0.006 - (o.gap ?? 0) - (xt - 0.012 - (o.gap ?? 0)) * Math.max(0, t(i))), (i) => (ax + 0.125 * G - (ax + 0.125 * G - xt - 0.006) * t(i)) - ab(i), (i) => (0.4 - armS[i]) * 0.12], 0.009, color, M);
       garment([(i) => y(i) - yb + 0.012, (i) => yb + 0.006 - y(i), (i) => 0.4 - armS[i]], 0.011, color, M);
       const yn = J.neck[1] + 0.035, lx = (i) => xt + (0.05 - xt) * (y(i) - yt) / (yn - yt);   // straps lie on the skin
       garment([(i) => y(i) - yt + 0.012, (i) => yn - y(i), (i) => z(i) + 0.03, (i) => ab(i) - lx(i) + 0.008, (i) => lx(i) + 0.008 - ab(i)], 0.007, color, M);
-      const sl = (i) => 0.5 + 0.4 * Math.min(1, Math.max(0, (z(i) + 0.06) / 0.12)), top = yc + 0.085;
-      garment([(i) => y(i) - (yc - 0.06) - sl(i) * Math.max(0, ab(i) - 0.035), (i) => top + 0.3 * ab(i) - y(i), (i) => 0.05 - armW[i]], 0.008, color, M);
+      onyxBrief();
       const f = rowAt(R.rows, yb), ring = (X, Y, Z, r) => rig.add(Y > waist ? 'chest' : 'hips', new THREE.TorusGeometry(r, 0.005, 8, 20).translate(X, Y, Z), trim, { metal: 0.9, rough: 0.25 });
       let zc = -9; for (let i = 0; i < N; i++) if (KIND[i] === 1 && armW[i] < 0.2 && ab(i) < 0.02 && Math.abs(y(i) - yb) < 0.02) zc = Math.max(zc, z(i)); ring(0, yb + 0.004, zc + 0.012, 0.018);
       garment([(i) => y(i) - waist + 0.02 - 0.1 * ab(i), (i) => waist - 0.014 + 0.1 * ab(i) - y(i), (i) => 0.05 - armW[i]], 0.005, trim, { metal: 0.9, rough: 0.25 });   // belly chain
@@ -273,17 +304,11 @@ export function makeRealCtx(rig, def, colors) {
       put(new THREE.CylinderGeometry(0.0012, 0.0012, 0.016, 6), -0.024, 0.007 + drop * 0.7, metal, M);
       put(new THREE.SphereGeometry(0.0065, 12, 10).scale(0.8, 1.35, 0.8), -0.038, 0.008 + drop, gem, { rough: 0.12, emissive: 0.15 });
     },
-    /** Plain opaque briefs with a full seat: what goes under a skirt instead of shorts. */
-    brief(color, o = {}) {
-      const low = J.hips[1] - 0.175, cut = (i) => 0.5 + 0.4 * Math.min(1, Math.max(0, (z(i) + 0.06) / 0.12)), ab = (i) => Math.abs(x(i));
-      garment([(i) => y(i) - low - cut(i) * Math.max(0, ab(i) - 0.035), (i) => J.hips[1] - 0.02 + 0.3 * ab(i) - y(i), (i) => 0.05 - armW[i]], 0.006, color, { rough: 0.5, ...o });
-    },
-    /** Slim high-cut briefs: narrow in front, a bikini-cut seat; at the sides only the fine cord of the top edge runs over the hips, with a small coin on it. */
-    slimBrief(color, cord, o = {}) {
-      const low = J.hips[1] - 0.175, f = (i) => Math.min(1, Math.max(0, (z(i) + 0.05) / 0.1)), ab = (i) => Math.abs(x(i)), top = (i) => J.hips[1] - 0.034 + 0.28 * ab(i) + 0.012 * (1 - f(i)), arm = (i) => 0.05 - armW[i], cut = (i) => 0.68 + 0.59 * f(i) + 0.8 * Math.exp(-((z(i) / 0.045) ** 2));
-      garment([(i) => y(i) - low - cut(i) * Math.max(0, ab(i) - 0.035), (i) => top(i) - y(i), arm], 0.009, color, { rough: 0.5, outline: 0, coverAt: 0.002, relax: 12, ...o });
-      garment([(i) => y(i) - top(i) + 0.004, (i) => top(i) + 0.004 - y(i), arm], 0.012, cord, { metal: 0.8, rough: 0.3, outline: 0, coverAt: 9 });
-      for (const q of [1, -1]) { let b = -1, m = 0; for (let i = 0; i < N; i++) if (KIND[i] === 1 && armW[i] < 0.05 && Math.abs(z(i)) < 0.05 && Math.abs(y(i) - top(i)) < 0.012 && x(i) * q > m) { m = x(i) * q; b = i; } if (b >= 0) rig.add('hips', new THREE.SphereGeometry(1, 12, 8).scale(0.004, 0.012, 0.012).translate(x(b) + q * 0.011, top(b), z(b)), cord, { metal: 0.9, rough: 0.25, outline: 0 }); }
+    brief() { ctx.skirtBrief(); },
+    slimBrief(cord) {
+      onyxBrief();
+      const top = J.hips[1] - 0.012;
+      for (const q of [1, -1]) { let b = -1, m = 0; for (let i = 0; i < N; i++) if (KIND[i] === 1 && armW[i] < 0.05 && Math.abs(z(i)) < 0.05 && Math.abs(y(i) - top) < 0.012 && x(i) * q > m) { m = x(i) * q; b = i; } if (b >= 0) rig.add('hips', new THREE.SphereGeometry(1, 12, 8).scale(0.004, 0.012, 0.012).translate(x(b) + q * 0.011, top, z(b)), cord, { metal: 0.9, rough: 0.25, outline: 0 }); }
     },
     /** Tight mini skirt: one tube stretched round both thighs, skinned to hips + legs. Returns surface(y01, angle) for trims.
      *  sheer: see-through cloth over the briefs (the skin under it is kept), with a solid band along the bottom edge.

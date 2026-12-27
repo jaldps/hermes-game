@@ -13,7 +13,7 @@ export function slingSuit(ctx, color) {
   const rows = [[-0.08, -0.05, 0.088], [0, -0.03, 0.066], [0.08, -0.008, 0.06], [0.15 + d * 0.7, 0.01, 0.074], [0.22 + d, 0.026 + w, 0.122], [0.28 + d, 0.038 + w, 0.185], [0.34 + d, 0.044 + w, 0.222], [0.38, 0.049 + w, 0.222], [0.43, 0.055 + w * 0.6, 0.178], [0.48, 0.06, 0.128], [yn - 0.02, 0.06, 0.08], [yn + 0.03, 0.057, 0.069]];
   const edge = (Y, c) => { let k = 0; while (k < rows.length - 2 && Y > rows[k + 1][0]) k++; const a = rows[k], b = rows[k + 1], t = Math.min(1, Math.max(0, (Y - a[0]) / (b[0] - a[0]))), u = t * t * (3 - 2 * t); return a[c] + (b[c] - a[c]) * (0.5 * t + 0.5 * u); };
   const round = (i) => ab(i) + (ab(i) > 0.12 ? Math.max(0, 0.1 - z(i)) : 0), arm = (i) => (0.45 - ctx.armShare(i)) * 0.12, look = { rough: 0.68, outline: 0 };
-  ctx.slimBrief(color, color, { ...look, sub: 1 });
+  ctx.slimBrief(color);
   ctx.garment([(i) => ab(i) - edge(y(i), 1), (i) => edge(y(i), 2) - round(i), (i) => y(i) + 0.1, (i) => yn + 0.03 - y(i), (i) => z(i) - (y(i) < 0.42 ? 0.03 : 0.03 - Math.min(1, (y(i) - 0.42) / 0.1) * 0.06), arm], (i) => 0.0095 + 0.003 * Math.min(1, Math.max(0, (y(i) + 0.1) / 0.12)), color, { ...look, relax: 60, sub: 1, dome: [0.135, 0.372 + d * 0.4, 0.075], open: 1, coverAt: 0.004 });
   // cords: over the shoulders beside the neck, together between the shoulder blades, down the spine to the seat
   const h = 0.0055, join = yn - 0.1, c = (i) => Math.max(0, y(i) - join) * 0.063 / 0.13, cord = { ...look, coverAt: 9 };
@@ -55,10 +55,8 @@ export function strapBikini(ctx, color, trim) {
   const rib = (i) => y(i) - (yr - 0.005 - (yr - 0.23) * sm(ab(i) / 0.12)); line([...band((i) => (z(i) > 0.03 ? rib(i) : y(i) - 0.23)), arm]);
   let zr = -9; for (let i = 0; i < N; i++) if (ab(i) < 0.03 && Math.abs(y(i) - yr) < 0.02 && ctx.armShare(i) < 0.2) zr = Math.max(zr, z(i));
   ctx.rig.add('chest', torus(0.013, 0.003, 20, 8).translate(0, H + yr, zr + 0.016 + rise), GOLD, { ...METAL, outline: 0 });
-  // briefs
-  const low = -0.175, tf = -0.05, tb = -0.008, wf = 0.078, f = (i) => sm((z(i) + 0.03) / 0.09), top = (i) => tb + (tf - tb) * f(i), cut = (i) => 0.92 + ((tf - low) / (wf - 0.035) - 0.92) * f(i), edge = (i) => y(i) - low - cut(i) * Math.max(0, ab(i) - 0.035);
-  ctx.garment([edge, (i) => top(i) - y(i), hip], 0.0105, color, { ...look, coverAt: 0.002, relax: 12, sub: 1 });
-  for (let k = 0; k < 3; k++) line([...band((i) => y(i) - ((tf - 0.007 - k * 0.017 + 0.5 * (ab(i) - 0.07)) * f(i) + (tb - 0.007 - k * 0.016 + 0.12 * (ab(i) - 0.15)) * (1 - f(i))), 0.0048), (i) => 0.012 - edge(i), hip], trim);
+  ctx.onyxBrief();
+  for (let k = 0; k < 3; k++) line([...band(i => y(i) + 0.012 - (0.12 + k*0.18)*(ab(i)-0.09), 0.0048), i => ab(i)-0.09, hip], trim);
 }
 
 export const gildedStrap = (char) => ({

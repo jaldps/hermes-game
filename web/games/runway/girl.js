@@ -69,7 +69,7 @@ const lum = (r, g, b) => r * 0.3 + g * 0.6 + b * 0.1;
 function piecesOf(parts) {
   const map = new Map();
   for (const g of parts) {
-    const t = g.userData.tag; if (t.phase !== 'outfit' && t.phase !== 'shoes') continue;
+    const t = g.userData.tag; if (g.userData.brief || t.phase !== 'outfit' && t.phase !== 'shoes') continue;
     const n = g.attributes.position.count, c = g.attributes.color.array, si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, y = g.attributes.position.array, W = {}; let r = 0, gg = 0, b = 0, ym = 0;
     for (let i = 0; i < n; i++) { r += c[i * 3]; gg += c[i * 3 + 1]; b += c[i * 3 + 2]; ym += y[i * 3 + 1]; for (let k = 0; k < 4; k++) if (sw[i * 4 + k]) { const z = ZONE[si[i * 4 + k]]; W[z] = (W[z] ?? 0) + sw[i * 4 + k]; } }
     r /= n; gg /= n; b /= n; let zone = t.phase === 'shoes' ? 'Shoes' : Object.entries(W).sort((p, q) => q[1] - p[1])[0][0]; if (t.metal > 0.5 && n < 2500) zone = 'Metal';
@@ -138,6 +138,13 @@ export function buildGirl(look) {
   rig.phase = 'skin'; (def.skin ?? buildSkin)(ctx); if (look.gloss) for (const g of rig.parts) if (g.userData.tag.phase === 'skin') { const q = g.attributes.aPbr.array; for (let i = 0; i < q.length; i += 3) q[i] = Math.max(0.16, q[i] * (1 - 0.62 * look.gloss)); }
   if (look.shine) for (const g of rig.parts) if (g.userData.tag.phase === 'hair') { const q = g.attributes.aPbr.array; for (let i = 0; i < q.length; i += 3) q[i] = Math.max(0.1, q[i] * (1 - 0.75 * look.shine)); }
   const sk = rig.parts.find((g) => g.userData.tag.phase === 'skin').attributes.color.array, skin = [0, 1, 2].map((e) => { let s = 0; for (let i = e; i < sk.length; i += 3) s += sk[i]; return s / (sk.length / 3); }), tone = K.skin != null; for (const p of pieces) restyle(p, edits(p), guard, skin, tone);
+  // Sample the final skin in linear space, including custom tones and character textures.
+  // This layer is independent of the dye and opacity of the outer outfit.
+  for (const g of rig.parts) if (g.userData.brief) {
+    const rgb = g.attributes.color.array, binding = g.userData.brief === 'binding';
+    const scale = binding ? 0.31 : 1;
+    for (let i = 0; i < rgb.length; i++) rgb[i] = skin[i % 3] * scale;
+  }
   const real = ctx.real, mat = fabricShader(createCharacterMaterial({ eye: real.J.eyeL, mouth: mouthOf(def.id), iris: colors.eyes, lip: colors.lips, brow: colors.brow ?? colors.hair, shadow: colors.shadow ?? colors.lips, fem: true }));
   firmHips(rig.parts, real.J); const parts = rig.build(mat); if (parts.veil) { fabricShader(parts.veil.material, true); if (pieces.some((p) => isSee(edits(p)))) parts.veil.material.depthWrite = true; }   // hidden hems must not show through the lining
   const bow = buildBow({ ...(def.bow ?? {}), ...(outfit.bow ?? {}), ...(K.bow != null ? { wood: K.bow } : {}), ...(K.bowTrim != null ? { trim: K.bowTrim, gem: K.bowTrim } : {}) }); bow.drawLen = 0.66; bow.arrowLen = 1.35;
@@ -199,7 +206,7 @@ export class Girl extends Character {
     this.back = 0; this.out = [0, 0]; const lean = pose.hr?.[0] ?? 0, low = pose.seat != null || pose.hip?.[1] != null && pose.hip[1] <= 0.7; if (!low || Math.abs(lean) > 0.9 || Math.abs(pose.hr?.[2] ?? 0) > 0.7) return; const p = V(), mv = V();
     for (let i = 0; i < 6; i++) {
       let worst = 0; const d = [pose.L, pose.R].map((l, n) => { const A = this.P[n ? 15 : 12], K = this.P[n ? 16 : 13], F = this.P[n ? 17 : 14]; let m = 0; for (const [a, b, t] of [[A, K, 0.7], [A, K, 0.88], [A, K, 1], [K, F, 0.14], [K, F, 0.3]]) { p.copy(a).lerp(b, t); m = Math.max(m, this._inside(p, 0.045, mv, 2)); } worst = Math.max(worst, m); return m; });
-      if (worst < 0.012) return; this.back = Math.min(0.32, this.back + worst * 0.9); [pose.L, pose.R].forEach((l, n) => { if (!l.on) this.out[n] = Math.min(0.24, this.out[n] + d[n] * 0.8); }); this.solveBody(pose, this.t);
+      if (worst < 0.012) return; this.back = Math.min(0.32, this.back + worst * 0.9); [pose.L, pose.R].forEach((l, n) => { if (!l.on) this.out[n] = Math.min(l.fold ?? 0.24, this.out[n] + d[n] * 0.8); }); this.solveBody(pose, this.t);
     }
   }
   /** How far the body and its clothes reach round the spine and the thighs, in rest: what hands and forearms must stay out of. */
@@ -243,6 +250,8 @@ export class Girl extends Character {
   anchor(name, off, out) { const i = BI[name]; return out.set(off[0], off[1], off[2]).multiplyScalar(this.k).applyQuaternion(this.Q[i]).add(this.P[i]); }
   _joint(n) { const i = BI[n], p = BI[PAR[n]]; return this.P[i].copy(this.rest[i]).applyQuaternion(this.Q[p]).add(this.P[p]); }
   _aim(n, dir, front) { _y.copy(dir).normalize().negate(); _z.copy(front).addScaledVector(_y, -front.dot(_y)); if (_z.lengthSq() < 1e-6) _z.set(0, 0, 1).addScaledVector(_y, -_y.z); _z.normalize(); _x.crossVectors(_y, _z).normalize(); this.Q[BI[n]].setFromRotationMatrix(_m.makeBasis(_x, _y, _z)); }
+  /** Where a limb ends whose two bones point along the measured directions d (x her left, y up, z forwards), whatever her size. */
+  _along(up, d, l1, l2, T) { T.copy(this._joint(up)); for (const [i, l] of [l1, l2].entries()) T.addScaledVector(_c.set(...d[i]).normalize(), l); return T; }
   _limb(up, lo, end, T, pole, l1, l2, front, twist = 0) {
     const A = this._joint(up); _d.copy(T).sub(A); const len = clamp(_d.length(), Math.abs(l1 - l2) + 0.05, (l1 + l2) * 0.998); _d.normalize();
     const x = (l1 * l1 - l2 * l2 + len * len) / (2 * len), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)); _b.copy(pole).addScaledVector(_d, -pole.dot(_d)); if (_b.lengthSq() < 1e-5) _b.set(0, -1, 0.1).addScaledVector(_d, _d.y); _b.normalize();
@@ -276,8 +285,8 @@ export class Girl extends Character {
     const k = this.k, sz = this.size, g0 = this.ground;
     for (const [i, l] of [pose.L, pose.R].entries()) {
       const n = i ? 'R' : 'L', s = i ? -1 : 1, T = _t.set(0, 0, 0).clone();
-      if (l.on) this.anchor(l.on, l.a, T); else { T.set(l.a[0], l.a[1], l.a[2]).multiplyScalar(k); T.y += g0 + (l.raw ? (this.sat === pose ? this.up[i] : 0) : sz.sole); if (this.sat === pose && this.out?.[i]) { const h = this.P[1], dx = T.x - h.x, dz = T.z - h.z, d = Math.hypot(dx, dz) || 1; T.x += dx / d * this.out[i]; T.z += dz / d * this.out[i]; } }
-      const pole = V(...(l.k ?? [s * 0.12, 0, 1])); this._limb('thigh' + n, 'shin' + n, 'foot' + n, T, pole, this.len.th, this.len.sh, 1);
+      if (l.on) this.anchor(l.on, l.a, T); else if (l.dir) this._along('thigh' + n, l.dir, this.len.th, this.len.sh, T); else { T.set(l.a[0], l.a[1], l.a[2]).multiplyScalar(k); T.y += g0 + (l.raw ? (this.sat === pose ? this.up[i] : 0) : sz.sole); if (this.sat === pose && this.out?.[i]) { const h = this.P[1], dx = T.x - h.x, dz = T.z - h.z, d = Math.hypot(dx, dz) || 1; T.x += dx / d * this.out[i]; T.z += dz / d * this.out[i]; } }
+      const pole = V(...(l.dir ? l.dir[0] : l.k ?? [s * 0.12, 0, 1])); this._limb('thigh' + n, 'shin' + n, 'foot' + n, T, pole, this.len.th, this.len.sh, 1);
       const f = BI['foot' + n]; if (l.p != null) this.Q[f].copy(this.Q[BI['shin' + n]]).multiply(_q.setFromEuler(_e.set(l.p, l.y ?? 0, 0, 'YXZ'))); else this.Q[f].setFromEuler(_e.set(l.t ?? 0, l.y ?? s * 0.15, 0, 'YXZ'));
     }
   }
@@ -294,9 +303,10 @@ export class Girl extends Character {
       const s = n === 'L' ? 1 : -1, a = pose['a' + n] ?? { on: 'hips', a: [s * 0.3, -0.02, 0.03] }, T = _t.clone();
       if (a.of != null && others?.[a.of]) { const o = others[a.of], d = a.sd ?? s; if (a.on === 'side') T.set(d * (o.size.hipW + a.a[0]), a.a[1] * o.k, a.a[2] * o.k).applyQuaternion(o.Q[1]).add(o.P[1]); else o.anchor(a.on, a.a, T); o.yawNode.localToWorld(T); this.yawNode.worldToLocal(T); }
       else if (a.on === 'side') T.set(s * (this.size.hipW + a.a[0]), 0, 0).add(_a.set(0, a.a[1] * this.k, a.a[2] * this.k)).applyQuaternion(this.Q[1]).add(this.P[1]);   // beside the hip, whatever its width
+      else if (a.dir) this._along('upperArm' + n, a.dir, this.len.ua, this.len.fa, T);
       else if (a.on === 'floor') { T.set(a.a[0], a.a[1], a.a[2]).multiplyScalar(this.k); T.y += this.ground; }
       else this.anchor(a.on ?? 'chest', a.a, T);
-      const pole = V(...(a.k ?? [s * 0.5, -0.3, -1])).applyQuaternion(this.Q[a.kw ? 0 : BI.chest]), bend = () => this._limb('upperArm' + n, 'foreArm' + n, 'hand' + n, T, pole, this.len.ua, this.len.fa, -1, s * (a.tw ?? 0)); bend();
+      const pole = V(...(a.dir ? a.dir[0] : a.k ?? [s * 0.5, -0.3, -1])).applyQuaternion(this.Q[a.kw || a.dir ? 0 : BI.chest]), bend = () => this._limb('upperArm' + n, 'foreArm' + n, 'hand' + n, T, pole, this.len.ua, this.len.fa, -1, s * (a.tw ?? 0)); bend();
       if (pose.clear && a.on !== 'side') { const E = this.P[BI['foreArm' + n]], W = this.P[BI['hand' + n]], q = V(), mv = V(), top = V(); for (let i = 0; i < 7; i++) { let deep = 0.006, at = 0; const S = this.P[BI['upperArm' + n]]; let el = 0; for (const t of [0.55, 0.8, 1]) { q.copy(S).lerp(E, t); const e = this._inside(q, 0.04, mv, a.lax ? 2 : -1); if (e > el) { el = e; top.copy(mv); } } if (el > 0.01) { pole.normalize().addScaledVector(top, 7); bend(); } for (const t of [0.3, 0.6, 0.9, 1.25]) { q.copy(E).lerp(W, t); const e = this._inside(q, t > 1 ? 0.02 : 0.035, mv, a.lax ? 2 : t > 0.7 && a.on === 'thighL' ? 0 : t > 0.7 && a.on === 'thighR' ? 1 : -1); if (e > deep) { deep = e; at = t; top.copy(mv); } } if (!at) break; T.copy(W).addScaledVector(top, Math.min(0.14, deep / Math.max(at, 0.45)) / deep); pole.addScaledVector(top, 1.5); bend(); } }
       const h = a.h ?? [0, 0, 0], i = n === 'L' ? 0 : 1, wrist = () => this.Q[BI['hand' + n]].copy(this.Q[BI['foreArm' + n]]).multiply(_q.setFromEuler(_e.set(h[0], s * h[1], s * h[2], 'YXZ'))); wrist();
       if (a.on === 'floor' && this.up) { if (this.handsOf !== pose || this.lifted[i] == null) { if (this.handsOf !== pose) { this.handsOf = pose; this.lifted = [null, null]; } this.lifted[i] = 0; for (let j = 0; j < 3; j++) { const e = this.low(HANDS[i]); if (e > -0.006) break; this.lifted[i] -= e; T.y -= e; bend(); wrist(); } } else if (this.lifted[i]) { T.y += this.lifted[i]; bend(); wrist(); } }

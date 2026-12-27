@@ -25,9 +25,9 @@ const OWN = {
   brock: { chest: 1, arms: 1, legs: 1 }, kaito: { chest: 0.4, arms: 0.3, legs: 0.3 }, bjorn: { chest: 0.9, arms: 1, legs: 0.7 },
 };
 /** Lowest value of a slider: the tops are cut for each heroine's own bust and stop sitting well below half of it. */
-const free = new Set(), busts = new Map(), _o = [0, 0, 0];   // busts: a form of its own for a fuller bust, see fashionlife/bust.js
+const free = new Set(), busts = new Map(), rounds = new Map(), _o = [0, 0, 0];   // busts: a form of its own for a fuller bust, see fashionlife/bust.js
 /** Another body made on this mesh (Fashion Life's realistic women): its own values and the step of every slider. */
-export function registerShape(id, own, D, bust = null) { OWN[id] = own; if (bust) busts.set(id, bust); else busts.delete(id); free.add(id); steps.set(id, D); evened.delete(id); rest.delete(id); for (const k of [...links.keys()]) if (k.startsWith(id + '/')) links.delete(k); }
+export function registerShape(id, own, D, bust = null, round = null) { OWN[id] = own; if (round) rounds.set(id, round); if (bust) busts.set(id, bust); else busts.delete(id); free.add(id); steps.set(id, D); evened.delete(id); rest.delete(id); for (const k of [...links.keys()]) if (k.startsWith(id + '/')) links.delete(k); }
 export const minOf = (id, k) => (free.has(id) ? 0 : k === 'bust' ? Math.round(OWN[id].bust * 10) / 20 : 0);
 /** How much fuller than her own the chosen bust is, 0..1 in small steps. Outfits marked `fits` are cut for it (ctx.grow). */
 export const growOf = (id) => { const o = OWN[id]?.bust; return o === undefined ? 0 : Math.round(Math.min(1, Math.max(0, (shapeOf(id).bust - o) / (SLIDER_MAX - o))) * 20) / 20; };
@@ -35,6 +35,9 @@ let saved = {};
 /** The profile's own object: { heroId: { slider: value } }, only for heroes that were changed. */
 export const useShapes = (o) => { saved = o; };
 export const ownShape = (id) => ({ ...OWN[id] });
+/** More sliders for the three heroines, made where they are needed (fashionlife/real.js): list of [key, label], step(key, id) and an own rounding. At 0 nobody changes. */
+const extra = new Map();
+export function moreSliders(ids, list, make, round) { for (const [k, n] of list) { if (!SLIDERS.f.some((q) => q[0] === k)) SLIDERS.f.push([k, n]); for (const id of ids) OWN[id][k] = 0; extra.set(k, make); } for (const id of ids) { steps.delete(id); rounds.set(id, round); } }
 export const shapeOf = (id) => ({ ...OWN[id], ...(saved[id] ?? {}) });
 
 /** Women's arms have no baked step: the arm gets rounder around its own middle line, from the shoulder down to the wrist. */
@@ -90,18 +93,19 @@ function stepsOf(def) {
     const all = step('m0', 'm1'), arm = step('m2', 'm3'), leg = step('m4', 'm5'), { P, J } = bodyOf(def.id); r = { chest: new Float32Array(N * 3), arms: new Float32Array(N * 3), legs: new Float32Array(N * 3) };
     for (let i = 0; i < N; i++) { const a = armW[i], b = (1 - a) * (1 - ss(J.thighL[1] - 0.1, J.hips[1] + 0.06, P[i * 3 + 1])), c = Math.max(0, 1 - a - b), h = 1 - headW[i]; for (let e = 0; e < 3; e++) { const q = i * 3 + e, s = (all[q] + arm[q] + leg[q]) * h; r.arms[q] = s * a; r.legs[q] = s * b; r.chest[q] = s * c; } }
   }
-  steps.set(def.id, r); return r;
+  for (const [k, f] of extra) if (k in OWN[def.id]) r[k] = f(k, def.id, r); steps.set(def.id, r); return r;
 }
 const evened = new Map();
 /** How far every skin vertex moves for these values; null = the hero's own body. */
 function moveOf(def, shape) {
   const own = OWN[def.id], D = stepsOf(def), form = shape.bust > own.bust + 1e-4 ? busts.get(def.id) : null; let out = form ? new Float32Array(N * 3) : null;
   for (const k in own) { if (form && k === 'bust') continue; const w = Math.min(SLIDER_MAX, Math.max(minOf(def.id, k), shape[k])) - own[k]; if (Math.abs(w) < 1e-4) continue; out ??= new Float32Array(N * 3); const d = D[k]; for (let i = 0; i < out.length; i++) out[i] += d[i] * w; }
+  if (out) rounds.get(def.id)?.(out, bodyOf(def.id).P, shape);
   if (out && def.gender === 'f' && !busts.has(def.id)) {   // cloth over the bust stays one calm surface: compare the evened chests, not the raw ones
     const { P } = bodyOf(def.id), to = P.map((v, i) => v + out[i]); smoothChest(to); if (!evened.has(def.id)) { const q = P.slice(); smoothChest(q); evened.set(def.id, q); } const from = evened.get(def.id); for (let i = 0; i < out.length; i++) out[i] = to[i] - from[i];
   }
   if (out) { const { P, J } = bodyOf(def.id), top = J.thighL[1]; for (let i = 0; i < N; i++) { const q = i * 3, x = P[q], a = Math.abs(x), b = (x + out[q]) * Math.sign(x), m = Math.min(a, 0.012); if (KIND[i] === 1 && armW[i] < 0.5 && P[q + 1] < top && b < m) out[q] = (m - a) * Math.sign(x); } }   // the thighs meet in the middle, they do not cross
-  if (form) { const { P } = bodyOf(def.id), b = Math.min(SLIDER_MAX, shape.bust), all = out.slice(); for (let i = 0; i < N; i++) if (KIND[i] === 1 && armW[i] < 0.5 && form(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], b, own.bust, false, _o)) for (let e = 0; e < 3; e++) all[i * 3 + e] += _o[e]; all.rest = out; all.form = form; all.b = b; all.own = own.bust; return all; }
+  if (form) { const { P } = bodyOf(def.id), b = Math.min(SLIDER_MAX, shape.bust), S = evenBody(def.id), all = out.slice(); for (let i = 0; i < N; i++) if (KIND[i] === 1 && armW[i] < 0.5 && form(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], b, own.bust, false, _o, shape.drop, S[i * 3], S[i * 3 + 1], S[i * 3 + 2])) for (let e = 0; e < 3; e++) all[i * 3 + e] += _o[e]; all.rest = out; all.form = form; all.b = b; all.drop = shape.drop; all.own = own.bust; return all; }
   return out;
 }
 
@@ -152,6 +156,23 @@ const rest = new Map(), restFacing = (id) => { if (!rest.has(id)) rest.set(id, f
 /** smooth normals of an indexed mesh, one per position (vertices that share a place share it) */
 function normals(geo, pos) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(geo.index); g.computeVertexNormals(); return g.attributes.normal.array; }
 
+/** The plain chest has a fold under the bust where skin and cloth double back. This gives every point its place on the same mesh with that fold smoothed out, so */
+/** neighbours follow one another evenly when a large bust is formed: without it the fold stays as a crease and a corner. Small or narrow parts (buttons, cords) keep their place. */
+function evenPlaces(I, p, isSkin = () => true) {
+  const n = p.length / 3, at = new Map(), own = new Int32Array(n), sides = new Map(), near = (v) => { const y = p[v * 3 + 1], r = (a, b, t) => Math.min(1, Math.max(0, (t - a) / (b - a))); return r(0.225, 0.2, Math.abs(p[v * 3])) * r(1.34, 1.38, y) * r(1.82, 1.76, y) * r(-0.04, 0.01, p[v * 3 + 2]); };
+  const S = Float32Array.from(p), w = new Float32Array(n); for (let v = 0; v < n; v++) w[v] = near(v); for (let v = 0; v < n; v++) { own[v] = v; if (!w[v]) continue; const k = `${Math.round(p[v * 3] * 4e3)},${Math.round(p[v * 3 + 1] * 4e3)},${Math.round(p[v * 3 + 2] * 4e3)},${isSkin(v)}`; own[v] = at.get(k) ?? (at.set(k, v), v); }
+  const up = new Int32Array(n).map((_, i) => i), root = (v) => { while (up[v] !== v) v = up[v] = up[up[v]]; return v; }, area = new Float32Array(n), box = new Map();
+  for (let t = 0; t < I.length; t += 3) { const q = [own[I[t]], own[I[t + 1]], own[I[t + 2]]]; up[root(q[1])] = root(q[0]); up[root(q[2])] = root(q[0]); if (!w[q[0]] && !w[q[1]] && !w[q[2]]) continue; for (let e = 0; e < 3; e++) { const a = q[e], b = q[(e + 1) % 3]; if (a === b) continue; const k = Math.min(a, b) * n + Math.max(a, b); sides.set(k, (sides.get(k) ?? 0) + 1); } }
+  for (let t = 0; t < I.length; t += 3) { const [a, b, c] = [I[t] * 3, I[t + 1] * 3, I[t + 2] * 3], u = [0, 1, 2].map((e) => p[b + e] - p[a + e]), x = [0, 1, 2].map((e) => p[c + e] - p[a + e]); area[root(own[I[t]])] += Math.hypot(u[1] * x[2] - u[2] * x[1], u[2] * x[0] - u[0] * x[2], u[0] * x[1] - u[1] * x[0]) / 2; }
+  for (let v = 0; v < n; v++) { const r = root(own[v]), b = box.get(r) ?? box.set(r, [9, 9, 9, -9, -9, -9]).get(r); for (let e = 0; e < 3; e++) { b[e] = Math.min(b[e], p[v * 3 + e]); b[e + 3] = Math.max(b[e + 3], p[v * 3 + e]); } }
+  const big = new Map([...box].map(([r, b]) => { const l = Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]); return [r, l > 0.12 && area[r] / l > 0.05]; })), rim = new Uint8Array(n), A = [], B = [], G = [], sum = new Float32Array(n);
+  for (const [k, c] of sides) if (c === 1) rim[Math.floor(k / n)] = rim[k % n] = 1;
+  for (const [k, c] of sides) { const a = Math.floor(k / n), b = k % n, g = 1 / (0.002 + Math.hypot(p[a * 3] - p[b * 3], p[a * 3 + 1] - p[b * 3 + 1], p[a * 3 + 2] - p[b * 3 + 2])); for (const [f, t] of [[a, b], [b, a]]) if ((!rim[f] || c === 1) && w[f] && big.get(root(f))) { A.push(f); B.push(t); G.push(g); sum[f] += g; } }
+  const to = new Float32Array(n * 3); for (let r = 0; r < 24; r++) { to.fill(0); for (let i = 0; i < A.length; i++) { const a = A[i] * 3, b = B[i] * 3, g = G[i]; to[a] += S[b] * g; to[a + 1] += S[b + 1] * g; to[a + 2] += S[b + 2] * g; } for (let v = 0; v < n; v++) if (sum[v]) for (let e = 0; e < 3; e++) S[v * 3 + e] += 0.62 * w[v] * (to[v * 3 + e] / sum[v] - S[v * 3 + e]); }
+  for (let v = 0; v < n; v++) if (own[v] !== v) for (let e = 0; e < 3; e++) S[v * 3 + e] = S[own[v] * 3 + e]; return S;
+}
+const evenBodies = new Map(), evenBody = (id) => evenBodies.get(id) ?? (evenBodies.set(id, evenPlaces(scalp.TRI, bodyOf(id).P)), evenBodies.get(id));
+
 /** Do the slow part (finding the skin under every vertex) ahead of the first slider move. */
 export function warmShape(ch) { if (OWN[ch.def.id]) [ch.mesh, ch.veil].filter(Boolean).forEach((m, j) => { const g = m.geometry; link(ch.def.id, `${ch.def.id}/${ch.outfit?.id}@${ch.cut}/${j}`, (ch._own?.m[j].p ?? g.attributes.position.array), g.attributes.skinIndex.array, g.attributes.skinWeight.array, g.userData.src); }); }
 
@@ -165,12 +186,17 @@ export function applyShape(ch, shape = shapeOf(ch.def.id)) {
     if (!move) { A.set(o.p); B.set(o.n); } else {
       const L = link(def.id, `${def.id}/${ch.outfit?.id}@${ch.cut}/${j}`, o.p, g.attributes.skinIndex.array, g.attributes.skinWeight.array, g.userData.src), n = A.length / 3, form = move.form, base = move.rest ?? move, keep = form ? new Float32Array(n).fill(1) : null;
       for (let v = 0; v < n; v++) for (let e = 0; e < 3; e++) { let s = 0; for (let k = v * M; k < v * M + M; k++) s += base[L.I[k] * 3 + e] * L.W[k]; A[v * 3 + e] = o.p[v * 3 + e] + s; }
-      if (form) { const si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, kd = g.attributes.aFx.array; for (let v = 0; v < n; v++) { if (!L.W[v * M]) continue; let a = 0; for (let e = 0; e < 4; e++) if (ARM.has(si[v * 4 + e])) a += sw[v * 4 + e]; if (a > 0.95) continue; const w = form(o.p[v * 3], o.p[v * 3 + 1], o.p[v * 3 + 2], move.b, move.own, kd[v * 2] !== 1, _o); if (!w) continue; for (let e = 0; e < 3; e++) A[v * 3 + e] += _o[e] * (1 - a); keep[v] = 1 - w * (1 - a); } }
+      if (form) { const S = (L.even ??= evenPlaces(g.index.array, o.p, (v) => g.attributes.aFx.array[v * 2] === 1)), si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, kd = g.attributes.aFx.array; for (let v = 0; v < n; v++) { if (!L.W[v * M]) continue; let a = 0; for (let e = 0; e < 4; e++) if (ARM.has(si[v * 4 + e])) a += sw[v * 4 + e]; if (a > 0.95) continue; const w = form(o.p[v * 3], o.p[v * 3 + 1], o.p[v * 3 + 2], move.b, move.own, kd[v * 2] !== 1, _o, move.drop, S[v * 3], S[v * 3 + 1], S[v * 3 + 2]); if (!w) continue; for (let e = 0; e < 3; e++) A[v * 3 + e] += _o[e] * (1 - a); keep[v] = 1 - w * (1 - a); } }
       for (let v = 0; v < n; v++) if (L.T[v]) {   // cloth stands off the skin: that distance turns with the surface
         let ax = 0, ay = 0, az = 0, bx = 0, by = 0, bz = 0, x = o.p[v * 3], y = o.p[v * 3 + 1], z = o.p[v * 3 + 2]; for (let k = v * M; k < v * M + M; k++) { const w = L.W[k]; if (!w) continue; const q = L.I[k] * 3; x -= skin[q] * w; y -= skin[q + 1] * w; z -= skin[q + 2] * w; ax += F0[q] * w; ay += F0[q + 1] * w; az += F0[q + 2] * w; bx += F1[q] * w; by += F1[q + 1] * w; bz += F1[q + 2] * w; }
         const la = Math.hypot(ax, ay, az) || 1, lb = Math.hypot(bx, by, bz) || 1; ax /= la; ay /= la; az /= la; bx /= lb; by /= lb; bz /= lb; const c = ax * bx + ay * by + az * bz; if (c > 0.99999 || c < -0.5) continue;
         const kx = ay * bz - az * by, ky = az * bx - ax * bz, kz = ax * by - ay * bx, d = (kx * x + ky * y + kz * z) / (1 + c);
         const f = keep ? keep[v] : 1; A[v * 3] += (x * (c - 1) + ky * z - kz * y + kx * d) * f; A[v * 3 + 1] += (y * (c - 1) + kz * x - kx * z + ky * d) * f; A[v * 3 + 2] += (z * (c - 1) + kx * y - ky * x + kz * d) * f;
+      }
+      if (def.gender === 'f') {   // a skirt spans the gap between the legs: its two halves keep their order and share the depth in the middle, they never cross
+        const kd = g.attributes.aFx.array, si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, top = bodyOf(def.id).J.thighL[1] + 0.05; L.gap ??= (() => { const l = [], at = new Map(); for (let v = 0; v < n; v++) { const x = o.p[v * 3], y = o.p[v * 3 + 1]; if (kd[v * 2] === 1 || y > top || Math.abs(x) > 0.075) continue; let a = 0; for (let e = 0; e < 4; e++) if (ARM.has(si[v * 4 + e])) a += sw[v * 4 + e]; if (a > 0.3) continue; l.push(v); const k = Math.round(y / 0.02) + '|' + (o.p[v * 3 + 2] > 0 ? 1 : 0); if (Math.abs(x) > 0.045) { const q = at.get(k); if (q) q.push(v); else at.set(k, [v]); } } const T = g.index.array, on = (v) => kd[v * 2] !== 1 && o.p[v * 3 + 1] < top - 0.16; L.skirt = 0; for (let t = 0; t < T.length; t += 3) if (on(T[t]) && on(T[t + 1]) && on(T[t + 2])) { const a = o.p[T[t] * 3], b = o.p[T[t + 1] * 3], c = o.p[T[t + 2] * 3]; if (Math.min(a, b, c) < -1e-4 && Math.max(a, b, c) > 1e-4) L.skirt++; } return [l, at]; })();   // trousers have no cloth from one leg to the other
+        const mean = new Map(); for (const [k, l] of L.gap[1]) { let s = 0, m = [0, 0]; for (const v of l) { s += A[v * 3 + 2] - o.p[v * 3 + 2]; m[o.p[v * 3] > 0 ? 1 : 0]++; } if (m[0] && m[1]) mean.set(k, s / l.length); }
+        if (L.skirt > 12) for (const v of L.gap[0]) { const x = o.p[v * 3], y = o.p[v * 3 + 1], a = Math.abs(x), row = Math.round(y / 0.02), side = '|' + (o.p[v * 3 + 2] > 0 ? 1 : 0); let d = 0, t = 0; for (let r = -7; r <= 7; r++) { const p = mean.get(row + r + side); if (p === undefined) continue; const q = Math.exp(-(((row + r - y / 0.02) / 2) ** 2)) + 1e-6; d += p * q; t += q; } if (!t) continue; d /= t; const f = (1 - ss(0.015, 0.075, a)) * (1 - ss(top - 0.15, top, y)) * ss(0, 0.6, t), s = Math.sign(x) || 1, b = A[v * 3] * s; A[v * 3] = s * Math.max(b + (a - b) * f, a * 0.6 * (y < top - 0.12 ? 1 : 0) - (y < top - 0.12 ? 0 : 9)); const z = o.p[v * 3 + 2], dz = A[v * 3 + 2] - z, far = z > 0 ? Math.max(dz, d) : Math.min(dz, d), to = d + (far - d) * ss(top - 0.2, top - 0.1, y); A[v * 3 + 2] += (to - dz) * f; }
       }
       if (def.real) for (let v = 0; v < n; v++) {   // a point in the middle of a skin edge follows the round of the new shape, not the straight line between its ends
         const k = v * M; if (!L.T[v] || L.W[k + 2] || Math.abs(L.W[k] - 0.5) > 1e-3) continue; const a = L.I[k] * 3, b = L.I[k + 1] * 3; let a0 = 0, b0 = 0, a1 = 0, b1 = 0; for (let e = 0; e < 3; e++) { const h = (skin[b + e] - skin[a + e]) / 2, q = h + (move[b + e] - move[a + e]) / 2; a0 += h * F0[a + e]; b0 -= h * F0[b + e]; a1 += q * F1[a + e]; b1 -= q * F1[b + e]; }

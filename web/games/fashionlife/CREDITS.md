@@ -155,3 +155,29 @@ Recorded motion shared with Brawl Girls Modeling (`../runway/dances.js`): source
 | Here | Work | Author |
 |---|---|---|
 | Ruby (Mum) | [Red Head Beauty](https://sketchfab.com/3d-models/red-head-beauty-e689a63ba4444248bb8b4dc64cc26113) | [Orendi.Csaba](https://sketchfab.com/Orendi.Csaba) |
+| Alina | [Alina Ip, realistic Asian woman (Animated)](https://sketchfab.com/3d-models/none-600d4d4aa71c4181b2567a3605ce8c57) | [Jungle Jim](https://sketchfab.com/jungle_jim) |
+| Anna | [Anna Ipati (animated)](https://sketchfab.com/3d-models/none-9ef7dbea47854f49b496e8c0a8332157) | [Jungle Jim](https://sketchfab.com/jungle_jim) |
+| Vera (`adriana`) | [Adriana Ilma (animated)](https://sketchfab.com/3d-models/none-768362b84f1a4b74aade375fc47bdbc2) | [Jungle Jim](https://sketchfab.com/jungle_jim) |
+| Paola (`arianna`) | [Arianna Iglesias](https://sketchfab.com/3d-models/arianna-iglesias-07eebda99199441fbefd9a3f988d4165) | [Jungle Jim](https://sketchfab.com/jungle_jim) |
+| Marisol (`walking`) | [Realistic woman walking (animated)](https://sketchfab.com/3d-models/none-d1ce2b8009b8401481408aeecea903d0) | [Jungle Jim](https://sketchfab.com/jungle_jim) |
+| Dahlia (`angelica`) | [Angelica](https://sketchfab.com/3d-models/angelica-27f75fa94c384000bb6a79a3000f8e80) | [NikZava284](https://sketchfab.com/NikZava284) |
+| Bianca (`dove`) | [Woman head](https://sketchfab.com/3d-models/woman-head-34af2e5bf1464a5fa87ef37db5389f23) | [zhuoyi0904](https://sketchfab.com/zhuoyi0904) |
+| Kira | [Character head 3d model free](https://sketchfab.com/3d-models/character-head-3d-model-free-1d0ea8f5c0fe49fd85ed61855afee552) | [iRahulRajput](https://sketchfab.com/rt699448) |
+| Noelle | [portrait of model](https://sketchfab.com/3d-models/portrait-of-model-87a2b60896024287b75e70f25673d316) | [3130](https://sketchfab.com/3130) |
+| Amara | [African Beauty](https://sketchfab.com/3d-models/african-beauty-17300fa1a0bf474d94c7e8e4981dcbe0) | [jamray747](https://sketchfab.com/jamray747) |
+| Tessa | [Blonde Female Character](https://sketchfab.com/3d-models/blonde-female-character-a8bf618dda664f9b8b489468b06f3c6a) | [milan037](https://sketchfab.com/milan037) |
+| Ondine (`selene`) | [Selene Hart, cross-legged pose](https://sketchfab.com/3d-models/selene-hart-cross-legged-pose-3dcb5c8ea8af4aa796bb83d3f8ca66cc) | [XRProfXR](https://sketchfab.com/pinckneyb) |
+| Greer (`jeans`) | [Blonde Woman In Jeans](https://sketchfab.com/3d-models/blonde-woman-in-jeans-cf9c809c57b74bc8a2a32c0c2e2a8d8d) | [Grauwolf](https://sketchfab.com/Grauwolf) |
+| Noor (`leather`) | Leather Jacket Woman Squatting 3D Model | [Felix Yilmaz](https://sketchfab.com/felixyilmaz52) |
+| faces of people in the story and in the audience (`minim`, `tina`) | [Minimalist Executive Portrait](https://sketchfab.com/3d-models/minimalist-executive-portrait-6f4331c2cb1c453eb0ee29a9f15227fb), [Tina head](https://sketchfab.com/3d-models/tina-head-530fab5eb2aa44f699052624794aeaa9) | [XRProfXR](https://sketchfab.com/pinckneyb), [kirkbear](https://sketchfab.com/kirkbear) |
+| men of the story (`story/heads/`) | [Free_basemesh_head_man](https://sketchfab.com/3d-models/free-basemesh-head-man-7a8eb467c52d4796919af35b0cc2cef8), [scientist head rigged](https://sketchfab.com/3d-models/none-785ef60932eb48f1a6f571cee727efb8) | [mono](https://sketchfab.com/michela.000), [photon (that one larry)](https://sketchfab.com/Professor_E12) |
+
+Faces that come from photographs or scans are blended with others in shape and skin, and carry invented names: they are not portraits of anybody.
+
+**Supplied by the owner of this project, source page not recorded in the files:** Nala (`afrique`), Asila, Coral (`desiree`).
+
+## Audience and postures
+- **Twelve women of the audience (`../runway/guests.*`):** baked by `../runway/dev/bake_guests.html` from the women and clothes above. One is [JAV 03](https://sketchfab.com/3d-models/jav-03-0f21e495a7124dc589c824baedce5927) by [DENNISS75](https://sketchfab.com/DENNISS75), CC-BY 4.0, modified: without the chair, tights turned into opaque leggings, simplified. The pose "Heel on the seat, hand behind the neck" and the way some people of the story sit were measured on the same work.
+
+## Movements
+Dances, couples, yoga and walks added to `../runway/dance_data.js` and `../runway/walks_more.js`: see `../runway/CREDITS.md`.

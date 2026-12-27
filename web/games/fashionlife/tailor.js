@@ -31,7 +31,7 @@ export function tailor(ctx) {
     drop(c, hem, { inf = 0.012, ease = 0.01, slope = 0.35, fold = 0.004, neck, cut, wave, layers = [], look, hide = !cut, top = 0.436, K: kk, n, own } = {}) {
       const tuck = !own && K.tuck; if (tuck) { hem = Math.max(hem, K.tuckHem ?? 0.095); slope = 1.25; ease = Math.min(ease, 0.012); wave = null; } else if (!own && K.cinch) { slope = 1.25; ease = Math.min(ease, 0.01); }
       const nk = neck ? (X, Y, Z) => neck(Math.abs(X), Y, Z) : () => 1, ct = cut ? (X, Y, Z) => cut(Math.abs(X), Y, Z) : () => 1, F = (X, Y, Z, u) => [Y - hem - (wave ? wave(u) : 0), nk(X, Y, Z), ct(X, Y, Z)];
-      return K.last = shell(ctx, t, { top, bot: hem - 0.02, slope, hide, n: n ?? Math.round((top - hem) * 95), K: kk ?? 168, pad: (Y, u, k) => (tuck ? 0.011 + (inf - 0.011) * sm((1 - k) / 0.2) : inf) + ease * sm(k / 0.3) * (tuck ? sm((1 - k) / 0.22) : 1) + fold * sm((k - 0.35) / 0.5) * (Math.sin(u * 11 + 1.6 * Math.sin(u * 3)) + 0.6 * Math.sin(u * 19 + 2)), layers: [{ F, col: c, look: { rough: 0.7, ...look } }, ...layers.map((l) => ({ ...l, F: (X, Y, Z, u) => [...F(X, Y, Z, u), ...l.F(X, Y, Z, u)] }))] });
+      return K.last = shell(ctx, t, { top, bot: hem - 0.02, slope, hide, n: n ?? Math.round((top - hem) * 95), K: kk ?? 168, pad: (Y, u, k) => { const f = tuck ? sm((0.83 - k) / 0.2) : 1;   /* tucked in: it is under the waistband before the waistband begins */ return (tuck ? 0.006 + (inf - 0.006) * f : inf) + ease * sm(k / 0.3) * f + fold * sm((k - 0.35) / 0.5) * f * (Math.sin(u * 11 + 1.6 * Math.sin(u * 3)) + 0.6 * Math.sin(u * 19 + 2)); }, layers: [{ F, col: c, look: { rough: 0.7, ...look } }, ...layers.map((l) => ({ ...l, F: (X, Y, Z, u) => [...F(X, Y, Z, u), ...l.F(X, Y, Z, u)] }))] });
     },
     /** Sleeves down to share `to` of the arm (1 = wrist); inf(s) = distance from the arm. */
     sleeve(c, to, inf = 0.012, look = {}, from = -0.3) {
@@ -39,8 +39,8 @@ export function tailor(ctx) {
       G([(i) => to - 0.012 - s(i), (i) => s(i) - from, under], (i) => g(clamp(s(i), 0, 1), i), c, { relax: 16, coverAt: 0.006, ...look });
     },
     cuff(c, a, b, inf, look = {}) { K.sleeve(c, b, inf, { coverAt: 9, relax: 4, ...look }, a); },
-    /** Opaque shorts under every skirt. */
-    briefs(c = 0x17171c, top = -0.01) { G([(i) => y(i) + 0.165 - 0.75 * Math.max(0, ab(i) - 0.035), (i) => top - y(i), low], 0.008, c, { coverAt: 0.002, relax: 12, rough: 0.6 }); },
+    /** Opaque lining under skirts. */
+    briefs(c, top = -0.01) { ctx.skirtBrief(top); },
     waistband(c, v, h = 0.034, inf = 0.018, look = {}) { G([(i) => y(i) - v + h, (i) => v - y(i), low], inf, c, { coverAt: 9, relax: 26, ...look }); },
     /** Any skirt, mini to floor. flare = how much wider per metre of fall. */
     skirt(c, top, hem, { flare = 0.1, pad = () => 0.012, cut, look, n, K: kk = 168, layers, under } = {}) {

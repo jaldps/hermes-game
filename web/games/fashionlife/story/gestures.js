@@ -3,6 +3,7 @@
 import { HP, HG, CK, BROW, at, XA, PR, CL, TUM, TH, LEG, FREE, RAW, REL, TOG, APART, X, POP, WALK, FS, HALF, S2, SX, SLANT, flipLegs } from '../../runway/poses_ref.js';
 import { BOOK } from '../../runway/book.js';
 import { danceTo } from '../../runway/dances.js';
+import { HEEL_UP } from '../../runway/poses.js';
 
 const PI = Math.PI, hd = (s, x, y, z, k, h = [0, 0, 0.2]) => ({ on: 'head', a: [s * x, y, z], k, h }), REST = 'rest';
 const B = (sp, ch, h, hr) => ({ sp, ch, hd: h, ...(hr && { hr }) }), up = (s) => at(s * 0.2, 0.02, 0.33, [s, -0.8, -0.3], [-0.3, 0, -0.35]), out = (s) => at(s * 0.3, 0.05, 0.3, [s * 0.8, -0.8, -0.4], [-0.35, 0, -0.5]), inn = (s) => at(s * 0.1, 0.1, 0.33, [s, -0.6, -0.2], [-0.2, 0, -0.3]);
@@ -44,9 +45,11 @@ const G = {
   hold_dress: { t: 2.2, s: 0.35, legs: 'tog', p: [[at(-0.11, 0.2, 0.22, [1, -0.7, 0.1], [0, 0, 0.3]), at(0.1, 0.12, 0.25, [-1, -0.6, 0.1], [0, 0, 0.3]), B([-0.05, 0.03, 0], [-0.06, 0.05, 0], [-0.04, 0, 0.08])], [at(-0.11, 0.21, 0.22, [1, -0.7, 0.1], [0, 0, 0.3]), at(0.1, 0.13, 0.25, [-1, -0.6, 0.1], [0, 0, 0.3]), B([-0.07, -0.04, 0], [-0.08, -0.06, 0], [-0.1, 0, -0.06])]] },
   // ---- dances: recorded ones (runway/dances.js). Whoever dances the same one in a scene dances it together.
   dance_club: { t: 0.5, s: 0.85, clips: ['snake', 'arms', 'booty', 'twerk'] }, dance_bar: { t: 0.52, s: 0.95, clips: ['rumba', 'booty', 'arms'] }, dance_stage: { t: 0.56, s: 0.6, clips: ['snake', 'belly', 'arms'] }, dance_show: { t: 0.72, s: 0.6, clips: ['belly', 'rumba', 'snake'] }, dance_pole: { t: 0.8, s: 0.5, clips: ['pole'] },
+  dance_lambada: { t: 0.5, s: 0.8, clips: ['lambada', 'whirl'] }, dance_ballet: { t: 0.7, s: 0.4, clips: ['modern', 'pirouette', 'whirl'] }, dance_temple: { t: 0.6, s: 0.4, clips: ['temple', 'lotus'] }, dance_charleston: { t: 0.4, s: 1, clips: ['charleston'] },
   think_down: { t: 3, s: 0.05, look: 0, p: [[REST, REST, B([0.05, 0, 0], [0.06, 0, 0], [0.22, 0.12, 0.05])], [REST, at(-0.05, 0.24, 0.2, [-1, -0.8, 0.2]), B([0.05, 0, 0], [0.06, 0, 0], [0.2, -0.12, -0.05])]] },
 };
-const SITTING = { sit: 'close', sit_cross: 'cross', sit_lean: 'back', sit_sad: 'sad' };
+// deep: the whole posture of HEEL_UP, on whatever is there; deep2: the same in a skirt, with her legs crossed
+const SITTING = { sit_deep: 'deep', sit_deep2: 'deep2', sit: 'close', sit_cross: 'cross', sit_lean: 'back', sit_sad: 'sad' };
 /** The four moves of every dance: name, what it looks like, and where it is in the recordings (dance, second). */
 export const MOVES = {
   dance_club: [['Arms', 'shoulders and elbows', 'arms', 0.6], ['Snake', 'from head to heel', 'snake', 0.6], ['Step up', 'knees high', 'booty', 2.2], ['Get low', 'and stay there', 'twerk', 3.6]],
@@ -56,15 +59,20 @@ export const MOVES = {
   dance_samba: [['Step up', 'knees first', 'booty', 0.3], ['Hips', 'both of them', 'rumba', 0], ['Get low', 'let go of your knees', 'twerk', 3.6], ['Whirl', 'feathers and all', 'belly', 3.2]],
   dance_belly: [['Arms up', 'slowly', 'belly', 0.8], ['Whirl', 'once round the room', 'belly', 3.2], ['Hips', 'side to side', 'belly', 6.6], ['Snake', 'from head to heel', 'snake', 0.6]],
   dance_low: [['Shake', 'knees apart', 'twerk', 0], ['Get low', 'and stay there', 'twerk', 3.6], ['Step up', 'knees high', 'booty', 2.2], ['Bounce', 'on the spot', 'booty', 0.3]],
+  dance_lambada: [['Close', 'hold the air', 'lambada', 0], ['Side', 'and back again', 'lambada', 3], ['Turn', 'under your own arm', 'whirl', 2], ['Lean', 'further than is wise', 'lambada', 8]],
+  dance_ballet: [['Prepare', 'arms first', 'pirouette', 0.3], ['Hold', 'on one leg', 'pirouette', 3], ['Reach', 'one long breath', 'modern', 0.6], ['Across', 'the whole floor', 'whirl', 6]],
+  dance_temple: [['Sit into it', 'bent knees', 'temple', 0.3], ['Hands', 'every finger means it', 'temple', 5], ['Lift', 'one foot, no wobble', 'lotus', 1], ['Look', 'only the eyes move', 'lotus', 6.5]],
+  dance_charleston: [['Kick', 'front', 'charleston', 0.2], ['Back', 'and swing the arms', 'charleston', 1], ['Kick', 'higher', 'charleston', 1.8], ['Knees', 'in, out, in', 'charleston', 2.4]],
   dance_pole: [['Down', 'one hand on the brass', 'pole', 0], ['Sway', 'low', 'pole', 1.4], ['Rise', 'not too fast', 'pole', 2.8], ['Lean back', 'trust the arm', 'pole', 3.9]],
 };
 /** Move k of a dance as a pose; mir = the other way round. */
 export const moveOf = (style, k, mir = false) => { const [, , id, from, pace] = MOVES[style][k]; return danceTo(id, { from, ...(pace && { sp: pace }), ...(mir && { mir: 1 }) }); };
 /** What the player may choose from. */
-export const STYLES = { dance_pole: ['Pole', 'One hand on the brass'], dance_show: ['Slow and sure', 'Make them wait'], dance_belly: ['Belly dance', 'Arms up, once round the room'], dance_low: ['Low and loud', 'Twerk, and stay there'], dance_samba: ['Samba', 'Let go of your knees'], dance_club: ['Club steps', 'Shoulders and elbows'], dance_bar: ['Bar twist', 'Mind the glasses'], dance_stage: ['Stage dance', 'To the back row'] };
+export const STYLES = { dance_pole: ['Pole', 'One hand on the brass'], dance_show: ['Slow and sure', 'Make them wait'], dance_belly: ['Belly dance', 'Arms up, once round the room'], dance_low: ['Low and loud', 'Twerk, and stay there'], dance_samba: ['Samba', 'Let go of your knees'], dance_club: ['Club steps', 'Shoulders and elbows'], dance_bar: ['Bar twist', 'Mind the glasses'], dance_stage: ['Stage dance', 'To the back row'], dance_lambada: ['Lambada', 'Closer than that'], dance_ballet: ['Ballet, more or less', 'One long breath'], dance_temple: ['Temple dance', 'Bent knees, clear hands'], dance_charleston: ['Charleston', 'Kicks, 1926'] };
 export const isDance = (n) => n === 'dance' || !!MOVES[n];
 const LEGS = { pop: { hr: [0.02, 0, 0.12], ...POP }, tog: { hr: [0.01, 0, 0.02], ...TOG }, rel: { hr: [0.02, 0, 0.06], ...REL }, x: { hr: [0.02, 0, 0.08], ...X }, apart: { hr: [0, 0, 0], ...APART(0.15) }, dance: { hr: [0.03, 0, 0], L: LEG(0.14, 0.02, { y: 0.3, k: [0.12, 0, 1] }), R: LEG(-0.14, 0, { y: -0.3, k: [-0.12, 0, 1] }) }, knee: { hr: [0.02, 0, 0], ...HALF }, man: { hr: [0, 0, 0.02], ...APART(0.13) }, man2: { hr: [0, 0, 0.05], L: LEG(0.09, 0, { y: 0.12 }), R: FREE(-0.17, 0.1, { k: [-0.12, 0, 1], y: -0.3 }) } };
 const seat = (o) => ({ seat: 0.6, hip: [0, null, -0.18], hr: [0.03, 0, 0], ...o }), SEATS = { close: { f: seat(SLANT(-1)), m: seat(S2(0.17, 0.34)) }, cross: { f: seat(SX), m: seat({ L: LEG(0.1, 0.34, { k: [0.1, 0.6, 1] }), R: RAW(0.15, 0.62, 0.24, [-0.9, 0.4, 0.8], 0.2) }) }, back: { f: seat({ ...flipLegs(SX), hr: [-0.16, 0, 0], hip: [0, null, -0.1] }), m: seat({ ...S2(0.2, 0.4), hr: [-0.16, 0, 0], hip: [0, null, -0.1] }) }, sad: { f: seat({ ...S2(0.06, 0.28), hr: [0.16, 0, 0] }), m: seat({ ...S2(0.16, 0.3), hr: [0.22, 0, 0] }) } };
+const { n: _n, prop: _p, aL: _a, aR: PROPPED, look: _l, ...DEEP } = HEEL_UP; SEATS.deep = { f: DEEP, m: SEATS.close.m }; SEATS.deep2 = { f: { ...SEATS.cross.f, hr: [-0.14, 0.02, 0] }, m: SEATS.close.m }; const BEHIND = { on: 'head', a: [0.1, -0.05, -0.09], k: [1, 0.35, 0.1], h: [0.2, 0, 0.6] }, LOLL = { sp: DEEP.sp, ch: DEEP.ch, nk: DEEP.nk, hd: DEEP.hd };
 const TOP = { sit_sad: [[{ on: 'thighL', a: [0, -0.32, 0.12], k: [1, 0, -0.4], h: [0.2, 0, 0] }, { on: 'thighR', a: [0, -0.32, 0.12], k: [-1, 0, -0.4], h: [0.2, 0, 0] }, B([0.14, 0, 0], [0.12, 0, 0], [0.24, 0, 0.05])]], sit_lean: [[TH(1, -0.2), { on: 'side', a: [0.12, 0.02, -0.12], k: [-0.6, 0, -1], h: [-0.6, 0, 0] }, B([-0.02, 0, 0], [-0.02, 0, 0], [0.08, 0, 0.06])]] };
 const cache = new Map();
 /** The poses of a gesture for somebody: { sit: null | 'close' | 'cross' | 'back' | 'sad', high: bar stool, sex, big: her size makes the hands go further out }. */
@@ -74,7 +82,7 @@ export function poses(name, { sit = null, high = 0, sex = 'f' } = {}) {
   const g = G[name] ?? G.idle, base = sit ? SEATS[sit][sex] : LEGS[sex === 'm' ? (g.legs === 'knee' || g.legs === 'dance' ? g.legs : g.legs === 'pop' ? 'man2' : 'man') : g.legs ?? 'rel'], top = TOP[name] ?? g.p;
   const list = top.map(([L, R, b, lg, tb], i) => {
     const arm = (a, s) => (a === REST || a === 'hip' && sit ? (sit ? TH(s, -0.18 - 0.05 * i) : HG(s)) : a === 'hip' ? HP(s) : a);
-    const p = { n: `${name} ${i}`, clear: 1, ...(lg && !sit ? LEGS[lg] : base), ...b, look: g.look ?? 1, aL: arm(L, 1), aR: arm(R, -1) }; if (b.hr && !sit) p.hr = b.hr; else if (base.hr) p.hr = base.hr; p.ls = `${sit ?? lg ?? g.legs ?? "rel"}|${sex}|${high}`; if (tb && !sit) p.tb = tb; if (!sit && g.turn) p.ry = g.turn;
+    const p = { n: `${name} ${i}`, clear: 1, ...(lg && !sit ? LEGS[lg] : base), ...b, look: g.look ?? 1, aL: arm(L, 1), aR: arm(R, -1) }; if (sit?.startsWith('deep') && sex === 'f') { if (sit === 'deep2' && SITTING[name]) Object.assign(p, LOLL); p.aL = BEHIND; if (R === REST || R === 'hip') p.aR = PROPPED; } if (b.hr && !sit) p.hr = b.hr; else if (base.hr) p.hr = base.hr; p.ls = `${sit ?? lg ?? g.legs ?? "rel"}|${sex}|${high}`; if (tb && !sit) p.tb = tb; if (!sit && g.turn) p.ry = g.turn;
     if (high) { p.seat = 0.86; p.L = { ...p.L, a: [p.L.a[0], p.L.raw ? p.L.a[1] + 0.26 : 0.26, p.L.a[2]] }; p.R = { ...p.R, a: [p.R.a[0], p.R.raw ? p.R.a[1] + 0.26 : (p.R.a[1] || 0) + 0.26, p.R.a[2]] }; } return p;
   }); list.t = g.t; list.smile = g.s; list.prop = g.prop; list.turn = g.turn ?? 0; cache.set(id, list); return list;
 }
@@ -88,10 +96,11 @@ const flat = (o, s, y, x = 0.13) => ({ of: o, on: 'chest', a: [-s * x, y, -0.155
 export const PAIRS = {
   hug: () => ({ hug: [1, 1, 0.1], s: 0.6, g: [m({ ...face(0.09), ...TOG }, [-0.3, 0], W, waist(1, 1), flat(1, -1, 0.16), { hd: [0.04, 0.05, -0.16] }), m({ ...face(0.07), ...TOG }, [0.3, 0], -W, shoulder(0, 1), flat(0, -1, 0.24), { hd: [0.02, 0, -0.14] })] }),
   kiss: () => ({ hug: [1, 1, 0.12], s: 0.3, g: [m({ ...face(0.1), ...TOG }, [-0.31, 0], W, waist(1, 1), { of: 1, on: 'head', a: [0.11, -0.08, 0.06], k: [-0.8, -1, 0], h: [0.1, 0, 0.3] }, { nk: [0.1, 0, 0], hd: [0.12, 0.04, 0.2] }), m({ ...face(0.1), ...TOG }, [0.31, 0], -W, shoulder(0, 1), shoulder(0, -1), { nk: [0.06, 0, 0], hd: [0.02, -0.04, 0.2] })] }),
-  cheek_kiss: () => byN('Kiss on the cheek'), hold_hands: () => byN('Hand in hand'), whisper: () => byN('Whisper'), link_arms: () => byR('o007'), selfie: () => byR('o016'), handshake: () => byR('o002'), high_five: () => byN('High five'), slow_dance: () => byN('Slow dance'), dip: () => byR('d002'), carry: () => byR('d009'), side_hug: () => byR('o015'), fore: () => byN('Forehead to forehead'), behind: () => byN('Hug from behind'),
+  cheek_kiss: () => byN('Kiss on the cheek'), hold_hands: () => byN('Hand in hand'), whisper: () => byN('Whisper'), link_arms: () => byR('o007'), selfie: () => byR('o016'), handshake: () => byR('o002'), high_five: () => byN('High five'), salsa: () => byN('Salsa for two'), slow_dance: () => byN('Slow dance'), dip: () => byR('d002'), carry: () => byR('d009'), side_hug: () => byR('o015'), fore: () => byN('Forehead to forehead'), behind: () => byN('Hug from behind'),
   toast: () => ({ s: 0.8, prop: ['glass', 'R', 'glass', 'L'], g: [m({ hr: [0.02, 0, 0.05], sp: [-0.03, 0, 0], ch: [-0.04, 0, 0], ...REL }, [-0.5, 0], 0.7, HP(1), at(0.02, 0.32, 0.48, [-1, -1, 0], [0, 0, 0]), { look: 0.6, hd: [0, 0, 0.06] }), m({ hr: [0.02, 0, -0.05], sp: [-0.03, 0, 0], ch: [-0.04, 0, 0], ...flipLegs(REL) }, [0.5, 0], -0.7, at(-0.02, 0.32, 0.48, [1, -1, 0], [0, 0, 0]), HP(-1), { look: 0.6, hd: [0, 0, -0.06] })] }),
   face_off: () => ({ s: 0, g: [m({ ...face(0.06), ...APART(0.13) }, [-0.42, 0], W, HP(1), at(-0.1, 0.3, 0.42, [-1, -0.6, 0], [-0.2, 0, 0]), { hd: [0.04, 0, 0] }), m({ ...face(0.02), ...APART(0.12) }, [0.42, 0], -W, XA(1), XA(-1), { hd: [-0.06, 0, 0.04] })] }),
   slap_air: () => ({ s: 0, g: [m({ hr: [0, 0, 0], sp: [-0.04, 0.3, 0], ch: [-0.04, 0.4, 0], ...APART(0.12) }, [-0.5, 0], W - 0.7, at(0.3, 0.2, 0.3, [1, -0.6, 0]), hd(-1, 0.3, 0.1, 0.35, [-1, -0.4, 0], [0, 0, 0]), { hd: [0, 0.3, 0] }), m({ hr: [-0.04, 0, 0], sp: [-0.06, 0, 0], ch: [-0.06, 0, 0], ...APART(0.1) }, [0.5, 0], -W, LIPS(1), at(-0.2, 0.05, 0.3, [-1, -0.6, 0]), { hd: [-0.1, 0, 0] })] }),
 };
 /** Movements written elsewhere (moves7.js) are learnt here, once, before the story starts. */
 export function learn({ gestures = {}, pairs = {}, moves = {}, styles = {}, sits = {} }) { Object.assign(SITTING, sits); Object.assign(G, gestures); Object.assign(PAIRS, pairs); Object.assign(MOVES, moves); Object.assign(STYLES, styles); cache.clear(); }
+export const gestureNames = () => [...new Set([...Object.keys(G), ...Object.keys(SITTING)])];

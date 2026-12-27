@@ -1,5 +1,6 @@
 // Street looks every heroine can wear (owner: Characters specialist): common, free, no perk.
 import * as THREE from 'three';
+import { onyx } from './onyx.js';
 import { GOLD, METAL } from './kit.js';
 import { ball, box, torus, tube, xf, tint } from '../parts.js';
 import { shorts, bodice } from './fem.js';
@@ -54,7 +55,7 @@ function tailor(ctx) {
 
 /** Smooth mini skirt with a few slanting creases, over opaque briefs. cut(X, Y, Z): extra opening, kept where >= 0. */
 function skirt(ctx, t, top, bot, col, look, crease = 0.5, cut) {
-  const { y, ab, low } = t; ctx.garment([(i) => y(i) + 0.16 - 0.92 * Math.max(0, ab(i) - 0.035), (i) => top - 0.03 - y(i), low], 0.008, tint(col, 0.6), { rough: 0.5, outline: 0, coverAt: 0.002, relax: 12, sub: 1 });
+  ctx.skirtBrief(top - 0.03);
   return shell(ctx, t, { top, bot, n: 56, slope: 0.9, arm: 0.05, hide: !cut, pad: (Y, u, k) => 0.015 + crease * (0.0045 * Math.sin(Y * 48 + u * 5 + 1.5 * Math.sin(u * 2)) + 0.003 * Math.sin(Y * 85 - u * 9)) * sm(k / 0.15) * sm((1 - k) / 0.15), layers: [{ F: (X, Y, Z) => [cut ? cut(X, Y, Z) : 1], col, look }, { F: (X, Y, Z) => [Y - top + 0.014, 1], col, lift: 0.002, look }] });
 }
 /** Long sleeves in two halves with a white stripe from shoulder to cuff. */
@@ -64,10 +65,10 @@ function racing(ctx, t, a, b, W, inf, look) {
   ctx.garment([...base, ...band(f, 0.0075), g], inf + 0.003, W, { ...o, relax: 10, coverAt: 9 }); ctx.garment([(i) => y(i) - y0 + 0.002, (i) => y0 + 0.026 - y(i), base[1]], inf + 0.004, tint(b, 0.85), { ...o, relax: 0, coverAt: 9 });
 }
 
-/** Black denim playsuit unbuttoned to below the navel over a white bra and briefs. legs: 'garter' | 'long' | 'short' */
+/** Black denim playsuit unbuttoned to below the navel over a white bra and satin briefs. legs: 'garter' | 'long' | 'short' */
 function playsuit(ctx, t, legs) {
   const { x, y, z, ab, yn, d, H, arm, low, cloth, front } = t, den = denim(0x24252b), seam = 0xb9bcc4, e = edges([[-0.075, -0.02, 0.5], [-0.045, 0, 0.5], [0.05, 0.04, 0.5], [0.18, 0.06, 0.5], [0.3, 0.078, 0.5], [0.38, 0.078, 0.5], [0.46, 0.07, 0.5], [yn, 0.062, 0.5]]), op = (i) => (z(i) > 0 ? ab(i) - e(y(i), 1) : 0.1);
-  ctx.garment([(i) => y(i) + 0.16 - 1.1 * Math.max(0, ab(i) - 0.035), (i) => -0.02 - y(i), low], 0.0085, 0xf0eeea, { rough: 0.6, outline: 0, coverAt: 0.002, relax: 12, sub: 1 }); const yb = 0.275 + d * 0.4; cloth([(i) => y(i) - yb, (i) => ab(i) - 0.012 - 0.6 * (y(i) - yb), (i) => e(y(i), 1) + 0.022 - ab(i), z, arm], 0.012, 0xf0eeea, { rough: 0.6 }); ctx.garment([...band((i) => y(i) - yb, 0.005), (i) => e(y(i), 1) + 0.02 - ab(i), z, arm], 0.0135, 0xf0eeea, { rough: 0.5, outline: 0, coverAt: 9 });
+  ctx.onyxBrief(-0.02, 0.0085); const yb = 0.275 + d * 0.4; cloth([(i) => y(i) - yb, (i) => ab(i) - 0.012 - 0.6 * (y(i) - yb), (i) => e(y(i), 1) + 0.022 - ab(i), z, arm], 0.012, 0xf0eeea, { rough: 0.6 }); ctx.garment([...band((i) => y(i) - yb, 0.005), (i) => e(y(i), 1) + 0.02 - ab(i), z, arm], 0.0135, 0xf0eeea, { rough: 0.5, outline: 0, coverAt: 9 });
   const long = legs === 'long', leg = legs === 'short' ? 0.23 : 0.168, hemF = long ? (i) => y(i) - (ctx.real.J.footL[1] - H) - 0.03 : legs === 'short' ? (i) => y(i) + leg : (i) => y(i) + 0.168 - (0.3 + 0.3 * t.f(i)) * Math.max(0, ab(i) - 0.035);
   cloth([hemF, (i) => 0.14 - y(i), op, low], 0.0165, den, { ...DENIM, dome: undefined, relax: 14, coverAt: 0.006 });
   cloth([(i) => y(i) - 0.12, t.neckline, (i) => yn + 0.015 - y(i), op, arm], 0.019, den, { ...DENIM });
@@ -80,6 +81,7 @@ function playsuit(ctx, t, legs) {
 }
 
 const LOOKS = {
+  onyx,
   sheila: { name: 'Sheila', top: 0x86a2c4, trim: 0x15161b, wear(ctx, t) {
     const { x, y, z, ab, d, H, arm, front } = t, g = 0x2f9d78, hi = 0.415 + d * 0.35, fold = (X, Y, Z) => tint(g, 0.94 + 0.08 * Math.sin(Math.atan2(Y - H - 0.35 - d * 0.4, Math.abs(X) + 0.02) * 26));
     t.cloth([(i) => (z(i) > 0 ? y(i) - 0.25 - d * 0.6 + 0.03 * sm((ab(i) - 0.05) / 0.1) - 0.045 * sm((0.05 - ab(i)) / 0.05) : y(i) - 0.25), (i) => hi - 0.02 * sm((0.06 - ab(i)) / 0.06) - y(i), arm], 0.0125, fold, { rough: 0.8, relax: 90 });
@@ -99,10 +101,10 @@ const LOOKS = {
     skirt(ctx, t, 0.015, -0.205, c, V, 0.32); } },
   strap: { name: 'Denim Strap', top: BLACK, trim: 0x15161b, wear(ctx, t) {
     const { y, z, ab, d, H, arm, low, front } = t; t.cups(0x26262c, 0x26262c); t.cloth([(i) => y(i) - 0.165 - 0.03 * sm(ab(i) / 0.15), (i) => 0.2 + 0.03 * sm(ab(i) / 0.15) - y(i), arm], 0.012, 0x26262c, { rough: 0.8, dome: undefined });
-    t.briefs(BLACK, BLACK, { wf: 0.08, tf: -0.02 }); t.mini(-0.035, 0.13, denim(0x7d8fa6), { ...DENIM, under: BLACK }); t.waistband(-0.03, BLACK, 0.034, 0.024, { rough: 0.5 }); { const q = new THREE.Shape(); for (let k = 0; k < 10; k++) { const a = Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 0.0126 : 0.028; q[k ? "lineTo" : "moveTo"](Math.cos(a) * r, Math.sin(a) * r); } t.add("hips", new THREE.ExtrudeGeometry(q, { depth: 0.004, bevelEnabled: false }).translate(0, H - 0.047, front(0, -0.047) + 0.03), SILVER, METAL); }
+    t.mini(-0.035, 0.13, denim(0x7d8fa6), { ...DENIM, under: BLACK }); t.waistband(-0.03, BLACK, 0.034, 0.024, { rough: 0.5 }); { const q = new THREE.Shape(); for (let k = 0; k < 10; k++) { const a = Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 0.0126 : 0.028; q[k ? "lineTo" : "moveTo"](Math.cos(a) * r, Math.sin(a) * r); } t.add("hips", new THREE.ExtrudeGeometry(q, { depth: 0.004, bevelEnabled: false }).translate(0, H - 0.047, front(0, -0.047) + 0.03), SILVER, METAL); }
     for (const k of [0.32, 0.46, 0.6, 0.74, 0.88]) ctx.limbShell('upperArm', k, k + 0.055, BLACK, 0.01, { outline: 0, rough: 0.7 }); for (const k of [0.04, 0.2, 0.36, 0.52, 0.68, 0.84]) ctx.limbShell('foreArm', k, k + 0.07, BLACK, 0.01, { outline: 0, rough: 0.7 });
     ctx.limbShell('shin', 0.38, 1.0, 0x202024, 0.017, { rough: 0.45 }); for (const k of [-0.06, 0.08, 0.22]) ctx.limbShell('shin', k, k + 0.035, BLACK, 0.01, { outline: 0, rough: 0.7 }); ctx.navelRing?.(SILVER, 0xffffff); } },
-  lemon: { name: 'Lemon String', top: 0xf4e21c, trim: 0xf4e21c, wear(ctx, t, c) { t.cups(c, c, { rough: 0.5 }); t.briefs(c, c, { wf: 0.085, tf: -0.02 }); ctx.navelRing?.(SILVER, 0xffffff); } },
+  lemon: { name: 'Lemon String', top: 0xf4e21c, trim: 0xf4e21c, wear(ctx, t, c) { t.cups(c, c, { rough: 0.5 }); t.briefs(c); ctx.navelRing?.(SILVER, 0xffffff); } },
   stars: { name: 'Star Tank', top: 0x1a1a1f, trim: 0x1a1a1f, wear(ctx, t) {   // sleeveless crew-neck tank falling from the bust, ties at the waist, black denim shorts
     const { x, y, z, ab, yn, d, H, arm, line, low } = t, W = 0xf6f5f2, M = { rough: 0.8 }, hem = 0.222 + d * 0.6, den = denim(0x2b2b31), seam = 0x5c5c66;
     t.cloth([(i) => y(i) - 0.408, (i) => Math.max(yn - 0.012 - y(i), (ab(i) - 0.066) * 0.8), (i) => yn + 0.012 - y(i), (i) => (0.4 - ctx.armShare(i)) * 0.12], 0.0135, W, { ...M, dome: undefined, coverAt: 0.012 });
@@ -154,7 +156,7 @@ const LOOKS = {
     strap([...band(x, 0.0075), (i) => yn + 0.02 - y(i), (i) => y(i) - 0.15, z]); strap([...band((i) => y(i) - 0.45 + 0.35 * Math.max(0, ab(i) - 0.05) - d * 0.1, 0.0075), z, arm]);
     for (const s of [1, -1]) strap([...band((i) => s * x(i) - (0.06 + 0.105 * sm((yn - y(i)) / 0.13)), 0.0075), (i) => y(i) - 0.3, (i) => yn + 0.015 - y(i), z, arm]);
     for (const v of [yn - 0.03, 0.45 + d * 0.1, 0.24, 0.185]) ring(0, v, 0.011); ctx.limbShell('foreArm', 0.8, 0.94, BLACK, 0.015, L);
-    const f = t.f; ctx.garment([(i) => y(i) + 0.165 - (0.92 + 1.2 * f(i)) * Math.max(0, ab(i) - 0.04), (i) => 0.0 - y(i), (i) => (z(i) > 0 ? 0.105 : 0.15) - ab(i), low], 0.0085, 0x1c1c22, { rough: 0.7, outline: 0, coverAt: 0.002, relax: 12, sub: 1 });
+    ctx.onyxBrief(-0.012, 0.0085);
     const pw = (Y, Z = 1) => 0.108 + 0.052 * sm((0.02 - Z) / 0.06) + 0.25 * sm((Y - 0.045) / 0.05) - 0.012 * sm((-0.02 - Y) / 0.1), panel = (X, Y, Z) => pw(Y, Z) - Math.abs(X), hs = [-0.035, -0.155], K = { col: 0x22222a, look: L };
     const S = shell(ctx, t, { top: 0.17, bot: -0.2, n: 60, slope: 0.9, pad: (Y, u) => 0.015 + 0.0025 * Math.sin(Y * 60 + u * 3), hide: false, layers: [
       { F: (X, Y, Z, u) => [panel(X, Y, Z)], ...K }, { F: (X, Y, Z) => [0.006 - Math.abs(panel(X, Y, Z) - 0.004) * 1, 0.05 - Y], col: 0x3a3a44, lift: 0.0015, look: L }, { F: (X, Y) => [0.0014 - Math.abs(Y - 0.128)], col: 0x5a5a64, lift: 0.0015, look: L }, { F: (X, Y) => [Y - 0.13], col: 0x2a2a32, lift: 0.001, look: L },
@@ -174,8 +176,7 @@ const LOOKS = {
     for (const v of [0.12, 0.17, 0.215 + d * 0.4]) t.add('spine', ball(0.007, 0.007, 0.004, 10).translate(0.004, H + v, front(0, v) + 0.02), 0xe8e4da, { rough: 0.4 }); t.boots(0x202024, 0.55, { rough: 0.75 }); } },
   mercury: { name: 'Mercury Body', top: 0xc9ccd4, trim: 0x8a8d96, wear(ctx, t) {
     const { x, y, z, ab, yn, d, H, arm, round, low } = t, S = { rough: 0.3, metal: 0.35 }, sil = (X, Y) => tint(0xc9ccd4, 0.95 + 0.06 * Math.sin(Math.abs(X) * 140 + Y * 30)), e = edges([[0.13, 0.1, 0.24], [0.2 + d * 0.3, 0.082, 0.24], [0.3 + d * 0.2, 0.05, 0.3], [0.38, 0.044, 0.28], [0.44, 0.03, 0.19], [0.475, 0, 0.14], [yn, -0.05, 0.1], [yn + 0.03, -0.05, 0.09]]);
-    const eg = (i) => y(i) + 0.168 - (0.3 + 0.62 * t.f(i)) * Math.max(0, ab(i) - 0.035), top = (i) => (z(i) > 0 ? 0.045 + 0.13 * sm((ab(i) - 0.03) / 0.12) : 0.02 + 0.13 * sm((ab(i) - 0.08) / 0.1));
-    t.cloth([eg, (i) => top(i) - y(i), low], 0.011, 0x24242a, { rough: 0.5, dome: undefined, relax: 20, coverAt: 0.002 });
+    ctx.onyxBrief(-0.012, 0.011);
     t.cloth([(i) => ab(i) - e(y(i), 1), (i) => e(y(i), 2) - round(i), (i) => y(i) - 0.13, (i) => yn + 0.025 - y(i), (i) => z(i) + 0.03, arm], 0.0135, sil, S); t.collar(0xc9ccd4, S, 0.035); ctx.limbShell('shin', 0.9, 0.96, 0xc9ccd4, 0.012, S); } },
   satin: { name: 'Satin Crop', top: 0x1a1a20, trim: 0x15161b, wear(ctx, t, c) {
     const { x, y, z, ab, yn, d, arm, round } = t, e = edges([[0.2, -0.05, 0.5], [0.36, -0.05, 0.5], [0.42, -0.05, 0.24], [0.48, -0.05, 0.15], [yn - 0.02, -0.05, 0.1], [yn + 0.03, -0.05, 0.085]]);
@@ -199,7 +200,7 @@ const LOOKS = {
   romper: { name: 'Playsuit Short', top: 0x202024, trim: 0x15161b, wear: (ctx, t) => playsuit(ctx, t, 'short') },
   catsuit: { name: 'Ring Catsuit', top: 0x18181d, trim: 0x15161b, wear(ctx, t, c) {   // halter top joined to the legs by a ring in front and behind, open down the middle and at the sides, over opaque briefs of its own
     const { x, y, z, ab, yn, d, H, arm, round, low, line } = t, yr = 0.15, foot = ctx.real.J.footL[1] - H, e = edges([[yr - 0.01, -0.004, 0.022], [0.21 + d * 0.3, 0.02, 0.1], [0.25 + d * 0.4, 0.034, 0.26], [0.33 + d * 0.2, 0.062, 0.3], [0.4, 0.072, 0.26], [0.46, 0.068, 0.15], [yn - 0.02, 0.054, 0.09], [yn + 0.03, 0.05, 0.075]]);
-    ctx.garment([(i) => y(i) + 0.168 - (0.92 + 0.3 * t.f(i)) * Math.max(0, ab(i) - 0.035), (i) => (z(i) > 0 ? -0.045 : 0.0) - y(i), low], 0.0085, 0x34343c, { rough: 0.7, outline: 0, coverAt: 0.002, relax: 12, sub: 1 }); t.collar(c, VINYL, 0.04);
+    ctx.onyxBrief(-0.012, 0.0085); t.collar(c, VINYL, 0.04);
     t.cloth([(i) => ab(i) - e(y(i), 1), (i) => e(y(i), 2) - round(i), (i) => y(i) - yr + 0.005, (i) => yn + 0.03 - y(i), (i) => z(i) + 0.03, arm], 0.0125, c, VINYL); t.cloth([(i) => y(i) - 0.235 - d * 0.5, (i) => 0.268 + d * 0.5 - y(i), arm], 0.0115, c, { ...VINYL, dome: undefined });
     const gap = (i) => { const v = (yr - 0.012 - y(i)) / 0.29; return v <= 0 || v >= 1 ? -0.002 : (z(i) > 0 ? 0.05 : 0.042) * Math.sin(Math.PI * v ** 0.75) ** 0.8; }, out = (i) => 0.022 + 0.28 * sm((yr - y(i)) / 0.17);
     t.cloth([(i) => y(i) - foot - 0.03, (i) => yr - y(i), (i) => (y(i) > -0.15 ? ab(i) - gap(i) : 0.1), low, (i) => out(i) - ab(i)], 0.0145, c, { ...VINYL, dome: undefined, relax: 20 });

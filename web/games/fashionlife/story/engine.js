@@ -3,27 +3,18 @@ import * as THREE from 'three';
 import { furnish, buildSet, HALLSPOTS, HALLSEATS } from './sets.js';
 import { poses, isSit, isDance, PAIRS } from './gestures.js';
 import { buildGuest, speaking } from './people.js';
-import { flip } from '../../runway/poses.js';
+import { flip, inTrousers } from '../../runway/poses.js';
 import { makeProp } from '../../runway/props.js';
+import { held, carry } from './held.js';
 import { BELLY } from './moves7.js';
 import { swell, WALK7 } from './poses7.js';
 
 const PI = Math.PI, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => { a = (a + PI) % (2 * PI); return (a < 0 ? a + 2 * PI : a) - PI; }, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
+/** Friends who make themselves at home when they sit down to talk to you: one foot up, a hand behind the neck. Only in trousers. */
+const AT_HOME = new Set(['paz', 'lola', 'cass', 'vesna', 'yuna', 'dot', 'marlowe', 'perpetua', 'rosa', 'rei', 'bianca']), CALM = new Set(['sit', 'sit_cross', 'sit_lean']);
 const BRIEF = ["look_back", "shrug", "point", "surprise", "wave", "nod", "shake_head", "cheers", "angry", "plead", "applaud", "laugh"];
 const TALK = ['talk', 'talk2', 'explain'], ROLES = { whisper: 1, cheek_kiss: 1, behind: 1 };   // in these the one who does it is the second of the two bodies
 const _a = V(), _b = V(), _c = V();
-
-// ---- small things people hold, in the axes of the hand (fingers along -y, palm to the front)
-const held = (() => {
-  const mat = (c, r = 0.4, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }), M = {}; const mk = {
-    phone: () => { const g = new THREE.Group(), a = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.15, 0.01), mat(0x18181c, 0.2)), b = new THREE.Mesh(new THREE.PlaneGeometry(0.066, 0.138).translate(0, 0, 0.0055), new THREE.MeshBasicMaterial({ color: 0xbfe0ff, toneMapped: false })); g.add(a, b); g.position.set(0, -0.085, 0.035); g.rotation.set(0.1, 0, 0); return g; },
-    glass: () => { const g = new THREE.Group(), glass = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, roughness: 0.05 }), a = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.022, 0.1, 14, 1, true).translate(0, 0.09, 0), glass), l = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.023, 0.065, 14).translate(0, 0.078, 0), mat(0xf0b840, 0.1)), s = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.09, 6), glass), f = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.005, 14).translate(0, -0.045, 0), glass); g.add(a, l, s, f); g.userData.up = 1; g.position.set(0, -0.08, 0.04); return g; },
-    camera: () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.1, 0.07), mat(0x1a1a1e, 0.5)), new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.04, 0.1, 18).rotateX(PI / 2).translate(0, 0, 0.08), mat(0x101012, 0.3)), new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.004, 18).rotateX(PI / 2).translate(0, 0, 0.131), mat(0x3a5a8a, 0.05, 0.6))); g.userData.level = 1; return g; },
-    pad: () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.012, 0.21), mat(0x2a3a5a, 0.6)), new THREE.Mesh(new THREE.BoxGeometry(0.135, 0.004, 0.195).translate(0, 0.008, 0), mat(0xfaf6ea, 0.9))); g.userData.up = 1; g.position.set(0, -0.08, 0.05); return g; },
-    ring: () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.04, 0.07), mat(0x7a1428, 0.7)), new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.003, 8, 20).translate(0, 0.036, 0), mat(0xf4d070, 0.15, 1)), new THREE.Mesh(new THREE.OctahedronGeometry(0.009).translate(0, 0.056, 0), mat(0xffffff, 0.02, 0.3))); g.userData.up = 1; g.position.set(0, -0.09, 0.04); return g; },
-    baby: () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.2, 6, 16).rotateZ(PI / 2), mat(0xf4ead8, 0.95)), new THREE.Mesh(new THREE.SphereGeometry(0.066, 18, 14).translate(0.2, 0.035, 0.01), mat(0xe8b898, 0.7)), new THREE.Mesh(new THREE.SphereGeometry(0.069, 18, 10, 0, 7, 0, 1.25).rotateZ(-0.5).translate(0.207, 0.04, 0), mat(0xd84a5a, 0.9))); g.userData.chest = 1; return g; },
-  }; return (k) => (M[k] ??= mk[k]());
-})();
 
 export class Director {
   /** ctx: { scene, cam, R, lights: {hemi, key, rim, pop, aim}, env, audio, ui, cast, scenes, state, hall(venue) , makeModel(def), makeHero(), low() } */
@@ -102,12 +93,14 @@ export class Director {
   /** A gesture, alone or together with somebody. */
   act(id, what, other) {
     const a = this.show(id); if (!a) return; if (PAIRS[what]) { const b = other && this.show(other) || this.partner(a); if (b) return this.together(a, b, what); what = 'idle'; } if (other) a.with = other; if (a.path) { a.after = what; return; } this.release(a);
-    if (isSit(what) && !a.seat) { a.seat = true; const m = makeProp('cube', a.g.k); a.chair = m; } else if (a.seat && (isDance(what) || ['look_back', 'kneel_ring', 'hip', 'proud', 'belly', 'wave'].includes(what))) { a.seat = false; const f = 0.45; this.unchair(a); this.go(a, { x: a.x + Math.sin(a.h) * f, z: a.z + Math.cos(a.h) * f + 0.2, ry: null }, () => this.pose(a, what, 0.5)); return; }
+    if (isSit(what) && !a.seat) { a.seat = true; const m = makeProp(CALM.has(what) && this.atHome(a) ? 'bench' : 'cube', a.g.k); a.chair = m; } else if (a.seat && (isDance(what) || ['look_back', 'kneel_ring', 'hip', 'proud', 'belly', 'wave'].includes(what))) { a.seat = false; const f = 0.45; this.unchair(a); this.go(a, { x: a.x + Math.sin(a.h) * f, z: a.z + Math.cos(a.h) * f + 0.2, ry: null }, () => this.pose(a, what, 0.5)); return; }
     this.pose(a, what, 0.5);
   }
   unchair(a) { if (a.chair) { this.scene.remove(a.chair); a.chair.userData.dispose(); a.chair = null; } }
+  atHome(a) { return !a.g.guest && AT_HOME.has(a.id) && !(a.g.belly?.value > 0.15) && !this.carries?.(a.id); }
   pose(a, what, t = 0.5) {
-    let list = poses(what, { sit: a.seat && !isSit(what) ? 'close' : null, sex: a.sex }); if (list[0].clip) { const each = what === 'dance', n = Math.floor(each ? a.seed : (this.sceneId?.length ?? 0) + what.length) % list.length; list = Object.assign([{ ...list[n], from: this.t + (each ? a.seed * 1.3 : 0) }], { t: list.t, smile: list.smile }); } a.what = what; a.list = list; a.i = 0; a.gt = 0; a.g.strike(list[0], t); a.turnBy = list.turn ?? 0; a.mood = list.smile ?? 0.3; this.unhold(a); if (list.prop) this.hold(a, ...list.prop); if (a.chair && !a.chair.parent) { a.chair.position.set(a.x, 0, a.z); a.g.heading = a.h; a.chair.userData.set(list[0], a.g); this.scene.add(a.chair); }
+    const home = a.seat && this.atHome(a) && (inTrousers(a.g) ? 'deep' : 'deep2'); if (home && CALM.has(what)) what = 'sit_' + home;
+    let list = poses(what, { sit: a.seat && !isSit(what) ? home || 'close' : null, sex: a.sex }); if (list[0].clip) { const each = what === 'dance', n = Math.floor(each ? a.seed : (this.sceneId?.length ?? 0) + what.length) % list.length; list = Object.assign([{ ...list[n], from: this.t + (each ? a.seed * 1.3 : 0) }], { t: list.t, smile: list.smile }); } a.what = what; a.list = list; a.i = 0; a.gt = 0; a.g.strike(list[0], t); a.turnBy = list.turn ?? 0; a.mood = list.smile ?? 0.3; this.unhold(a); if (list.prop) this.hold(a, ...list.prop); if (a.chair && !a.chair.parent) { a.chair.position.set(a.x, 0, a.z); a.g.heading = a.h; a.chair.userData.set(list[0], a.g); this.scene.add(a.chair); }
   }
   hold(a, kind, side) { this.unhold(a); const m = held(kind), o = m.parent && [...this.pool.values()].find((q) => q.held === m); let g = m; if (o) { if (kind === 'glass') g = m.clone(); else o.held = null; } a.held = g; a.hand = side === 'L' ? 8 : 11; this.scene.add(g); g.visible = true; }
   unhold(a) { if (a.held) { a.held.parent?.remove(a.held); a.held = null; } }
@@ -181,11 +174,11 @@ export class Director {
     this.fade = this.fade + clamp(this.fadeTo - this.fade, -dt * 2.6, dt * 3.2); this.ui.dark(this.fade); const all = [...this.on.values()]; for (const a of all) this.live(a, dt); for (const a of all) a.g.begin(dt);
     const done = new Set(); if (this.group) { const G = this.group.map((a) => a.g); for (const a of this.group) { a.g.end(G); done.add(a); } } for (const a of all) { if (done.has(a)) continue; if (a.pair && a.pair.n === 2) { const [p, q] = a.pair.who; p.g.end([p.g, q.g]); q.g.end([p.g, q.g]); done.add(p).add(q); } else { a.g.end([a.g]); done.add(a); } }
     this.odd = !this.odd; for (const [i, x] of (this.extras ?? []).entries()) { x.acc = (x.acc ?? 0) + dt; if ((i % 2 === 0) === this.odd) { this.live(x, x.acc); x.g.begin(x.acc); x.g.end([x.g]); x.acc = 0; } }
-    for (const a of [...all, ...(this.extras ?? [])]) if (a.held) this.carry(a); const { hemi, key, pop } = this.lights; this.spot = Math.max(0, this.spot - dt); if (this.set && this.base) { const k = this.spot > 0 ? Math.min(1, this.spot, (5 - this.spot) * 2) : 0; hemi.intensity = this.base.hemi * (1 - 0.7 * k); key.intensity = this.base.key * (1 + 0.7 * k); this.scene.environmentIntensity = this.base.env * (1 - 0.55 * k); if (this.set.pop) { pop.intensity = this.set.pop[1]; if (this.disco) { pop.color.setHSL((this.t * 0.16) % 1, 0.85, 0.6); pop.position.x = Math.sin(this.t * 1.7) * 2.6; pop.intensity *= 0.75 + 0.5 * Math.max(0, Math.sin(this.t * 12.5)); } } else pop.intensity = 0; }
+    for (const a of [...all, ...(this.extras ?? [])]) if (a.held) carry(a); const { hemi, key, pop } = this.lights; this.spot = Math.max(0, this.spot - dt); if (this.set && this.base) { const k = this.spot > 0 ? Math.min(1, this.spot, (5 - this.spot) * 2) : 0; hemi.intensity = this.base.hemi * (1 - 0.7 * k); key.intensity = this.base.key * (1 + 0.7 * k); this.scene.environmentIntensity = this.base.env * (1 - 0.55 * k); if (this.set.pop) { pop.intensity = this.set.pop[1]; if (this.disco) { pop.color.setHSL((this.t * 0.16) % 1, 0.85, 0.6); pop.position.x = Math.sin(this.t * 1.7) * 2.6; pop.intensity *= 0.75 + 0.5 * Math.max(0, Math.sin(this.t * 12.5)); } } else pop.intensity = 0; }
     this.frame(dt);
   }
   live(a, dt) {
-    const g = a.g; if (a.id === 'me' && g.belly) { const two = g.belly.value > 0.3; if (two && g.way !== WALK7) { a.way = g.way; g.way = WALK7; } else if (!two && a.way) { g.way = a.way; a.way = null; } }
+    const g = a.g; if (a.id !== 'me' && g.belly) { const v = this.carries?.(a.id) ? 1 : 0; if (a.manual) g.belly.value = v; if (v) { swell.k = BELLY.value = v; } } if (g.belly && !a.extra) { const two = g.belly.value > 0.3; if (two && g.way !== WALK7) { a.way = g.way; g.way = WALK7; } else if (!two && a.way) { g.way = a.way; a.way = null; } }
     if (a.manual && !a.path) { if (g.belly && a.id === 'me') { g.belly.value = this.bump?.() ?? 0; swell.k = BELLY.value = g.belly.value || 0.6; } g.root.position.set(a.x, a.y ?? 0, a.z); g.heading = a.h; g.gaze = this.cam.position; a.sm = damp(a.sm ?? 0.3, a.mood, 5, dt); g.setSmile(a.sm); if (g.talk) g.talk.value = 0; return; }
     if (a.path) {
       const p = a.path, q = p.pts?.[0], tx = q ? q[0] : p.x, tz = q ? q[1] : p.z, dx = tx - a.x, dz = tz - a.z, d = Math.hypot(dx, dz), th = Math.atan2(dx, dz), turn = wrap(th - a.h); a.h += clamp(turn, -5.5 * dt, 5.5 * dt); g.pace = 1.15; const v = g.speed * dt * Math.max(0, Math.cos(turn)) * (g.blend ?? 1); a.x += Math.sin(th) * Math.min(v, d); a.z += Math.cos(th) * Math.min(v, d); const n = Math.floor(g.walkPhase / PI); if (n !== a.heel) { a.heel = n; if (!a.extra) this.audio.sfx.heel(a.sex === 'm' ? 0.35 : 0.8); }
@@ -195,7 +188,7 @@ export class Director {
       if (a.list && a.list.length > 1) { a.gt += dt; const quick = a.speaking || !TALK.includes(a.what); if (a.gt > a.list.t * (0.82 + 0.4 * Math.abs(Math.sin(a.i * 2.3 + a.seed))) && quick) { a.gt = 0; a.i = (a.i + 1) % a.list.length; g.strike(a.list[a.i], Math.min(0.7, a.list.t * 0.72)); } }
     }
     g.root.position.set(a.x, 0, a.z); g.heading = a.h; const o = a.extra ? null : this.speaker && this.speaker !== a ? this.speaker : this.partner(a); if (!a.path && !a.extra) { const e = (a.eyes ??= V(a.x, 2, a.z + 3)); if (o) this.headOf(o, _b); else _b.copy(this.cam.position); if (a.what === 'look_back' || a.what === 'camera') _b.copy(this.cam.position); const w = Math.sin(this.t * 0.31 + a.seed * 3); if (w > 0.94) _b.x += 0.7; e.lerp(_b, 1 - Math.exp(-6 * dt)); g.gaze = e; } else g.gaze = null;
-    a.mouth = damp(a.mouth, a.speaking && this.ui.typing?.() ? 0.25 + 0.75 * Math.abs(Math.sin(this.t * 13 + a.seed) * Math.sin(this.t * 7.3)) : 0, 22, dt); if (g.talk) g.talk.value = a.mouth; a.sm = damp(a.sm ?? a.mood, a.mood * (a.speaking ? 0.75 : 1), 5, dt); g.setSmile(a.sm); if (g.belly && a.id === 'me') BELLY.value = swell.k = g.belly.value > 0.15 ? g.belly.value : 0.6; if (g.belly) g.belly.value = damp(g.belly.value, a.id === 'me' ? this.bump?.() ?? (this.state.flag('pregnant') ? 1 : 0) : 0, 9, dt);
+    a.mouth = damp(a.mouth, a.speaking && this.ui.typing?.() ? 0.25 + 0.75 * Math.abs(Math.sin(this.t * 13 + a.seed) * Math.sin(this.t * 7.3)) : 0, 22, dt); if (g.talk) g.talk.value = a.mouth; a.sm = damp(a.sm ?? a.mood, a.mood * (a.speaking ? 0.75 : 1), 5, dt); g.setSmile(a.sm); if (g.belly && a.id === 'me') BELLY.value = swell.k = g.belly.value > 0.15 ? g.belly.value : 0.6; if (g.belly) g.belly.value = damp(g.belly.value, a.id === 'me' ? this.bump?.() ?? (this.state.flag('pregnant') ? 1 : 0) : this.carries?.(a.id) ? 1 : 0, 9, dt);
   }
-  carry(a) { const g = a.held, h = a.g.boneList[a.hand]; h.updateWorldMatrix(true, false); g.scale.setScalar(a.g.S * 1.05); if (g.userData.chest) { a.g.boneList[3].getWorldPosition(g.position); a.g.boneList[8].getWorldPosition(_b); a.g.boneList[11].getWorldPosition(_c); g.position.copy(_b).add(_c).multiplyScalar(0.5); g.position.y += 0.07; g.rotation.set(0, a.h, 0.12); return; } g.userData.p0 ??= g.position.clone(); _b.copy(g.userData.p0); h.localToWorld(_b); g.position.copy(_b); if (g.userData.up) g.rotation.set(0, a.h, 0); else if (g.userData.level) { a.g.boneList[5].getWorldQuaternion(g.quaternion); } else { h.getWorldQuaternion(g.quaternion); } }
+
 }

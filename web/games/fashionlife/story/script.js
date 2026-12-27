@@ -1759,7 +1759,7 @@ export const SCENES = {
     ["say", "bruno", "Bruno Falk. I manage talent. I've managed Lexi for six years. She's a sweet kid. Not a reader."],
     ["think", "She reads you like a menu, Bruno."],
     ["choice", [
-      { t: "Dance. Let him talk about himself.", beats: [["walk", "bruno", "right"], ["do", "me", "dance"], ["do", "bruno", "dance"], ["say", "bruno", "You're a very good listener! Nobody listens!"], ["set", { try_where: "terrace" }]] },
+      { t: "Dance. Let him talk about himself.", beats: [["walk", "bruno", "right"], ["do", "me", "salsa", "bruno"], ["say", "bruno", "You're a very good listener! Nobody listens!"], ["set", { try_where: "terrace" }]] },
       { t: "It's loud. Have you got a car?", beats: [["do", "me", "flirt"], ["walk", "bruno", "right"], ["say", "bruno", "I've got a car with a FRIDGE in it.", "proud"], ["set", { try_where: "car" }]] },
       { t: "I'm not thirsty. Bye, Bruno.", beats: [["do", "me", "wave"], ["say", "bruno", "People usually leave after the second story.", "surprise"], ["set", { try_where: "none" }]] },
     ]],

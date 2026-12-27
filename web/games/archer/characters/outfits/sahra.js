@@ -1,5 +1,5 @@
 // Sahra's outfits (owner: Characters specialist).
-import { ball, box, torus, dome, xf, fabric, tint, mix, stripes } from '../parts.js';
+import { ball, box, torus, dome, xf, fabric, tint, stripes } from '../parts.js';
 import { GOLD, METAL, skirt, latheAt, hatProfile, straw } from './kit.js';
 import { shorts, bodice, laceUp, armRing, halter, crossCord, backCord, chainBikini } from './fem.js';
 import { mirageSilk, gildedStrap } from './sling.js';
@@ -12,10 +12,7 @@ const fuller = (ctx) => ctx.grow ?? 0, mid = (a, b, t) => a + (b - a) * t;
 /** Everything below the top of the Mirage outfits: translucent silk microskirt, sash with coins, boots, coin headband. */
 function mirage(ctx, slim = false) {
   const { B, C } = ctx;
-  if (slim && ctx.slimBrief) {   // solid white satin; from the middle outwards, towards the hips, it turns to the skin tone (always opaque)
-    const fade = (x, y, z) => { const a = z > 0 ? 0.012 : 0.03, t = Math.min(1, Math.max(0, (Math.abs(x) - a) / (z > 0 ? 0.125 : 0.14))); return mix(C.robe, C.skin, 0.9 * t ** 1.15); };
-    ctx.slimBrief(fade, GOLD, { rough: 0.45 });
-  } else ctx.brief?.(C.robe);   // no shorts under a skirt
+  if (slim && ctx.slimBrief) ctx.slimBrief(GOLD); else ctx.brief?.();
   const drop = slim ? 0.068 : 0;   // slim: ultra low waist, on the hips
   // tight microskirt of translucent white silk with a gold hem, over opaque briefs
   const at = ctx.tightSkirt(1.18 - drop, 0.18, (t, x, y, z) => (t < 0.03 ? GOLD : tint(C.robe, 0.965 + 0.017 * (Math.sin(Math.atan2(x, z) * 24) + Math.sin(Math.atan2(x, z) * 37 + 1)))), { rough: 0.34, sheer: true, band: METAL });

@@ -6,8 +6,9 @@ import { make, REAL, isReal, ownFigure } from './women.js';
 import { MODELS } from './girl.js';
 import { windowRoom } from '../fashionlife/film.js';
 import { detail } from '../fashionlife/real.js';
-import { STAND, STOPS } from './poses.js';
-import { BOOK, peopleIn, flows, arrange } from './book.js';
+import { STAND, STOPS, sideOf } from './poses.js';
+import { peopleIn, flows, arrange } from './book.js';
+import { BOOK, performanceFor } from './performances.js';
 import { danceTo } from './dances.js';
 import { profile, save, randomLook, canSave } from './store.js';
 import { createHall, createStudio, VENUES, LIGHTS } from './stage.js';
@@ -33,7 +34,8 @@ function drop(g) { if (!g) return; scene.remove(g.root); g.dispose(); }
 async function person(i, soft) { if (app.people[i]) return app.people[i]; ui.load(i ? 'Dressing your friend…' : 'Getting dressed…', 0.5, soft); await paint(); const g = await make(profile.people[i]); app.people[i] = g; scene.add(g.root); return g; }
 app.dirty = (i) => { drop(app.people[i]); app.people[i] = null; };
 function show(list) { app.models = list; grade(); for (const g of app.people) if (g) g.root.visible = list.includes(g); for (const w of app.guests ?? []) w.root.visible = list.includes(w); }
-function clearProps() { for (const p of app.props) { scene.remove(p); p.userData.dispose(); } app.props = []; }
+let performanceAct;
+function clearProps() { performanceAct?.stop(); performanceAct = null; for (const p of app.props) { scene.remove(p); p.userData.dispose(); } app.props = []; }
 
 // ---------------------------------------------------------------- walking
 const ONSTAGE = ['snake', 'arms', 'rumba', 'booty', 'twerk', 'belly'];   // the pole stays in the studio
@@ -116,14 +118,14 @@ app.stroll = () => { const g = app.people[app.who]; if (app.mode !== 'edit' || !
 app.nextStand = () => { app.stand = (app.stand + 1) % STAND.length; stand(app.people[app.who], 0.5); };
 let bT = 0, bN = 0, live = false, again = false, pend = null;
 /** Sew her again and put her in the old one's place, unless something newer is already on its way. */
-async function resew(i) { const n0 = ++bN, l = profile.people[i], n = await make(l); if (n0 !== bN || app.mode !== 'edit' || app.who !== i) { n.dispose(); return false; } n.t = app.people[i]?.t ?? 0; drop(app.people[i]); app.people[i] = n; scene.add(n.root); n.bustWas = l.shape.bust; pend = null; show([n]); stand(n, 0); return true; }
+async function resew(i) { const n0 = ++bN, l = profile.people[i], n = await make(l); if (n0 !== bN || app.mode !== 'edit' || app.who !== i) { n.dispose(); return false; } n.belly.value = l.pregnant ? 1 : 0; n.t = app.people[i]?.t ?? 0; drop(app.people[i]); app.people[i] = n; scene.add(n.root); n.bustWas = l.shape.bust; pend = null; show([n]); stand(n, 0); return true; }
 /** A slider of a realistic face while the finger is still on it. */
 app.quick = async () => { save(); pend = app.who; if (live) { again = true; return; } live = true; do { again = false; try { await resew(app.who); } catch (e) { console.error(e); } await new Promise((r) => setTimeout(r, 30)); } while (again && app.mode === 'edit'); live = false; };
 /** kind: paint (colours, fabric, opacity), shape, makeup, bow, build */
 app.edit = (kind, last = true) => {
   const i = app.who, g = app.people[i], l = profile.people[i]; save(); if (!g) return;
   if (kind === 'shape') { g.reshape(g.real ? { ...ownFigure(l.hero), ...l.shape } : l.shape); if (last && g.outfit && Math.abs((g.cut ?? 0)) >= 0 && l.shape.bust !== undefined && g.bustWas !== l.shape.bust) { g.bustWas = l.shape.bust; if (g.cut || l.shape.bust > 1) kind = 'build'; } if (kind === 'shape') return; }
-  if (kind === 'makeup') { if (!g.real) g.makeup(l.colors); g.setSmile(l.smile); return; } if (kind === 'bow') { g.armed(l); return; } if (kind === 'paint' && g.repaint(l)) return;
+  if (kind === 'makeup') { if (!g.real) g.makeup(l.colors); g.setSmile(l.smile); return; } if (kind === 'bow') { g.armed(l); return; } if (kind === 'paint' && g.repaint?.(l)) return;
   pend = i; clearTimeout(bT); bT = setTimeout(async () => { ui.load('Sewing…', 0.7, true); await paint(); let ok = true; try { ok = await resew(i); } catch (e) { console.error(e); } if (ok) { ui.load(null); ui.built(); } }, kind === 'build' ? 60 : 160);
 };
 app.photo = async () => { leave(); app.mode = 'load'; ui.screen(null); await person(0); place('studio'); app.mode = 'photo'; app.near = 1; await setPose(0); Object.assign(C, { zoom: app.near, z: app.near, pan: 0, az: 0, a: 0, el: 0.04, e: 0.04, cut: 1, view: 'free' }); ui.load(null); ui.screen('photo'); audio.music.start(); };
@@ -131,7 +133,8 @@ app.photo = async () => { leave(); app.mode = 'load'; ui.screen(null); await per
 async function setPose(step = 0, fam = app.fam) {
   const same = fam === app.fam && !app.props.length; app.fam = fam; const list = BOOK[fam][2]; app.idx = (app.idx + step + list.length) % list.length; const base = list[app.idx], need = peopleIn(base), miss = [0, 1, 2].slice(0, need).filter((i) => !app.people[i]);
   if (miss.length) { for (const i of miss) await person(i, true); ui.load(null); } clearProps(); const G = [0, 1, 2].slice(0, need).map((i) => app.people[i]);
-  app.props = arrange(scene, G, base, app.mirror, same && flows(BOOK[fam][0], base) ? 0.55 : 0); const near = base.crop ? 2 : 1; if (near !== app.near) { C.zoom = near; C.pan = 0; app.near = near; } { const e = base.el ?? 0; if (e !== (app.elev ?? 0)) { C.el = e || 0.04; C.az = 0; } app.elev = e; }   // half-length poses are framed from the waist up
+  app.props = arrange(scene, G, base, app.mirror, same && flows(BOOK[fam][0], base) ? 0.55 : 0); const near = base.crop ? 2 : 1; if (near !== app.near) { C.zoom = near; C.pan = 0; app.near = near; } { const e = base.el ?? 0; if (e !== (app.elev ?? 0)) { C.el = e || 0.04; C.az = 0; } app.elev = e; const sd = sideOf(app.people[0], base, app.mirror); if (sd !== (app.sided ?? 0)) C.az = sd; app.sided = sd; }   // half-length poses are framed from the waist up
+  performanceAct = performanceFor(scene, G, base, app.mirror);
   show(G); app.poseName = base.n; app.poseN = list.length; C.fit = 0; ui.sync();
 }
 app.setPose = setPose; app.flipPose = () => { app.mirror = !app.mirror; setPose(0); };
@@ -180,11 +183,13 @@ function tick(dt) {
   if (run) {
     for (const w of app.walkers) if (w.state !== 'gone') w.update(dt); if (app.mode === 'show' && !app.finale) showStep(dt);
     if (app.auto && app.walkers[0]) { app.autoT -= dt; const w = app.walkers[0]; if (app.autoT < 0) { const n = rnd(); if (w.state === 'pose') { if (n < 0.35) { w.pose(); app.autoT = 2.6; } else { w.walk(); app.autoT = 5 + rnd() * 4; } } else if (n < 0.7) { w.pose(Math.floor(rnd() * STOPS.length)); app.autoT = 2.6; } else { w.turn(); app.autoT = 4 + rnd() * 3; } ui.sync(); } }
-    const f = app.focus ?? app.walkers[0]; if (f) { cam.getWorldDirection(_h); hall.update(dt, f.z, cam.position.z, _h.z, f.x); }
+    const f = app.focus ?? app.walkers[0]; if (f) { cam.getWorldDirection(_h); hall.update(dt, f.z, cam.position.z, _h.z, f.x); hall.crowd.press.visible = cam.position.z < hall.crowd.press.position.z - 0.4; }
     if (f?.burst > 0) { f.burst -= dt; if (rnd() < dt * 9) { pop.intensity = 26; pop.position.set((rnd() - 0.5) * 5, 2.2, f.z + 4); audio.sfx.flash(); } }
   } pop.intensity *= Math.exp(-dt * 22);
   if (app.mode === 'photo' && app.autoShoot) { app.shootT = (app.shootT ?? 2.5) - dt; if (app.shootT <= 0) { app.shootT = 2.6; app.snap(); setTimeout(() => app.autoShoot && app.mode === 'photo' && setPose(1), 450); } }
+  performanceAct?.tick(dt);
   const act = app.where === 'hall' ? app.walkers.filter((w) => w.state !== 'gone').map((w) => w.g) : app.models; for (const g of act) { if (g.mode === 'pose') g.gaze = cam.position; else g.gaze = null; g.outline.visible = !g.real && S.quality !== 'low' && act.length < 5; g.begin(dt); } for (const g of act) g.end(app.models.length > 1 && app.mode === 'photo' ? app.models : act);
+  performanceAct?.carry();
   camera(dt);
 }
 const draw = () => R.render(scene, cam);

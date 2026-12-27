@@ -24,6 +24,12 @@ export const STAND = [
 ];
 
 const CH = 0.6, ST = 0.86;   // cube and stool seat heights
+/** Measured bone by bone on a seated figure (jav_03 by DENNISS75, see CREDITS.md): one heel on the edge of the seat, that hand behind the neck, the other on whatever she sits on. */
+/** Trousers of any kind: sitting with a knee up is seen from the front in them, and from the side of the raised leg in a skirt. */
+export const TROUSERS = new Set(['jeans', 'bootcut', 'slim', 'wide', 'cargo', 'leggings', 'track']), inTrousers = (g) => !!g?.wears?.some((k) => TROUSERS.has(k)), sideOf = (g, p, mir) => (p.side && !inTrousers(g) ? 1.25 * p.side * (mir ? -1 : 1) : 0);
+export const HEEL_UP = { n: 'Heel on the seat, hand behind the neck', side: 1, prop: 'bench', propZ: 0.145, seat: CH, hip: [0, null, -0.1], hr: [-0.32, 0.02, 0], sp: [0.02, 0.02, 0.02], ch: [0.1, 0.02, 0.02], nk: [0.46, 0.05, 0.03], hd: [-0.12, 0.08, 0.06], look: 0.35,
+  L: { a: [0.25, CH, 0.3], free: 1, fold: 0.02, k: [0.52, 1, 0.45], y: 0.4, t: -0.12 }, R: { a: [-0.13, 0, 0.36], k: [-0.55, 1, 0.8], y: -0.15 },
+  aL: { dir: [[0.04, 0.005, 0.15], [-0.075, 0.055, -0.14]], a: [0, 0, 0], h: [0.1, 0, 0.45] }, aR: { on: 'floor', a: [-0.37, 0.68, -0.06], k: [-0.7, 0, -1], h: [-0.9, 0, 0] } };
 export const SIT = [
   { n: 'Duchess slant', prop: 'cube', seat: CH, ry: -0.35, hip: [0, null, -0.2], sp: [-0.02, 0.1, 0], ch: [-0.05, 0.1, 0], hd: [0, 0, 0.08], L: LEG(0.27, 0.36, { k: [0.05, 0.5, 1], y: 0.2 }), R: LEG(0.14, 0.34, { k: [0.12, 0.5, 1], y: 0.25 }), aL: { on: 'shinL', a: [-0.02, 0.12, 0.1], k: [0.8, -0.2, -0.8], h: [0.2, 0, 0] }, aR: { on: 'shinL', a: [-0.13, 0.17, 0.09], k: [-0.9, -0.2, -0.6], h: [0.2, 0.4, 0] } },
   { n: 'Legs crossed', prop: 'cube', seat: CH, ry: 0.3, hip: [0, null, -0.2], sp: [-0.03, 0, 0], ch: [-0.06, -0.05, 0], hd: [0, 0, -0.06], L: LEG(0.05, 0.3, { k: [0, 0.6, 1] }), R: FREE(0.24, 0.45, { a: [0.25, 0.16, 0.5], k: [0.15, 1, 0.8], p: 0.35 }), aL: { on: 'shinR', a: [0.03, 0.06, 0.12], k: [0.9, -0.2, -0.5], h: [0.2, 0, 0] }, aR: { on: 'shinR', a: [-0.05, 0.13, 0.1], k: [-0.9, -0.2, -0.6], h: [0.2, 0.3, 0] } },
@@ -35,6 +41,7 @@ export const SIT = [
   { n: 'Boss lean', prop: 'cube', seat: CH, ry: 0.3, hip: [0, null, -0.24], hr: [0.28, 0, 0], sp: [0.24, 0, 0], ch: [0.12, 0, 0], hd: [0.02, 0, 0.06], L: LEG(0.36, 0.26, { k: [0.55, 0.4, 1], y: 0.45 }), R: LEG(-0.36, 0.26, { k: [-0.55, 0.4, 1], y: -0.45 }), aL: { on: 'floor', a: [0.045, 0.6, 0.42], k: [1, 0.15, -0.35], h: [0.1, 0.5, 0.2] }, aR: { on: 'floor', a: [-0.045, 0.57, 0.44], k: [-1, 0.15, -0.35], h: [0.1, 0.5, 0.2] } },
   { n: 'Hands on the seat', prop: 'cube', seat: CH, ry: 0.35, hip: [0, null, -0.26], hr: [0.06, 0, 0], sp: [-0.02, 0, 0.04], ch: [-0.08, -0.1, 0.04], hd: [0, 0, -0.12], L: LEG(0.34, 0.2, { k: [0.6, 0.4, 1], y: 0.5 }), R: LEG(-0.34, 0.2, { k: [-0.6, 0.4, 1], y: -0.5 }), aL: { on: 'floor', a: [0.05, 0.73, 0.06], k: [1, 0.2, -0.3], h: [0, 0.4, 0] }, aR: { on: 'floor', a: [-0.05, 0.73, 0.08], k: [-1, 0.2, -0.3], h: [0, 0.4, 0] } },
   { n: 'Chair reversed', prop: 'chair', propY: 3.1416, seat: CH, ry: -0.25, hip: [0, null, -0.06], hr: [0.1, 0, 0], sp: [0.08, 0, 0], ch: [0, 0.08, 0], hd: [0, 0, 0.1], L: LEG(0.42, 0.2, { k: [0.9, 0.3, 0.8], y: 0.7 }), R: LEG(-0.42, 0.2, { k: [-0.9, 0.3, 0.8], y: -0.7 }), aL: { on: 'floor', a: [-0.1, 1.2, 0.36], k: [1, -0.25, 0.1], h: [0, 0.3, 0.2] }, aR: { on: 'floor', a: [0.1, 1.24, 0.38], k: [-1, -0.25, 0.1], h: [0, 0.3, 0.2] } },
+  HEEL_UP,
 ];
 
 export const FLOOR = [
@@ -68,8 +75,8 @@ const S = STAND, m = (p, at, ry, o = {}) => ({ ...p, at, ry, ...o });
 const ON = (of, s, a, o = {}) => ({ of, on: 'chest', a, k: [s, -0.5, -0.3], h: [0.3, 0, 0.3], ...o });
 /** mirror image of a pose */
 export function flip(p) {
-  const v = (a) => a && [-a[0], a[1], a[2]], r = (a) => a && [a[0], -a[1], -a[2]], leg = (l) => l && { ...l, a: v(l.a), k: v(l.k), y: l.y != null ? -l.y : undefined, on: sw(l.on) }, sw = (b) => (b && /[LR]$/.test(b) ? b.slice(0, -1) + (b.endsWith('L') ? 'R' : 'L') : b), arm = (a) => a && { ...a, sd: a.sd && -a.sd, a: a.on === 'side' ? a.a : v(a.a), k: v(a.k), on: sw(a.on) };
-  return { ...p, ...(p.clip && { mir: !p.mir }), wall: sw(p.wall), rail: sw(p.rail), propX: p.propX && -p.propX, propY: p.propY && -p.propY, ry: -(p.ry ?? 0), hip: v(p.hip), hr: r(p.hr), sp: r(p.sp), ch: r(p.ch), nk: r(p.nk), hd: r(p.hd), L: leg(p.R), R: leg(p.L), aL: arm(p.aR), aR: arm(p.aL) };
+  const v = (a) => a && [-a[0], a[1], a[2]], r = (a) => a && [a[0], -a[1], -a[2]], leg = (l) => l && { ...l, a: v(l.a), k: v(l.k), y: l.y != null ? -l.y : undefined, on: sw(l.on) }, sw = (b) => (b && /[LR]$/.test(b) ? b.slice(0, -1) + (b.endsWith('L') ? 'R' : 'L') : b), arm = (a) => a && { ...a, sd: a.sd && -a.sd, a: a.on === 'side' ? a.a : v(a.a), k: v(a.k), on: sw(a.on), ...(a.dir && { dir: a.dir.map(v) }) };
+  return { ...p, ...(p.clip && { mir: !p.mir }), wall: sw(p.wall), rail: sw(p.rail), propX: p.propX && -p.propX, propY: p.propY && -p.propY, ry: -(p.ry ?? 0), hip: v(p.hip), hr: r(p.hr), sp: p.clip ? p.sp : r(p.sp), ch: r(p.ch), nk: r(p.nk), hd: r(p.hd), L: leg(p.R), R: leg(p.L), aL: arm(p.aR), aR: arm(p.aL) };
 }
 export const DUO = [
   { n: 'Back to back', g: [m(S[0], [-0.24, 0], -1.05, { hr: [0, 0, -0.08], sp: [-0.05, 0.1, 0.05], ch: [-0.06, 0.15, 0.04] }), m(flip(S[0]), [0.24, 0], 1.05, { hr: [0, 0, 0.08], sp: [-0.05, -0.1, -0.05], ch: [-0.06, -0.15, -0.04] })] },

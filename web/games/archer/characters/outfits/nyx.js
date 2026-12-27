@@ -49,14 +49,11 @@ export default {
       if (ctx.garment) {
         const { P, J, rows } = ctx.real, x = (i) => Math.abs(P[i * 3]), y = (i) => P[i * 3 + 1], z = (i) => P[i * 3 + 2], arm = ctx.armShare;
         let by = 0, m = -9; for (const r of rows) if (r[0] > J.hips[1] + 0.2 && r[0] < J.upperArmL[1] - 0.03 && r[4] > m) { m = r[4]; by = r[0]; }
-        const top = J.upperArmL[1] - 0.075, low = J.hips[1] - 0.175, sleeve = (i) => (0.42 - arm(i)) * 0.12;
-        const cut = (i) => 0.5 + 0.5 * Math.min(1, Math.max(0, (z(i) + 0.06) / 0.12));
+        const top = J.upperArmL[1] - 0.075, sleeve = (i) => (0.42 - arm(i)) * 0.12;
         const bust = [(i) => y(i) - by + 0.115, (i) => top - y(i), (i) => (z(i) > 0 ? x(i) - (0.042 + 2 * (ctx.wider ?? 0)) * Math.min(1, Math.max(-1, (y(i) - by + 0.075) / 0.1)) : 1)];
-        const brief = [(i) => y(i) - low - cut(i) * Math.max(0, x(i) - 0.035), (i) => J.hips[1] - 0.03 + 0.3 * x(i) - y(i)];
-        for (const F of [bust, brief]) {
-          ctx.garment([...F, sleeve], 0.008, C.silk, SILK);
-          ctx.garment([...F, sleeve, (i) => 0.007 - Math.min(...F.map((f) => f(i)))], 0.011, C.trim, { ...SM, cut: false });
-        }
+        ctx.onyxBrief();
+        ctx.garment([...bust, sleeve], 0.008, C.silk, SILK);
+        ctx.garment([...bust, sleeve, (i) => 0.007 - Math.min(...bust.map((f) => f(i)))], 0.011, C.trim, { ...SM, cut: false });
       }
       // semi-sheer silk sleeves and stockings (skin tone showing through white)
       ctx.limbShell('upperArm', 0.5, 1.0, C.sheer, 0.008, SILK);

@@ -18,11 +18,10 @@ export function kit(ctx) {
   const q = Math.sqrt(ctx.grow ?? 0);   // the cups keep about their size as the bust grows
   return { q,
     H, yn, x, y, z, ab, arm, d, line, frontZ, dome: [0.137, 0.372 + d * 0.24, 0.06],
-    /** Low briefs: front panel wf wide at its top edge (height tf, curved by scoop), a cord over each hip, covered seat. */
-    briefs(col, cord, { wf = 0.075, tf = -0.04, scoop = 0, look = {} } = {}) {
-      const low = -0.16, tb = -0.008, f = (i) => sm((z(i) + 0.03) / 0.09), top = (i) => tb + (tf - scoop * Math.max(0, 1 - ab(i) / wf) - tb) * f(i), cut = (i) => 0.92 + ((tf - low) / (wf - 0.035) - 0.92) * f(i), edge = (i) => y(i) - low - cut(i) * Math.max(0, ab(i) - 0.035);
-      ctx.garment([edge, (i) => top(i) - y(i), hip], 0.0105, col, { rough: 0.5, outline: 0, coverAt: 0.002, relax: 12, sub: 1, ...look });
-      line([...band((i) => y(i) - ((tf - 0.006 + 0.55 * (ab(i) - 0.07)) * f(i) + (tb - 0.006 + 0.12 * (ab(i) - 0.15)) * (1 - f(i))), 0.0042), (i) => 0.012 - edge(i), hip], cord);
+    /** Keep the original side cords on the shared high-cut panel. */
+    briefs(cord) {
+      ctx.onyxBrief();
+      line([...band(i => y(i) + 0.012 - 0.36 * (ab(i) - 0.12), 0.0042), i => ab(i)-0.12, hip], cord);
     },
     /** The neck cords carry on over the shoulders and meet between the shoulder blades. */
     nape(col) { const j = yn - 0.1; for (const s of [1, -1]) line([...band((i) => s * x(i) - Math.max(0, y(i) - j) * 0.062 / 0.13), (i) => y(i) - j, (i) => (z(i) > 0.02 ? y(i) - yn - 0.01 : 0.1)], col); },
@@ -59,12 +58,12 @@ const DESIGNS = {
       ctx.garment([(i) => y(i) - lo(i), (i) => yn + 0.062 - y(i), (i) => 0.1 - ab(i), arm], 0.012, c, { rough: 0.5, outline: 0, coverAt: 0.004, sub: 1 });
       line([...band((i) => y(i) - yn - 0.058, 0.004), (i) => 0.1 - ab(i)], edge, 0.015);
       ctx.rig.add('chest', torus(0.017, 0.0032, 22, 8).translate(0, H + yc, t.frontZ(yc) + 0.024), 0xe8ecff, { metal: 0.9, rough: 0.2, outline: 0 });
-      t.briefs(c, c, { wf: 0.07, tf: -0.03, scoop: -0.035 });
+      t.briefs(c);
     },
   },
   patent: {
     name: 'Black Patent', price: 1200, perkText: '+25% move gauge, faster turn recovery', mods: { move: 0.25, delay: -0.12 }, top: 0x17171d, cord: 0xff5fb4, gem: 0xff5fb4,
-    wear(ctx, t, c, cord) { const look = { rough: 0.16, metal: 0.12 }; sling(ctx, t, c, cord, look); t.briefs(c, cord, { wf: 0.074, tf: -0.04, look }); ctx.navelRing?.(GOLD, 0xffffff); },
+    wear(ctx, t, c, cord) { const look = { rough: 0.16, metal: 0.12 }; sling(ctx, t, c, cord, look); t.briefs(cord); ctx.navelRing?.(GOLD, 0xffffff); },
   },
   tear: {
     name: 'White Teardrop', price: 1100, perkText: '25% wind resistance, longer aim guide', mods: { windResist: 0.25, preview: 0.4 }, top: 0xf4f2ee, cord: 0xffffff, gem: 0xbff2ff,
@@ -78,12 +77,12 @@ const DESIGNS = {
         line([...band((i) => s * x(i) - (0.112 - 0.052 * (y(i) - y0) / (yn + 0.02 - y0)), 0.0032), (i) => y(i) - y0, (i) => yn + 0.025 - y(i), z, arm], e);
         for (const o of [-1, 1]) line([...band((i) => s * x(i) - (0.07 + (0.056 + o * 0.006) * Math.min(1, (y(i) + 0.04) / (y1 + 0.04)))), (i) => y1 + 0.006 - y(i), (i) => y(i) + 0.045, z], e);
       }
-      t.nape(e); t.briefs(folds(c, 120, 0.04), e, { wf: 0.08, tf: -0.03, scoop: 0.022 });
+      t.nape(e); t.briefs(e);
     },
   },
   tide: {
     name: 'Turquoise Tide', price: 1200, perkText: '+20% draw speed, +15% direct-hit damage', mods: { drawSpeed: 0.2, direct: 0.15 }, top: 0x35d2f5, cord: 0x1fb4dc, gem: 0xffffff,
-    wear(ctx, t, c, cord) { sling(ctx, t, folds(c, 190, 0.05), cord, { rough: 0.42 }, true); t.briefs(folds(c, 150, 0.04), cord, { wf: 0.07, tf: -0.04, look: { rough: 0.42 } }); },
+    wear(ctx, t, c, cord) { sling(ctx, t, folds(c, 190, 0.05), cord, { rough: 0.42 }, true); t.briefs(cord); },
   },
 };
 

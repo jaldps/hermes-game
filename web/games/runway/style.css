@@ -27,3 +27,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 @media (min-aspect-ratio:1/1){.side.ed{max-height:calc(100vh - 74px)}.panel{top:calc(62px + var(--st));right:auto;bottom:0;width:min(400px,47%);height:auto;border-top:0;border-right:1px solid var(--line);border-radius:0 18px 0 0;padding-left:var(--sl)}.modes{grid-template-columns:repeat(4,1fr);max-width:980px}.home{padding-bottom:calc(16px + var(--sb))}.logo{font-size:clamp(30px,7vw,72px)}.dock.split{flex-direction:row;justify-content:space-between;align-items:flex-end;flex-wrap:nowrap}.dock.split .scr{max-width:46vw}.dock.ph .seg button{padding:0 9px;font-size:12.5px}.dock.ph{right:auto;width:calc(352px + var(--sl));align-items:center}}
 @media (max-height:460px){.mode{min-height:62px;padding:9px 12px}.mode b{font-size:15px}.shoot{width:60px;height:60px}.big{min-height:50px}.side{gap:5px}.panel{top:calc(56px + var(--st))}}
 @media (prefers-reduced-motion:reduce){.toast,.btn,.mode{animation-duration:.01s;transition:none}}
+
+.sheet details summary{padding:12px 0;cursor:pointer;font-weight:700}
+.sheet details[open]{padding-bottom:12px}
+button#pn{pointer-events:auto;cursor:pointer}

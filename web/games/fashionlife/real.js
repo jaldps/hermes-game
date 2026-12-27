@@ -2,26 +2,83 @@
 // Data made by tools/body/Real.java and Skins.java. They use the same mesh as Bowbrawl's heroines, so clothes, poses and sliders are shared.
 import * as THREE from 'three';
 import { CHARACTERS } from '../archer/characters/index.js';
-import { registerBody, scalp } from '../archer/characters/realbody.js';
-import { registerShape } from '../archer/characters/shape.js';
+import { registerBody, scalp, bodyOf } from '../archer/characters/realbody.js';
+import { registerShape, moreSliders } from '../archer/characters/shape.js';
 import { BONES } from '../archer/characters/rig.js';
 import { unpack } from './unpack.js';
 import { bustOf } from './bust.js';
 let bust = null;
 
 const at = (f) => new URL('./real/' + f, import.meta.url), json = async (f) => (await fetch(at(f))).json(), [R, HAIRS, AVG, buf] = await Promise.all([json('real.json'), json('head.json'), json('skins.json'), unpack(at('real.bin'))]);
-const { n: N, m: M, t: T } = R, K = 2.6 / 32000, P0 = Float32Array.from(new Int16Array(buf, 0, N * 3), (v) => v * K); let o = N * 6; const FROM = new Uint16Array(buf, o, M); o += M * 2; const UV = new Int16Array(buf, o, M * 2); o += M * 4; const IDX = new Uint16Array(buf, o, T * 3); o += T * 6; const M0 = o;
-const memo = {}, morph = (k) => (memo[k] ??= (() => { const e = R.morphs[k], i = new Uint16Array(buf.slice(M0 + e.at, M0 + e.at + e.n * 2)), d = new Int16Array(buf.slice(M0 + e.at + e.n * 2, M0 + e.at + e.n * 8)), out = new Float32Array(N * 3); for (let q = 0; q < e.n; q++) for (let c = 0; c < 3; c++) out[i[q] * 3 + c] = d[q * 3 + c] * 1e-5; return out; })());
+R.own.legs ??= 0; R.own.drop ??= 0;   // a step of our own, see legStep
+const { n: N, m: M, t: T } = R, K = 2.6 / 32000, P0 = Float32Array.from(new Int16Array(buf, 0, N * 3), (v) => v * K), BODY = P0; let o = N * 6; const FROM = new Uint16Array(buf, o, M); o += M * 2; const UV = new Int16Array(buf, o, M * 2); o += M * 4; const IDX = new Uint16Array(buf, o, T * 3); o += T * 6; const M0 = o;
+/** Fuller legs: round their own middle line from the hip to under the knee. The thigh slider only rounds the top of them. */
+function legStep(P0 = BODY, J = R.J) {
+  const d = new Float32Array(N * 3), hip = J.thighL[1], kn = J.shinL[1], an = J.footL[1], n = 28, y1 = hip + 0.02, h = (y1 - an) / n, on = (i) => scalp.KIND[i] === 1 && scalp.armW[i] < 0.05, ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const mid = [1, -1].map((s) => { const l = Array.from({ length: n + 1 }, () => [9, -9, 9, -9]); for (let i = 0; i < N; i++) if (on(i) && P0[i * 3] * s > 0) { const k = Math.round((P0[i * 3 + 1] - an) / h), x = P0[i * 3], z = P0[i * 3 + 2]; if (k >= 0 && k <= n) { const q = l[k]; q[0] = Math.min(q[0], x); q[1] = Math.max(q[1], x); q[2] = Math.min(q[2], z); q[3] = Math.max(q[3], z); } } const c = l.map((q) => (q[1] > q[0] ? [(q[0] + q[1]) / 2, (q[2] + q[3]) / 2] : null)); for (let k = 1; k <= n; k++) c[k] ??= c[k - 1]; for (let k = n; k--;) c[k] ??= c[k + 1]; return c; });
+  for (let i = 0; i < N; i++) { const q = i * 3, x = P0[q], y = P0[q + 1]; if (!on(i) || y < an || y > hip + 0.1) continue; const s = x > 0 ? 1 : -1, t = Math.min(n - 0.001, (y - an) / h), k = Math.floor(t), u = t - k, c = mid[s > 0 ? 0 : 1], cx = c[k][0] * (1 - u) + c[k + 1][0] * u, cz = c[k][1] * (1 - u) + c[k + 1][1] * u;
+    const w = 0.42 * (0.42 * ss(an + 0.06, an + 0.3, y) + 0.58 * ss(kn - 0.08, kn + 0.22, y)) * (1 - ss(hip - 0.17, hip + 0.03, y)); let dx = (x - cx) * w; if (dx * s < 0) dx *= ss(0.004, 0.05, x * s); d[q] = dx; const dz = P0[q + 2] - cz; d[q + 2] = dz * w * (dz > 0 ? 1 - 0.55 * ss(hip - 0.4, hip, y) : 1); }
+  return d;
+}
+/** However wide the hips are, seen from the front they stay one curve: out from the waist to the widest point and in again to the knee. */
+function roundHips(out, P, shape) {
+  const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, amount = Math.max(ss(1, 1.3, shape.hips ?? 0), ss(0, 0.5, shape.legs ?? 0)); if (!amount) return;
+  const J = R.J, y0 = J.shinL[1] + 0.02, yp = J.thighL[1] - 0.06, y1 = J.spine[1] + 0.12, n = 40, h = (y1 - y0) / n, on = (i) => scalp.KIND[i] === 1 && scalp.armW[i] < 0.05;
+  for (const s of [1, -1]) {
+    const E = new Float32Array(n + 1).fill(-1); for (let i = 0; i < N; i++) if (on(i)) { const k = Math.round((P[i * 3 + 1] - y0) / h); if (k >= 0 && k <= n) E[k] = Math.max(E[k], (P[i * 3] + out[i * 3]) * s); } for (let k = 1; k <= n; k++) if (E[k] < 0) E[k] = E[k - 1];
+    for (let r = 0; r < 2; r++) for (let k = 1; k < n; k++) E[k] = (E[k - 1] + 2 * E[k] + E[k + 1]) / 4;
+    const kp = Math.round((yp - y0) / h); let top = 0; for (let k = kp - 3; k <= kp + 7; k++) top = Math.max(top, E[k]);
+    const to = E.map((e, k) => { const y = y0 + k * h, t = y > yp ? E[n] + (top - E[n]) * (1 - ss(0, 1, ((y - yp) / (y1 - yp)) ** 0.95)) : E[0] + (top - E[0]) * (1 - ss(0, 1, ((yp - y) / (yp - y0)) ** 0.88)); return (t - e) * amount; });
+    for (let i = 0; i < N; i++) { if (!on(i) || P[i * 3] * s <= 0) continue; const y = P[i * 3 + 1], t = (y - y0) / h; if (t < 0 || t >= n) continue; const k = Math.floor(t), u = t - k, e = E[k] * (1 - u) + E[k + 1] * u, d = to[k] * (1 - u) + to[k + 1] * u, x = (P[i * 3] + out[i * 3]) * s; out[i * 3] += d * s * ss(0.15, 1, x / e); }
+  }
+  // Smooth the displacement field, preserving the underlying anatomical detail.
+  // Only connect vertices on the same leg, even when the inner thighs touch.
+  smoothLegs(out, P, amount);
+}
+let legEdges;
+function smoothLegs(out, P, amount) {
+  const { shinL, spine, footL } = R.J;
+  if (!legEdges) {
+    const edges = [], tri = scalp.TRI;
+    for (let i = 0; i < tri.length; i += 3) for (let j = 0; j < 3; j++) {
+      const a = tri[i + j], b = tri[i + (j + 1) % 3], y = P[3*a + 1];
+      if (y < footL[1] || y > spine[1] + 0.18 || scalp.KIND[a] !== 1 || scalp.KIND[b] !== 1 ||
+          scalp.armW[a] > 0.05 || scalp.armW[b] > 0.05 || P[3*a] * P[3*b] < 0) continue;
+      edges.push(3*a, 3*b);
+    }
+    legEdges = new Uint32Array(edges);
+  }
+  const sum = new Float32Array(out.length), degree = new Uint16Array(N);
+  for (let i = 0; i < legEdges.length; i += 2) degree[legEdges[i]/3]++;
+  for (let pass = 0; pass < 7; pass++) {
+    sum.fill(0);
+    for (let i = 0; i < legEdges.length; i += 2) {
+      const a = legEdges[i], b = legEdges[i+1];
+      for (let k = 0; k < 3; k++) sum[a+k] += out[b+k];
+    }
+    for (let i = 0; i < N; i++) if (degree[i]) {
+      const y = P[3*i+1], w = 0.68 * amount * Math.max(0, Math.min(1, (spine[1]+0.16-y)/0.16, (y-footL[1])/0.2, 0.55+(y-shinL[1])*2));
+      for (let k = i*3; k < i*3+3; k++) out[k] += w * (sum[k]/degree[i] - out[k]);
+    }
+  }
+}
+const memo = {}, morph = (k) => (memo[k] ??= k === 'legs+' ? legStep() : k === 'drop+' ? new Float32Array(N * 3) : (() => { const e = R.morphs[k], i = new Uint16Array(buf.slice(M0 + e.at, M0 + e.at + e.n * 2)), d = new Int16Array(buf.slice(M0 + e.at + e.n * 2, M0 + e.at + e.n * 8)), out = new Float32Array(N * 3); for (let q = 0; q < e.n; q++) for (let c = 0; c < 3; c++) out[i[q] * 3 + c] = d[q * 3 + c] * 1e-5; return out; })());
 
-const TAKEN = [['joy', 'Joy'], ['hana', 'Hana'], ['isabella', 'Isabella'], ['emily', 'Emily'], ['lilith', 'Lilith'], ['asia', 'Asia'], ['julia', 'Julia'], ['alyssia', 'Alyssia'], ['ruby', 'Ruby']], OWNMANE = new Set(TAKEN.map(([k]) => k));   // finished characters fitted to our body: face, skin and hair share one name
+/** The fuller-leg, calf and bust-length sliders for Bowbrawl's three, whose mesh is the same. */
+moreSliders(['vela', 'nyx', 'sahra'], [['legs', 'Full legs (thigh to knee)'], ['calves', 'Calves'], ['drop', 'Bust length']], (k, id, D) => {
+  const { P, J } = bodyOf(id); if (k === 'legs') return legStep(P, J); if (k === 'calves') return morph('calves+').map((v) => v / 1.1);
+  const d = new Float32Array(N * 3), b = D.bust, w = new Float32Array(N); let m = 0; for (let i = 0; i < N; i++) m = Math.max(m, w[i] = Math.hypot(b[i * 3], b[i * 3 + 1], b[i * 3 + 2])); for (let i = 0; i < N; i++) { const q = w[i] / m; if (scalp.KIND[i] !== 1 || scalp.armW[i] > 0.4 || q < 0.02) continue; d[i * 3] = Math.sign(P[i * 3]) * 0.008 * q; d[i * 3 + 1] = -0.052 * q; d[i * 3 + 2] = -0.004 * q; } return d;
+}, (out, P, shape) => { if (shape.legs > 0) roundHips(out, P, { legs: shape.legs }); });
+
+const TAKEN = [['joy', 'Joy'], ['hana', 'Hana'], ['isabella', 'Isabella'], ['emily', 'Emily'], ['lilith', 'Lilith'], ['asia', 'Asia'], ['julia', 'Julia'], ['alyssia', 'Alyssia'], ['ruby', 'Ruby'], ['alina', 'Alina'], ['anna', 'Anna'], ['afrique', 'Nala'], ['asila', 'Asila'], ['walking', 'Marisol'], ['adriana', 'Vera'], ['arianna', 'Paola'], ['angelica', 'Dahlia'], ['dove', 'Bianca'], ['kira', 'Kira'], ['desiree', 'Coral'], ['noelle', 'Noelle'], ['amara', 'Amara'], ['tina', 'Greta'], ['tessa', 'Tessa'], ['minim', 'Sabine'], ['selene', 'Ondine'], ['leather', 'Noor'], ['jeans', 'Greer']], OWNMANE = new Set(TAKEN.map(([k]) => k));   // finished characters fitted to our body: face, skin and hair share one name
 export const FACES = [['natural', 'Sofia'], ...TAKEN, ['european', 'European'], ['nordic', 'Nordic'], ['latina', 'Latina'], ['afro', 'Afro'], ['asian', 'Asian'], ['arab', 'Arab'], ['indian', 'Indian'], ['bimbo', 'Bimbo']];
 export const SKINS = [['natural', 'Sofia'], ...TAKEN, ['fair', 'Fair'], ['light', 'Light'], ['freckles', 'Freckles'], ['asian', 'Ivory'], ['olive', 'Olive'], ['bronze', 'Bronze'], ['brown', 'Brown'], ['deep', 'Deep']];
-export const MANES = [['bun', 'Low bun'], ['mane_joy', 'Straight bob'], ['mane_hana', 'Long with fringe'], ['mane_isabella', 'Long and straight'], ['mane_emily', 'Wild short'], ['mane_lilith', 'Heavy waves'], ['mane_asia', 'Dark layers'], ['mane_alyssia', 'Blunt bob'], ['mane_ruby', 'Red Hollywood waves'], ['adrienne', 'Side sweep'], ['hazel', 'Loose waves'], ['daisy', 'Half up'], ['ashley', 'Soft curl'], ['katherine', 'Long bangs'], ['keylth', 'Sleek long'], ['wavybob', 'Wavy bob'], ['bobbangs', 'Bob with bangs'], ['buns', 'Space buns'], ['rows', 'Braided rows'], ['ponytail', 'Ponytail'], ['braid', 'Long braid'], ['updo', 'Vintage updo']];
+export const MANES = [['bun', 'Low bun'], ['mane_joy', 'Straight bob'], ['mane_hana', 'Long with fringe'], ['mane_isabella', 'Long and straight'], ['mane_emily', 'Wild short'], ['mane_lilith', 'Heavy waves'], ['mane_asia', 'Dark layers'], ['mane_alyssia', 'Blunt bob'], ['mane_ruby', 'Red Hollywood waves'], ['mane_desiree', 'Angled bob'], ['mane_kira', 'Two buns, half down'], ['mane_dove', 'Long platinum'], ['mane_angelica', 'Dark wavy bob'], ['mane_adriana', 'Side-parted waves'], ['mane_walking', 'Afro puff'], ['mane_asila', 'High ponytail'], ['mane_afrique', 'Twist-out'], ['mane_alina', 'Loose with a fringe'], ['adrienne', 'Side sweep'], ['hazel', 'Loose waves'], ['daisy', 'Half up'], ['ashley', 'Soft curl'], ['katherine', 'Long bangs'], ['keylth', 'Sleek long'], ['wavybob', 'Wavy bob'], ['bobbangs', 'Bob with bangs'], ['buns', 'Space buns'], ['rows', 'Braided rows'], ['ponytail', 'Ponytail'], ['braid', 'Long braid'], ['updo', 'Vintage updo']];
 export const BROWS = [['none', 'Her own'], ['brow_soft', 'Soft brows'], ['brow_arch', 'Arched'], ['brow_straight', 'Straight'], ['brow_feather', 'Feathered'], ['brow_thin', 'Thin']], LASHES = [['lash_soft', 'Natural lashes'], ['lash_full', 'Full lashes']];
 export const HAIR_TONES = [0x14100f, 0x2a1710, 0x4a2c1c, 0x54301f, 0x7a4a2a, 0x9a4a24, 0xb8884a, 0xd8b878, 0xf0dca0, 0xb0b2b8, 0x8a1016, 0x2f6fc8];
 /** Face sliders: key, label, lowest, highest. */
 export const FEATURES = [['lips', 'Lips: natural to overfilled', -0.4, 1.3], ['mouth', 'Mouth width', -1, 1], ['eyes', 'Eye size', -0.8, 0.8], ['slant', 'Eye tilt', -0.8, 1], ['nose', 'Nose width', -0.8, 1], ['cheeks', 'Cheekbones', -0.8, 1], ['jaw', 'Jaw', -0.8, 1]];
-export const FIGURE = [['bust', 'Bust'], ['waist', 'Waist (narrower)'], ['hips', 'Hips'], ['glutes', 'Glutes'], ['arms', 'Arms'], ['thighs', 'Thighs'], ['calves', 'Calves'], ['shoulders', 'Shoulders'], ['neck', 'Neck'], ['tone', 'Muscle tone'], ['thick', 'Thick (whole build)']];
+export const FIGURE = [['bust', 'Bust'], ['drop', 'Bust length (fuller busts)'], ['waist', 'Waist (narrower)'], ['hips', 'Hips'], ['glutes', 'Glutes'], ['arms', 'Arms'], ['thighs', 'Thighs'], ['legs', 'Full legs (thigh to knee)'], ['calves', 'Calves'], ['shoulders', 'Shoulders'], ['neck', 'Neck'], ['tone', 'Muscle tone'], ['thick', 'Thick (whole build)']];
 
 const who = (id, name, title, face, skin, hair, eyes, lips, mane, brow, feat, figure) => ({ id, name, title, look: { face, skin, tone: 1, mane, hair, iris: eyes, lipC: lips, lipK: 0.55, brow, lash: 'lash_soft', ...feat }, figure });
 export const WOMEN = [
@@ -34,6 +91,23 @@ export const WOMEN = [
   who('asia', 'Asia', 'Ember eyes', 'asia', 'asia', 0x17130f, 0x4a3020, 0xb8706a, 'mane_asia', 'none', { lipK: 0.12 }, { bust: 0.5, hips: 0.45, waist: 0.55, glutes: 0.45 }),
   who('julia', 'Julia', 'First light', 'julia', 'julia', 0xb8945c, 0x6a8a5a, 0xc07860, 'katherine', 'brow_soft', { lipK: 0.25 }, { bust: 0.35, hips: 0.35, waist: 0.45 }),
   who('alyssia', 'Alyssia', 'Night shift', 'alyssia', 'alyssia', 0x1a1a22, 0x7a7a50, 0xa01824, 'mane_alyssia', 'none', { lipK: 0.12 }, { bust: 0.6, hips: 0.5, waist: 0.6, glutes: 0.5 }),
+  who('alina', 'Alina', 'Silver minute', 'alina', 'alina', 0x2a1c16, 0x3a2418, 0xb8606a, 'mane_alina', 'none', { lipK: 0.12 }, { bust: 0.7, waist: 0, hips: 0.3, glutes: 1.2, thighs: 0.8, calves: 0.9 }),
+  who('anna', 'Anna', 'Salt and freckles', 'anna', 'anna', 0x4a3020, 0x4a3020, 0xa8584c, 'mane_alina', 'none', { lipK: 0.12 }, { bust: 0.5, waist: 0.4, hips: 0, glutes: 1.2, thighs: 0.7, calves: 0.7 }),
+  who('afrique', 'Nala', 'Second encore', 'afrique', 'afrique', 0x1a1210, 0x3a2010, 0x8a3a3c, 'mane_afrique', 'none', { lipK: 0.12 }, { bust: 0.7, waist: 1.1, hips: 0.2, glutes: 1.2, thighs: 1.2, calves: 0.9 }),
+  who('asila', 'Asila', 'Clean serve', 'asila', 'asila', 0x1c1310, 0x4a3018, 0xb0605a, 'mane_asila', 'none', { lipK: 0.12 }, { bust: 0.4, waist: 0.7, hips: 0.3, glutes: 1.2, thighs: 0.9, calves: 1 }),
+  who('walking', 'Marisol', 'Long way home', 'walking', 'walking', 0x2a1a12, 0x4a3020, 0xb05a54, 'mane_walking', 'none', { lipK: 0.12 }, { bust: 0.7, waist: 0, hips: 0, glutes: 0.9, thighs: 0.5, calves: 0.4 }),
+  who('adriana', 'Vera', 'Last word', 'adriana', 'adriana', 0x4a3020, 0x5a4a30, 0xa8504c, 'mane_adriana', 'none', { lipK: 0.12 }, { bust: 0.6, waist: 0, hips: 0, glutes: 1, thighs: 0.1, calves: 0.5 }),
+  who('arianna', 'Paola', 'Corner office', 'arianna', 'arianna', 0x2a1a14, 0x4a3020, 0xb0585a, 'mane_asila', 'none', { lipK: 0.12 }, { bust: 0.75, waist: 0.5, hips: 0, glutes: 1.2, thighs: 0.6, calves: 0.5 }),
+  who('angelica', 'Dahlia', 'Velvet hour', 'angelica', 'angelica', 0x2a1a14, 0x4a3020, 0xb0605c, 'mane_angelica', 'none', { lipK: 0.12 }, { bust: 0.6, hips: 0.5, waist: 0.6, glutes: 0.5 }),
+  who('dove', 'Bianca', 'White noise', 'dove', 'dove', 0xd8c8a8, 0x5a7a90, 0xb8545c, 'mane_dove', 'none', { lipK: 0.12 }, { bust: 0.45, hips: 0.4, waist: 0.6, glutes: 0.4 }),
+  who('kira', 'Kira', 'Two buns, no brakes', 'kira', 'kira', 0x5a4a48, 0x5a4a30, 0xb0605c, 'mane_kira', 'none', { lipK: 0.12 }, { bust: 0.4, hips: 0.4, waist: 0.6, glutes: 0.6, thighs: 0.3 }),
+  who('desiree', 'Coral', 'High tide', 'desiree', 'desiree', 0x2a1710, 0x4a3018, 0xb0584c, 'mane_desiree', 'brow_arch', { lipK: 0.12 }, { bust: 0.6, waist: 0.6, hips: 0.3, glutes: 1.2, thighs: 1.2, calves: 0.7 }),
+  who('noelle', 'Noelle', 'Soft focus', 'noelle', 'noelle', 0x4a2c1c, 0x7a8a6a, 0xc06a64, 'mane_isabella', 'none', { lipK: 0.12 }, { bust: 0.35, hips: 0.35, waist: 0.5 }),
+  who('amara', 'Amara', 'Still water', 'amara', 'amara', 0x14100f, 0x2a1810, 0x9a4a40, 'rows', 'none', { lipK: 0.12 }, { bust: 0.4, hips: 0.5, waist: 0.7, glutes: 0.7, thighs: 0.4 }),
+  who('tessa', 'Tessa', 'Everybody’s friend', 'tessa', 'tessa', 0xd8b878, 0x5a4028, 0xc06a68, 'mane_hana', 'none', { lipK: 0.12 }, { bust: 0.6, hips: 0.5, waist: 0.4, glutes: 0.5 }),
+  who('selene', 'Ondine', 'Red signature', 'selene', 'selene', 0x2a2024, 0x6a7a74, 0xa01424, 'mane_lilith', 'none', { lipK: 0.12 }, { bust: 0.55, hips: 0.35, waist: 0.7, glutes: 0.6, thighs: 0.2 }),
+  who('jeans', 'Greer', 'Main street', 'jeans', 'jeans', 0xb89058, 0x5a7896, 0xb0504c, 'hazel', 'none', { lipK: 0.12 }, { bust: 0.85, hips: 0.45, waist: 0.8, glutes: 0.8, thighs: 0.4, calves: 0.4 }),
+  who('leather', 'Noor', 'Backstage pass', 'leather', 'leather', 0x14100f, 0x3a2416, 0xb05a50, 'mane_hana', 'none', { lipK: 0.12 }, { bust: 1, hips: 0.8, waist: 0.9, glutes: 1.2, thighs: 0.9, calves: 0.8 }),
   who('elena', 'Elena', 'Gallery muse', 'european', 'light', 0x4a2c1c, 0x6a8a6a, 0xb04a50, 'hazel', 'brow_soft', { lips: 0.1 }, {}),
   who('astrid_r', 'Freya', 'Northern light', 'nordic', 'fair', 0xd8b878, 0x5a8fc0, 0xc06468, 'keylth', 'brow_soft', {}, { bust: 0.35, hips: 0.35 }),
   who('camila', 'Camila', 'Heat of the city', 'latina', 'olive', 0x2a1710, 0x5a3318, 0xa83a40, 'ashley', 'brow_arch', { lips: 0.3 }, { bust: 0.5, hips: 0.5, glutes: 0.65, thighs: 0.4, waist: 0.6 }),
@@ -85,7 +159,8 @@ function finer(m, top, E = 0.013) {
 }
 function skin(ctx) {
   const { real: B, rig, covered } = ctx, s = state.get(ctx.def.id), pos = new Float32Array(M * 3), nor = new Float32Array(M * 3), si = new Uint8Array(M * 4), sw = new Float32Array(M * 4), fx = new Float32Array(M * 2), idx = [], src = [];
-  for (let i = 0; i < M; i++) { const v = FROM[i]; for (let c = 0; c < 3; c++) { pos[i * 3 + c] = B.P[v * 3 + c]; nor[i * 3 + c] = B.N[v * 3 + c]; } for (let c = 0; c < 4; c++) { si[i * 4 + c] = B.SI[v * 4 + c]; sw[i * 4 + c] = B.SW[v * 4 + c] / 255; } fx[i * 2] = scalp.KIND[v]; fx[i * 2 + 1] = scalp.LIP[v] / 255; src.push([[v, 1]]); }
+  const own = state.get(ctx.def.id)?.look.mane?.startsWith("mane_"), rooted = (v) => { if (!own || scalp.KIND[v] !== 1) return 0; const y = P0[v * 3 + 1] - 1.25 * (P0[v * 3 + 2] - 0.055) - 2.052, t = Math.min(1, Math.max(0, y / 0.02)); return P0[v * 3 + 1] > 2 ? t * t * (3 - 2 * t) : 0; };   // under her hair the scalp takes the colour of the roots
+  for (let i = 0; i < M; i++) { const v = FROM[i]; for (let c = 0; c < 3; c++) { pos[i * 3 + c] = B.P[v * 3 + c]; nor[i * 3 + c] = B.N[v * 3 + c]; } for (let c = 0; c < 4; c++) { si[i * 4 + c] = B.SI[v * 4 + c]; sw[i * 4 + c] = B.SW[v * 4 + c] / 255; } fx[i * 2] = scalp.KIND[v]; fx[i * 2 + 1] = scalp.LIP[v] / 255 - rooted(v); src.push([[v, 1]]); }
   for (let t = 0; t < IDX.length; t += 3) { const a = FROM[IDX[t]], b = FROM[IDX[t + 1]], c = FROM[IDX[t + 2]]; if (scalp.KIND[a] === 3 || (covered[a] && covered[b] && covered[c])) continue; idx.push(IDX[t], IDX[t + 1], IDX[t + 2]); }
   if (s.look.mane === 'mane_joy') for (let i = 0; i < M; i++) { const x = pos[i * 3], a = Math.abs(x); if (a > 0.076 && pos[i * 3 + 1] > 1.96) pos[i * 3] = Math.sign(x) * (0.076 + (a - 0.076) * 0.2); }   /* the bob hangs straight down over her ears */
   if (s.look.mane === 'bun') { const under = (i) => { const v = FROM[i] * 3, x = Math.abs(P0[v]), y = P0[v + 1], z = P0[v + 2]; return y > 2.0 && y - 1.25 * (z - 0.055) > (z > 0.03 ? 2.05 : 2.026) && !(x > 0.083 && z < 0.056 && z > 0.004 && y < 2.05); }; for (let t = idx.length - 3; t >= 0; t -= 3) if (under(idx[t]) && under(idx[t + 1]) && under(idx[t + 2])) idx.splice(t, 3); }   /* pinned hair lies closer than her scalp */
@@ -102,16 +177,16 @@ export async function cast(id, own) {
   if (s.key !== key) {
     const P = P0.slice(), d = new Float32Array(N * 3), eye = [0, 0, 0]; for (const [k, v] of [['f_' + l.face, 1], ...FEATURES.map((f) => [f[0], l[f[0]] ?? 0])]) { if (!v) continue; const m = morph(k); for (let i = 0; i < d.length; i++) d[i] += m[i] * v; for (let c = 0; c < 3; c++) eye[c] += R.morphs[k].eye[c] * v; } if (high) for (let i = 0; i < N; i++) { const t = Math.min(1, Math.max(0, (P0[i * 3 + 1] - 2.085) / 0.05)), f = 1 - t * t * (3 - 2 * t); if (f < 1) for (let c = 0; c < 3; c++) d[i * 3 + c] *= f; }   /* under other hair her forehead ends where that hair begins */ for (let i = 0; i < d.length; i++) P[i] += d[i];
     const J = structuredClone(R.J); J.eyeL = J.eyeL.map((v, c) => v + eye[c]); J.eyeR = [-J.eyeL[0], J.eyeL[1], J.eyeL[2]]; registerBody(id, P, J, R.heel); s.delta = d; s.key = key;
-    s.steps ??= Object.fromEntries(FIGURE.map(([k]) => [k, morph(k + '+').map((v) => v / (1.1 - R.own[k]))])); registerShape(id, { ...R.own }, s.steps, (bust ??= bustOf(P0, scalp.TRI, (i) => scalp.KIND[i] !== 1 || scalp.armW[i] > 0.4)));
+    s.steps ??= Object.fromEntries(FIGURE.map(([k]) => [k, morph(k + '+').map((v) => v / (1.1 - R.own[k]))])); registerShape(id, { ...R.own }, s.steps, (bust ??= bustOf(P0, scalp.TRI, (i) => scalp.KIND[i] !== 1 || scalp.armW[i] > 0.4)), roundHips);
   }
   s.look = l; s.def.palette = { skin: new THREE.Color().setRGB(...AVG[l.skin], THREE.SRGBColorSpace).getHex(), hair: l.hair, hair2: l.hair, eyes: l.iris, lips: l.lipC, brow: l.hair, shadow: 0x3a2420 }; s.def.figure = { ...R.own, ...byId.get(id).figure };
 }
 export const figureOf = (id) => ({ ...R.own, ...byId.get(id).figure });
 /** Pictures and values her material needs. */
-export const paint = (id) => { const s = state.get(id); if (!s) return null; const a = new THREE.Color().setRGB(...AVG[s.look.skin], THREE.SRGBColorSpace); return { age: s.look.age ?? 0, deep: Math.min(1, Math.max(0, (a.r * 0.3 + a.g * 0.6 + a.b * 0.1 - 0.03) / 0.25)), skin: texs.get(`skin_${s.look.skin}.jpg`), hair: texs.get(`${s.look.mane}.jpg`), brow: texs.get(`${s.look.brow}.jpg`) ?? texs.get(`${s.look.lash ?? 'lash_soft'}.jpg`), lash: texs.get(`${s.look.lash ?? 'lash_soft'}.jpg`), avg: new THREE.Vector3(a.r, a.g, a.b), lipK: s.look.lipK }; };
+export const paint = (id) => { const s = state.get(id); if (!s) return null; const a = new THREE.Color().setRGB(...AVG[s.look.skin], THREE.SRGBColorSpace); return { root: new THREE.Color(s.look.hair).multiplyScalar(0.45), age: s.look.age ?? 0, deep: Math.min(1, Math.max(0, (a.r * 0.3 + a.g * 0.6 + a.b * 0.1 - 0.03) / 0.25)), skin: texs.get(`skin_${s.look.skin}.jpg`), hair: texs.get(`${s.look.mane}.jpg`), brow: texs.get(`${s.look.brow}.jpg`) ?? texs.get(`${s.look.lash ?? 'lash_soft'}.jpg`), lash: texs.get(`${s.look.lash ?? 'lash_soft'}.jpg`), avg: new THREE.Vector3(a.r, a.g, a.b), lipK: s.look.lipK }; };
 export const REAL_GLSL = `if (kd == 1) {
   skinK = 1.; vec3 sk = texture2D(uSkin, vUv4.xy).rgb; vec3 tone = diffuseColor.rgb; diffuseColor.rgb *= sk / uSkinAvg; skL = dot(sk / uSkinAvg, vec3(.3, .6, .1)); vec2 e = vec2(abs(vBind.x) - uEye.x, vBind.y - uEye.y); float face = smoothstep(uEye.z - .05, uEye.z - .02, vBind.z);
-  float lp = smoothstep(.22, .6, vFx.y) * face; vec3 lc = uLip * (.35 + .75 * clamp(skL * 1.25, .3, 1.5)); diffuseColor.rgb = mix(diffuseColor.rgb, lc, lp * uLipK); fxR = -.22 * lp;
+  float lp = smoothstep(.22, .6, vFx.y) * face; vec3 lc = uLip * (.35 + .75 * clamp(skL * 1.25, .3, 1.5)); diffuseColor.rgb = mix(diffuseColor.rgb, lc, lp * uLipK); fxR = -.22 * lp; diffuseColor.rgb = mix(diffuseColor.rgb, uRoot * (.75 + .5 * skL), smoothstep(.1, .8, -vFx.y));
   float lid = smoothstep(.030, .012, length((e - vec2(.002, .008)) / vec2(1.3, .75))) * smoothstep(-.002, .004, e.y); diffuseColor.rgb *= mix(vec3(1.), vec3(.6, .5, .5), lid * face * .55);
   float ck = exp(-dot((e - vec2(.016, -.04)) / vec2(.022, .016), (e - vec2(.016, -.04)) / vec2(.022, .016))); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.06, .8, .78), ck * face * .4);
   if (uAge > 0. && face > 0.) {   // fine lines: beside the nose and mouth, at the outer corners of the eyes, under them, on the forehead

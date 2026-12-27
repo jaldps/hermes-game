@@ -9,14 +9,19 @@ const REC = ['hips', 'spine', 'chest', 'neck', 'head', 'upperArmL', 'foreArmL', 
 export const DANCES = [
   { id: 'arms', n: 'Arms hip hop', d: 'all shoulders and elbows' }, { id: 'snake', n: 'Snake hip hop', d: 'a wave from head to heel' }, { id: 'booty', n: 'Booty hip hop', d: 'forward and back again', back: 1 }, { id: 'twerk', n: 'Twerk', d: 'low, quick and on the beat' },
   { id: 'rumba', n: 'Rumba', d: 'small steps, big hips' }, { id: 'belly', n: 'Belly dance', d: 'arms up and once round the room' }, { id: 'pole', n: 'Pole dance', d: 'down, round and up again', pole: 0.363, hold: 'L' },
+  { id: 'polesway', n: 'Pole sway', d: 'one hand on the brass, hips to the beat', rec: 'lambada', pole: 0.42, hold: 'L', spot: 1 }, { id: 'polesnake', n: 'Pole snake', d: 'a wave, from the hand down', rec: 'snake', pole: 0.42, hold: 'R', spot: 1 }, { id: 'polelow', n: 'Pole, low', d: 'down there and staying', rec: 'twerk', pole: 0.44, hold: 'L', spot: 1 },
+  { id: 'lambada', n: 'Lambada', d: 'close, even without anybody', roam: 0.4 }, { id: 'whirl', n: 'Whirl', d: 'across the floor and round', roam: 0.55 }, { id: 'charleston', n: 'Charleston', d: 'kicks, 1926' }, { id: 'modern', n: 'Modern dance', d: 'one long breath', roam: 0.35, back: 1 }, { id: 'pirouette', n: 'Pirouette', d: 'prepare, up, hold', back: 1 },
+  { id: 'temple', n: 'Temple dance', d: 'bent knees, clear hands' }, { id: 'lotus', n: 'Lotus dance', d: 'one foot up, eyes ahead', roam: 0.4 }, { id: 'yoga', n: 'Yoga', d: 'the tree and the dancer', back: 1 },
 ];
-const BY = Object.fromEntries(DANCES.map((d) => [d.id, d])), ready = new Map();
+/** Two halves of one dance, recorded together: they share the middle of the floor. */
+const HALVES = [{ id: 'salsa', n: 'Salsa', back: 1 }, { id: 'salsa2', n: 'Salsa', back: 1 }];
+const BY = Object.fromEntries([...DANCES, ...HALVES].map((d) => [d.id, d])), ready = new Map();
 export const danceOf = (id) => BY[id];
 /** The dance as a pose. o: from = second it starts at, sp = speed, mir = left and right changed, at / ry = place and direction in a group. */
 export const danceTo = (id, o = {}) => ({ n: BY[id].n, clip: id, L: {}, R: {}, clear: 1, ...(BY[id].pole && { prop: 'pole', ry: 0.95 }), ...o });   // at the pole she stands sideways, or it would hide her
-export const lengthOf = (id) => DATA[id].n / FPS;
+export const lengthOf = (id) => DATA[BY[id].rec ?? id].n / FPS;
 function open(id) {   // unpacked the first time somebody dances it
-  if (ready.has(id)) return ready.get(id); const { n, d } = DATA[id], s = atob(d), u = new Uint8Array(s.length); for (let i = 0; i < u.length; i++) u[i] = s.charCodeAt(i); const a = new Int16Array(u.buffer), back = BY[id].back;
+  if (ready.has(id)) return ready.get(id); const { n, d } = DATA[BY[id].rec ?? id], s = atob(d), u = new Uint8Array(s.length); for (let i = 0; i < u.length; i++) u[i] = s.charCodeAt(i); const a = new Int16Array(u.buffer), back = BY[id].back;
   const drift = [68, 70].map((k) => (back ? 0 : (a[(n - 1) * SIZE + k] - a[k]) / (n - 1))); for (let i = 0; i < n; i++) { a[i * SIZE + 68] -= drift[0] * (i - n / 2); a[i * SIZE + 70] -= drift[1] * (i - n / 2); }   // the end meets the beginning
   const r = { a, n, back }; ready.set(id, r); return r;
 }
@@ -33,7 +38,7 @@ const turnTo = (q, from, to) => q.premultiply(_q.setFromUnitVectors(d1.copy(from
 /** Write this moment of the dance into g.Q / g.P. */
 export function solveDance(g, pose) {
   const now = g.poseT ?? 0, D = open(pose.clip), info = BY[pose.clip], mir = !!pose.mir, J = g.J, leg = g.len.th + g.len.sh, sole = g.size.sole, G = (g.ground = -(g.B.lift ?? 0)); sample(D, (pose.from ?? 0) + now * (pose.sp ?? 1), mir);
-  g.Q[0].identity(); g.P[0].set(0, 0, 0); for (const b of REC) g.Q[BI[b]].copy(qs[b]); const [h, fl, fr] = pts, mid = off.set(0, J.thighL[1] - J.hips[1], J.thighL[2] - J.hips[2]).applyQuaternion(g.Q[1]), hx = h.x * leg, hy = G + sole + (h.y - 0.012) * leg, hz = h.z * leg; g.P[1].set(hx - mid.x, hy - mid.y, hz - mid.z);
+  g.Q[0].identity(); g.P[0].set(0, 0, 0); for (const b of REC) g.Q[BI[b]].copy(qs[b]); const [h, fl, fr] = pts; if (info.spot) h.x = h.z = 0; else if (info.roam) { h.x *= info.roam; h.z *= info.roam; } const mid = off.set(0, J.thighL[1] - J.hips[1], J.thighL[2] - J.hips[2]).applyQuaternion(g.Q[1]), hx = h.x * leg, hy = G + sole + (h.y - 0.012) * leg, hz = h.z * leg; g.P[1].set(hx - mid.x, hy - mid.y, hz - mid.z);
   for (const b of ['spine', 'chest', 'neck', 'head']) g._joint(b);
   for (const [k, s, F] of [['L', 1, fl], ['R', -1, fr]]) {
     const foot = BI['foot' + k], q = g.Q[foot]; T.set(hx + F.x * leg + s * 0.012, hy + F.y * leg, hz + F.z * leg); let low = 0; for (const z of [0.12, -0.06]) low = Math.min(low, p.set(0, -sole, z).applyQuaternion(q).y); T.y = Math.max(T.y, G - low);   // neither the toe nor the heel goes into the floor
@@ -54,4 +59,4 @@ export function solveDance(g, pose) {
 }
 /** For the photo book: each alone, and some for two and three. */
 const line = (id, k, o = {}) => Array.from({ length: k }, (_, i) => danceTo(id, { at: k === 2 ? [i ? 0.72 : -0.72, 0] : [[0, 0.5], [-1.15, -0.35], [1.15, -0.35]][i], ...o }));
-export const DANCE_BOOK = [...DANCES.map((d) => danceTo(d.id)), ...['arms', 'snake', 'rumba', 'twerk'].flatMap((id) => [{ n: `${BY[id].n}, two`, g: line(id, 2) }, { n: `${BY[id].n}, three`, g: line(id, 3) }]), { n: 'Rumba, face to face', g: [danceTo('rumba', { at: [-0.55, 0], ry: 1.35 }), danceTo('rumba', { at: [0.55, 0], ry: -1.35, mir: 1 })] }];
+export const DANCE_BOOK = [...DANCES.map((d) => danceTo(d.id)), ...['arms', 'snake', 'rumba', 'twerk', 'lambada', 'charleston', 'temple'].flatMap((id) => [{ n: `${BY[id].n}, two`, g: line(id, 2) }, { n: `${BY[id].n}, three`, g: line(id, 3) }]), { n: 'Salsa for two', g: [danceTo('salsa', { at: [0, 0] }), danceTo('salsa2', { at: [0, 0] })] }, { n: 'Rumba, face to face', g: [danceTo('rumba', { at: [-0.55, 0], ry: 1.35 }), danceTo('rumba', { at: [0.55, 0], ry: -1.35, mir: 1 })] }];

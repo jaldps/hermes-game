@@ -36,7 +36,7 @@ function finer(f, E = 0.014 / K) {
   return { ...f, n: N, t: out.length / 3, pos, uv, idx: out, si, sw };
 }
 /** Fetch what a list of garment ids needs; dress() itself is synchronous. */
-export const fetchFits = (ids) => Promise.all(ids.map(async (id) => { if (!files.get(id)?.n) { const p = files.get(id) ?? load(id); files.set(id, p); files.set(id, await p); } }));
+export const fetchFits = (ids) => Promise.all(ids.filter(id => id !== 'bikinislip').map(async (id) => { if (!files.get(id)?.n) { const p = files.get(id) ?? load(id); files.set(id, p); files.set(id, await p); } }));
 
 /** Cut a garment open along a clean line: [kind, x or half width, height, slope]. 1 = slit in the skirt from height down, 2 = low neckline, 3 = open back.
  *  [4, 0, 0, 0] = a net: its holes stay open everywhere, so it is only ever listed together with closed pieces worn under it. */
@@ -44,8 +44,17 @@ const openAt = (cut, x, y, z) => cut && (cut[0] === 1 ? z > -0.04 && y < cut[2] 
 /** Add a garment to the figure being built. o: lift (cm further out), c (colour instead of its own), rough, metal, sheer, cut */
 /** distance of every point of a garment from the nearest skin point */
 function standoff(P, n, B) { const d = new Float32Array(n), m = B.length / 3; for (let i = 0; i < n; i++) { const x = P[i * 3] * K, y = P[i * 3 + 1] * K, z = P[i * 3 + 2] * K; let b = 9; for (let j = 0; j < m; j++) { const dy = B[j * 3 + 1] - y; if (dy > 0.06 || dy < -0.06) continue; const q = (B[j * 3] - x) ** 2 + dy * dy + (B[j * 3 + 2] - z) ** 2; if (q < b) b = q; } d[i] = Math.sqrt(b); } return d; }
-export const FLOWS = new Set(['pleatmini', 'tulle', 'tieredmini', 'asymskirt', 'maxi', 'haltermini', 'sarong', 'skating', 'haltermidi', 'frillparty', 'column', 'slitgown', 'goddess', 'gala', 'petal', 'qipao', 'slip', 'mod']);   // skirts that fall by their weight when she sits (runway/drape.js)
+// Use fit asset IDs here (some differ from the menu IDs). The lining and
+// the seated cloth solver must agree about which pieces are skirts.
+export const FLOWS = new Set([
+  'pleatmini', 'jeanskirt', 'miniskirt', 'bodymini', 'skater', 'tieredmini',
+  'polkaskirt', 'asymskirt', 'fullskirt', 'sarong', 'skating', 'haltermini',
+  'haltermidi', 'frillparty', 'slitgown', 'goddess', 'qipao', 'minitube',
+  'tubedress', 'mfmini', 'cocktail', 'keyhole', 'haltertwo', 'leopardmini',
+  'longsleeve', 'ballet', 'evening', 'ballgown',
+]);
 export function sewOn(ctx, hero, id, o = {}) {
+  if (id === 'bikinislip') return o.close ? ctx.skirtBrief() : ctx.onyxBrief();   // close: worn under a dress
   if (!FLOWS.has(id) || o.sheer) return sew(ctx, hero, id, o); const was = ctx.covered.slice(), g = sew(ctx, hero, id, o), P = g.attributes.position.array, T = ctx.real.J.thighL[1]; let bot = 9, a = 9, b = -9; for (let i = 0; i < P.length; i += 3) { bot = Math.min(bot, P[i + 1]); if (Math.abs(P[i + 1] - T + 0.15) < 0.05) { a = Math.min(a, P[i + 2]); b = Math.max(b, P[i + 2]); } }
   if (b > a) { g.userData.shell = { top: T + 0.12, bot, zc: (a + b) / 2 }; ctx.loose ??= new Uint8Array(was.length); for (let i = 0; i < was.length; i++) if (ctx.covered[i] && !was[i]) ctx.loose[i] = 1; } return g;
 }
@@ -53,7 +62,10 @@ function sew(ctx, hero, id, o = {}) {
   const f = files.get(id); if (!f?.n) throw new Error('not loaded: ' + id); const n = f.n, body = HERO[hero] ?? 3, P = f.pos[body], pos = new Array(n * 6), nor = new Float32Array(n * 3), lift = (o.lift ?? 0) / 100;
   const key = new Map(), w = new Uint32Array(n); for (let i = 0; i < n; i++) { const k = P[i * 3] + ',' + P[i * 3 + 1] + ',' + P[i * 3 + 2]; if (!key.has(k)) key.set(k, i); w[i] = key.get(k); }   // smooth across the seams of the picture
   for (let k = 0; k < f.idx.length; k += 3) { const a = f.idx[k] * 3, b = f.idx[k + 1] * 3, c = f.idx[k + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], q = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]; for (const i of [a, b, c]) { const j = w[i / 3] * 3; for (let e = 0; e < 3; e++) nor[j + e] += q[e]; } }
-  const N2 = new Array(n * 6); for (let i = 0; i < n; i++) { const j = w[i] * 3, l = Math.hypot(nor[j], nor[j + 1], nor[j + 2]) || 1; for (let e = 0; e < 3; e++) { const v = nor[j + e] / l, p = P[i * 3 + e] * K + v * lift; N2[i * 3 + e] = v; N2[(n + i) * 3 + e] = -v; pos[i * 3 + e] = p; pos[(n + i) * 3 + e] = p - v * 0.0025; } }
+  // Leave ease for the waistband, fading to the original cut at the hem
+  // and upper torso. Use the same offset on both sides of the fabric.
+  const skirt = FLOWS.has(id), hip = ctx.real.J.hips[1];
+  const N2 = new Array(n * 6); for (let i = 0; i < n; i++) { const j = w[i] * 3, room = skirt ? 0.009 * Math.exp(-(((P[i*3+1]*K - hip + 0.045)/0.107)**2)) : 0, l = Math.hypot(nor[j], nor[j + 1], nor[j + 2]) || 1; for (let e = 0; e < 3; e++) { const v = nor[j + e] / l, p = P[i * 3 + e] * K + v * (lift + room); N2[i * 3 + e] = v; N2[(n + i) * 3 + e] = -v; pos[i * 3 + e] = p; pos[(n + i) * 3 + e] = p - v * 0.0025; } }
   let idx = Array.from(f.idx); if (o.close) { const far = (f.far ??= {}); far[body] ??= standoff(P, n, ctx.real.P); idx = idx.filter((_, k) => { const t = k - k % 3; return !(far[body][f.idx[t]] > o.close || far[body][f.idx[t + 1]] > o.close || far[body][f.idx[t + 2]] > o.close); }); }   /* worn under a dress: no bows and loops */ const t = idx.length; for (let k = 0; k < t; k += 3) idx.push(n + idx[k], n + idx[k + 2], n + idx[k + 1]); const sw = Array.from(f.sw), si = Array.from(f.si); for (let i = 0; i < n * 4; i += 4) { const s = sw[i] + sw[i + 1] + sw[i + 2] + sw[i + 3] || 1; for (let e = 0; e < 4; e++) sw[i + e] /= s; }   // the stored shares are rounded: made to add up to one again, or every point strays by some millimetres
   const g = ctx.rig.addSkinned({ pos, nor: N2, idx, si: [...si, ...si], sw: [...sw, ...sw] }, 0xffffff, { rough: o.rough ?? 0.8, metal: o.metal ?? 0, outline: 0, sheer: !!o.sheer }), C = g.attributes.color.array, col = o.c != null ? new THREE.Color(o.c) : new THREE.Color().setRGB(...f.m.avg, THREE.SRGBColorSpace);
   for (let i = 0; i < n * 2; i++) { const s = i < n ? 1 : 0.6; C[i * 3] = col.r * s; C[i * 3 + 1] = col.g * s; C[i * 3 + 2] = col.b * s; }
@@ -109,7 +121,7 @@ export function pictures(g, parts, B, J, real) {
   m.onBeforeCompile = (s, r) => {
     base.call(m, s, r); Object.assign(s.uniforms, { uTex: { value: T }, uAvg: { value: avg }, uCut: { value: cut } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aUv; varying vec4 vUv4;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvUv4 = aUv;');
-    if (real) { Object.assign(s.uniforms, { uSkin: { value: real.skin }, uHair: { value: real.hair }, uBrowT: { value: real.brow }, uLash: { value: real.lash }, uSkinAvg: { value: real.avg }, uAge: { value: real.age ?? 0 }, uLipK: { value: real.lipK }, uDeep: { value: real.deep } }); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uSkin, uHair, uBrowT, uLash; uniform vec3 uSkinAvg; uniform float uLipK, uDeep, uAge; float skL = 1.;').replace('if (kd == 1) { ', REAL_GLSL + 'if (kd == 1) { ').replace('outgoingLight += uRim * fr * uRimAmt;', 'float hr = vUv4.z < -2.5 ? 1. : 0.; outgoingLight *= mix(1., mix(.35, 1., smoothstep(-.35, .35, dot(normalize(vNormal), normalize(vViewPosition)))), hr); outgoingLight += uRim * fr * uRimAmt * (1. - hr) * mix(1., .35, skinK);').replace('float roughnessFactor =', 'if (skinK > .5) { bmpH = skL; bmpK = .0010 * (.2 + .8 * uDeep) * clamp(1.5 - px * 200., 0., 1.); }\nfloat roughnessFactor ='); }
+    if (real) { Object.assign(s.uniforms, { uSkin: { value: real.skin }, uHair: { value: real.hair }, uBrowT: { value: real.brow }, uLash: { value: real.lash }, uSkinAvg: { value: real.avg }, uRoot: { value: real.root }, uAge: { value: real.age ?? 0 }, uLipK: { value: real.lipK }, uDeep: { value: real.deep } }); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uSkin, uHair, uBrowT, uLash; uniform vec3 uSkinAvg, uRoot; uniform float uLipK, uDeep, uAge; float skL = 1.;').replace('if (kd == 1) { ', REAL_GLSL + 'if (kd == 1) { ').replace('outgoingLight += uRim * fr * uRimAmt;', 'float hr = vUv4.z < -2.5 ? 1. : 0.; outgoingLight *= mix(1., mix(.35, 1., smoothstep(-.35, .35, dot(normalize(vNormal), normalize(vViewPosition)))), hr); outgoingLight += uRim * fr * uRimAmt * (1. - hr) * mix(1., .35, skinK);').replace('float roughnessFactor =', 'if (skinK > .5) { bmpH = skL; bmpK = .0010 * (.2 + .8 * uDeep) * clamp(1.5 - px * 200., 0., 1.); }\nfloat roughnessFactor ='); }
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('float laceK = 0.;', BODY + 'float laceK = 0.;').replace('if (kd > 10)', 'if (kd > 10 && kd < 21)');
   };
   if (real) { m.alphaToCoverage = true; m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.ZeroFactor; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor;   /* soft edges by coverage; the picture itself stays opaque */ g.mesh.children.forEach((o) => { if (o.material?.side === THREE.BackSide) o.visible = false; }); }

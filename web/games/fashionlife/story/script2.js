@@ -594,7 +594,7 @@ export const SCENES2 = {
     ["say", "bruno", "I saw you! By the coats! And then I saw you by the OTHER coats! With another coat!"], ["say", "me", "Say it a bit louder, Bruno, there's a man in Portugal who missed it.", "angry"],
     ["say", "bruno", "I'm a tomb. I'm a very popular tomb. People say things to me and I say them to people."], ["cam", "close", "me"],
     ["choice", [
-      { t: "Dance with me, tomb. Dinner after.", if: { charm: ">=4" }, fx: { affair_bruno: true, hush_bruno: "love", charm: 1, heat: 6 }, beats: [["do", "me", "dance"], ["do", "bruno", "dance"], ["fx", "hearts"], ["say", "bruno", "With ME? Is there a form? I'll sign it! I'll sign it twice!", "surprise"], ["do", "me", "laugh"]] },
+      { t: "Dance with me, tomb. Dinner after.", if: { charm: ">=4" }, fx: { affair_bruno: true, hush_bruno: "love", charm: 1, heat: 6 }, beats: [["do", "me", "salsa", "bruno"], ["fx", "hearts"], ["say", "bruno", "With ME? Is there a form? I'll sign it! I'll sign it twice!", "surprise"], ["do", "me", "laugh"]] },
       { t: "Three hundred. For the tomb's upkeep.", if: { cash: ">=300" }, fx: { cash: -300, hush_bruno: "money" }, beats: [["say", "bruno", "I've got money! I've got a POND! ...But nobody's ever tipped me before.", "shy"]] },
       { t: "Tell me about the pears instead", fx: { hush_bruno: "favour", energy: -20 }, beats: [["do", "bruno", "explain"], ["narr", "Two hours and eleven varieties later, he had forgotten the coats, the club and his car."]] },
       { t: "It was a very cold night. I needed coats.", fx: { hush_bruno: "none", heat: 8 }, beats: [["say", "bruno", "That makes sense! I'll tell everyone it was the cold!", "nod"], ["do", "me", "surprise"]] },
@@ -837,7 +837,7 @@ export const SCENES2 = {
     ["say", "dario", "Evening, madam. I don't believe we've met. I believe I've left a toothbrush somewhere near you."], ["cam", "close", "me"],
     ["think", "He's playing my exit. Leo's humming along to my own exit."],
     ["choice", [
-      { t: "Dance with Leo. Look at Dario.", fx: { heat: 10, charm: 1, drift: 1 }, beats: [["walk", "leo", "left"], ["do", "me", "dance"], ["do", "leo", "dance"], ["wait", 1], ["say", "dario", "I'd planned to play till ten. I find I've run out of breath.", "shy"], ["exit", "dario", "offR"]] },
+      { t: "Dance with Leo. Look at Dario.", fx: { heat: 10, charm: 1, drift: 1 }, beats: [["walk", "leo", "left"], ["do", "me", "salsa", "leo"], ["wait", 1], ["say", "dario", "I'd planned to play till ten. I find I've run out of breath.", "shy"], ["exit", "dario", "offR"]] },
       { t: "Leo, this is Dario. Dario, he pays late.", fx: { rep: 3, heat: -15 }, beats: [["say", "leo", "You KNOW each other. How well?"], ["say", "dario", "In E flat."], ["wait", 0.8], ["say", "leo", "I've no idea what that means, and I'm devastated."], ["do", "leo", "laugh"]] },
       { t: "Send them both home and keep the balcony", fx: { energy: 15, drift: 1 }, beats: [["do", "me", "wave"], ["exit", "dario", "offR"], ["say", "leo", "It's my balcony."], ["say", "me", "I know. I won't be long.", "look_back"]] },
     ]],

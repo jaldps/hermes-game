@@ -4,12 +4,14 @@
 import * as THREE from 'three';
 import { BONES } from '../archer/characters/rig.js';
 import SOFT from './walk_soft.js';
+import MORE from './walks_more.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Qn = () => new THREE.Quaternion(), BI = Object.fromEntries(BONES.map((n, i) => [n, i])), X = V(1), Z = V(0, 0, 1), _q = Qn(), _r = Qn(), _v = V(), _w = V(), _u = V(), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const hip = (s) => ({ on: 'side', a: [-0.02, 0.06, 0.03], k: [s * 1, 0, -0.35], h: [0.1, 0.3, 0.5] });
 /** id, name, recording, then: pace, how far the hips and back swing (1 = as recorded), how far the arms swing, arms held in a pose */
 export const WALKS = [
   { id: 'catwalk', n: 'Catwalk' }, { id: 'soft', n: 'Easy walk', d: SOFT, pace: 1, sway: 1, arms: 1 }, { id: 'sway', n: 'Slow sway', d: SOFT, pace: 0.8, sway: 1.9, arms: 0.75 },
   { id: 'brisk', n: 'Brisk', d: SOFT, pace: 1.22, sway: 1.15, arms: 1.35 }, { id: 'akimbo', n: 'Hands on hips', d: SOFT, pace: 0.92, sway: 1.5, arms: 1, hold: { aL: hip(1), aR: hip(-1) } },
+  { id: 'proud', n: 'Head high', d: MORE.proud, pace: 1, sway: 1.3, arms: 0.9 }, { id: 'cross', n: 'Foot over foot', d: MORE.cross, pace: 1.1, sway: 1.2, arms: 0.9 }, { id: 'hips', n: 'All hips', d: MORE.hips, pace: 1.1, sway: 1, arms: 0.9 }, { id: 'cheer', n: 'Good news', d: MORE.elated, pace: 1, sway: 1.2, arms: 1 }, { id: 'swagger', n: 'Swagger', d: MORE.strutting, pace: 1, sway: 1.2, arms: 1 },
 ];
 export const walkOf = (id) => WALKS.find((w) => w.id === id) ?? WALKS[0];
 const TORSO = ['hips', 'spine', 'chest', 'neck', 'head'], ARMS = ['upperArmL', 'foreArmL', 'handL', 'upperArmR', 'foreArmR', 'handR'];

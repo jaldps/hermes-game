@@ -5,6 +5,7 @@ import { Girl } from '../../runway/girl.js';
 import { walkOf } from '../../runway/gaits.js';
 import { buildRider } from '../../downhill/riders/rider.js';
 import { WARDROBE } from '../../downhill/riders/wardrobe.js';
+import { wearHead } from './heads.js';
 import { scalp } from '../../archer/characters/realbody.js';
 import { BONES } from '../../archer/characters/rig.js';
 
@@ -99,20 +100,22 @@ class Guest extends Girl {
   walk(t = 0.5) { if (!this.way?.d) this.way = walkOf('soft'); super.walk(t); }
   _holdBow() {}
   setSmile(k) { this.mesh.material.userData.u.uSmile.value = k; }
-  dispose() { for (const m of [this.mesh, this.veil]) if (m) { m.geometry.dispose(); m.material.dispose(); m.skeleton?.dispose?.(); } }
+  dispose() { this.gone = 1; for (const m of this.head2 ?? []) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); } for (const m of [this.mesh, this.veil]) if (m) { m.geometry.dispose(); m.material.dispose(); m.skeleton?.dispose?.(); } }
 }
+const HEADS = { 5: ['ray'], 18: ['elder'], 21: ['elder', [0.07, 0.05, 1.1, 0.7, 0.8], 0xffe4d6], 31: ['ray', [-0.05, 0.05, -0.9, -0.5, -0.3], 0xffe2cc] };   // the publisher, two private clients, the pianist
 export const sexOf = (n) => PEOPLE[n][0];
 export function buildGuest(n) {
   const [g, shape, face, skin, hair, color, top, legs, shoes, smile] = PEOPLE[n], id = 's' + n, r = buildRider({ g, body: shape, face, skin, hair, color, top: put(g, 'top', id, top()), bottom: put(g, 'bottom', id, long(legs)), shoes: put(g, 'shoes', id, shoeOf(g, shoes, n === 3 ? 0xe8e8e4 : 0x18181a), true) }, 'story' + n, { smile });
-  warp(r, WARP[n]); const q = new Guest(r, n, g); q.smile = smile; return q;
+  if (!HEADS[n]) warp(r, WARP[n]); const q = new Guest(r, n, g); q.smile = smile; if (HEADS[n]) wearHead(q, HEADS[n]).catch(console.error); return q;
 }
 
 /** Lips that move: her lower lip and chin go down a little and the gap between the lips opens. Works on every face of the games. */
 export function speaking(g, belly) {
+  if (g.talk && (g.belly || !belly)) return;   // once is enough
   const seen = new Set(), u = { value: 0 }, b = { value: 0 }, at = { value: new THREE.Vector3(0, (g.J?.spine?.[1] ?? 1.35) + 0.035, 0.05) }; g.root.traverse((o) => {
     const m = o.isMesh && o.material; if (!m || seen.has(m) || !m.userData.u?.uMouth) return; seen.add(m); const was = m.onBeforeCompile, key = m.customProgramCacheKey?.bind(m);
     m.onBeforeCompile = (s, r) => {
-      was?.call(m, s, r); s.uniforms.uTalk = u; if (belly) { s.uniforms.uBelly = b; s.uniforms.uBat = at; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float uBelly; uniform vec3 uBat;\nfloat bulge(vec3 q) { float r = dot(q.xy, q.xy * vec2(1., q.y > 0. ? .8 : 1.15)) / .0256; return exp(-pow(r, 1.35)) * smoothstep(-.03, .05, q.z); }").replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\nif (uBelly > 0.) { vec3 bq = position - uBat; float b0 = bulge(bq); objectNormal = normalize(objectNormal - vec3(bulge(bq + vec3(.004, 0., 0.)) - b0, bulge(bq + vec3(0., .004, 0.)) - b0, 0.) * 48. * uBelly * step(0., objectNormal.z + .3)); }").replace("#include <skinning_vertex>", "if (uBelly > 0.) { vec3 bq = position - uBat; float be = bulge(bq); transformed += vec3(bq.x * .35, -.012, .19) * be * uBelly; }\n#include <skinning_vertex>"); } if (!/uniform vec3[^;]*uMouth/.test(s.vertexShader) || !s.fragmentShader.includes('vBind')) return;
+      was?.call(m, s, r); s.uniforms.uTalk = u; if (belly) { s.uniforms.uBelly = b; s.uniforms.uBat = at; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float uBelly; uniform vec3 uBat;\nfloat bulge(vec3 q) { float r = dot(q.xy, q.xy * vec2(1., q.y > 0. ? .85 : 1.09)) / .029; return exp(-pow(r, 1.13)) * (1. - smoothstep(.095, .205, q.y)) * smoothstep(-.03, .05, q.z); }").replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\nif (uBelly > 0.) { vec3 bq = position - uBat; float b0 = bulge(bq); objectNormal = normalize(objectNormal - vec3(bulge(bq + vec3(.004, 0., 0.)) - b0, bulge(bq + vec3(0., .004, 0.)) - b0, 0.) * 48. * uBelly * step(0., objectNormal.z + .3)); }").replace("#include <skinning_vertex>", "if (uBelly > 0.) { vec3 bq = position - uBat; float be = bulge(bq); transformed += vec3(bq.x * .4, bq.y * .32 - .005, .19) * be * uBelly; }\n#include <skinning_vertex>"); } if (!/uniform vec3[^;]*uMouth/.test(s.vertexShader) || !s.fragmentShader.includes('vBind')) return;
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTalk;').replace('#include <skinning_vertex>', `if (uTalk > 0. && aFx.x > .5 && aFx.x < 1.5 && position.z > 0.) { vec2 tq = vec2(position.x, position.y - uMouth.y); if (tq.y < .012) { float dn = smoothstep(.003, -.006, tq.y) * smoothstep(-.075, -.03, tq.y); transformed.y -= uTalk * .013 * dn * exp(-tq.x * tq.x / .0011); transformed.z -= uTalk * .004 * dn * exp(-tq.x * tq.x / .0011); } }
 #include <skinning_vertex>`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTalk; float talkGap = 0.;').replace(['lights_physical_fragment', 'normal_fragment_maps', 'metalnessmap_fragment', 'alphatest_fragment'].map((q) => `#include <${q}>`).find((q) => s.fragmentShader.includes(q)), (q) => 'if (uTalk > 0. && vFx.x > .5 && vFx.x < 1.5 && vBind.z > 0.) { float tx = abs(vBind.x) / (uMouth.x * .7), ty = vBind.y - uMouth.y, th = uTalk * .0042 * max(0., 1. - tx * tx); float gap = smoothstep(.0009, -.0004, abs(ty + .0008) - th) * step(tx, 1.), tee = smoothstep(.0004, .0012, ty + .0008 - th * .25) * smoothstep(.4, .75, uTalk) * smoothstep(.85, .6, tx); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.012, .002, .002), vec3(.42, .38, .34), tee), gap); talkGap = gap; }\n' + q);
