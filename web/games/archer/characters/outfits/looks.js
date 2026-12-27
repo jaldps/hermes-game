@@ -1,5 +1,6 @@
 // Street looks every heroine can wear (owner: Characters specialist): common, free, no perk.
 import * as THREE from 'three';
+import { capsule } from './capsule.js';
 import { onyx } from './onyx.js';
 import { GOLD, METAL } from './kit.js';
 import { ball, box, torus, tube, xf, tint } from '../parts.js';
@@ -82,6 +83,7 @@ function playsuit(ctx, t, legs) {
 
 const LOOKS = {
   onyx,
+  ...capsule,
   sheila: { name: 'Sheila', top: 0x86a2c4, trim: 0x15161b, wear(ctx, t) {
     const { x, y, z, ab, d, H, arm, front } = t, g = 0x2f9d78, hi = 0.415 + d * 0.35, fold = (X, Y, Z) => tint(g, 0.94 + 0.08 * Math.sin(Math.atan2(Y - H - 0.35 - d * 0.4, Math.abs(X) + 0.02) * 26));
     t.cloth([(i) => (z(i) > 0 ? y(i) - 0.25 - d * 0.6 + 0.03 * sm((ab(i) - 0.05) / 0.1) - 0.045 * sm((0.05 - ab(i)) / 0.05) : y(i) - 0.25), (i) => hi - 0.02 * sm((0.06 - ab(i)) / 0.06) - y(i), arm], 0.0125, fold, { rough: 0.8, relax: 90 });

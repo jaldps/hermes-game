@@ -1,4 +1,6 @@
 // Style data of the wardrobe: what every piece says, how formal and warm it is, how well it moves. How much skin a piece shows is not recorded, because nothing in the game uses it.
+import { capsule } from '../archer/characters/outfits/capsule.js';
+
 export const STYLES = ['Elegant', 'Sporty', 'Extravagant', 'Sensual', 'Casual'];
 export const SLOTS = [['set', 'Full looks'], ['top', 'Tops'], ['bottom', 'Bottoms'], ['outer', 'Layers'], ['head', 'Head'], ['neck', 'Neck'], ['waist', 'Waist'], ['bag', 'Bag'], ['hands', 'Hands'], ['legs', 'Legs'], ['shoes', 'Shoes']];
 export const FABRICS = ['As designed', 'Cotton', 'Denim', 'Leather', 'Latex', 'Satin', 'Velvet', 'Sequins', 'Metal', 'Lace', 'Knit', 'Plaid', 'Leopard', 'Floral', 'Polka dot'];
@@ -149,6 +151,7 @@ a('*.latex', 'Violet Latex', 0x6a1ab8, [0.2, 0, 2.6, 1.8, 0], 1, 1, 2, 4); a('*.
 a('*.sheila', 'Sheila', 0x3a3d46, [0.2, 0.4, 0.8, 1.4, 2], 0, 1, 3); a('*.silvana', 'Silvana', 0x7a1424, [1.6, 0, 1, 2.2, 0], 2, 1, 2); a('*.strap', 'Denim Strap', 0x7d8fa6, [0, 0.4, 0.8, 1.2, 2.2], 0, 0, 3, 2); a('*.lemon', 'Lemon String', 0xf4e21c, [0, 0.8, 0.8, 1.6, 1.2], 0, 0, 3);
 a('*.stars', 'Star Tank', 0xf6f5f2, [0, 0.8, 0.6, 0.2, 2.6], 0, 1, 3, 1); a('*.moto', 'Pink Moto', 0xf08fbc, [0.2, 1, 1.8, 0.8, 1.6], 1, 2, 3, 3); a('*.astrid', 'Astrid', 0xb5122f, [1.6, 0, 1.6, 2.2, 0], 2, 0, 1); a('*.harness', 'Night Harness', 0x2c2b32, [0.2, 0, 2.2, 2, 0.2], 1, 0, 2, 3);
 a('*.karma', 'Karma Mini', 0x202024, [1, 0, 0.8, 2, 0.6], 1, 0, 2); a('*.shirt', 'Open Shirt', 0x1c1c21, [0.8, 0, 0.4, 1.8, 1.4], 1, 0, 2); a('*.mercury', 'Mercury Body', 0xaab2c0, [0.4, 0.8, 2.6, 1.2, 0], 1, 1, 3, 8); a('*.satin', 'Satin Crop', 0x1a1a20, [1.2, 0.2, 0.4, 1.8, 1], 1, 0, 3, 5);
+for (const [id, piece] of Object.entries(capsule)) a('*.' + id, piece.name, piece.top, [0.8, 1.4, 2, 1.6, 0.4], 1, 2, 3);
 a('*.onyx', 'Onyx · Lace-up', 0x292931, [0.8, 1, 2.4, 2, 0], 1, 2, 3);
 a('*.racer', 'Racer Red', 0xd0202c, [0, 2.8, 1.2, 0.8, 0.4], 0, 2, 3, 3); a('*.garter', 'Playsuit Garter', 0x24252b, [0.2, 0.2, 1.2, 1.8, 1.4], 0, 1, 2, 2); a('*.jeans', 'Playsuit Long', 0x24252b, [0.2, 0.4, 0.8, 1.2, 2.2], 0, 2, 3, 2); a('*.romper', 'Playsuit Short', 0x24252b, [0, 0.8, 0.6, 1, 2.2], 0, 1, 3, 2); a('*.catsuit', 'Ring Catsuit', 0x17171c, [0.8, 0.8, 1.8, 2, 0], 1, 2, 3, 3);
 export const PIECES = L; export const PIECE = Object.fromEntries(L.map((q) => [q.id, q]));
