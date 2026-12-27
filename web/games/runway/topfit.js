@@ -24,7 +24,7 @@ export function topFit(ctx, shape, growth) {
 
 // The relief belongs to the opaque garment. No skin, jewellery or sheer
 // surface is displaced. Coordinates stay attached to the skinned fabric.
-export function fabricDetail(g, look, shape, own) {
+export function fabricDetail(g, look, shape) {
   const name = g.topPiece ??= fittedTop(look);
   if (!tops.has(name)) return;
   const geo = g.mesh.geometry;
@@ -38,15 +38,37 @@ export function fabricDetail(g, look, shape, own) {
     }
     geo.setAttribute('aTop', new THREE.BufferAttribute(mask,1));
   }
-  const size = Math.max(-.375, (Math.min(shape.bust ?? own,1.4)-own)/.8);
-  const drop = (shape.drop ?? 0)*clamp(size);
-  const side = Math.max(drop,.88*smooth((size-.48)/.77));
-  const x = .088+.012*size+.018*side+.011;
-  const y = 1.6+.009*size-.067*drop;
+  // Use the final deformed cloth, including lateral projection and drop.
+  // A weighted cap keeps the contact point stable across seams and LODs.
+  const pos=geo.attributes.position.array, mask=geo.attributes.aTop.array;
+  const peakY=1.6-.05*(shape.drop ?? 0);
+  let zMax=0;
+  for(let k=0;k<pos.length;k+=3) {
+    if (!mask[k/3] || Math.abs(pos[k+1]-peakY)>.16 || Math.abs(pos[k])>.34) continue;
+    zMax=Math.max(zMax,pos[k+2]);
+  }
+  // Weight by projected area, not vertex count. A seam or subdivision
+  // otherwise drags the centre towards the denser half as the shape changes.
+  const index=geo.index.array;
+  let sx=0,sy=0,total=0;
+  for (let t=0;t<index.length;t+=3) {
+    if (!mask[index[t]]) continue;
+    const a=3*index[t], b=3*index[t+1], c=3*index[t+2];
+    const area=Math.abs((pos[b]-pos[a])*(pos[c+1]-pos[a+1]) -
+      (pos[c]-pos[a])*(pos[b+1]-pos[a+1]));
+    if (!area) continue;
+    for (let j=0;j<3;j++) {
+      const k=3*index[t+j];
+      if (Math.abs(pos[k+1]-peakY)>.16 || Math.abs(pos[k])>.34) continue;
+      const w=area*smooth(1-(zMax-pos[k+2])/.022);
+      sx+=Math.abs(pos[k])*w; sy+=pos[k+1]*w; total+=w;
+    }
+  }
+  const x=sx/(total||1)+.009, y=sy/(total||1)-.004;
   const peak = g.mesh.material.userData.clothPeak;
-  const depth = .105+.027*size;
-  const h = coveredHeight(geo,x,y,depth+.035);
-  if (peak) peak.value.set(x,h ?? y,depth,h == null ? 0 : name==='satin' ? .67 : 1);
+  const depth = Math.max(.075,zMax-.085);
+  const h = total ? coveredHeight(geo,x,y,depth+.035) : null;
+  if (peak) peak.value.set(x,h ?? y,depth,h == null ? 0 : name==='satin' ? .84 : 1);
 }
 // Check the actual draped mesh on both sides. Sample vertical sections
 // through the centre and shoulders of the relief. A gap in the fabric breaks
@@ -81,8 +103,14 @@ function coveredHeight(geo, x, y, z) {
     }
     col.spans=merged;
   }
-  for(let h=y;h<=y+.03;h+=.002) {
-    if(columns.every(col=>col.spans.some(([lo,hi])=>lo<=h-.023 && hi>=h+.019))) return h;
+  // Intersect the safe vertical intervals analytically to avoid snapping
+  // between discrete height steps during slider drags.
+  let h=y;
+  for (const col of columns) {
+    const span=col.spans.find(([lo,hi])=>lo+.024<=y+.034 && hi>=Math.max(y,lo+.024)+.02);
+    if (!span) return null;
+    h=Math.max(h,span[0]+.024);
   }
+  if(columns.every(col=>col.spans.some(([lo,hi])=>lo+.024<=h && hi>=h+.02))) return h;
   return null;
 }

@@ -182,7 +182,11 @@ const LOOKS = {
     t.cloth([(i) => ab(i) - e(y(i), 1), (i) => e(y(i), 2) - round(i), (i) => y(i) - 0.13, (i) => yn + 0.025 - y(i), (i) => z(i) + 0.03, arm], 0.0135, sil, S); t.collar(0xc9ccd4, S, 0.035); ctx.limbShell('shin', 0.9, 0.96, 0xc9ccd4, 0.012, S); } },
   satin: { name: 'Satin Crop', top: 0x1a1a20, trim: 0x15161b, wear(ctx, t, c) {
     const { x, y, z, ab, yn, d, arm, round } = t, e = edges([[0.2, -0.05, 0.5], [0.36, -0.05, 0.5], [0.42, -0.05, 0.24], [0.48, -0.05, 0.15], [yn - 0.02, -0.05, 0.1], [yn + 0.03, -0.05, 0.085]]);
-    t.hang(() => t.cloth([(i) => y(i) - ctx.hem(ab(i),z(i),.205 + d*.5 + .11*(ctx.crop ?? 0)*t.f(i)), (i) => e(y(i), 2) - round(i), (i) => yn + 0.02 - y(i), (i) => (z(i) > 0 ? 0.1 : 0.36 - y(i)), arm], 0.0145, c, { ...SATIN, relax: 90 }), 0.008); t.collar(c, SATIN, 0.04);
+    // Sweep the side hem into the back instead of cutting abruptly at z=0.
+    const hem = i => .205 + d*.5 + .11*(ctx.crop ?? 0)*t.f(i) + .013*sm((.103-z(i))/.095);
+    const back = i => .385 + .235*sm((z(i)+.075)/.12) - y(i);
+    t.cloth([i=>y(i)-ctx.hem(ab(i),z(i),hem(i)), i=>e(y(i),2)-round(i),
+      i=>yn+.02-y(i), back, arm], .009, c, { ...SATIN, dome:undefined, relax:32, sub:2 }); t.collar(c, SATIN, 0.04);
     t.hot(0.13, denim(0xa6bfd8), { fs: 0.42, bs: 0.26, hem: 0xe4ecf4 }); t.waistband(0.135, denim(0x9cb8d4)); t.button(0.119, 0xb0b4bc, 0.009); } },
   racer: { name: 'Racer Red', top: 0x202024, trim: 0x15161b, wear(ctx, t) {   // zipped biker jacket: red yoke and sleeves, grey body arched over the bust with white piping
     const { x, y, z, ab, yn, d, H, arm } = t, red = 0xa0142f, gray = 0x8b8b96, W = 0xf4f2ee, L = { rough: 0.6 };

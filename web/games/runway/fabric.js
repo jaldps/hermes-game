@@ -17,16 +17,36 @@ if (kd > 10) {
 `;
 const BUMP = `
 if (bmpK > 0.) { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1); vec2 dh = vec2(dFdx(bmpH), dFdy(bmpH)) * bmpK; normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2)); }`;
-// Two smooth height scales in cloth space. Change only the lighting normal.
+// A broad fabric displacement with a rounded centre. Use bind space so both
+// faces of a lined garment move together, before skinning. The fragment
+// gradient follows exactly the same profile even on a coarse imported mesh.
+const PROFILE = `
+uniform vec4 uClothPeak;
+varying float vTop;
+vec2 clothProfile(float r2) {
+  vec2 widths = vec2(.00059, .00017);
+  vec2 height = vec2(.0036, .0056) * exp(-r2 / widths);
+  return vec2(height.x + height.y, -dot(height,1. / widths));
+}
+`;
+const PUSH = `
+vTop = aTop;
+if (aTop > .5 && position.z > uClothPeak.z) {
+  vec2 delta = vec2(abs(position.x),position.y) - uClothPeak.xy;
+  float height = clothProfile(dot(delta,delta)).x * uClothPeak.w;
+  height *= smoothstep(uClothPeak.z,uClothPeak.z+.035,position.z);
+  transformed += height * normalize(vec3(sign(position.x)*.15,-.06,1.));
+}
+`;
 const PRESSURE = `
   vec2 offsetTop = vec2(abs(vBind.x),vBind.y) - uClothPeak.xy;
   float radius2 = dot(offsetTop,offsetTop);
-  float gradientTop = -(.0021/.00031 * exp(-radius2/.00031) + .0038/.000068 * exp(-radius2/.000068));
+  float gradientTop = clothProfile(radius2).y;
   float strength = vTop * uClothPeak.w * smoothstep(uClothPeak.z,uClothPeak.z+.035,vBind.z)
                  * (1.-smoothstep(.006,.018,px));
   vec2 slope = 2.*gradientTop*vec2(dot(offsetTop,dFdx(offsetTop)),dot(offsetTop,dFdy(offsetTop)));
   vec3 dxTop = dFdx(-vViewPosition), dyTop = dFdy(-vViewPosition);
-  if (strength > .001 && radius2 < .0016) {
+  if (strength > .001 && radius2 < .0036) {
     vec3 aTopX = cross(dyTop,normal), aTopY = cross(normal,dxTop);
     float detTop = dot(dxTop,aTopX);
     if (abs(detTop) > 1.e-12) normal = normalize(abs(detTop)*normal - sign(detTop)*strength*(slope.x*aTopX+slope.y*aTopY));
@@ -43,11 +63,11 @@ export function fabricShader(m, veil) {
     }
     if (m.userData.clothPeak.value.z) {
       s.uniforms.uClothPeak = m.userData.clothPeak;
-      s.vertexShader = 'attribute float aTop; varying float vTop;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvTop = aTop;');
-      s.fragmentShader = 'uniform vec4 uClothPeak; varying float vTop;\n' + s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + PRESSURE);
+      s.vertexShader = 'attribute float aTop;\n' + PROFILE + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + PUSH);
+      s.fragmentShader = PROFILE + s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + PRESSURE);
     }
     s.fragmentShader = s.fragmentShader.replace('float roughnessFactor =', 'float laceK = 0.; ' + CLOTH + 'float roughnessFactor =').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + BUMP)
       .replace('outgoingLight += uRim * fr * uRimAmt;', 'outgoingLight += uRim * fr * uRimAmt; outgoingLight += (diffuseColor.rgb * 1.6 + .04) * sheen * pow(1. - nv, 2.) + vec3(1., .97, .9) * glint * (.4 + 1.6 * diffuseColor.rgb);');
   };
-  m.customProgramCacheKey = () => key + (veil ? '-veil2' : m.userData.clothPeak.value.z ? '-fab3-top' : '-fab3'); return m;
+  m.customProgramCacheKey = () => key + (veil ? '-veil2' : m.userData.clothPeak.value.z ? '-fab4-top' : '-fab3'); return m;
 }
