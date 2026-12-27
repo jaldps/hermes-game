@@ -48,7 +48,7 @@ export function dress(d) {
   whole(d.wear);
   let rigParts, J0, B0; const dyes = {}, w = d.wear, base = w.set && PIECE[w.set.id]?.archive ? archiveOf(d.hero, PIECE[w.set.id].archive) : null, id = `${d.hero}_flife`;
   OUTFITS[id] = {
-    id, char: d.hero, name: 'Design', type: 'design', fits: base?.fits, hair: base?.hair, bow: base?.bow, colors: { ...(base?.colors ?? {}), ...(w.shoes?.c != null ? { boots: w.shoes.c, sole: w.shoes.c, heel: undefined } : base ? {} : { boots: 0x17171c }), ...(base ? {} : { barefoot: 0, lowShoe: 1 }) },
+    id, char: d.hero, name: 'Design', type: 'design', round: !base, fits: base?.fits, hair: base?.hair, bow: base?.bow, colors: { ...(base?.colors ?? {}), ...(w.shoes?.c != null ? { boots: w.shoes.c, sole: w.shoes.c, heel: undefined } : base ? {} : { boots: 0x17171c }), ...(base ? {} : { barefoot: 0, lowShoe: 1 }) },
     build(ctx) {
       rigParts = ctx.rig.parts; J0 = ctx.real.J; B0 = ctx.B; const k = equip(tailor(ctx), ctx, shell), guard = guardOf(ctx.real ? ctx.B : null, ctx.real.J), skin = lin(ctx.C.skin);
       const LOW = ['pleatmini', 'polkaskirt', 'asymskirt', 'miniskirt', 'jeanskirt', 'skater', 'denimshorts', 'lowshorts'].includes(w.bottom?.id); k.tuck = !w.set && (LOW || ['pleat', 'tulle', 'maxi', 'wide', 'bodymini'].concat(w.waist ? ['slim', 'leggings'] : []).includes(w.bottom?.id)); k.tuckHem = LOW ? 0.02 : 0.095; k.cinch = !!w.waist;

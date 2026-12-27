@@ -15,12 +15,14 @@ async function load(id) {
   const h = new Uint32Array(buf, 0, 2), n = h[0], t = h[1]; let o = 8; const pos = [0, 1, 2, 3].map(() => { const a = new Int16Array(buf, o, n * 3); o += n * 6; return a; }), uv = new Int16Array(buf, o, n * 2); o += n * 4; o += n * 2; const idx = new Uint16Array(buf, o, t * 3); o += t * 6;
   const si = new Uint8Array(buf, o, n * 4); o += n * 4; const sw = new Uint8Array(buf, o, n * 4); o += n * 4; const hb = (nBody + 7) >> 3, hide = [0, 1, 2, 3].map((k) => new Uint8Array(buf, o + k * hb, hb));
   let px = null; if (img) { const c = document.createElement('canvas'); c.width = c.height = PX; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, PX, PX); px = g.getImageData(0, 0, PX, PX).data; if (al) { g.drawImage(al, 0, 0, PX, PX); const a = g.getImageData(0, 0, PX, PX).data; for (let i = 0; i < a.length; i += 4) px[i + 3] = a[i]; } }
-  return finer({ id, n, t, pos, uv, idx, si, sw, hide, px, m });
+  return round(finer({ id, n, t, pos, uv, idx, si, sw, hide, px, m }));
 }
 /** Garments with few triangles get up to four times as many: long edges are cut in two and the new points follow the round of the cloth, on each of the four bodies. */
-function finer(f, E = 0.014 / K) {
-  if (f.t > 6500) return f; const { n, idx } = f, uv = Array.from(f.uv), si = Array.from(f.si), sw = Array.from(f.sw), out = [], mid = new Map(), pair = [], L = f.pos[3];
-  const cut = (a, b) => { if (Math.hypot(L[a * 3] - L[b * 3], L[a * 3 + 1] - L[b * 3 + 1], L[a * 3 + 2] - L[b * 3 + 2]) < E) return -1; const k = a < b ? a * 65536 + b : b * 65536 + a, had = mid.get(k); if (had !== undefined) return had; const v = n + pair.length; mid.set(k, v); pair.push([a, b]); return v; };
+function finer(f, E = 0.014 / K, chest = false) {
+  if (f.t > 6500 && !chest) return f; const { n, idx } = f, uv = Array.from(f.uv), si = Array.from(f.si), sw = Array.from(f.sw), out = [], mid = new Map(), pair = [], L = f.pos[3];
+  const far = (P, a, b) => Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]), one = new Uint32Array(n), first = new Map(), short = chest ? (a, b) => (a = one[a], b = one[b], a > b && ([a, b] = [b, a]), !f.pos.some((P) => onBust(P, a) && onBust(P, b) && far(P, a, b) >= E)) : (a, b) => far(L, a, b) < E;
+  for (let i = 0; i < n; i++) { const k = L[i * 3] + ',' + L[i * 3 + 1] + ',' + L[i * 3 + 2]; if (!first.has(k)) first.set(k, i); one[i] = first.get(k); }   // both sides of a seam are cut alike, or it would open
+  const cut = (a, b) => { if (short(a, b)) return -1; const k = a < b ? a * 65536 + b : b * 65536 + a, had = mid.get(k); if (had !== undefined) return had; const v = n + pair.length; mid.set(k, v); pair.push([a, b]); return v; };
   for (let t = 0; t < idx.length; t += 3) {
     const v = [idx[t], idx[t + 1], idx[t + 2]], e = [cut(v[0], v[1]), cut(v[1], v[2]), cut(v[2], v[0])], c = (e[0] >= 0) + (e[1] >= 0) + (e[2] >= 0); if (!c) { out.push(...v); continue; }
     if (c === 3) { out.push(v[0], e[0], e[2], e[0], v[1], e[1], e[2], e[1], v[2], e[0], e[1], e[2]); continue; } const r = c === 1 ? e.findIndex((x) => x >= 0) : (e.findIndex((x) => x < 0) + 1) % 3, [a, b, d] = [v[r], v[(r + 1) % 3], v[(r + 2) % 3]], p = e[r], q = e[(r + 1) % 3]; if (c === 1) out.push(a, p, d, p, b, d); else out.push(a, p, d, p, q, d, p, b, q);
@@ -31,10 +33,13 @@ function finer(f, E = 0.014 / K) {
     for (let k = 0; k < idx.length; k += 3) for (let e = 0; e < 3; e++) { const a = at[idx[k + e]], b = at[idx[k + (e + 1) % 3]], q = a < b ? a * 65536 + b : b * 65536 + a; side.set(q, (side.get(q) ?? 0) + 1); } for (const [q, c] of side) if (c === 1) { rim[Math.floor(q / 65536)] = 1; rim[q % 65536] = 1; }
     for (let k = 0; k < idx.length; k += 3) { const a = idx[k] * 3, b = idx[k + 1] * 3, c = idx[k + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], q = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]; for (const i of [a, b, c]) { sum[at[i / 3]] += Math.hypot(...q); for (let e = 0; e < 3; e++) nor[at[i / 3] * 3 + e] += q[e]; } }
     for (let i = 0; i < n * 3; i += 3) { const l = Math.hypot(nor[i], nor[i + 1], nor[i + 2]) || 1; if (l < 0.9 * sum[i / 3]) rim[i / 3] = 1; nor[i] /= l; nor[i + 1] /= l; nor[i + 2] /= l; }
-    const Q = new Int16Array(N * 3); Q.set(P); pair.forEach(([a, b], j) => { const A = at[a] * 3, B = at[b] * 3; let da = 0, db = 0; if (!rim[at[a]] && !rim[at[b]]) for (let e = 0; e < 3; e++) { const h = (P[b * 3 + e] - P[a * 3 + e]) / 2;   /* hems and folds stay as they were cut */ da += h * nor[A + e]; db -= h * nor[B + e]; } for (let e = 0; e < 3; e++) Q[(n + j) * 3 + e] = Math.round((P[a * 3 + e] + P[b * 3 + e]) / 2 - 0.36 * (da * nor[A + e] + db * nor[B + e])); }); return Q;
+    const Q = new Int16Array(N * 3); Q.set(P); pair.forEach(([a, b], j) => { const A = at[a] * 3, B = at[b] * 3; let da = 0, db = 0; if (!rim[at[a]] && !rim[at[b]]) for (let e = 0; e < 3; e++) { const h = (P[b * 3 + e] - P[a * 3 + e]) / 2;   /* hems and folds stay as they were cut */ da += h * nor[A + e]; db -= h * nor[B + e]; } const o = [0, 1, 2].map((e) => 0.36 * (da * nor[A + e] + db * nor[B + e])), g = chest ? Math.min(1, 0.05 * far(P, a, b) / (Math.hypot(...o) || 1)) : 1; for (let e = 0; e < 3; e++) Q[(n + j) * 3 + e] = Math.round((P[a * 3 + e] + P[b * 3 + e]) / 2 - g * o[e]); }); return Q;
   });
   return { ...f, n: N, t: out.length / 3, pos, uv, idx: out, si, sw };
 }
+/** Over the chest the triangles must stay small on the fullest of the four bodies too, or its outline shows corners. */
+const onBust = (P, v) => P[v * 3 + 2] * K > 0.03 && P[v * 3 + 1] * K > 1.4 && P[v * 3 + 1] * K < 1.82 && Math.abs(P[v * 3]) * K < 0.27;
+function round(f) { for (let k = 0; k < 2; k++) f = finer(f, 0.017 / K, true); return f; }
 /** Fetch what a list of garment ids needs; dress() itself is synchronous. */
 export const fetchFits = (ids) => Promise.all(ids.filter(id => id !== 'bikinislip').map(async (id) => { if (!files.get(id)?.n) { const p = files.get(id) ?? load(id); files.set(id, p); files.set(id, await p); } }));
 

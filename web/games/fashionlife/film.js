@@ -71,8 +71,8 @@ if (gHair > .5) { gT = normalize(vStrand - normal * dot(vStrand, normal) + 1e-5)
 const RELIEF = `
 if (skinK > .5) { float nr = clamp(1.5 - px * 420., 0., 1.); bmpH = skL * (.0002 + .0003 * uDeep) + (n3(vBind * 900.) + .6 * n3(vBind * 1700.)) * .000028 * nr; bmpK = 1.; }
 else if (vUv4.z > -.5 && (kd <= 10 || kd > 20) && vPbr.x > .42 && vPbr.y < .3) {
-  float nr = clamp(1.4 - px * 300., 0., 1.), wv = sin(fb.x * 1700. + fb.z * 900.) * sin(fb.y * 1700.), warp = n3(fb * 7.) * 1.6; vec3 q = vec3(fb.x * 9. + warp, fb.y * 24. + fb.x * sign(fb.x) * 13. + warp * 2., fb.z * 9.);
-  float r1 = 1. - abs(n3(q) * 2. - 1.), r2 = 1. - abs(n3(q * 2.1 + 5.) * 2. - 1.), fold = r1 * r1 * .7 + r2 * r2 * .3; gCloth = 1.;
+  float nr = clamp(1.4 - px * 900., 0., 1.), wv = sin(fb.x * 1700. + fb.z * 900.) * sin(fb.y * 1700.), warp = n3(fb * 7.) * 1.6; vec3 q = vec3(fb.x * 9. + warp, fb.y * 24. + sqrt(fb.x * fb.x + .004) * 13. + warp * 2., fb.z * 9.);
+  float t1 = n3(q) * 2. - 1., t2 = n3(q * 2.1 + 5.) * 2. - 1., r1 = 1. - sqrt(t1 * t1 + .03), r2 = 1. - sqrt(t2 * t2 + .03), chest = smoothstep(1.36, 1.44, fb.y) * smoothstep(1.86, 1.76, fb.y) * smoothstep(-.02, .05, fb.z) * smoothstep(.27, .22, abs(fb.x)), fold = (1. - .97 * chest) * (r1 * r1 * .7 + r2 * r2 * .3); gCloth = 1.;
   bmpH = fold * .0055 + wv * .00012 * nr + gLum * .0012; bmpK = 1.; diffuseColor.rgb *= (.93 + .1 * fold) * (1. + .07 * wv * nr) * (.96 + .08 * n3(fb * 340.));
 }
 if (vUv4.z < -2.5 && vUv4.z > -3.5) { bmpH = skL * .0004; bmpK = 1.; float yl = smoothstep(uEye.y + .12, uEye.y - .34, vBind.y), sv = n3(vec3(vUv4.x * 90., vUv4.y * 2., 5.)); float gy = dot(diffuseColor.rgb, vec3(.3, .6, .1)); diffuseColor.rgb = mix(vec3(gy), diffuseColor.rgb, .82) * mix(.6, 1.55, yl) * mix(.78, 1.28, sv); }   /* darker at the root, lighter at the ends, no two locks alike */
@@ -95,7 +95,7 @@ export function film(g, knot) {
     const FALL = 'abs(atan(vBind.x, vBind.z + .02)) + .25 * n3(vBind * 14.)'; if (knot === 'fall') s.fragmentShader = s.fragmentShader.replace(RELIEF, RELIEF.replace(/sv = n3\(vec3\([^)]*\)\)/, `sf = ${FALL}, sv = .6 * n3(vec3(sf * 13., vBind.y * 2.4, 5.)) + .4 * n3(vec3(sf * 70., vBind.y * 3., 8.))`)); else if (knot) s.fragmentShader = s.fragmentShader.replace(RELIEF, RELIEF.replace(/sv = n3\(vec3\([^)]*\)\)/, 'sv = n3(vBind * vec3(60., 60., 14.))').replace('uEye.y + .12, uEye.y - .34', '3., 2.3').replace('mix(.6, 1.55, yl)', '1.1'));
     s.fragmentShader = s.fragmentShader.replace(/#include <lights_physical_fragment>/, (knot === 'fall' ? SURFACE.replace(/gVar = [^;]*;/, `float sf = ${FALL}; gVar = (.5 * n3(vec3(sf * 42., vBind.y * 6., 2.)) + .5 * n3(vec3(sf * 150., vBind.y * 7., 4.)) - .5) * .5;`) : knot ? SURFACE.replace(/gVar = [^;]*;/, 'gVar = (skL - 1.) * .12;') : SURFACE) + '#include <lights_physical_fragment>');
   };
-  m.customProgramCacheKey = () => k + (knot === 'fall' ? '-fall' : knot ? '-pin' : '') + '-film6'; m.needsUpdate = true;
+  m.customProgramCacheKey = () => k + (knot === 'fall' ? '-fall' : knot ? '-pin' : '') + '-film7'; m.needsUpdate = true;
 }
 
 /** A dim warm room with one big window: skin needs light that comes from somewhere. */

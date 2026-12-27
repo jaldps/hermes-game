@@ -98,8 +98,8 @@ function stepsOf(def) {
 const evened = new Map();
 /** How far every skin vertex moves for these values; null = the hero's own body. */
 function moveOf(def, shape) {
-  const own = OWN[def.id], D = stepsOf(def), form = shape.bust > own.bust + 1e-4 ? busts.get(def.id) : null; let out = form ? new Float32Array(N * 3) : null;
-  for (const k in own) { if (form && k === 'bust') continue; const w = Math.min(SLIDER_MAX, Math.max(minOf(def.id, k), shape[k])) - own[k]; if (Math.abs(w) < 1e-4) continue; out ??= new Float32Array(N * 3); const d = D[k]; for (let i = 0; i < out.length; i++) out[i] += d[i] * w; }
+  const own = OWN[def.id], D = stepsOf(def), made = busts.get(def.id), on = made ? made.on(shape.bust, own.bust) : 0, form = on > 0 ? made : null; let out = form ? new Float32Array(N * 3) : null;
+  for (const k in own) { const w = (Math.min(SLIDER_MAX, Math.max(minOf(def.id, k), shape[k])) - own[k]) * (form && k === 'bust' ? 1 - on : 1); if (Math.abs(w) < 1e-4) continue; out ??= new Float32Array(N * 3); const d = D[k]; for (let i = 0; i < out.length; i++) out[i] += d[i] * w; }
   if (out) rounds.get(def.id)?.(out, bodyOf(def.id).P, shape);
   if (out && def.gender === 'f' && !busts.has(def.id)) {   // cloth over the bust stays one calm surface: compare the evened chests, not the raw ones
     const { P } = bodyOf(def.id), to = P.map((v, i) => v + out[i]); smoothChest(to); if (!evened.has(def.id)) { const q = P.slice(); smoothChest(q); evened.set(def.id, q); } const from = evened.get(def.id); for (let i = 0; i < out.length; i++) out[i] = to[i] - from[i];
@@ -153,14 +153,178 @@ function facing(P) {
 }
 const rest = new Map(), restFacing = (id) => { if (!rest.has(id)) rest.set(id, facing(bodyOf(id).P)); return rest.get(id); };
 
+/** Points in a pinch look the wrong way: they take the direction of the sheet around them. Every garment has an outer and an inner sheet. */
+function agree(L, ch, m, o, kd, N, zone) {
+  const n = N.length / 3, sheet = (L.sheet ??= (() => { const l = new Int16Array(n); (ch.parts ?? []).forEach((p, i) => { const a = p.userData.at, f = p.userData.fit?.f; if (!f || !a || (a[0] ? ch.veil : ch.mesh) !== m) return; l.fill(i * 2 + 1, a[1], a[1] + f.n); l.fill(i * 2 + 2, a[1] + f.n, a[1] + p.attributes.position.count); }); return l; })()), Q = (L.all ??= nearby(o.p, o.n, kd, -2)), to = [], mixed = (L.mixed ??= new Uint8Array(n));   // mixed: lace drawn from both sides at once has no one direction, it stays as it is
+  Q.v.forEach((v, i) => { if (!sheet[v] || !zone(v)) return; let x = 0, y = 0, z = 0, t = 0; for (let k = Q.at[i]; k < Q.at[i + 1]; k++) { const u = Q.l[k]; if (sheet[u] !== sheet[v]) continue; const q = Q.w[k] ** 0.25; t += q; x += N[u * 3] * q; y += N[u * 3 + 1] * q; z += N[u * 3 + 2] * q; } const l = Math.hypot(x, y, z) || 1; if (l < 0.6 * t) { mixed[v] = 1; return; } if (N[v * 3] * x + N[v * 3 + 1] * y + N[v * 3 + 2] * z < 0.35 * l) to.push([v, x / l, y / l, z / l]); });
+  for (const [v, x, y, z] of to) { N[v * 3] = x; N[v * 3 + 1] = y; N[v * 3 + 2] = z; }
+}
+/** Where a garment is folded over itself in a pinch (its faces look the wrong way and leave a hole), its points spread out evenly again. N: the smooth normals, zone: which points take part. */
+function untangle(L, I, p0, A, N, zone) {
+  const G = (L.knit ??= (() => {
+    const n = p0.length / 3, own = new Int32Array(n), at = new Map(), T = [], to = new Map(), sides = new Map(); for (let v = 0; v < n; v++) { own[v] = v; if (!zone(v)) { own[v] = -1; continue; } const k = `${Math.round(p0[v * 3] * 1e5)},${Math.round(p0[v * 3 + 1] * 1e5)},${Math.round(p0[v * 3 + 2] * 1e5)}`; own[v] = at.get(k) ?? (at.set(k, v), v); }
+    for (let t = 0; t < I.length; t += 3) { const q = [own[I[t]], own[I[t + 1]], own[I[t + 2]]]; if (q[0] < 0 || q[1] < 0 || q[2] < 0) continue; T.push(t); for (let e = 0; e < 3; e++) { const a = q[e], b = q[(e + 1) % 3]; if (a === b) continue; for (const [x, y] of [[a, b], [b, a]]) (to.get(x) ?? to.set(x, new Set()).get(x)).add(y); const k = Math.min(a, b) * n + Math.max(a, b); sides.set(k, (sides.get(k) ?? 0) + 1); } }
+    const rim = new Set(); for (const [k, c] of sides) if (c === 1) { rim.add(Math.floor(k / n)); rim.add(k % n); } return { own, T, to, rim };
+  })());
+  const { own, T, to, rim } = G; let any = 0;
+  for (let round = 0; round < 3; round++) {
+    let bad = new Set(); for (const t of T) { const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3, ux = A[b] - A[a], uy = A[b + 1] - A[a + 1], uz = A[b + 2] - A[a + 2], vx = A[c] - A[a], vy = A[c + 1] - A[a + 1], vz = A[c + 2] - A[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; if (x * (N[a] + N[b] + N[c]) + y * (N[a + 1] + N[b + 1] + N[c + 1]) + z * (N[a + 2] + N[b + 2] + N[c + 2]) < 0) for (const v of [a, b, c]) bad.add(own[v / 3]); }
+    if (!bad.size) break; any = 1; for (let r = 0; r < 2; r++) for (const v of [...bad]) for (const u of to.get(v) ?? []) bad.add(u); const l = [...bad].filter((v) => !rim.has(v) && to.has(v));
+    for (let r = 0; r < 30; r++) for (const v of l) { const q = to.get(v); for (let e = 0; e < 3; e++) { let s = 0; for (const u of q) s += A[u * 3 + e]; A[v * 3 + e] = s / q.size; } }
+    for (const t of T) for (let k = t; k < t + 3; k++) { const v = I[k], u = own[v]; if (u !== v) for (let e = 0; e < 3; e++) A[v * 3 + e] = A[u * 3 + e]; }
+  }
+  return any;
+}
+/** Laces, cords and buttons keep their thickness: evening out would shrink such a tube (it faces all ways at once) to a thread. */
+function cordsKept(I, p, nr, S) {
+  const n = p.length / 3, up = new Int32Array(n).map((_, i) => i), top = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }; const at = new Map(); for (let i = 0; i < n; i++) { const k = `${Math.round(p[i * 3] * 2e3)},${Math.round(p[i * 3 + 1] * 2e3)},${Math.round(p[i * 3 + 2] * 2e3)}`, j = at.get(k); if (j === undefined) at.set(k, i); else up[top(i)] = top(j); }   // panels sewn together are one piece
+  for (let t = 0; t < I.length; t += 3) { const a = top(I[t]), b = top(I[t + 1]); up[b] = a; up[top(I[t + 2])] = a; }
+  const vol = new Float32Array(n), area = new Float32Array(n), O = [0, 1.6, 0.1]; for (let t = 0; t < I.length; t += 3) { const [a, b, c] = [0, 1, 2].map((q) => O.map((o, e) => p[I[t + q] * 3 + e] - o)), k = top(I[t]), x = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), y = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), z = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); vol[k] += (a[0] * x + a[1] * y + a[2] * z) / 6; area[k] += Math.hypot(x, y, z) / 2; }
+  const inw = new Float32Array(n), all = new Float32Array(n), num = new Float32Array(n), N = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const k = top(i), x = p[i * 3] - S[i * 3], y = p[i * 3 + 1] - S[i * 3 + 1], z = p[i * 3 + 2] - S[i * 3 + 2]; inw[k] += x * nr[i * 3] + y * nr[i * 3 + 1] + z * nr[i * 3 + 2]; all[k] += Math.hypot(x, y, z); num[k]++; for (let e = 0; e < 3; e++) N[k * 3 + e] += nr[i * 3 + e]; }
+  const R = S.slice(), cord = new Uint8Array(n); for (let i = 0; i < n; i++) { const k = top(i); if (all[k] > 0 && inw[k] > 0.5 * all[k] && Math.hypot(N[k * 3], N[k * 3 + 1], N[k * 3 + 2]) < 0.35 * num[k] && Math.abs(vol[k]) < 0.004 * area[k]) { cord[i] = 1; for (let e = 0; e < 3; e++) R[i * 3 + e] = p[i * 3 + e]; } } R.cord = cord; return R;
+}
+/** The two breasts of a drawn heroine as smooth balls: the distance from the middle of each to its skin in every direction, as one quadratic function without corners. */
+const BALL = (x, y, z) => [1, x, y, z, x * y, y * z, x * z, x * x - z * z, y * y - z * z];
+function ballsOf(def, P) {
+  const D = stepsOf(def).bust, far = new Float32Array(N); let top = 0; for (let i = 0; i < N; i++) if (KIND[i] === 1 && armW[i] < 0.4) top = Math.max(top, far[i] = Math.hypot(D[i * 3], D[i * 3 + 1], D[i * 3 + 2])); for (let i = 0; i < N; i++) far[i] /= top;
+  let on = far; for (let r = 0; r < 2; r++) on = on.map((f, i) => { for (let e = NO[i]; e < NO[i + 1]; e++) f = Math.max(f, 0.85 * on[NL[e]]); return KIND[i] === 1 && armW[i] < 0.4 ? f : 0; }); on = on.map((f) => ss(0.1, 0.35, f));   // the ring where the breast meets the chest belongs to it
+  const side = [1, -1].map((s) => {
+    const C = [0, 0, 0]; let t = 0; for (let i = 0; i < N; i++) if (far[i] > 0.3 && P[i * 3] * s > 0) { t += far[i]; for (let e = 0; e < 3; e++) C[e] += P[i * 3 + e] * far[i]; } for (let e = 0; e < 3; e++) C[e] /= t; C[2] -= 0.02;
+    const fit = (stiff) => {   // stiff: how strongly the shape is held to a plain ball
+      const M = Array.from({ length: 9 }, (_, k) => { const r = new Float64Array(10); r[k] = k > 3 ? stiff : k ? 0.4 : 0; return r; });
+      for (let i = 0; i < N; i++) if (far[i] > 0.3 && P[i * 3] * s > 0) { const x = P[i * 3] - C[0], y = P[i * 3 + 1] - C[1], z = P[i * 3 + 2] - C[2], l = Math.hypot(x, y, z), b = BALL(x / l, y / l, z / l), w = far[i]; for (let p = 0; p < 9; p++) { for (let q = 0; q < 9; q++) M[p][q] += w * b[p] * b[q]; M[p][9] += w * b[p] * l; } }
+      for (let k = 0; k < 9; k++) { let p = k; for (let j = k; j < 9; j++) if (Math.abs(M[j][k]) > Math.abs(M[p][k])) p = j; [M[k], M[p]] = [M[p], M[k]]; for (let j = 0; j < 9; j++) if (j !== k) { const f = M[j][k] / M[k][k]; for (let q = k; q < 10; q++) M[j][q] -= f * M[k][q]; } }
+      return M.map((r, k) => r[9] / r[k]);
+    }, by = (q) => (x, y, z) => BALL(x, y, z).reduce((a, b, k) => a + b * q[k], 0), round = (R) => { const u = (a, b) => { const l = Math.hypot(a, b, 1); return 1 / R(a / l, b / l, 1 / l) * l; }, h = 0.05; for (let a = -1; a <= 1; a += 0.25) for (let b = -1; b <= 1; b += 0.25) { const m = u(a, b), l = 1 + a * a + b * b; for (const [p, r] of [[h, 0], [0, h], [h * 0.7, h * 0.7], [h * 0.7, -h * 0.7]]) if ((u(a + p, b + r) + u(a - p, b - r) - 2 * m) / (h * h) < 0.45 * u(0, 0) / l ** 1.5) return false; } return true; };   // round: no flat and no hollow place anywhere on the front
+    let R; for (const k of [0.4, 2, 6, 20, 60, 200, 1e4]) { R = by(fit(k)); if (round(R)) break; } return { C, R };
+  }), to = new Float32Array(N * 3);   // to: how far each skin point goes to lie on its ball
+  for (let i = 0; i < N; i++) { const f = on[i]; if (!f) continue; const s = P[i * 3] < 0 ? -1 : 1, b = side[s > 0 ? 0 : 1], d = [0, 1, 2].map((e) => P[i * 3 + e] - b.C[e]), l = Math.hypot(...d) || 1, k = b.R(d[0] / l, d[1] / l, d[2] / l) / l - 1; for (let e = 0; e < 3; e++) to[i * 3 + e] = d[e] * k * f; if (s * (P[i * 3] + to[i * 3]) < 0.002) to[i * 3] = s * 0.002 - P[i * 3]; }
+  return { on, side, to };
+}
+/** The outer sheet of every fitted garment near the bust as one net: v points, at/l their neighbours, twin points that share a place, rim its edges, back the inner sheet and the point each of its points lies behind. */
+function mesh1(ch, m, p, I) {
+  const n = p.length / 3, outer = new Uint8Array(n), back = [], place = new Map(), own = new Int32Array(n), to = new Map(), sides = new Map(), twin = [];
+  for (const q of ch.parts) { const a = q.userData.at, f = q.userData.fit?.f; if (!a || (a[0] ? ch.veil : ch.mesh) !== m || !f && (q.userData.tag.phase !== 'outfit' || q.userData.brief || !q.userData.src)) continue; const c = f?.n ?? q.attributes.position.count, w = f ? f.pos[3] : null; place.clear(); for (let i = a[1]; i < a[1] + c; i++) { if (p[i * 3 + 1] < 1.2 || p[i * 3 + 1] > 1.9) continue; outer[i] = 1; if (f) back.push([i + f.n, i]); const j = (i - a[1]) * 3, k = w ? ((w[j] + 32768) * 65536 + w[j + 1] + 32768) * 65536 + w[j + 2] + 32768 : `${a[1]},${Math.round(p[i * 3] * 1e5)},${Math.round(p[i * 3 + 1] * 1e5)},${Math.round(p[i * 3 + 2] * 1e5)}`, u = place.get(k); own[i] = u ?? i; if (u === undefined) place.set(k, i); else twin.push([i, u]); } }
+  for (let t = 0; t < I.length; t += 3) { if (!outer[I[t]] || !outer[I[t + 1]] || !outer[I[t + 2]]) continue; for (let e = 0; e < 3; e++) { const a = own[I[t + e]], b = own[I[t + (e + 1) % 3]]; if (a === b) continue; (to.get(a) ?? to.set(a, new Set()).get(a)).add(b); (to.get(b) ?? to.set(b, new Set()).get(b)).add(a); const k = Math.min(a, b) * n + Math.max(a, b); sides.set(k, (sides.get(k) ?? 0) + 1); } }
+  const rim = new Uint8Array(n), edge = new Map(); for (const [k, c] of sides) if (c === 1) { const a = Math.floor(k / n), b = k % n; rim[a] = rim[b] = 1; for (const [x, y] of [[a, b], [b, a]]) (edge.get(x) ?? edge.set(x, []).get(x)).push(y); } for (const [v, u] of twin) rim[v] = rim[u];
+  const thin = [], parts = [], got = new Set(); for (const s of to.keys()) {   // small closed pieces: laces, bows, buttons
+    if (got.has(s)) continue; const c = [s]; got.add(s); for (let i = 0; i < c.length; i++) for (const u of to.get(c[i])) if (!got.has(u)) { got.add(u); c.push(u); } const set = new Set(c); parts.push(set);
+  }
+  const area = new Map(), of = new Map(); parts.forEach((q, i) => { for (const u of q) of.set(u, i); area.set(i, [0, 0, 0, 0]); }); for (let t = 0; t < I.length; t += 3) { const i = outer[I[t]] && outer[I[t + 1]] && outer[I[t + 2]] ? of.get(own[I[t]]) : undefined; if (i === undefined) continue; const [a, b, c] = [I[t] * 3, I[t + 1] * 3, I[t + 2] * 3], u = [0, 1, 2].map((e) => p[b + e] - p[a + e]), w = [0, 1, 2].map((e) => p[c + e] - p[a + e]), x = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], s = area.get(i); for (let e = 0; e < 3; e++) s[e] += x[e] / 2; s[3] += Math.hypot(...x) / 2; }
+  const small = (i) => { const s = area.get(i); return s[3] < 0.08 && Math.hypot(s[0], s[1], s[2]) < 0.35 * s[3]; }; for (const [v, u] of back) { const i = of.get(own[u]); if (i !== undefined && small(i)) thin.push(v, u); }
+  const v = [...to.keys()], at = [0], l = []; for (const i of v) { l.push(...to.get(i)); at.push(l.length); } return { v, at, l, twin, rim, edge, outer, back, thin };
+}
+/** Panels of a garment that lie under another of its panels, 0..1 per point: they are kept a little deeper, or their edges would show through on a larger bust. */
+function beneath(L, o, kd) {
+  const { net } = L, n = o.p.length / 3, Q = (L.all ??= nearby(o.p, o.n, kd, -2)), row = new Map(Q.v.map((v, i) => [v, i])), h = new Float32Array(n), P = o.p, N = o.n;
+  net.v.forEach((v, i) => { const r = row.get(v); if (r === undefined || !net.outer[v]) return; const x = N[v * 3], y = N[v * 3 + 1], z = N[v * 3 + 2]; let best = 0;
+    for (let k = Q.at[r]; k < Q.at[r + 1]; k++) { const u = Q.l[k]; if (!net.outer[u] || N[u * 3] * x + N[u * 3 + 1] * y + N[u * 3 + 2] * z < 0.5) continue; const a = P[u * 3] - P[v * 3], b = P[u * 3 + 1] - P[v * 3 + 1], c = P[u * 3 + 2] - P[v * 3 + 2], up = a * x + b * y + c * z; if (up < 0.0008 || up > 0.015 || a * a + b * b + c * c > 3.5 * up * up) continue; let near = false; for (let t = net.at[i]; t < net.at[i + 1]; t++) if (net.l[t] === u) near = true; if (!near) { best = 1; break; } }
+    h[v] = best; });
+  settle(net, h, 1, () => 0.7, 4); for (const [v, u] of net.back) h[v] = h[u]; return h;
+}
+/** Points of a net move towards the middle of their neighbours, w: how much (below 0: away from it). */
+function settle(net, a, k, w, times, sharp = false) {   // points move towards the middle of their neighbours, w: how much; sharp: only where the net bends hard, a smooth round is left alone
+  const act = [], f = []; net.v.forEach((v, i) => { const x = w(v); if (x) { act.push(i); f.push(x); } }); const d = new Float32Array(act.length * k), to = new Float32Array(sharp ? act.length : 0);
+  for (let r = 0; r < times; r++) { for (let j = 0; j < act.length; j++) { const p = net.at[act[j]], q = net.at[act[j] + 1]; for (let e = 0; e < k; e++) { let s = 0; for (let t = p; t < q; t++) s += a[net.l[t] * k + e]; d[j * k + e] = s / (q - p); } } for (let j = 0; j < act.length; j++) { const v = net.v[act[j]] * k; if (sharp) { const g = f[j]; const p = net.at[act[j]], q = net.at[act[j] + 1]; let s = 0; for (let t = p; t < q; t++) { const u = net.l[t] * 3; s += Math.hypot(a[u] - a[v], a[u + 1] - a[v + 1], a[u + 2] - a[v + 2]); } to[j] = g * ss(0.1, 0.35, Math.hypot(d[j * 3] - a[v], d[j * 3 + 1] - a[v + 1], d[j * 3 + 2] - a[v + 2]) / (s / (q - p) + 1e-6)); } }
+    for (let j = 0; j < act.length; j++) { const v = net.v[act[j]] * k, g = sharp ? to[j] : f[j]; if (g) for (let e = 0; e < k; e++) a[v + e] += (d[j * k + e] - a[v + e]) * g; } }
+  for (const [v, u] of net.twin) for (let e = 0; e < k; e++) a[v * k + e] = a[u * k + e];
+}
+/** Fitted cloth shares its light with its own side only, outer or inner, however it was folded when it was cut; nets and other cloth with what faces the same way. */
+function sheets(L, Q, nr) {
+  const side = (v) => !L.sewn[v] || L.even.cord[v] || L.lift[v] > 0.02 ? 0 : L.net.outer[v] ? 1 : 2, l = [], w = [], at = [0];
+  Q.v.forEach((v, i) => { const s = side(v); for (let k = Q.at[i]; k < Q.at[i + 1]; k++) { const u = Q.l[k], q = side(u); if (s && q ? s === q : nr[v * 3] * nr[u * 3] + nr[v * 3 + 1] * nr[u * 3 + 1] + nr[v * 3 + 2] * nr[u * 3 + 2] >= 0.3) { l.push(u); w.push(Q.w[k]); } } at.push(l.length); });
+  return { v: Q.v, at, l, w };
+}
+/** Pleats that a garment was cut with fold over themselves on a fuller bust and their dark inside shows: there the cloth is spanned anew from the smooth cloth around them. mid: between the breasts, where cloth always faces forward. */
+function unfold(net, I, A, zone, mid = () => false) {
+  const n = A.length / 3, T = (net.tri ??= (() => { const own = new Int32Array(n).map((_, i) => i), l = []; for (const [v, u] of net.twin) own[v] = u; for (let t = 0; t < I.length; t += 3) { const q = [own[I[t]], own[I[t + 1]], own[I[t + 2]]]; if (net.outer[I[t]] && net.outer[I[t + 1]] && net.outer[I[t + 2]] && q[0] !== q[1] && q[1] !== q[2] && q[0] !== q[2]) l.push(...q); } return Int32Array.from(l); })()), row = (net.row ??= new Map(net.v.map((v, i) => [v, i])));
+  const act = new Uint8Array(n); for (const v of net.v) if (zone(v)) act[v] = 1; const by = (net.by ??= (() => { let s = new Set(net.v.filter((v) => net.rim[v])); for (let q = 0; q < 3; q++) for (const v of [...s]) { const i = row.get(v); for (let k = net.at[i]; k < net.at[i + 1]; k++) s.add(net.l[k]); } return s; })()); for (const v of by) act[v] = 0;   // edges and what lies along them stay as they were cut
+  const l = []; for (let t = 0; t < T.length; t += 3) if (act[T[t]] || act[T[t + 1]] || act[T[t + 2]]) l.push(t);
+  for (let r = 0; r < 6; r++) {
+    const c = new Float32Array(n * 3), F = new Float32Array(l.length * 3); l.forEach((t, i) => { const a = T[t] * 3, b = T[t + 1] * 3, d = T[t + 2] * 3, ux = A[b] - A[a], uy = A[b + 1] - A[a + 1], uz = A[b + 2] - A[a + 2], vx = A[d] - A[a], vy = A[d + 1] - A[a + 1], vz = A[d + 2] - A[a + 2]; F[i * 3] = uy * vz - uz * vy; F[i * 3 + 1] = uz * vx - ux * vz; F[i * 3 + 2] = ux * vy - uy * vx; for (const v of [a, b, d]) for (let e = 0; e < 3; e++) c[v + e] += F[i * 3 + e]; });
+    settle(net, c, 3, (v) => act[v] ? 0.7 : 0, 30);
+    let bad = new Set(); l.forEach((t, i) => { const a = T[t] * 3, b = T[t + 1] * 3, d = T[t + 2] * 3; if (F[i * 3] * (c[a] + c[b] + c[d]) + F[i * 3 + 1] * (c[a + 1] + c[b + 1] + c[d + 1]) + F[i * 3 + 2] * (c[a + 2] + c[b + 2] + c[d + 2]) < 0 || F[i * 3 + 2] < 0 && mid(T[t]) && mid(T[t + 1]) && mid(T[t + 2])) { bad.add(a / 3); bad.add(b / 3); bad.add(d / 3); } });
+    if (!bad.size) break; for (let q = 0; q < 2 + (r >> 1); q++) for (const v of [...bad]) { const i = row.get(v); for (let k = net.at[i]; k < net.at[i + 1]; k++) bad.add(net.l[k]); }
+    settle(net, A, 3, (v) => bad.has(v) && act[v] ? 0.9 : 0, 60);
+  }
+}
+/** Clothes made for another body, on a woman whose bust has no form of its own: over the chest they follow those balls, not the flat faces of her skin, and are lit as one surface. */
+function calm(ch, m, j, o, A, B, balls) {
+  const g = m.geometry, n = A.length / 3, kd = g.attributes.aFx.array, L = link(ch.def.id, `${ch.def.id}/${ch.outfit?.id}@${ch.cut}/${j}`, o.p, g.attributes.skinIndex.array, g.attributes.skinWeight.array, g.userData.src), mine = new Uint8Array(n), on = new Float32Array(n);
+  for (const p of ch.parts) { const a = p.userData.at; if (p.userData.fit && a && (a[0] ? ch.veil : ch.mesh) === m) mine.fill(1, a[1], a[1] + p.attributes.position.count); }
+  const under = new Uint8Array(N); for (let v = 0; v < n; v++) { let f = 0; for (let k = v * M; k < v * M + M; k++) if (L.W[k]) { f += L.W[k] * balls.on[L.I[k]]; if (mine[v] && m === ch.mesh) under[L.I[k]] = 1; } on[v] = f; }
+  const net = (L.net ??= mesh1(ch, m, o.p, g.index.array)), soft = (a, k, w, times) => settle(net, a, k, w, times);
+  soft(on, 1, () => 0.6, 8);   // the breast passes into the rest of a garment without a step
+  const deep = under.map((u, i) => { if (!u) return 0; for (let e = NO[i]; e < NO[i + 1]; e++) if (!under[NL[e]]) return 0; return 1; });   // skin with cloth all around it steps back under it
+  const S = (L.drift ??= (() => { const s = cordsKept(g.index.array, A, B, evenPlaces(g.index.array, A, (v) => kd[v * 2] === 1, on)), d = s.map((x, i) => x - A[i]); d.cord = s.cord; return d; })()).map((x, i) => x + A[i]); S.cord = L.drift.cord;   // the same for every size
+  for (const v of net.thin) S.cord[v] = 1;
+  const I = g.index.array, wide = new Float32Array(n); for (let t = 0; t < I.length; t += 3) for (let e = 0; e < 3; e++) { const a = I[t + e], b = I[t + (e + 1) % 3]; if (!on[a] && !on[b]) continue; const d = Math.hypot(A[a * 3] - A[b * 3], A[a * 3 + 1] - A[b * 3 + 1], A[a * 3 + 2] - A[b * 3 + 2]); if (d > wide[a]) wide[a] = d; if (d > wide[b]) wide[b] = d; }   // wide: large faces need more air, their middle lies deeper than their corners
+  for (let v = 0; v < n; v++) if (mine[v] && on[v]) { const d = [0, 1, 2].map((e) => S[v * 3 + e] - A[v * 3 + e]), l = Math.hypot(...d), k = l > 0.012 ? 0.012 / l : 1; for (let e = 0; e < 3; e++) S[v * 3 + e] = A[v * 3 + e] + d[e] * k; }
+  const from = A.slice();
+  L.sunk ??= beneath(L, o, kd);
+  const nets = (L.nets ??= (() => { const l = new Float32Array(n); for (const p of ch.parts) if (p.userData.fit?.cut?.[0] === 4 && p.userData.at && (p.userData.at[0] ? ch.veil : ch.mesh) === m) l.fill(0.012, p.userData.at[1], p.userData.at[1] + p.attributes.position.count); return l; })());   // a net is worn over what lies under it
+  { const out = g.attributes.aOut; if (out) { for (let v = 0; v < n; v++) if (on[v] > 0.05 && kd[v * 2] === 1) out.array[v] = 0; out.needsUpdate = true; } }   // no drawn contour in the cleavage
+  const cy = balls.side[0].C[1], held = (v) => kd[v * 2] === 1 || mine[v] ? 0 : (1 - ss(0.03, 0.075, Math.abs(from[v * 3]))) * (1 - ss(cy - 0.06, cy - 0.01, from[v * 3 + 1]));   // held: in the middle, under the breasts, cloth cut from her own body keeps its place
+  for (let v = 0; v < n; v++) {
+    const f = on[v] * (1 - held(v)); if (!f) continue;
+    if (!mine[v]) { for (let k = v * M; k < v * M + M; k++) if (L.W[k]) { const i = L.I[k]; for (let e = 0; e < 3; e++) A[v * 3 + e] += L.W[k] * balls.to[i * 3 + e]; if (kd[v * 2] === 1 && deep[i]) { const b = balls.side[A[v * 3] > 0 ? 0 : 1]; for (let e = 0; e < 3; e++) { const d = (b.C[e] - A[v * 3 + e]) * 0.18 * Math.min(1, 3 * f); A[v * 3 + e] += e < 2 ? d : Math.min(0, d); } } } if (kd[v * 2] !== 1) { const b = balls.side[A[v * 3] < 0 ? 1 : 0], d = [0, 1, 2].map((e) => A[v * 3 + e] - b.C[e]), l = Math.hypot(...d) || 1, h = l - b.R(d[0] / l, d[1] / l, d[2] / l), q = 0.88 * (h - 0.012) * f * (1 - ss(0.03, 0.08, Math.abs(h))); for (let e = 0; e < 3; e++) A[v * 3 + e] -= d[e] / l * q; } continue; }   // skin, and clothes cut from her own body, go with the skin
+    const s = S[v * 3] < 0 ? -1 : 1, b = balls.side[s > 0 ? 0 : 1], x = S[v * 3] - b.C[0], y = S[v * 3 + 1] - b.C[1], z = S[v * 3 + 2] - b.C[2], l = Math.hypot(x, y, z) || 1, r = b.R(x / l, y / l, z / l), t = r + 0.013 + nets[v] - 0.005 * L.sunk[v] + Math.min(0.015, Math.max(0, wide[v] - 0.03) ** 2 / (3 * r)) + (S.cord[v] ? 0.3 : 0.08) * Math.min(0.02, Math.max(-0.02, l - r - 0.013)), k = t / l;
+    const to = [s * Math.max(0.003, s * (b.C[0] + x * k)), b.C[1] + y * k, b.C[2] + z * k]; for (let e = 0; e < 3; e++) A[v * 3 + e] += (to[e] - A[v * 3 + e]) * f;
+  }
+  {   // necklines stay as wide and as deep as they were cut: what their edges give way is evened out along the edge
+    const D = new Map(); for (let v = 0; v < n; v++) if (on[v] && kd[v * 2] !== 1 && !S.cord[v] && (net.rim[v] || !mine[v])) { const f = Math.min(1, 2 * on[v]) * (mine[v] ? (1 - ss(0.045, 0.085, Math.abs(from[v * 3]))) * ss(cy - 0.02, cy + 0.03, from[v * 3 + 1]) : 1 - ss(0.06, 0.12, Math.abs(from[v * 3]))), low = f * (1 - ss(0.05, 0.09, Math.abs(from[v * 3]))) * (1 - ss(cy - 0.07, cy - 0.02, from[v * 3 + 1])), d = [0, 1, 2].map((e) => (A[v * 3 + e] - from[v * 3 + e]) * (mine[v] ? e < 2 ? 1 - f : 1 : e ? 1 - low : 1 - f)); if (net.rim[v]) D.set(v, d); else for (let e = 0; e < 3; e++) A[v * 3 + e] = from[v * 3 + e] + d[e]; }
+    const next = []; for (const v of D.keys()) { const l = (net.edge.get(v) ?? []).filter((u) => D.has(u)); if (l.length === 2) next.push([v, l[0], l[1]]); }
+    const Q = (L.all ??= nearby(o.p, o.n, kd, -2)), row = (L.row ??= new Map(Q.v.map((v, i) => [v, i]))), ends = [...D].filter(([v]) => mine[v] && row.has(v));   // edges that lay on one another, or on other cloth, stay there
+    for (let r = 0; r < 8; r++) { const to = ends.map(([v, d]) => { const s = [0, 0, 0]; let t = 0; const i = row.get(v); for (let k = Q.at[i]; k < Q.at[i + 1]; k++) { const u = Q.l[k]; if (!net.outer[u] || S.cord[u]) continue; const q = D.get(u) ?? (net.rim[u] ? null : [0, 1, 2].map((e) => A[u * 3 + e] - from[u * 3 + e])); if (!q) continue; t += Q.w[k]; for (let e = 0; e < 3; e++) s[e] += Q.w[k] * q[e]; } return t ? s.map((x) => x / t) : d; }); ends.forEach(([v], i) => { ends[i][1] = to[i]; D.set(v, to[i]); }); }
+    for (const [v, d] of D) for (let e = 0; e < 3; e++) A[v * 3 + e] = from[v * 3 + e] + d[e]; for (let r = 0; r < 12; r++) { const to = next.map(([v, a, b]) => [0, 1, 2].map((e) => A[v * 3 + e] * 0.5 + (A[a * 3 + e] + A[b * 3 + e]) * 0.25)); next.forEach(([v], i) => { const f = 1 - ss(0.1, 0.14, Math.abs(from[v * 3])); for (let e = 0; e < 3; e++) A[v * 3 + e] += (to[i][e] - A[v * 3 + e]) * f; }); }
+    for (const [v, u] of net.twin) if (D.has(u)) for (let e = 0; e < 3; e++) A[v * 3 + e] = A[u * 3 + e];
+  }
+  for (const p of ch.parts) {   // buttons and beads move as they are
+    const a = p.userData.at, c = p.attributes.position.count; if (!a || (a[0] ? ch.veil : ch.mesh) !== m || p.userData.fit || p.userData.src || p.userData.tag.phase !== 'outfit' || c > 200) continue; const d = [0, 0, 0]; let t = 0; for (let v = a[1]; v < a[1] + c; v++) t += on[v]; if (!t) continue;
+    for (let v = a[1]; v < a[1] + c; v++) for (let e = 0; e < 3; e++) d[e] += (A[v * 3 + e] - from[v * 3 + e]) / c; for (let v = a[1]; v < a[1] + c; v++) for (let e = 0; e < 3; e++) A[v * 3 + e] = from[v * 3 + e] + d[e];
+  }
+  const slack = on.map((f, v) => S.cord[v] || net.rim[v] || !mine[v] && (A[v * 3 + 1] > cy - 0.03 || Math.abs(from[v * 3]) < 0.1) ? 0 : Math.max(Math.min(1, 5 * f * (1 - f)), f * (1 - ss(0.015, 0.055, Math.abs(A[v * 3])))) * 0.7); soft(A, 3, (v) => slack[v], 90);   // between the breasts and where they end the cloth spans freely
+  const front = (v) => { const b = balls.side[A[v * 3] < 0 ? 1 : 0], x = A[v * 3] - b.C[0], y = A[v * 3 + 1] - b.C[1], z = A[v * 3 + 2] - b.C[2]; return z > 0.45 * Math.hypot(x, y, z); }; unfold(net, I, A, (v) => on[v] > 0.3 && mine[v] && !S.cord[v] && !net.rim[v] && !nets[v] && (!net.thin.length || Math.abs(from[v * 3]) > 0.05 && front(v)), net.thin.length ? undefined : (v) => Math.abs(from[v * 3]) < 0.05 && from[v * 3 + 1] > cy - 0.06 && from[v * 3 + 2] > 0.05);   // a laced opening keeps its turned edges
+  {   // skin in the cleavage never comes through the cloth that spans it
+    const q = 0.014, cells = new Map(), key = (x, y) => Math.floor(x / q) * 4096 + Math.floor(y / q); for (const v of net.v) if (mine[v] && on[v] && !nets[v] && !S.cord[v] && Math.abs(A[v * 3]) < 0.12 && A[v * 3 + 2] > 0.02) { const k = key(A[v * 3], A[v * 3 + 1]), z = cells.get(k); if (z === undefined || A[v * 3 + 2] < z) cells.set(k, A[v * 3 + 2]); }
+    if (cells.size) for (let v = 0; v < n; v++) if (on[v] && kd[v * 2] === 1 && Math.abs(A[v * 3]) < 0.09) { let z = 9, s = 0; for (let a = -3; a < 4; a++) for (let b = -3; b < 4; b++) { const c = cells.get(key(A[v * 3] + a * q, A[v * 3 + 1] + b * q)); if (c === undefined) continue; z = Math.min(z, c); if (a < 0) s |= 1; if (a > 0) s |= 2; if (b < 0) s |= 4; if (b > 0) s |= 8; } if (s === 15) A[v * 3 + 2] = Math.min(A[v * 3 + 2], z - 0.03); }
+  }
+  if (S.cord.includes(1)) {   // a lace goes along with the cloth it lies on, a little further out, and keeps its shape
+    const Q = (L.all ??= nearby(o.p, o.n, kd, -2)), D = new Map(), l = []; Q.v.forEach((v, i) => { if (S.cord[v] && mine[v]) l.push([v, i]); });
+    for (const [v, i] of l) { const d = [0, 0, 0]; let t = 1e-9; for (let k = Q.at[i], j = 1 + ((Q.at[i + 1] - k) / 60 | 0); k < Q.at[i + 1]; k += j) { const u = Q.l[k]; if (S.cord[u] || !mine[u]) continue; t += Q.w[k]; for (let e = 0; e < 3; e++) d[e] += Q.w[k] * (A[u * 3 + e] - from[u * 3 + e]); } D.set(v, [...d, t]); }
+    for (let r = 0; r < 4; r++) { const to = l.map(([v, i]) => { const d = [0, 0, 0, 0]; for (let k = Q.at[i], j = 1 + ((Q.at[i + 1] - k) / 24 | 0); k < Q.at[i + 1]; k += j) { const q = D.get(Q.l[k]); if (q) for (let e = 0; e < 4; e++) d[e] += Q.w[k] * q[e]; } return d.map((x) => x / (d[3] || 1)); }); l.forEach(([v], i) => D.set(v, to[i])); }
+    for (const [v, d] of D) if (d[3]) for (let e = 0; e < 3; e++) A[v * 3 + e] = from[v * 3 + e] + d[e] + (e === 2 ? 0.006 * on[v] : 0);
+  }
+  { const c = normals(g, A); for (const [v, u] of net.back) if (on[u] > 0.02 && !S.cord[u]) { const f = ss(0.02, 0.4, on[u]); for (let e = 0; e < 3; e++) A[v * 3 + e] += (A[u * 3 + e] - (net.rim[u] ? 0 : 0.0025) * c[u * 3 + e] - A[v * 3 + e]) * f; } }
+  const c = normals(g, A); for (let v = 0; v < n; v++) if (on[v] && kd[v * 2] === 1) { let l = 0; const a = [0, 1, 2].map((e) => { const x = B[v * 3 + e] * (1 - on[v]) + c[v * 3 + e] * on[v]; l += x * x; return x; }); l = Math.sqrt(l) || 1; for (let e = 0; e < 3; e++) B[v * 3 + e] = a[e] / l; }
+  const Q = (L.near ??= nearby(o.p, o.n, kd));
+  Q.v.forEach((v, i) => { const f = on[v]; if (!f) return; let x = 0, y = 0, z = 0; for (let k = Q.at[i]; k < Q.at[i + 1]; k++) { const u = Q.l[k] * 3, q = Q.w[k]; x += c[u] * q; y += c[u + 1] * q; z += c[u + 2] * q; } const l = Math.hypot(x, y, z) || 1, a = [x / l, y / l, z / l].map((s, e) => B[v * 3 + e] + (s - B[v * 3 + e]) * f), r = Math.hypot(...a) || 1; for (let e = 0; e < 3; e++) B[v * 3 + e] = a[e] / r; });
+  {   // fitted cloth is lit along its own sheet, whatever it was folded like when it was cut
+    const c2 = normals(g, A); soft(c2, 3, (v) => on[v] ? 0.7 : 0, 24); const set = (v, u, s) => { const f = Math.min(1, 3 * on[u]); if (!f || S.cord[u]) return; const a = [0, 1, 2].map((e) => B[v * 3 + e] * (1 - f) + s * c2[u * 3 + e] * f), l = Math.hypot(...a) || 1; for (let e = 0; e < 3; e++) B[v * 3 + e] = a[e] / l; };
+    for (const [v, u] of net.back) { set(u, u, 1); set(v, u, -1); }
+  }
+  const cap = (v) => { const b = balls.side[A[v * 3] < 0 ? 1 : 0], x = A[v * 3] - b.C[0], y = A[v * 3 + 1] - b.C[1], z = A[v * 3 + 2] - b.C[2]; return z > 0.72 * Math.hypot(x, y, z); }, zone = (v) => on[v] > 0.5 && mine[v] && !S.cord[v] && cap(v);   // only on the front of each breast: elsewhere folds are meant
+  agree(L, ch, m, o, kd, B, zone); agree(L, ch, m, o, kd, B, zone); untangle(L, I, o.p, A, B, (v) => zone(v) && !L.mixed[v]);
+}
+/** Cloth points of the chest with the points of the same layer around them. */
+function nearby(p, nr, kd, turn = 0.3, R = 0.022) {
+  const v = [], cell = new Map(), key = (x, y, z) => (Math.floor(x / R) + 50) * 1e6 + (Math.floor(y / R) + 50) * 1e3 + Math.floor(z / R) + 50;
+  for (let i = 0; i < p.length / 3; i++) { const x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2]; if (kd[i * 2] === 1 || y < 1.36 || y > 1.88 || z < -0.08 || Math.abs(x) > 0.3) continue; v.push(i); const k = key(x, y, z), l = cell.get(k); if (l) l.push(i); else cell.set(k, [i]); }
+  const at = [0], l = [], w = []; for (const i of v) {
+    const x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2]; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++) for (const j of cell.get(key(x + a * R, y + b * R, z + c * R)) ?? []) {
+      const d = ((p[j * 3] - x) ** 2 + (p[j * 3 + 1] - y) ** 2 + (p[j * 3 + 2] - z) ** 2) / (R * R); if (d >= 1 || nr[i * 3] * nr[j * 3] + nr[i * 3 + 1] * nr[j * 3 + 1] + nr[i * 3 + 2] * nr[j * 3 + 2] < turn) continue; l.push(j); w.push((1 - d) ** 2);
+    } at.push(l.length);
+  }
+  return { v, at, l, w };
+}
 /** smooth normals of an indexed mesh, one per position (vertices that share a place share it) */
 function normals(geo, pos) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(geo.index); g.computeVertexNormals(); return g.attributes.normal.array; }
 
 /** The plain chest has a fold under the bust where skin and cloth double back. This gives every point its place on the same mesh with that fold smoothed out, so */
 /** neighbours follow one another evenly when a large bust is formed: without it the fold stays as a crease and a corner. Small or narrow parts (buttons, cords) keep their place. */
-function evenPlaces(I, p, isSkin = () => true) {
+function evenPlaces(I, p, isSkin = () => true, part = null, sewn = null) {
   const n = p.length / 3, at = new Map(), own = new Int32Array(n), sides = new Map(), near = (v) => { const y = p[v * 3 + 1], r = (a, b, t) => Math.min(1, Math.max(0, (t - a) / (b - a))); return r(0.225, 0.2, Math.abs(p[v * 3])) * r(1.34, 1.38, y) * r(1.82, 1.76, y) * r(-0.04, 0.01, p[v * 3 + 2]); };
-  const S = Float32Array.from(p), w = new Float32Array(n); for (let v = 0; v < n; v++) w[v] = near(v); for (let v = 0; v < n; v++) { own[v] = v; if (!w[v]) continue; const k = `${Math.round(p[v * 3] * 4e3)},${Math.round(p[v * 3 + 1] * 4e3)},${Math.round(p[v * 3 + 2] * 4e3)},${isSkin(v)}`; own[v] = at.get(k) ?? (at.set(k, v), v); }
+  const S = Float32Array.from(p), w = new Float32Array(n); for (let v = 0; v < n; v++) w[v] = part ? part[v] : near(v); for (let v = 0; v < n; v++) { own[v] = v; if (!w[v]) continue; const k = `${Math.round(p[v * 3] * 4e3)},${Math.round(p[v * 3 + 1] * 4e3)},${Math.round(p[v * 3 + 2] * 4e3)},${isSkin(v)}`; own[v] = at.get(k) ?? (at.set(k, v), v); }
   const up = new Int32Array(n).map((_, i) => i), root = (v) => { while (up[v] !== v) v = up[v] = up[up[v]]; return v; }, area = new Float32Array(n), box = new Map();
   for (let t = 0; t < I.length; t += 3) { const q = [own[I[t]], own[I[t + 1]], own[I[t + 2]]]; up[root(q[1])] = root(q[0]); up[root(q[2])] = root(q[0]); if (!w[q[0]] && !w[q[1]] && !w[q[2]]) continue; for (let e = 0; e < 3; e++) { const a = q[e], b = q[(e + 1) % 3]; if (a === b) continue; const k = Math.min(a, b) * n + Math.max(a, b); sides.set(k, (sides.get(k) ?? 0) + 1); } }
   for (let t = 0; t < I.length; t += 3) { const [a, b, c] = [I[t] * 3, I[t + 1] * 3, I[t + 2] * 3], u = [0, 1, 2].map((e) => p[b + e] - p[a + e]), x = [0, 1, 2].map((e) => p[c + e] - p[a + e]); area[root(own[I[t]])] += Math.hypot(u[1] * x[2] - u[2] * x[1], u[2] * x[0] - u[0] * x[2], u[0] * x[1] - u[1] * x[0]) / 2; }
@@ -168,7 +332,8 @@ function evenPlaces(I, p, isSkin = () => true) {
   const big = new Map([...box].map(([r, b]) => { const l = Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]); return [r, l > 0.12 && area[r] / l > 0.05]; })), rim = new Uint8Array(n), A = [], B = [], G = [], sum = new Float32Array(n);
   for (const [k, c] of sides) if (c === 1) rim[Math.floor(k / n)] = rim[k % n] = 1;
   for (const [k, c] of sides) { const a = Math.floor(k / n), b = k % n, g = 1 / (0.002 + Math.hypot(p[a * 3] - p[b * 3], p[a * 3 + 1] - p[b * 3 + 1], p[a * 3 + 2] - p[b * 3 + 2])); for (const [f, t] of [[a, b], [b, a]]) if ((!rim[f] || c === 1) && w[f] && big.get(root(f))) { A.push(f); B.push(t); G.push(g); sum[f] += g; } }
-  const to = new Float32Array(n * 3); for (let r = 0; r < 24; r++) { to.fill(0); for (let i = 0; i < A.length; i++) { const a = A[i] * 3, b = B[i] * 3, g = G[i]; to[a] += S[b] * g; to[a + 1] += S[b + 1] * g; to[a + 2] += S[b + 2] * g; } for (let v = 0; v < n; v++) if (sum[v]) for (let e = 0; e < 3; e++) S[v * 3 + e] += 0.62 * w[v] * (to[v * 3 + e] / sum[v] - S[v * 3 + e]); }
+  const rounds = sewn ? 90 : 24;   // sewn: the fine meshes of fitted garments need more of them, but not their edges, or a neckline would draw tight
+  const to = new Float32Array(n * 3); for (let r = 0; r < rounds; r++) { to.fill(0); for (let i = 0; i < A.length; i++) { const a = A[i] * 3, b = B[i] * 3, g = G[i]; to[a] += S[b] * g; to[a + 1] += S[b + 1] * g; to[a + 2] += S[b + 2] * g; } for (let v = 0; v < n; v++) if (sum[v] && (r < 24 || sewn[v] && !rim[v])) for (let e = 0; e < 3; e++) S[v * 3 + e] += 0.62 * w[v] * (to[v * 3 + e] / sum[v] - S[v * 3 + e]); }
   for (let v = 0; v < n; v++) if (own[v] !== v) for (let e = 0; e < 3; e++) S[v * 3 + e] = S[own[v] * 3 + e]; return S;
 }
 const evenBodies = new Map(), evenBody = (id) => evenBodies.get(id) ?? (evenBodies.set(id, evenPlaces(scalp.TRI, bodyOf(id).P)), evenBodies.get(id));
@@ -178,15 +343,17 @@ export function warmShape(ch) { if (OWN[ch.def.id]) [ch.mesh, ch.veil].filter(Bo
 
 /** Give a built character the figure saved for its hero (or the one passed in). Safe to call on every slider move. */
 export function applyShape(ch, shape = shapeOf(ch.def.id)) {
-  const def = ch.def; if (!OWN[def.id] || !bodyOf(def.id)) return; const move = moveOf(def, shape), meshes = [ch.mesh, ch.veil].filter(Boolean); if (!move && !ch._own) return;
+  const def = ch.def; if (!OWN[def.id] || !bodyOf(def.id)) return; const move = moveOf(def, shape), meshes = [ch.mesh, ch.veil].filter(Boolean); const soft = def.gender === 'f' && !def.real && !!ch.round; if (!move && !ch._own && !soft) return;
   ch._own ??= { armOut: ch.B.armOut, front: ch.B.front, m: meshes.map((m) => { const g = m.geometry, p = g.attributes.position.array.slice(); return { p, n: g.attributes.normal.array.slice(), c: normals(g, p.slice()) }; }) };
   const skin = bodyOf(def.id).P, F0 = move && restFacing(def.id), F1 = move && facing(skin.map((v, i) => v + move[i]));
+  const balls = soft && ballsOf(def, move ? skin.map((v, i) => v + move[i]) : skin);
   meshes.forEach((m, j) => {
     const g = m.geometry, o = ch._own.m[j], pos = g.attributes.position, nor = g.attributes.normal, A = pos.array, B = nor.array;
     if (!move) { A.set(o.p); B.set(o.n); } else {
       const L = link(def.id, `${def.id}/${ch.outfit?.id}@${ch.cut}/${j}`, o.p, g.attributes.skinIndex.array, g.attributes.skinWeight.array, g.userData.src), n = A.length / 3, form = move.form, base = move.rest ?? move, keep = form ? new Float32Array(n).fill(1) : null;
       for (let v = 0; v < n; v++) for (let e = 0; e < 3; e++) { let s = 0; for (let k = v * M; k < v * M + M; k++) s += base[L.I[k] * 3 + e] * L.W[k]; A[v * 3 + e] = o.p[v * 3 + e] + s; }
-      if (form) { const S = (L.even ??= evenPlaces(g.index.array, o.p, (v) => g.attributes.aFx.array[v * 2] === 1)), si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, kd = g.attributes.aFx.array; for (let v = 0; v < n; v++) { if (!L.W[v * M]) continue; let a = 0; for (let e = 0; e < 4; e++) if (ARM.has(si[v * 4 + e])) a += sw[v * 4 + e]; if (a > 0.95) continue; const w = form(o.p[v * 3], o.p[v * 3 + 1], o.p[v * 3 + 2], move.b, move.own, kd[v * 2] !== 1, _o, move.drop, S[v * 3], S[v * 3 + 1], S[v * 3 + 2]); if (!w) continue; for (let e = 0; e < 3; e++) A[v * 3 + e] += _o[e] * (1 - a); keep[v] = 1 - w * (1 - a); } }
+      if (form) {   // lift: sheer cloth and nets are always worn over what lies under them; low: trousers and skirts end below, the bust hangs over their waistband
+        const S = (L.even ??= (() => { L.net ??= mesh1(ch, m, o.p, g.index.array); const sewn = (L.sewn = new Uint8Array(n)); for (const [v, u] of L.net.back) sewn[v] = sewn[u] = 1; const s = cordsKept(g.index.array, o.p, o.n, evenPlaces(g.index.array, o.p, (v) => g.attributes.aFx.array[v * 2] === 1, null, sewn)); for (const v of L.net.thin) { s.cord[v] = 1; for (let e = 0; e < 3; e++) s[v * 3 + e] = o.p[v * 3 + e]; } return s; })()), lift = (L.lift ??= (() => { const l = new Float32Array(n); if (m === ch.veil) return l.fill(0.014); for (const p of ch.parts ?? []) if (p.userData.fit?.cut?.[0] === 4 && p.userData.at) l.fill(0.032, p.userData.at[1], p.userData.at[1] + p.attributes.position.count); return l; })()), _sunk = (L.sunk ??= beneath(L, o, g.attributes.aFx.array)), hem = (L.hem ??= (() => { const h = new Uint8Array(n); for (const [v, u] of L.net.back) if (o.n[u * 3] * o.p[u * 3] + o.n[u * 3 + 2] * (o.p[u * 3 + 2] + 0.02) < 0) h[u] = h[v] = 1; return h; })()), low = (L.low ??= (() => { const l = new Uint8Array(n); for (const p of ch.parts ?? []) { const a = p.userData.at; if (!a || meshes[a[0]] !== m || p.userData.tag?.phase !== 'outfit') continue; const c = p.attributes.position.count; let t = -9; for (let v = a[1]; v < a[1] + c; v++) t = Math.max(t, o.p[v * 3 + 1]); if (t < 1.52) l.fill(1, a[1], a[1] + c); } return l; })()), dm = (L.dm ??= (() => { const N = nearby(o.p, o.n, g.attributes.aFx.array, -2), d = new Float32Array(n).fill(NaN); N.v.forEach((v, i) => { let s = 0, t = 0; for (let k = N.at[i]; k < N.at[i + 1]; k++) { const u = N.l[k] * 3, z = form.depth(o.p[u], o.p[u + 1], o.p[u + 2]); s += z * N.w[k]; t += N.w[k]; } d[v] = s / t; }); return d; })()), si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, kd = g.attributes.aFx.array; for (let v = 0; v < n; v++) { if (!L.W[v * M] || low[v]) continue; let a = 0; for (let e = 0; e < 4; e++) if (ARM.has(si[v * 4 + e])) a += sw[v * 4 + e]; if (a > 0.95) continue; const w = form(o.p[v * 3], o.p[v * 3 + 1], o.p[v * 3 + 2], move.b, move.own, kd[v * 2] !== 1, _o, move.drop, S[v * 3], S[v * 3 + 1], S[v * 3 + 2], dm[v], lift[v] - 0.004 * L.hem[v] - 0.006 * L.sunk[v], L.sewn[v] && !S.cord[v] && !L.hem[v] ? 0.15 : 1); if (!w) continue; for (let e = 0; e < 3; e++) A[v * 3 + e] += _o[e] * (1 - a); keep[v] = 1 - w * (1 - a); } }
       for (let v = 0; v < n; v++) if (L.T[v]) {   // cloth stands off the skin: that distance turns with the surface
         let ax = 0, ay = 0, az = 0, bx = 0, by = 0, bz = 0, x = o.p[v * 3], y = o.p[v * 3 + 1], z = o.p[v * 3 + 2]; for (let k = v * M; k < v * M + M; k++) { const w = L.W[k]; if (!w) continue; const q = L.I[k] * 3; x -= skin[q] * w; y -= skin[q + 1] * w; z -= skin[q + 2] * w; ax += F0[q] * w; ay += F0[q + 1] * w; az += F0[q + 2] * w; bx += F1[q] * w; by += F1[q + 1] * w; bz += F1[q + 2] * w; }
         const la = Math.hypot(ax, ay, az) || 1, lb = Math.hypot(bx, by, bz) || 1; ax /= la; ay /= la; az /= la; bx /= lb; by /= lb; bz /= lb; const c = ax * bx + ay * by + az * bz; if (c > 0.99999 || c < -0.5) continue;
@@ -206,8 +373,24 @@ export function applyShape(ch, shape = shapeOf(ch.def.id)) {
         L.seams ??= (() => { const at = new Map(), kd = g.attributes.aFx.array; for (let v = 0; v < n; v++) if (L.T[v] && kd[v * 2] !== 1) { const k = Math.round(o.p[v * 3] * 2e3) + '|' + Math.round(o.p[v * 3 + 1] * 2e3) + '|' + Math.round(o.p[v * 3 + 2] * 2e3), l = at.get(k); if (l) l.push(v); else at.set(k, [v]); } return [...at.values()].filter((l) => l.length > 1); })();
         for (const l of L.seams) for (let e = 0; e < 3; e++) { let s = 0; for (const v of l) s += A[v * 3 + e] - o.p[v * 3 + e]; s /= l.length; for (const v of l) A[v * 3 + e] = o.p[v * 3 + e] + s; }
       }
-      const c = normals(g, A); for (let v = 0; v < A.length; v += 3) { const x = o.n[v] + c[v] - o.c[v], y = o.n[v + 1] + c[v + 1] - o.c[v + 1], z = o.n[v + 2] + c[v + 2] - o.c[v + 2], l = Math.hypot(x, y, z) || 1; B[v] = x / l; B[v + 1] = y / l; B[v + 2] = z / l; }
+      if (form && L.net.v.length) {   // creases and corners go, the size stays: in and out again by turns
+        const { net } = L, f = (v) => net.rim[v] || !L.sewn[v] || L.even.cord[v] || L.low[v] || !(keep[v] < 1) ? 0 : ss(0, 0.06, 1 - keep[v]); settle(net, A, 3, (v) => 0.7 * f(v), 50, true); for (let r = 0; r < 24; r++) { settle(net, A, 3, (v) => 0.6 * f(v), 1); settle(net, A, 3, (v) => -0.62 * f(v), 1); }
+        const c = normals(g, A); for (const [v, u] of net.back) { const f = L.even.cord[u] || L.low[u] ? 0 : ss(0, 0.08, 1 - keep[u]); if (f) for (let e = 0; e < 3; e++) A[v * 3 + e] += (A[u * 3 + e] - (net.rim[u] ? 0 : 0.0025) * c[u * 3 + e] - A[v * 3 + e]) * f; }
+      }
+      const c = normals(g, A);
+      if (form) {   // over the chest the cloth is lit by its new round alone, shared with its neighbours: panels that meet edge to edge show no straight line there
+        const N = (L.near ??= sheets(L, nearby(o.p, o.n, g.attributes.aFx.array, -2), o.n)), D = new Float32Array(N.v.length * 3);
+        N.v.forEach((v, i) => { let x = 0, y = 0, z = 0, t = 0; for (let k = N.at[i]; k < N.at[i + 1]; k++) { const u = N.l[k] * 3, q = N.w[k]; x += c[u] * q; y += c[u + 1] * q; z += c[u + 2] * q; } t = Math.hypot(x, y, z) || 1; D[i * 3] = x / t; D[i * 3 + 1] = y / t; D[i * 3 + 2] = z / t; });
+        N.v.forEach((v, i) => { const f = ss(0, 0.25, 1 - keep[v]); for (let e = 0; e < 3; e++) { const q = v * 3 + e; c[q] += (D[i * 3 + e] + o.c[q] - o.n[q] - c[q]) * f; } });
+      }
+      for (let v = 0; v < A.length; v += 3) { const x = o.n[v] + c[v] - o.c[v], y = o.n[v + 1] + c[v + 1] - o.c[v + 1], z = o.n[v + 2] + c[v + 2] - o.c[v + 2], l = Math.hypot(x, y, z) || 1; B[v] = x / l; B[v + 1] = y / l; B[v + 2] = z / l; }
+      if (form) { const zone = (v) => !L.even.cord[v] && g.attributes.aFx.array[v * 2] !== 1 && !L.low[v] && keep[v] < 0.2 && Math.abs(o.p[v * 3 + 1] - 1.61) < 0.075 && Math.abs(Math.abs(o.p[v * 3]) - 0.11) < 0.055 && o.p[v * 3 + 2] > 0.12; for (let k = 0; k < 2; k++) agree(L, ch, m, o, g.attributes.aFx.array, B, zone); untangle(L, g.index.array, o.p, A, B, (v) => zone(v) && !L.mixed[v]); }
+      if (L.seams) for (const l of L.seams) {   // and are lit as one surface: no straight line where two panels meet
+        const f = l[0] * 3, m = l.filter((v) => o.n[v * 3] * o.n[f] + o.n[v * 3 + 1] * o.n[f + 1] + o.n[v * 3 + 2] * o.n[f + 2] > 0.8); if (m.length < 2) continue; let x = 0, y = 0, z = 0; for (const v of m) { x += B[v * 3]; y += B[v * 3 + 1]; z += B[v * 3 + 2]; }
+        const q = Math.hypot(x, y, z) || 1; for (const v of m) { B[v * 3] = x / q; B[v * 3 + 1] = y / q; B[v * 3 + 2] = z / q; }
+      }
     }
+    if (soft) calm(ch, m, j, o, A, B, balls);
     pos.needsUpdate = nor.needsUpdate = true;
   });
   // the arms hang clear of wider hips, and the bow string passes in front of a fuller chest

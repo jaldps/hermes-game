@@ -148,14 +148,16 @@ export function buildGirl(look) {
   const real = ctx.real, mat = fabricShader(createCharacterMaterial({ eye: real.J.eyeL, mouth: mouthOf(def.id), iris: colors.eyes, lip: colors.lips, brow: colors.brow ?? colors.hair, shadow: colors.shadow ?? colors.lips, fem: true }));
   firmHips(rig.parts, real.J); const parts = rig.build(mat); if (parts.veil) { fabricShader(parts.veil.material, true); if (pieces.some((p) => isSee(edits(p)))) parts.veil.material.depthWrite = true; }   // hidden hems must not show through the lining
   const bow = buildBow({ ...(def.bow ?? {}), ...(outfit.bow ?? {}), ...(K.bow != null ? { wood: K.bow } : {}), ...(K.bowTrim != null ? { trim: K.bowTrim, gem: K.bowTrim } : {}) }); bow.drawLen = 0.66; bow.arrowLen = 1.35;
-  const g = new Girl(parts, B, bow, def); const sigOf = (e) => pieces.filter((p) => isSee(e(p))).map((p) => p.key).join(), sig = sigOf(edits); g.outfit = { ...outfit, id: `${outfit.id}|${st}|${sig}` }; g.cut = ctx.grow; applyShape(g, { ...ownShape(def.id), ...(look.shape ?? {}) });
-  const at = [0, 0]; for (const p of rig.parts) { const v = p.userData.sheer ? 1 : 0; p.userData.at = [v, at[v]]; at[v] += p.attributes.position.count; }
+  const g = new Girl(parts, B, bow, def); const sigOf = (e) => pieces.filter((p) => isSee(e(p))).map((p) => p.key).join(), sig = sigOf(edits); g.outfit = { ...outfit, id: `${outfit.id}|${st}|${sig}` }; g.cut = ctx.grow; g.round = !!outfit.round; g.parts = rig.parts;
+  { const at = [0, 0]; for (const p of rig.parts) { const v = p.userData.sheer ? 1 : 0; p.userData.at = [v, at[v]]; at[v] += p.attributes.position.count; } }
+  applyShape(g, { ...ownShape(def.id), ...(look.shape ?? {}) });
+ 
   /** New colours, fabrics or opacity without building her again; false = a piece became see-through (or stopped being so): build. */
   g.repaint = (l) => {
     const e = editsOf(l); if (sigOf(e) !== sig) return false;
     for (const p of pieces) { restyle(p, e(p), guard, skin, tone); for (const q of p.parts) { const [v, o] = q.userData.at, G = (v ? g.veil : g.mesh).geometry; for (const k of ['color', 'aPbr', 'aFx']) { const a = G.attributes[k]; a.array.set(q.attributes[k].array, o * a.itemSize); a.needsUpdate = true; } } } return true;
   };
-  g.pieces = pieces; g.parts = rig.parts; g.look = look; g.gait(look.walk); g.armed(look); g.setSmile(look.smile ?? 0.35); g.measure(real); g.palette = colors;
+  g.pieces = pieces; g.look = look; g.gait(look.walk); g.armed(look); g.setSmile(look.smile ?? 0.35); g.measure(real); g.palette = colors;
   if (rig.parts.some((p) => p.userData.shell)) { const P = ctx.real.P; g.skirted = (A, i) => { const x = A[i * 3], y = A[i * 3 + 1], z = A[i * 3 + 2]; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++) for (const v of loose.get(cellOf(x + a * 0.02, y + b * 0.02, z + c * 0.02)) ?? []) if ((P[v * 3] - x) ** 2 + (P[v * 3 + 1] - y) ** 2 + (P[v * 3 + 2] - z) ** 2 < 1.4e-4) return true; return false; }; }
   g.root.traverse((o) => { if (o.isMesh) { o.layers.enable(1); o.frustumCulled = false; } }); return g;
 }
