@@ -60,35 +60,8 @@ const DARK = ["I took the hand and put it where they'd been looking all evening.
 const L = (id, t, g) => ['say', id, t, ...(g ? [g] : [])], ALL = { ...CLIENTS, ...CLIENTS8 };
 // The surcharge belongs to one dancer and one booking. Neither answer
 // sets relationship, reputation or overnight flags.
-export function contactOffer(client, key, area = 'hips') {
-  const paz = key === 'sis_paz_skin', who = paz ? 'paz' : 'me';
-  const label = paz ? 'Paz' : 'Me';
-  const lines = paz ? [
-    L(client, 'I like how you take the lead, Paz. You make that turn look effortless.'),
-    ['narr', 'A soft moan slipped into her answer.'],
-    L(who, 'Mm… I rehearsed it in the lift. Twice.'),
-    L(client, 'That smile and the way you move your hips were worth the wait.'),
-  ] : area === 'bust' ? [
-    L(client, 'You have a beautiful neckline. I like that you told me exactly what you wanted.'),
-    L(who, 'Ah… give me a second. There.'),
-    L(client, 'Of course. I could spend the rest of the song looking into those eyes.'),
-  ] : [
-    L(client, 'I love the curve of your waist. And that little nod when you’ve made up your mind.'),
-    ['narr', 'She let out a quiet moan, then picked up the conversation again.'],
-    L(who, 'Mmm… you noticed that?'),
-    L(client, 'I did. You have a lovely way of taking charge without missing a beat.'),
-  ];
-  return [
-    L(client, paz ? 'Paz, may I touch your skin under the fabric? Half as much again on your fee for this dance.' :
-      'May I touch your skin under the fabric, just where you said? I’ll add half to your fee for this dance.'),
-    ['choice', [
-      { t: label + ' — Yes, under the fabric (+50% contact fee).', fx: { [key]: true },
-        beats: [L(who, 'Yes, just there. I’ll guide you.'), ['narr', 'The touch shifted beneath the fabric.'], ...lines] },
-      { t: label + ' — Keep it over the clothes (regular fee).', fx: { [key]: false },
-        beats: [L(who, 'Over the fabric, please.'), L(client, 'Of course.')] },
-    ]],
-  ];
-}
+import { closer as contactOffer } from './privateArc.js';
+export { contactOffer };
 
 export const OFFERS = OFFER, SCENES8 = {};
 evenings(CLIENTS8, SCENES8);
@@ -100,9 +73,9 @@ for (const [n, [id, o]] of Object.entries(OFFER).entries()) {
   SCENES8['pt_' + id] = { set: ALL[id].set, time: 'night', beats: [['put', id, 'right', 'think'], ['put', 'me', 'mid', 'hip'], ['cam', 'two', id], ['music', 'soft'],
     ['if', { ['touch_' + id]: ['yes', 'dark'] }, [L(id, o.again, 'shy')], [L(id, o.bust, 'talk'), ['cam', 'orbit', 'me'], L(id, o.hips, 'explain'), ['cam', 'close', id], L(id, o.legs, 'shy')]],
     L(id, o.ask, 'talk'), ['cam', 'close', 'me'], ['think', "It's a question, so it has an answer. It stops when I say so, and whatever I say, it's me who says it."], ['choice', [
-      { t: 'My breasts. Over the dress, until I say stop.', fx: { pv_touch: 'bust', ['touch_' + id]: 'yes', heat: 8, rep: -3, charm: 1 }, beats: [['do', 'me', 'slow_dance', id], ['cam', 'close', 'me'], ...contactOffer(id, 'pv_skin', 'bust'), ['wait', 2], ['think', "Warm hands, and careful with them. I counted to twenty. Then I said stop, and it stopped."], ['cam', 'two', id], L(id, o.b, 'shy')] },
+      { t: 'My breasts. Over the fabric first, until I say stop.', fx: { pv_touch: 'bust', ['touch_' + id]: 'yes', heat: 8, rep: -3, charm: 1 }, beats: [['do', 'me', 'slow_dance', id], ['cam', 'close', 'me'], ...contactOffer(id, 'pv_skin', 'bust'), ['wait', 2], ['think', "Warm hands, and careful with them. I counted to twenty. Then I said stop, and it stopped."], ['cam', 'two', id], L(id, o.b, 'shy')] },
       { t: 'My hips, and what is behind them. One dance.', fx: { pv_touch: 'hips', ['touch_' + id]: 'yes', heat: 7, rep: -3, charm: 1 }, beats: [['do', 'me', 'slow_dance', id], ['cam', 'orbit', 'me'], ...contactOffer(id, 'pv_skin'), ['wait', 2.4], ['think', 'One song long. When the song ended I stepped back, and the hands stayed where I had left them, in the air.'], ['cam', 'two', id], L(id, o.h, 'surprise')] },
-      { t: 'Where you have been looking all evening. I lead.', if: { charm: '>=6' }, fx: { pv_touch: 'dark', ['touch_' + id]: 'dark', heat: 14, rep: -6, charm: 2, whisper: 1 }, beats: [['do', 'me', 'hold_hands', id], ['cam', 'close', 'me'], ['wait', 1], ['fx', 'fade'], ['narr', DARK[n % 3]], ['narr', 'What it paid: more than the walking did. What it costs: people always know, and nobody ever says how.']] },
+      { t: 'Where you have been looking all evening. I lead.', if: { charm: '>=6' }, fx: { pv_touch: 'dark', ['touch_' + id]: 'dark', heat: 14, rep: -6, charm: 2, whisper: 1 }, beats: [['do', 'me', 'hold_hands', id], ['cam', 'close', 'me'], ['wait', 1], ['fx', 'fade'], ['narr', DARK[n % 3]], L(id,'You’re beautiful in this light.'), L('me','Mmm… stay close.'), ['choice', [ {t:'Ask to return the touch.',fx:{pv_skin_return:true},beats:[L('me','May I touch you under your clothes too?'),L(id,'Yes.'),['narr','She reached beneath the fabric.'],L('me','Mmm… I like being this close.')]}, {t:'End the dance.',beats:[L('me','That’s enough for this song.')]} ]], ['narr', 'What it paid: more than the walking did. What it costs: people always know, and nobody ever says how.']] },
       { t: 'Say all that again. The looking is extra, the hands stay home.', if: { charm: '>=3' }, fx: { pv_touch: 'look', ['touch_' + id]: 'look', charm: 1, heat: 2 }, beats: [['do', 'me', 'flirt'], L(id, o.look, 'laugh')] },
       { t: 'No. You bought twelve looks. I am not one of them.', fx: { pv_touch: 'no', rep: 3 }, beats: refuse },
     ]]] };

@@ -44,7 +44,7 @@ export function createUI(app, { audio, goHome }) {
       const personal = slot === 'looks' && presets.length ? `<h4>${esc(characterName(l))}</h4><div class="chips">${presets.map((w, i) => `<button data-a="personal:${i}">${esc(PIECE[w.set?.id ?? w.top?.id]?.n ?? 'Look ' + (i + 1))}</button>`).join('')}</div>` : '';
       const choices = slot === 'looks' ? LOOKS.map((q, i) => item('preset:' + i, false, q.n, Object.values(q.wear).slice(0, 2).map(p => p.c ?? PIECE[p.id].color))) :
         listOf(slot).map(q => item('garment:' + q.id, active?.id === q.id, q.n, [q.color]));
-      const controls = active ? `<h4>${esc(PIECE[active.id].n)}</h4>${!['shoes', 'top', 'bottom'].includes(slot) ? '<button class="btn" data-a="garment:">Remove</button>' : ''}
+      const controls = active && (PIECE[active.id].band || PIECE[active.id].adhesive) ? `<h4>${esc(PIECE[active.id].n)}</h4><p>Automatic skin tone · Matte</p>` : active ? `<h4>${esc(PIECE[active.id].n)}</h4>${!['shoes', 'top'].includes(slot) ? '<button class="btn" data-a="garment:">Remove</button>' : ''}
         ${swatches('dye', COLORS, active.c, 'Original')}${PIECE[active.id].solid || active.id==='briefs' || slot==='shoes' ? '' : slider('translucency','Translucency',1-(active.a??1),0,.95)}<div class="chips">${FABRICS.map((n, i) => `<button class="${(active.m ?? 0) === i ? 'on' : ''}" data-a="cloth:${i}">${n}</button>`).join('')}</div>` : '';
       return `<div class="chips">${tabs}</div>${personal}${controls}<h4>Fashion Life</h4><div class="grid">${choices.join('')}</div>`;
     },

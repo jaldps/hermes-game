@@ -3,7 +3,7 @@
 import { LINES, CLIENTS as PRIVATE } from './script5.js';
 import { CLIENTS7 } from './script7.js';
 import { CLIENTS8, AFTER8 } from './script8.js';
-import { SISTERS, COMPANY } from './script9.js';
+import { COMPANY } from './script9.js';
 import { CITIES, DONE_CITY, EVES, TOAST, TIPSY } from './script6.js';
 import { STYLES } from './gestures.js';
 import { PIECE } from '../pieces.js';
@@ -56,25 +56,57 @@ export function createWorld(h) {
   const clients = () => { const w = T.get('whisper'); if (city()) return C().client && T.s.seen[C().story[0].scene] ? [C().client] : []; const own = two.clients(); if (!T.s.done.m_beach) return own; return [...own, ...HOME_CLIENTS.filter((id, i) => i === 0 || (id === 'odile' ? w >= 1 || T.get('fame') >= 18 : w >= 2 || (w >= 1 && T.get('fame') >= 25))), ...Object.keys(CLIENTS8).filter((id) => T.test(CLIENTS8[id].need))]; };
   const clientsOpen = () => clients().length, rest = (id) => Math.max(0, (x().pv?.[id] ?? -9) + 5 - T.s.day);
   function clientPage(back) {
-    ui.keep = 0; const w = T.get('whisper'), b = T.get('brands'); ui.page('Private showings', `<p>A house, a chair, twelve looks, and somebody used to getting what they ask for. A dance is a dance, it stops when she stops, and she knows where the door is. Some of them will offer more, for more. The answer is hers, every time.</p>${clients().map((id) => { const c = CLIENTS[id], n = T.flag('night_' + id), r = rest(id); return `<div class="row2"><div><b>${esc(name(id))}</b><p>${esc(SC.CAST[id].role)}</p><p>From ${money(fee(id) / 2)} to ${money(fee(id) * 2)}${n === 'yes' ? ' · She stayed once' : n === false || n === 'no2' ? ' · She went home' : ''}${{ yes: ' · A hand, where she said', dark: ' · The lamp went out', look: ' · Eyes only', no: ' · Hands off' }[T.flag('touch_' + id)] ?? ''}</p></div>${r ? `<p>Again in ${r} days</p>` : `${pazOk() && T.get('friend_paz') >= 4 && T.flag('paz_said') !== false && T.s.seen['pv_' + id] ? `<button class="btn" data-a="b:${id}">Take Paz along</button>` : ''}<button class="btn hot" data-a="c:${id}">Go</button>`}</div>`; }).join('')}<p class="note">${w ? `${w} ${w === 1 ? 'person has' : 'people have'} been passing her name on. ` : 'Nobody passes her name on yet. '}${b < 0 ? `${-b} respectable ${b === -1 ? 'house has' : 'houses have'} stopped ringing.` : b > 0 ? `${b} respectable ${b === 1 ? 'house' : 'houses'} would like to hear from her.` : ''}</p>${T.flag('my_new') && pazOk() && (!city() || T.flag('paz_abroad')) ? '<p><button class="btn hot" data-a="tell:1">Tell Paz about the last evening</button></p>' : ''}`, { tell: () => h.go(async () => { if (await tell()) h.pass(4); }), c: (id) => h.go(() => showing(id)), b: (id) => h.go(() => showing(id, true)) }, back);
+    ui.keep = 0; const w = T.get('whisper'), b = T.get('brands'); ui.page('Private showings', `<p>A house, a chair, twelve looks, and somebody used to getting what they ask for. A dance is a dance, it stops when she stops, and she knows where the door is. Invite Paz on any booking. “Nothing” adds 20% to each participating model’s show fee. The answer is hers, every time.</p>${clients().map((id) => { const c = CLIENTS[id], n = T.flag('night_' + id), r = rest(id); return `<div class="row2"><div><b>${esc(name(id))}</b><p>${esc(SC.CAST[id].role)}</p><p>From ${money(fee(id) / 2)} to ${money(fee(id) * 2)}${n === 'yes' ? ' · She stayed once' : n === false || n === 'no2' ? ' · She went home' : ''}${{ yes: ' · A hand, where she said', dark: ' · The lamp went out', look: ' · Eyes only', no: ' · Hands off' }[T.flag('touch_' + id)] ?? ''}</p></div>${r ? `<p>Again in ${r} days</p>` : `<button class="btn" data-a="b:${id}">Take Paz along</button><button class="btn hot" data-a="c:${id}">Go</button>`}</div>`; }).join('')}<p class="note">${w ? `${w} ${w === 1 ? 'person has' : 'people have'} been passing her name on. ` : 'Nobody passes her name on yet. '}${b < 0 ? `${-b} respectable ${b === -1 ? 'house has' : 'houses have'} stopped ringing.` : b > 0 ? `${b} respectable ${b === 1 ? 'house' : 'houses'} would like to hear from her.` : ''}</p>${T.flag('my_new') ? '<p><button class="btn hot" data-a="tell:1">Tell Paz about the last evening</button></p>' : ''}`, { tell: () => h.go(async () => { if (await tell()) h.pass(4); }), c: (id) => h.go(() => showing(id)), b: (id) => h.go(() => showing(id, true)) }, back);
   }
   const fee = (id) => Math.round(CLIENTS[id].pay * (1 + Math.min(0.6, T.get('whisper') * 0.1)) / 10) * 10;
-  async function showing(id, both) {
-    const c = CLIENTS[id], base = fee(id); if (T.get('energy') < 20) { ui.note('Too tired for company', 'dn'); return; } if (two.on() && two.CLIENTS7[id]) return admired(id, base); T.apply({ pv: '', pv_night: '', my_did: '', my_new: '' }); if (!await h.play('pv_' + id) || !alive()) return; const how = T.flag('pv') || 'cold'; if (both && !await h.play('pv_both')) return; if (!alive()) return; ui.top(null); (x().pv ??= {})[id] = T.s.day;
-    const m = how === 'pole' ? { id: '__pv', n: `An evening at ${name(id)}'s`, type: 'dance', by: id, goal: { set: c.set, steps: 'dance_pole', moves: 12, score: 50 } } : { id: '__pv', n: `An evening at ${name(id)}'s`, type: 'show', by: id, goal: { set: c.set, host: id, rivals: 0, score: 46, ...(both ? { with: ['paz'] } : {}) } };
-    h.sober(); const r = await work(m); if (!r || !alive()) return; const pay = Math.round(base * ({ close: 2, cold: 0.5, pole: 1 }[how]) * (both ? 1.5 : 1) * (r.pass ? 1 : 0.5) / 10) * 10; T.apply({ cash: pay, energy: two.tire(-14) }); if (both) T.apply({ friend_paz: 1 });
-    if (r.pass && !both) { if (!await proposal(id, base, pay)) { if (alive()) h.pass(-4); return; } if (asksForPaz(id)) { const s = await sister(id, base); if (!alive()) return; if (s) return h.pass(-4); ui.top(null); } }
-    if (r.pass && !both && T.flag('night_' + id) !== 'no2') { if (T.flag('night_' + id) === false) T.s.flags['night_' + id] = 'no2'; if (!await h.play('pn_' + id) || !alive()) return; await night(id, base); } if (alive()) h.pass(-4);
+  const showFee = (pay, minimal) => minimal ? Math.round(pay * 1.2) : pay;
+  async function costume(id, duo) {
+    T.apply({ pv_minimal:false, sis_minimal:false });
+    if (!await h.play((duo ? 'sisters_wear_' : 'private_wear_') + id) || !alive()) return false;
+    if (T.flag('pv_minimal')) h.stage.privateWear('me');
+    if (duo && T.flag('sis_minimal')) h.stage.privateWear('paz');
+    return !T.flag('sis_tips') || (await h.play('tip_' + id) && alive());
   }
-  /** Somebody who admires a woman who arrives in twos: her terms, a slow evening, and what they offer at the door. */
-  async function admired(id, base) {
-    const c = CLIENTS[id]; T.apply({ pv: '' }); if (!await h.play('pc7_' + id) || !alive()) return; const how = T.flag('pv') || 'cold'; ui.top(null); (x().pv ??= {})[id] = T.s.day;
-    const m = how === 'sway' || how === 'pole' ? { id: '__pv', n: `An evening at ${name(id)}'s`, type: 'dance', by: id, goal: { set: c.set, steps: how === 'pole' ? 'dance_pole' : 'dance_sway', moves: 10, score: 46 } } : { id: '__pv', n: `An evening at ${name(id)}'s`, type: 'show', by: id, goal: { set: c.set, host: id, rivals: 0, score: 44 } };
-    h.sober(); const r = await work(m); if (!r || !alive()) return; T.apply({ cash: Math.round(base * ({ close: 2, cold: 0.5, sway: 1, pole: 1 }[how] ?? 1) * (r.pass ? 1 : 0.5) / 10) * 10, energy: two.tire(-12) }); if (r.pass) T.apply(c.brings); if (r.pass && !T.s.seen['pn7_' + id] && !await h.play('pn7_' + id)) return; if (alive()) h.pass(-4);
+  async function showing(id, both) {
+    const c = CLIENTS[id], base = fee(id), special = !!CLIENTS7[id];
+    if (T.get('energy') < 20) { ui.note('Too tired for company', 'dn'); return; }
+    T.apply({pv:'', pv_night:'', my_did:'', my_new:'', pv_skin_kiss:false, pv_skin_return:false});
+    try {
+      if (both) {
+        if (await sister(id,base,true) && alive()) h.pass(-4);
+        return;
+      }
+      if (!await h.play((special ? 'pc7_' : 'pv_') + id) || !alive()) return;
+      const how = T.flag('pv') || 'cold';
+      if (!await costume(id,false)) return;
+      ui.top(null);
+      (x().pv ??= {})[id] = T.s.day;
+      const dance = how === 'pole' || how === 'sway';
+      const goal = dance ? {set:c.set,steps:'dance_'+how,moves:special?10:12,score:special?46:50}
+        : {set:c.set,host:id,rivals:0,score:special?44:46};
+      h.sober();
+      const r = await work({id:'__pv',n:'An evening at '+name(id)+'’s',type:dance?'dance':'show',by:id,goal});
+      if (!r || !alive()) return;
+      const standard = Math.round(base * ({close:2,cold:0.5}[how] ?? 1) * (r.pass?1:0.5) / 10)*10;
+      const pay = showFee(standard,T.flag('pv_minimal'));
+      T.apply({cash:pay,energy:two.tire(special?-12:-14)});
+      if (pay !== standard) ui.note('Show · '+money(pay)+' (+20%)','up');
+      if (r.pass) {
+        if (special) {
+          T.apply(c.brings);
+          if (!T.s.seen['pn7_'+id] && (!await h.play('pn7_'+id) || !alive())) return;
+        }
+        if (!await proposal(id,base,pay)) { if (alive()) h.pass(-4); return; }
+        if (await sister(id,base,false)) { if (alive()) h.pass(-4); return; }
+        if (!alive() || !await h.play('pn_'+id) || !alive()) return;
+        await night(id,base);
+      }
+      if (alive()) h.pass(-4);
+    } finally { h.stage.undress(); }
   }
   /** After the last look they say what they have been thinking, and what it would be worth to them. False: the evening is over. */
   async function proposal(id, base, pay) {
-    const was = T.flag('touch_' + id); if (was === 'no2') return true; T.apply({ pv_touch: '', pv_skin: false }); if (!await h.play('pt_' + id) || !alive()) return false; const v = T.flag('pv_touch');
+    const was = T.flag('touch_' + id); T.apply({ pv_touch: '', pv_skin: false }); if (!await h.play('pt_' + id) || !alive()) return false; const v = T.flag('pv_touch');
     if (v === 'no' || v === 'docked' || v === 'loud') T.s.flags['touch_' + id] = was === 'no' ? 'no2' : 'no'; if (v === 'docked') T.apply({ cash: -Math.round(pay * 0.25 / 10) * 10 }); if (v === 'docked' || v === 'loud') { later(id, 'sour'); return false; }
     const k = { bust: 0.9, hips: 0.8, dark: 1.8, look: 0.3 }[v]; const fee = Math.round(base * (k ?? 0) / 10) * 10;
     const paid = T.flag('pv_skin') && (v === 'hips' || v === 'bust') ? fee * 1.5 : fee;
@@ -85,17 +117,21 @@ export function createWorld(h) {
   /** What she will have to tell her sister. */
   const cashOf = (n) => money(Math.round(n / 10) * 10), mine = (id, did, pay) => T.apply({ my_did: did, my_who: CLIENTS[id].n, my_pay: money(pay), my_new: true });
   // ---------------------------------------------------------------- the sister clause
-  const asksForPaz = (id) => !!SISTERS[id] && pazOk() && (!city() || T.flag('paz_abroad')) && !T.flag('sis_burn') && !T.flag('sis_' + id) && Object.keys(T.s.seen).filter((k) => k.startsWith('pv_') && CLIENTS[k.slice(3)]).length >= 2;
-  /** They offer more for both. She passes it on, or she does not; the two of them work the evening together. True: this visit is over. */
-  async function sister(id, base) {
+  async function sister(id, base, direct) {
     T.apply({ sis: '' }); if (!await h.play('ps_' + id) || !alive()) return true; const s = T.flag('sis'); if (s === 'later') return false; T.s.flags['sis_' + id] = s === 'no' ? 'no' : 'asked'; if (s === 'no') return false;
-    const rate = s === 'up' ? 1.5 : 1.25, half = (k) => Math.round(base * rate * k / 10) * 10; T.apply({ sis_go: '', sis_do: '', sis_deal: '', sis_end: '', sis_two: '', sis_shared: '', sis_dance: '', sis_me_skin: false, sis_paz_skin: false, sis_touch: '', sis_late: '', paz_did: '', sis_fee: cashOf(half(1)) }); if (!await h.play('sis_talk') || !alive()) return true; const go = T.flag('sis_go'); if (!['yes', 'walk', 'trick'].includes(go)) return true;
+    const rate = s === 'up' ? 1.5 : 1.25, half = (k) => Math.round(base * rate * k / 10) * 10; T.apply({ sis_pressure:false, sis_belly:false, sis_me_skin_return:false, sis_me_skin_kiss:false, sis_paz_skin_return:false, sis_paz_skin_kiss:false, sis_go: '', sis_do: '', sis_deal: '', sis_end: '', sis_two: '', sis_shared: '', sis_dance: '', sis_me_skin: false, sis_paz_skin: false, sis_touch: '', sis_late: '', paz_did: '', sis_fee: cashOf(half(1)) }); if (!await h.play('sis_invite') || !alive()) return true; if (T.flag('sis_go') !== 'yes') return false;
+    h.stage.undress();
     const after = (scene, d = 1, need) => { if (!T.s.seen[scene] && !(x().after ??= []).some((e) => e.scene === scene)) x().after.push({ day: T.s.day + d, scene, need }); }, here = { paz_gone: false }, bare = (v) => { h.stage.undress(); return v; };
-    ui.clear(); await h.stage.open({ set: 'loft', time: 'evening', with: ['paz'], title: 'What do they wear?', say: 'An outfit and a colour for each of them. They keep them on all evening.', free: true, wearOut: true, fam: 'fashion', doneText: 'The taxi is here' }); if (!alive()) return bare(true); await h.card('Friday', `An evening at ${name(id)}'s`, go === 'trick' ? 'Two coats, one taxi, and no gloves.' : 'Two coats, one taxi, one word for home.'); if (!alive()) return bare(true);
-    if (go === 'trick') { T.s.flags.sis_burn = true; const ok = await h.play('st_' + id); bare(); if (!ok || !alive()) return true; const e = T.flag('sis_end'); if (e === 'stay') T.apply({ cash: half(1), energy: two.tire(-14) }); if (e !== 'push') after('sis_trick_after', 1, here); after('sis_mum', 3); return true; }
+    ui.clear(); await h.stage.open({ set: 'loft', time: 'evening', with: ['paz'], title: 'What do they wear?', say: 'An outfit and a colour for each of them. A private wardrobe request follows.', free: true, wearOut: true, fam: 'fashion', doneText: 'The taxi is here' }); if (!alive()) return bare(true); await h.card('Friday', `An evening at ${name(id)}'s`, 'Two coats, one taxi, one word for home.'); if (!alive()) return bare(true);
+    if (!await costume(id,true)) return bare(true);
+    if (direct) (x().pv ??= {})[id] = T.s.day;
     if (!await h.play('sh_' + id) || !alive()) return bare(true); const d = T.flag('sis_do'), deal = T.flag('sis_deal'); let k = { good: 1.4, best: 2, far: 1 }[deal] ?? 1;
     if (d !== 'team') { const g = { set: CLIENTS[id].set, with: ['paz'] }; ui.top(null); h.sober(); const r = await work(d === 'pole' ? { id: '__pv', n: 'Reyes and Reyes', type: 'dance', by: id, goal: { ...g, steps: 'dance_pole', moves: 12, score: 48 } } : { id: '__pv', n: 'Reyes and Reyes', type: 'show', by: id, goal: { ...g, host: id, rivals: 0, score: 44 } }); if (!r || !alive()) return bare(true); k = (d === 'pole' ? 1.2 : 1) * (r.pass ? 1 : 0.6); }
-    T.apply({ cash: half(k), energy: two.tire(-14), friend_paz: 1, paz_skill: 1, paz_need: -1, heat: 5, fame: 1 }); ui.note(`${cashOf(half(k))} for her, ${cashOf(half(k))} for Paz`, 'up'); const co = COMPANY[id]; T.apply({ paz_who: co ? CLIENTS[co[0]]?.n ?? name(co[0]) : CLIENTS[id].n }); if (!await h.play((co ? 'sq_' : 'sd_') + id) || !alive()) return bare(true);
+    const mineShow = showFee(half(k),T.flag('pv_minimal')), pazShow = showFee(half(k),T.flag('sis_minimal'));
+    T.apply({ cash: mineShow, energy: two.tire(-14), friend_paz: 1, paz_skill: 1, paz_need: -1, heat: 5, fame: 1 });
+    ui.note(money(mineShow)+' for her, '+money(pazShow)+' for Paz', 'up');
+    if (CLIENTS7[id] && (!await h.play('belly_'+id) || !alive())) return bare(true);
+    const co = COMPANY[id]; T.apply({ paz_who: co ? CLIENTS[co[0]]?.n ?? name(co[0]) : CLIENTS[id].n }); if (!await h.play((co ? 'sq_' : 'sd_') + id) || !alive()) return bare(true);
     const did = T.flag('paz_did'), two_ = T.flag('sis_two'), tq = T.flag('sis_touch');
     const touchFee = Math.round(base * 0.8 / 10) * 10;
     const hand = tq === 'both' || tq === 'me' ? touchFee * (T.flag('sis_me_skin') ? 1.5 : 1) : 0;
@@ -107,11 +143,17 @@ export function createWorld(h) {
       if (T.flag('sis_shared')) T.apply({ paz_who: CLIENTS[id].n });
       ui.note(`Night · ${cashOf(stay)} each (3x)`, 'up');
     }
-    if (hand) { T.apply({ cash: hand }); mine(id, 'hips', hand); jealous(4); } if (two_ === 'both' || two_ === 'me') { T.apply({ cash: Math.round(stay / 10) * 10, ['night_' + id]: 'yes' }); if (CLIENTS[id].brings) T.apply(CLIENTS[id].brings); else perk(id); mine(id, 'night', stay + hand); jealous(12); later(id, 'night'); T.s.gossip = 1; } if (did === 'night' || two_ === 'me') { T.apply({ sis_late: true }); bare(); }
-    T.apply({ paz_pay: money(half(k) + (did === 'night' ? stay : 0) + pazHand), sis_did: true }); T.s.stats.sis_n_ = (T.s.stats.sis_n_ ?? 0) + 1; await tell(); bare(); after('sis_good', 2, here); if (did === 'night' || T.s.stats.sis_n_ >= 2) after('sis_mum', 4); return true;
+    if (hand) { T.apply({ cash: hand }); mine(id, 'hips', hand); jealous(4); } if (two_ === 'both' || two_ === 'me') { T.apply({ cash: Math.round(stay / 10) * 10, ['night_' + id]: 'yes' }); if (direct || !CLIENTS7[id]) { if (CLIENTS[id].brings) T.apply(CLIENTS[id].brings); else perk(id); } mine(id, 'night', stay + hand); jealous(12); later(id, 'night'); T.s.gossip = 1; } if (did === 'night' || two_ === 'me') { T.apply({ sis_late: true }); bare(); }
+    const total = pazShow + (did === 'night' ? stay : 0) + pazHand;
+    T.apply({ paz_pay:money(total), paz_earnings:total, sis_did:true, sis_n_:1 });
+    bare();
+    if (!await tell('sis_debrief')) return true;
+    after('sis_good',2,here);
+    if (did === 'night' || T.get('sis_n_') >= 2) after('sis_mum',4);
+    return true;
   }
   /** Two in the morning, a teapot: each tells the other what happened. */
-  async function tell() { if (!await h.play('sis_tell') || !alive()) return false; T.apply({ my_new: '', paz_did: '', sis_touch: '', sis_two: '', sis_shared: '', sis_dance: '' }); return true; }
+  async function tell(scene = 'sis_tell') { if (!await h.play(scene) || !alive()) return false; T.apply({ my_new: '', paz_did: '', sis_touch: '', sis_two: '', sis_shared: '', sis_dance: '' }); return true; }
   /** Whoever loves her notices something. */
   const jealous = (n) => { const more = two.on(); for (const l of h.lovers()) T.apply({ ['doubt_' + l]: more ? Math.round(n * 1.4) : n }); if (more && n >= 8) T.apply({ rep: -2 }); };
   /** One thing may come of it the day after, good or bad; each is told once, and never two for one evening. */
@@ -119,7 +161,7 @@ export function createWorld(h) {
     const l = ((x().after ??= []), AFTER8.filter((a) => a.on.includes(what) && (!a.by || a.by.includes(id)) && !T.s.seen[a.id] && T.test(a.need) && !x().after.some((e) => e.scene === a.id))); if (!l.length) return; const own = l.filter((a) => a.by), e = { day: T.s.day + 1, scene: (own.length ? pick(own) : pick(l)).id, of: id }, q = x().after, i = q.findIndex((o) => o.of === id && o.day === e.day); if (i >= 0) q[i] = e; else q.push(e);
   }
   async function night(id, base) {
-    const v = T.flag('pv_night'); if (v === 'yes') { T.apply({ cash: Math.round(base * (CLIENTS[id].night ?? 0.8) / 10) * 10 }); if (CLIENTS[id].brings) T.apply(CLIENTS[id].brings); else perk(id); mine(id, 'night', Math.round(base * (CLIENTS[id].night ?? 0.8) / 10) * 10); jealous(12); later(id, 'night'); const n = T.get('whisper'); if (n === 1) ui.note('Two new names in her telephone', 'up'); T.s.gossip = 1; }
+    const v = T.flag('pv_night'); if (v === 'yes') { T.apply({ cash: Math.round(base * (CLIENTS[id].night ?? 0.8) / 10) * 10 }); if (!CLIENTS7[id]) { if (CLIENTS[id].brings) T.apply(CLIENTS[id].brings); else perk(id); } mine(id, 'night', Math.round(base * (CLIENTS[id].night ?? 0.8) / 10) * 10); jealous(12); later(id, 'night'); const n = T.get('whisper'); if (n === 1) ui.note('Two new names in her telephone', 'up'); T.s.gossip = 1; }
     if (v !== 'paz') return; T.apply({ paz_said: '' }); if (!await h.play('paz_night_ask') || !alive()) return; const s = T.flag('paz_said'); if (s === false) return; T.apply({ cash: Math.round(base * 0.35 / 10) * 10 }); (x().after ??= []).push({ day: T.s.day + 1, scene: 'paz_night_after', need: { paz_gone: false } });
   }
   /** What each of them opens. */

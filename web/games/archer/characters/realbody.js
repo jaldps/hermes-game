@@ -200,16 +200,26 @@ export function makeRealCtx(rig, def, colors) {
     const edge = i => {
       const u = Math.min(1, Math.max(0, (h(i) + 0.132) / (waist + 0.132)));
       const f = Math.min(1, Math.max(0, (z(i) + 0.03) / 0.09));
+      if (lining) {
+        // A continuous opaque gusset. Keep the centre broad enough at the
+        // leg joint; the ends flare slightly without wrapping onto the hips.
+        const front = 0.023 + 0.015 * u * (2 - u);
+        const back = 0.020 + 0.006 * u;
+        const width = back + f*f*(3-2*f) * (front - back);
+        return Math.min(h(i) + 0.132, width - Math.abs(x(i)));
+      }
       const front = 0.021 + 0.042 * u + 0.13 * u ** 4;
       const back = 0.011 + 0.009 * u + 0.17 * u ** 9;
       return Math.min(h(i) + 0.132, back + f*f*(3-2*f) * (front - back) - Math.abs(x(i)));
     };
     const finish = { outline: 0, sub: 1, relax: 14, rough: 0.32, metal: 0.06, coverAt: 0.002 };
     const fields = [edge, i => waist - h(i), hip];
-    const panel = garment(fields, lift, colors.skin, finish);
+    const panel = garment(fields, lift, colors.skin, lining
+      ? { ...finish, rough: .78, metal: 0, relax: 3, cut: false }
+      : finish);
     if (!panel) return;
     panel.userData.brief = 'satin';
-    if (lining) return underlayer = panel; // seamless under skirts, no raised edges or hip cord
+    if (lining) { panel.userData.seamless = true; return underlayer = panel; }
     // Bind the leg openings and run a continuous band around the hips.
     const trim = new THREE.Color(colors.skin).multiplyScalar(0.42).getHex();
     const binding = { ...finish, rough: 0.53, coverAt: 9, surfaceOnly: true };
@@ -224,7 +234,7 @@ export function makeRealCtx(rig, def, colors) {
   const ctx = {
     hem: (x,z,h) => h,
     onyxBrief,
-    skirtBrief(top = -0.03) { return onyxBrief(Math.min(top, -0.028), 0.002, true); },
+    skirtBrief(top = -0.03) { return onyxBrief(Math.min(top, -0.028), 0.0035, true); },
     rig, B, J: OJ, C: colors, def, F: def.face ?? {}, real: R, garment, covered, mapY, armShare: (i) => armS[i],
     torsoShell(a, b, color, inf = 0.014, opts = {}) {
       const Y0 = mapY(a), Y1 = mapY(b), fl = opts.flare;

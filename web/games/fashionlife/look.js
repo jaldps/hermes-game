@@ -7,6 +7,7 @@ import { CUTS, equip } from './garments.js';
 import { PIECE, SLOTS } from './pieces.js';
 import { fetchFits, sewOn, FLOWS, pictures } from './fit.js';
 import { isReal, cast, paint, figureOf, knotOf } from './real.js';
+import { adhesive } from './adhesive.js';
 import { film } from './film.js';
 
 const KEYS = ['color', 'aPbr', 'aFx', 'aOut'], lin = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
@@ -53,7 +54,8 @@ export function dress(d) {
       rigParts = ctx.rig.parts; J0 = ctx.real.J; B0 = ctx.B; const k = equip(tailor(ctx), ctx, shell), guard = guardOf(ctx.real ? ctx.B : null, ctx.real.J), skin = lin(ctx.C.skin);
       const LOW = ['pleatmini', 'polkaskirt', 'asymskirt', 'miniskirt', 'jeanskirt', 'skater', 'denimshorts', 'lowshorts'].includes(w.bottom?.id); k.tuck = !w.set && (LOW || ['pleat', 'tulle', 'maxi', 'wide', 'bodymini'].concat(w.waist ? ['slim', 'leggings'] : []).includes(w.bottom?.id)); k.tuckHem = LOW ? 0.02 : 0.095; k.cinch = !!w.waist;
       for (const s of ORDER) {
-        if (!w[s] || (w.set && (s === 'top' || s === 'bottom'))) continue; const p = PIECE[w[s].id], at = ctx.rig.parts.length; if (!p) continue;
+        if (!w[s] || (w.set && (s === 'top' || s === 'bottom'))) continue; const p = PIECE[w[s].id], at = ctx.rig.parts.length; if (!p || p.adhesive) continue;
+        if (p.band) { ctx.skirtBrief(); continue; }
         if (p.archive) base.build(ctx); else if (p.fit) { for (const [f, o] of p.fit) sewOn(ctx, d.hero, f, { rough: 0.8, ...o }); if (p.fit.some(([f]) => FLOWS.has(f))) k.briefs(p.color, -0.03);   /* small opaque knickers, as with the other skirts */  if (p.also) CUTS[p.also]?.(k, p.color, ctx); } else CUTS[p.cut]?.(k, p.color, ctx); const parts = ctx.rig.parts.slice(at).filter(g => !g.userData.brief); if (!p.solid && s !== 'shoes' && w[s].a < 1) for (const q of parts) q.userData.slotOpacity = w[s].a;
         for (const q of parts) q.userData.raw = Object.fromEntries(KEYS.map((n) => [n, q.attributes[n].array.slice()])); dyes[s] = (v) => { for (const q of parts) for (const n of KEYS) { q.attributes[n].array.set(q.userData.raw[n]); delete q.userData[n]; } dye(parts, { c: v.c, m: v.m || (p.archive || p.solid ? 0 : p.m) }, guard, skin, !!p.archive, p.solid); return parts; }; dyes[s].parts = parts; dyes[s](w[s]);
       }
@@ -63,6 +65,8 @@ export function dress(d) {
   };
   const g = buildGirl({ hero: d.hero, fixedTop: d.fixedTop, topPiece: w.set?.id?.replace(/^a_/, '') ?? w.top?.id, shape: { ...(isReal(d.hero) ? figureOf(d.hero) : {}), ...(d.shape ?? {}) }, outfit: id, hair: d.hair ?? 'own', colors: d.colors ?? {}, gloss: 0.15, shine: 0.1, smile: d.smile ?? 0.35, bow: false, edits: {} }); g.repaint = null; g.wears = Object.values(w).map((q) => q?.id).filter(Boolean);
   pictures(g, rigParts, B0, J0, paint(d.hero)); if (isReal(d.hero)) film(g, knotOf(d.hero)); const tones = () => { for (const s in dyes) for (const q of dyes[s].parts) if (q.userData.fit) g.tone(q, w[s]?.c != null); }; tones();
+  const patch = !w.set && PIECE[w.top?.id]?.adhesive;
+  if (patch) adhesive(g, patch, g.look.shape);
   /** New colour or fabric for one piece without cutting everything again. */
   g.redye = (slot, v) => { if (!dyes[slot] || v.a < 1) return false; const parts = dyes[slot](v); for (const q of parts) if (q.userData.fit) g.tone(q, v.c != null); for (const q of parts) { const [veil, o] = q.userData.at, G = (veil ? g.veil : g.mesh).geometry; for (const k of ['color', 'aPbr', 'aFx']) { const a = G.attributes[k]; a.array.set(q.attributes[k].array, o * a.itemSize); a.needsUpdate = true; } } return true; };
   return g;

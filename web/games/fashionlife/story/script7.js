@@ -2253,9 +2253,9 @@ export const CLIENTS7 = {
 };
 for (const [id, c] of Object.entries(CLIENTS7)) SCENES7['pc7_' + id] = { set: c.set, time: 'night', beats: [
   ['put', id, 'right', 'idle'], ['enter', 'me', 'mid', 'offL'], ['cam', 'wide'], ['music', 'soft'], ['say', id, c.hi], ['think', c.look], ['say', id, c.hi2, 'talk'], ['do', 'me', 'cradle'], ['cam', 'two', id], ['say', id, c.ask, 'shy'],
-  ['cam', 'close', 'me'], ['think', "It stops when I say so, and there's no upstairs. That's understood, at this end of the business. It's my belly. I'm only the landlady, but I've got the key."],
+  ['cam', 'close', 'me'], ['think', "It stops when I say so, and anything later is another question. That's understood, at this end of the business. It's my belly. I'm only the landlady, but I've got the key."],
   ['choice', [
-    { t: 'One hand. Here. Double.', fx: { pv: 'close', charm: 1, heat: 3 }, beats: [['do', 'me', 'feel', id], ['cam', 'orbit', 'me'], ['wait', 2], ['say', id, c.close, 'surprise'], ['think', c.think]] },
+    { t: 'One hand. Here. Double.', fx: { pv: 'close', charm: 1, heat: 3 }, beats: [['do', 'me', 'feel', id], ['cam', 'orbit', 'me'], ['wait', 2], ['say', id, c.close, 'surprise'], ['say','me','Mmm… gently. I like hearing you say that.'], ['think', c.think]] },
     { t: 'You may look. Half.', fx: { pv: 'cold', rep: 2 }, beats: [['do', 'me', 'proud'], ['say', id, c.cold, 'nod']] },
     { t: c.swayAsk, fx: { pv: 'sway', fame: 1 }, beats: [['do', 'me', 'slow_dance', id], ['fx', 'spotlight'], ['wait', 2.2], ['say', id, c.sway, 'laugh']] },
     { t: 'No hands. But the two of us know what that pole is for.', fx: { pv: 'pole', fame: 1 }, beats: [['do', 'me', 'flirt'], ['fx', 'spotlight'], ['say', id, 'Both of you? On THAT? ...I shall hold my breath. The full fee, naturally.', 'surprise']] },

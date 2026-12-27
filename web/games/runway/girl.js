@@ -146,7 +146,7 @@ export function buildGirl(look) {
   // This layer is independent of the dye and opacity of the outer outfit.
   for (const g of rig.parts) if (g.userData.brief) {
     const rgb = g.attributes.color.array, binding = g.userData.brief === 'binding';
-    const scale = binding ? 0.31 : 1;
+    const scale = binding ? 0.31 : g.userData.seamless ? 0.78 : 1;
     for (let i = 0; i < rgb.length; i++) rgb[i] = skin[i % 3] * scale;
   }
   const real = ctx.real, mat = fabricShader(createCharacterMaterial({ eye: real.J.eyeL, mouth: mouthOf(def.id), iris: colors.eyes, lip: colors.lips, brow: colors.brow ?? colors.hair, shadow: colors.shadow ?? colors.lips, fem: true }));
@@ -244,7 +244,7 @@ export class Girl extends Character {
     this.bow.group.traverse((o) => { const M = o.isMesh && o.material; if (!M || seen.has(M)) return; seen.add(M); M.userData.own ??= [M.roughness, M.metalness]; M.roughness = m ? m[0] : M.userData.own[0]; M.metalness = m ? m[1] : M.userData.own[1]; M.transparent = a < 0.99; M.opacity = Math.max(0.1, a); M.needsUpdate = true; });
   }
   makeup(c) { const u = this.material.userData.u; for (const [k, n] of [['eyes', 'uIris'], ['lips', 'uLip'], ['shadow', 'uShadow'], ['brow', 'uBrow']]) if (c[k] != null) u[n].value.set(c[k]); }
-  reshape(shape) { if (this.cloth) loosen(this.cloth); this.look.shape = shape; useShapes({ [this.def.id]: shape }); const full = { ...ownShape(this.def.id), ...shape }; applyShape(this, full); fabricDetail(this, this.look, full); this.measure({ J: this.J }); }
+  reshape(shape) { if (this.cloth) loosen(this.cloth); this.look.shape = shape; useShapes({ [this.def.id]: shape }); const full = { ...ownShape(this.def.id), ...shape }; applyShape(this, full); fabricDetail(this, this.look, full); this.updateAdhesive?.(full); this.measure({ J: this.J }); }
   _snap() { this.boneList.forEach((b, i) => this.snap[i].copy(b.quaternion)); this.snapP.copy(this.boneList[1].position); this.snapY = this.yawNode.position.y; }
   /** Her way of walking (gaits.js). */
   gait(id) { const w = walkOf(id); if (w === this.way) return; if (this.mode === 'strut') { this._snap(); this.blend = 0; this.blendT = 0.5; } this.way = w; }
