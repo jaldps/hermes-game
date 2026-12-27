@@ -41,7 +41,8 @@ export function createJobs({ app, dir, ui, T, d, SC }) {
     me.g.strike(poses(w.t.startsWith('Hold it') ? 'hold_dress' : good ? ['proud', 'hip', 'flirt'][i] ?? 'proud' : 'shy')[0], 0.4); me.mood = good ? 0.7 : 0.1; sfx.swish(); if (good) sfx.applause(1.2); if (w.fx && good) T.apply(w.fx); if (w.e) T.apply({ energy: w.e }); HUD(`<div class="say">${esc(good ? w.yes : w.no ?? w.yes)}</div>`, {}, vs); await wait(S.set.assist ? 1.2 : 2.6); me.manual = held; if (extra) { extra.manual = 0; dir.hide(extra); dir.on.delete(t.who); } dir.shot = was; dir.cut = 1; return good ? w.sum : w.off ?? 0;
   }
   const shape = () => (self.shape?.sum ?? 0) * 3, sway = () => { dir.sway = self.shape?.sway ?? 0; };
-  const tired = () => (T.get('energy') < 25 ? -8 : 0), needOf = (g, dft) => clamp(g?.stars ? 32 + g.stars * 9 : g?.score ? (g.score <= 5 ? 32 + g.score * 9 : g.score) : dft, 20, 92);
+  let load = 0;   // what a job asks on top while she carries a child
+  const tired = () => (T.get('energy') < 25 ? -8 : 0), needOf = (g, dft) => clamp((g?.stars ? 32 + g.stars * 9 : g?.score ? (g.score <= 5 ? 32 + g.score * 9 : g.score) : dft) + load, 20, 92);
 
   // ---------------------------------------------------------------- the runway
   async function show(m) {
@@ -118,7 +119,7 @@ export function createJobs({ app, dir, ui, T, d, SC }) {
     dancing = null; busy = null; if (!alive()) return null; dir.clearProps(); dir.shot = { k: 'low', id: 'me', t0: dir.t, side: 1 }; dir.cut = 1; all.forEach((a, i) => { a.steps = []; a.h = a.want = 0; a.g.strike(poses(i ? 'applaud' : 'proud')[0], 0.4); }); HUD('<div class="say">And stop.</div>', {}, vs()); sfx.applause(3); ui.burst('confetti'); await wait(1.8); if (!alive()) return null; T.apply({ walk: good > N * 0.7 ? 1 : 0 }); if (good > N * 0.6) self.life?.practise(style, best / N); if (g.like && style !== 'dance_pole' && g.like !== style) sum -= 4; const won = !g.against || sum >= other; return result(m, won ? sum : Math.min(sum, need - 1), need, [`${good} of ${N} moves on the right foot`, `On the beat ${Math.round(best / Math.max(1, good) * 100)} %`, ...(g.against ? [won ? `${SC.CAST[pals[0]].n} applauds` : `${SC.CAST[pals[0]].n} was better tonight`] : [])]);
   }
   const RUN = { show, shoot, class: lesson, design, live, dance }, DANCED = Object.fromEntries(Object.entries(STYLES).map(([k, v]) => [k, v[0]])); let dancing = null, clock = 0;
-  const self = { sensual, sensualOf, dress: null, famName: (f) => FAM[f]?.[0] ?? DANCED[f] ?? f, async run(m) { try { const r = await (RUN[m.type] ?? shoot)(m); for (const a of dir.pool.values()) { a.manual = 0; a.y = 0; } dir.group = null; ring = step = dancing = null; dir.sway = 0; ui.ring(null); d.flashes(0.35); return r; } catch (e) { console.error(e); dir.group = null; ui.clear(); return { pass: true, score: 0 }; } },
+  const self = { sensual, sensualOf, dress: null, famName: (f) => FAM[f]?.[0] ?? DANCED[f] ?? f, async run(m) { load = self.two?.load(m) ?? 0; try { const r = await (RUN[m.type] ?? shoot)(m); for (const a of dir.pool.values()) { a.manual = 0; a.y = 0; } dir.group = null; ring = step = dancing = null; dir.sway = 0; ui.ring(null); d.flashes(0.35); return r; } catch (e) { console.error(e); dir.group = null; ui.clear(); return { pass: true, score: 0 }; } },
     tick(dt) { step?.(dt); clock += dt; if (dancing) for (const a of dancing) { while (a.steps?.length && a.steps[0][1] <= clock) { const [p] = a.steps.shift(); a.g.strike(p, 0.38); } a.h += (a.want - a.h) * (1 - Math.exp(-9 * dt)); } if (ring) { ring.t += dt; const p = face(ring.a); ui.ring({ ...p, r: 1 + (ring.dur - ring.t) * 1.5 }); if (ring.t > ring.dur + 0.5) end(0.12); } } };
   return self;
 }

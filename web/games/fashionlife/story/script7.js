@@ -2394,7 +2394,7 @@ export const NEED7 = {
 
 // ================================================================================ FOR THE PAGE THAT EXPLAINS IT
 export const PERKS7 = [
-  { t: 'Clients with better manners', d: 'A professor, a sculptor and a cradle maker ring up. They ask first, they pay well, and nobody ever has to stay the night.' },
+  { t: 'Clients with better manners', d: 'A professor, a sculptor and a cradle maker ring up. They ask first, they pay well, and they ring on top of everybody else.' },
   { t: 'Work nobody else can do', d: 'Prams, milk, marble and full moons. It pays better, and costs less strength.' },
   { t: 'Swaying', d: 'A dance of her own. Slow, short, and the whole room breathes with it.' },
   { t: 'Seats', d: 'On trams, at parties, in contracts. People get up. Some of them fall on a priest.' },
@@ -2406,6 +2406,7 @@ export const COSTS7 = [
   { t: 'Dizzy under the lamps', d: 'Now and then the floor looks comfortable. Sitting down in time costs points and saves the evening.' },
   { t: 'Zips, shoes and Tuesday', d: 'What fitted last week does not. Bring red thread.' },
   { t: 'Houses that stop ringing', d: 'Some brands go in a flatter direction. They send a plant.' },
-  { t: 'No surgery, no champagne', d: 'Dr. Quist sends flowers, and Gus has laid in ginger beer.' },
+  { t: 'Everything weighs more', d: 'Every door is still open. Jobs ask for more points and take more strength, a little more each week.' },
+  { t: 'The clinic and the bar', d: 'Dr. Quist will do it, sighing: twice the rest, and people talk. Gus has laid in ginger beer.' },
   { t: 'People who can count', d: 'If the father belongs to somebody else, somebody will do the sum.' },
 ];

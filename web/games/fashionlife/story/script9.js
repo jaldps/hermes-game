@@ -73,6 +73,10 @@ paz: You've got your 'I've been offered something' face on. [laugh]
 ({sis_n} wants both of us in one room, and pays for it. It's one sentence. There are four ways to say it, and one of them isn't a way of saying it.)
 ? Straight out. The whole thing, with the price. | sis_way=direct
   me: {sis_n} wants us both for an evening. Walking, dancing, dinner. It's {sis_fee} each. [explain]
+  {expecting}
+  paz: Both of us. That's three. Do they know it's three? [think]
+  me: They know. It's my evening, it's just slower on the stairs. [laugh]
+  {/}
   me: And at the end you'll be asked for more. A hand on you, or the night. It'll be asked of you, not me. You can say no with your mouth full.
   #close paz
   /1
@@ -176,6 +180,10 @@ paz: You first. You're older. [laugh]
   {/}
   {!my_did}
   me: I was asked, and I said no, and I got paid for the walking. I've been grinning since the lift. [proud]
+  {/}
+  {expecting}
+  paz: And your back? And the little one?
+  me: My back wants a word with me. The little one slept through all of it. [belly]
   {/}
   paz: What was it like, though? In you, I mean. [talk]
   ? I liked it. I felt like the most expensive thing in the room. | charm=1 energy=6 my_felt=good

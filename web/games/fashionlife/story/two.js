@@ -3,8 +3,6 @@ import * as SEVEN from './script7.js';
 import { esc } from './screens.js';
 
 const rnd = Math.random, pick = (l) => l[Math.floor(rnd() * l.length)], clamp = (v, a, b) => Math.min(b, Math.max(a, v)), { CLIENTS7, MISHAPS7, PERKS7, COSTS7 } = SEVEN;
-/** What a woman who carries a child is not asked to dance. */
-export const NOT_NOW = ['dance_low'];
 const FATHER = { ex: 'Her ex', unknown: 'Nobody knows', nico: 'Her sister’s boyfriend', cassian: 'Cassandra’s boyfriend' };
 
 export function createTwo(h) {
@@ -29,5 +27,7 @@ export function createTwo(h) {
   /** The incident of a job, more often than for the others. */
   function trouble(type) { if (!on()) return null; const q = x(); if (now() - (q.mis7 ?? -9) < 2 || rnd() > 0.45) return null; const l = MISHAPS7.filter((m) => m.type.includes(type) && T.test(m.need) && m.id !== q.last7); if (!l.length) return null; const m = pick(l); q.mis7 = now(); q.last7 = m.id; return { ...m, need: null }; }
   function page(back) { const w = T.flag('exp_who'), who = FATHER[w] ?? SC.CAST[w]?.n ?? 'Not said yet'; const li = (l, c) => l.map((q) => `<div class="row2"><div><b style="color:var(--${c})">${esc(q.t)}</b><p>${esc(q.d)}</p></div></div>`).join(''); h.ui.keep = 0; h.ui.page('Two at once', `<p>Week ${weeks()}. The father: ${esc(who)}.</p><div class="sec">What it brings</div>${li(PERKS7, 'ink')}<div class="sec">What it costs</div>${li(COSTS7, 'red')}`, {}, back); }
-  return { on, bump, weeks, events, clients, trouble, page, CLIENTS7 };
+  /** Nothing is closed to her; it is only heavier, and more so every week. Points a job asks on top, and strength it takes: work made for two costs neither. */
+  const load = (m) => (!on() || m?.need?.expecting ? 0 : Math.round(2 + 6 * bump() + (m?.goal?.steps === 'dance_low' ? 6 : 0))), tire = (e) => (on() && e < 0 ? Math.round(e * (1 + 0.6 * bump())) : e);
+  return { load, tire, on, bump, weeks, events, clients, trouble, page, CLIENTS7 };
 }
