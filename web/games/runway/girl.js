@@ -9,12 +9,12 @@ import { solveDance } from './dances.js';
 import { buildBow } from '../archer/characters/body.js';
 import { buildHair, mane, cap, pony } from '../archer/characters/hair.js';
 import { hairline, loose, combed, tail as fall, braid, tie } from '../downhill/riders/strands.js';
-import { applyShape, growOf, useShapes, ownShape, minOf, SLIDERS, SLIDER_MAX } from '../archer/characters/shape.js';
+import { applyShape, growOf, useShapes, ownShape, minOf, maxOf, SLIDERS, SLIDER_MAX } from '../archer/characters/shape.js';
 import { topFit, fabricDetail, isFittedTop } from './topfit.js';
 import { fabricShader } from './fabric.js';
 import { drapery, drape, hang, bends, loosen } from './drape.js';
 
-export { ownShape, minOf, SLIDER_MAX };
+export { ownShape, minOf, maxOf, SLIDER_MAX };
 export const SHAPE = SLIDERS.f;
 export const MODELS = CHARACTERS.filter((c) => c.gender === 'f');
 /** Every women's outfit; the shared ones (same cut for all three) are listed once. */

@@ -25,7 +25,7 @@ import { PIECE } from '../pieces.js';
 import { copy, canSave } from '../store.js';
 import { WOMEN, isReal, figureOf } from '../real.js';
 import { HEROES } from '../story.js';
-import { ownShape, SLIDER_MAX } from '../../runway/girl.js';
+import { ownShape, maxOf } from '../../runway/girl.js';
 import { setOrientation } from '../../../shared/platform.js';
 
 learn({ gestures: GESTURES7, pairs: PAIRS7, sits: SITS7, moves: MOVES7, styles: STYLES7 });
@@ -48,7 +48,7 @@ for (const [id, l] of Object.entries(FOUR.DRESSED)) { const q = SC.SCENES[id], i
 const L = (k) => SC[k] ?? [], MISSIONS = L('MISSIONS'), SHOP = L('SHOP'), CHAPTERS = L('CHAPTERS'), ENDINGS = L('ENDINGS'), LIFE = SC.LIFE ?? {}, SECRETS = L('SECRETS'), SUSPICION = L('SUSPICION'), CHARM = L('CHARM'), WITNESS = L('WITNESS'), rnd = Math.random, pick = (l) => l[Math.floor(rnd() * l.length)], clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const pieceOf = (k) => { const id = 'a_' + k.replace(/^outfit:/, '').replace(/^\*_/, ''); return PIECE[id] ? id : null; }, LOCKED = new Set([...MISSIONS.flatMap((m) => m.unlock ?? []), ...SHOP.flatMap((x) => x.unlock ?? [])].filter((u) => u.startsWith('outfit:')).map(pieceOf).filter(Boolean));
 /** Which figure sliders an operation opens, and how far. Whatever she had before the story is hers from the start. */
-const BODY = { 'body:curves': { '*': 0.95 }, 'body:hourglass': { waist: 1.2, hips: 1.15, glutes: 1.1, '*': 1 }, 'body:bust': { bust: 1.25 }, 'body:glutes': { glutes: 1.25, hips: 1.2, thighs: 1.1 }, 'body:max': { '*': SLIDER_MAX } }, BASE = 0.8;
+const BODY = { 'body:curves': { '*': 0.95 }, 'body:hourglass': { waist: 1.2, hips: 1.15, glutes: 1.1, '*': 1 }, 'body:bust': { bust: 1.25 }, 'body:glutes': { glutes: 1.25, hips: 1.2, thighs: 1.1 }, 'body:max': { '*': Infinity } }, BASE = 0.8;
 const WORDS = { run: 'Runway', mag: 'Magazines', inf: 'Followers', fame: 'Fame', cash: 'Cash', skill: 'Posing', walk: 'Walk', charm: 'Charm', rep: 'Reputation', energy: 'Energy' };
 
 export function createStory(app, d) {
@@ -226,7 +226,7 @@ export function createStory(app, d) {
   const mirror = () => go(async () => { await dress('looks'); });
   jobs.dress = dress;
   app.lock_ = (p) => { if (!LOCKED.has(p.id)) return null; const k = 'outfit:' + p.archive, has = T.s.own.some((u) => u.startsWith('outfit:') && pieceOf(u) === p.id); if (has || T.s.wore?.includes(p.id)) return null; const x = SHOP.find((q) => (q.unlock ?? []).some((u) => pieceOf(u) === p.id)); return x ? money(x.cost) : 'A job unlocks it'; };
-  app.lock = (p) => (!app.storyEdit || !T.on || T.s.over ? null : app.lock_(p)); app.limit = (k, v) => { if (!app.storyEdit || !T.on || T.s.over || ['drop', 'thighs', 'legs', 'calves'].includes(k)) return null; let m = Math.max(BASE, T.s.start?.[k] ?? 0); for (const u of T.s.own) if (BODY[u]) m = Math.max(m, BODY[u][k] ?? BODY[u]['*'] ?? 0); return Math.min(SLIDER_MAX, Math.max(m, v ?? 0)); };
+  app.lock = (p) => (!app.storyEdit || !T.on || T.s.over ? null : app.lock_(p)); app.limit = (k, v) => { if (!app.storyEdit || !T.on || T.s.over || ['drop', 'thighs', 'legs', 'calves'].includes(k)) return null; let m = Math.max(BASE, T.s.start?.[k] ?? 0); for (const u of T.s.own) if (BODY[u]) m = Math.max(m, BODY[u][k] ?? BODY[u]['*'] ?? 0); return Math.min(maxOf(k), Math.max(m, v ?? 0)); };
 
   // ---------------------------------------------------------------- beginning, leaving, coming back
   async function enter() { keepSafe(); Q.on = true; Q.busy = false; app.mode = 'story'; dir.heroDirty = true; dir.fade = 1; ui.show(true); if (T.s.over) { T.erase(); quit(); app.storyMenu(); return; } if (!T.s.seen[SC.START.scene]) { if (!T.s.ch) await life.snapshot(1, null); T.s.ch = 1; await card('Brawl Girls Fashion Life', SC.TITLE, 'Port Amparo, a Friday night.'); await card('Chapter 1', CHAPTERS[0].n, CHAPTERS[0].line); if (!await play(SC.START.scene)) return; } hub(); }
