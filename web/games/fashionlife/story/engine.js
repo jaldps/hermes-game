@@ -42,7 +42,7 @@ export class Director {
   crowd() { if (this.low() || !this.set) return; const used = new Set([...this.pool.values()].map((a) => this.cast[a.id]?.look)), max = this.on.size > 3 ? 1 : 2; for (const [x, z, ry, what, look] of this.set.crowd) { if (this.extras.length >= max) break; if (used.has(look)) continue; const g = buildGuest(look), a = { id: 'x' + look, g, sex: g.sex, x, z, h: ry, i: 0, gt: 0, mood: 0.4, mouth: 0, seed: look, extra: 1 }; g.root.traverse((o) => { if (o.isMesh) o.castShadow = true; }); this.scene.add(g.root); this.pose(a, what, 0); g.pace = 0.9 + (look % 5) * 0.05; this.extras.push(a); used.add(look); } }
 
   async play(id) {
-    const sc = this.scenes[id]; if (!sc) { console.warn('no scene', id); return null; } const token = ++this.tokens; this.sceneId = id; const alive = () => token === this.tokens; this.playing = true; this.skip = false; this.dead = () => !alive();
+    const sc = this.scenes[id]; if (!sc) { console.warn('no scene', id); return null; } const token = ++this.tokens; this.sceneId = id; this.exchange = null; const alive = () => token === this.tokens; this.playing = true; this.skip = false; this.dead = () => !alive();
     const names = Director.people(sc.beats); names.add('me'); const need = [...names].filter((n) => !this.pool.has(n) || (n === 'me' && this.heroDirty)); const newPlace = this.placeKey !== sc.set + (sc.time ?? 'day');
     if (newPlace || need.length) { this.fadeTo = 1; await this.wait(0.35, true); } for (const a of this.on.values()) this.hide(a); this.on.clear(); this.clearProps(); this.ui.loading(true);
     await new Promise((r) => setTimeout(r, 30)); if (!alive()) return null; this.setPlace(sc.set, sc.time ?? 'day'); this.trim(names); for (const n of need) { await this.load(n); await new Promise((r) => setTimeout(r, 0)); if (!alive()) return null; }
@@ -58,7 +58,21 @@ export class Director {
       if (k === 'say' && a !== 'me' && this.hello) { const h = this.hello(a, this.sceneId); if (h && (await this.run(h, alive))?.go) return; if (!alive()) return; }
       if (k !== "say" && k !== "think" && k !== "narr") this.ui.hush?.(); if (k === 'put') this.place(a, c, d); else if (k === 'enter') { this.enter(a, c, d); await this.wait(0.5); }
       else if (k === 'walk') { this.walk(a, c); await this.wait(0.7); } else if (k === 'exit') { this.exit(a, c); await this.wait(0.35); }
-      else if (k === 'do') { this.act(a, c, d); await this.wait(PAIRS[c] ? 1.7 : 1.0); }
+      else if (k === 'dance_end') {
+        for (const actor of this.on.values()) {
+          const pair = actor.pair;
+          if (pair?.dance && pair.who[0] === actor) this.together(actor, pair.who[1], 'dance_part');
+        }
+        await this.wait(.85);
+      }
+      else if (k === 'exchange') this.exchange = a && c ? { [a]: c, [c]: a } : null;
+      else if (k === 'do') {
+        this.act(a, c, d);
+        const pair = this.on.get(a)?.pair;
+        await this.wait(pair?.dance && pair.n === 2 ? .9 : PAIRS[c] ? 1.7 : 1.0);
+        // Let a client finish crossing the room before the next hand position.
+        if (pair?.dance) for (let i = 0; i < 35 && pair.n < 2 && alive(); i++) await this.wait(.1);
+      }
       else if (k === 'say') await this.say(a, c, d); else if (k === 'think' || k === 'narr') await this.tell(k, a);
       else if (k === 'cam') { this.camera(a, c); } else if (k === 'fx') await this.fx(a); else if (k === 'music') this.audio.music.mood?.(a); else if (k === 'wait') await this.wait(a);
       else if (k === 'set') this.state.apply(a); else if (k === 'if') { const r = await this.run(this.state.test(a) ? c ?? [] : d ?? [], alive); if (r?.go) return r; }
@@ -84,7 +98,7 @@ export class Director {
   show(id) { const a = this.pool.get(id); if (!a) return null; if (!this.on.has(id)) { this.on.set(id, a); a.leaving = false; a.with = null; a.g.setSmile(a.mood = 0.3); } a.g.root.visible = true; return a; }
   place(id, spot, what = 'idle') { const a = this.show(id); if (!a) return; this.release(a); const t = this.target(id, spot); a.path = a.slide = null; Object.assign(a, { x: t.x, z: t.z, h: t.ry ?? 0, seat: !!t.seat }); a.h = this.face(a); a.want = a.h; this.pose(a, a.seat && !isSit(what) && what === 'idle' ? 'sit' : what, 0); }
   enter(id, spot = 'mid', from = 'offL') { const had = this.on.has(id), a = this.show(id); if (!a) return; if (!had) { const [x, z] = this.spots[from] ?? this.spots.offL; Object.assign(a, { x, z, h: x < 0 ? PI / 2 : -PI / 2, seat: false }); a.g.walk(0); } this.walk(id, spot); }
-  walk(id, spot) { const a = this.show(id); if (!a) return; this.release(a); this.unhold(a); const t = this.target(id, spot); this.go(a, t); }
+  walk(id, spot) { const a = this.show(id); if (!a) return; this.release(a); a.slide = null; this.unhold(a); const t = this.target(id, spot); this.go(a, t); }
   go(a, t, then) { if (a.chair) { this.scene.remove(a.chair); a.chair.userData.dispose(); a.chair = null; } a.seat = false; if (Math.hypot(t.x - a.x, t.z - a.z) < 0.25) { a.x = t.x; a.z = t.z; this.arrive(a, t, then); return; }
     const pts = [], dx = t.x - a.x, dz = t.z - a.z, L = Math.hypot(dx, dz); for (const o of this.on.values()) { if (o === a || o.path) continue; const k = clamp(((o.x - a.x) * dx + (o.z - a.z) * dz) / (L * L), 0, 1), d = Math.hypot(a.x + dx * k - o.x, a.z + dz * k - o.z); if (d < 0.6 && k > 0.08 && k < 0.92) { pts.push([o.x, o.z + (o.z > 1.2 ? -0.95 : 0.95)]); break; } }
     a.path = { ...t, pts, then }; a.list = null; a.g.walk(0.35); }
@@ -106,10 +120,18 @@ export class Director {
   unhold(a) { if (a.held) { a.held.parent?.remove(a.held); a.held = null; } }
   release(a) { if (!a.pair) return; const p = a.pair; for (const q of p.who) { q.pair = null; this.unhold(q); if (q !== a && !q.path) this.pose(q, 'idle', 0.6); } const [l, r] = p.who; if (!p.apart) { const [L, Rr] = l.x <= r.x ? [l, r] : [r, l], m = clamp((L.x + Rr.x) / 2, -2, 2); L.slide = { x: m - 0.56, z: L.z }; Rr.slide = { x: m + 0.56, z: Rr.z }; } }
   together(a, b, what) {
-    if (a === b) return; for (const q of [a, b]) { this.release(q); this.unhold(q); this.unchair(q); } const was = [a, b].map((q) => q.seat); a.with = b.id; b.with = a.id; const def = PAIRS[what](); let list = def.g, who = ROLES[what] ? [b, a] : [a, b]; if (who[0].x > who[1].x) { list = list.map((p) => { const q = flip(p); q.at = [-(p.at?.[0] ?? 0), p.at?.[1] ?? 0]; return q; }); }
+    if (a === b) return;
+    const def = PAIRS[what](), current = a.pair;
+    if (def.dance && current?.dance && current.n === 2 && current.who[0] === a && current.who[1] === b) {
+      current.what = what;
+      current.list = def.g.map((p, i) => ({ ...(current.mirror ? flip(p) : p), at: current.list[i].at }));
+      current.who.forEach((q, i) => { q.what = what; q.g.strike({ ...current.list[i] }, .8); });
+      return;
+    }
+    for (const q of [a, b]) { this.release(q); if (def.dance) q.slide = null; this.unhold(q); this.unchair(q); } const was = [a, b].map((q) => q.seat); a.with = b.id; b.with = a.id; let list = def.g; const who = ROLES[what] ? [b, a] : [a, b], mirror = who[0].x > who[1].x; if (mirror) { list = list.map((p) => { const q = flip(p); q.at = [-(p.at?.[0] ?? 0), p.at?.[1] ?? 0]; return q; }); }
     let mx = clamp((a.x + b.x) / 2, -1.6, 1.6), mz = Math.max(0.55, (a.z + b.z) / 2); if (was[0] || was[1]) mz = Math.max(mz, 0.9); for (const o of this.on.values()) if (o !== a && o !== b && Math.hypot(o.x - mx, o.z - mz) < 1.05) mx += o.x > mx ? -0.7 : 0.7;
     if (def.hug) { const [p, q] = list, [wa, wb, more] = def.hug, dx = q.at[0] - p.at[0], dz = q.at[1] - p.at[1], d = Math.hypot(dx, dz), f = (wa * who[0].g.size.bust + wb * who[1].g.size.bust + more) / d / 2, cx = (p.at[0] + q.at[0]) / 2, cz = (p.at[1] + q.at[1]) / 2; list = [{ ...p, at: [cx - dx * f, cz - dz * f] }, { ...q, at: [cx + dx * f, cz + dz * f] }]; }
-    const pair = { who, list, n: 0, prop: def.prop, what, s: def.s ?? 0.5 }; who.forEach((q, i) => { q.pair = pair; q.seat = false; const p = list[i], t = { x: mx + (p.at?.[0] ?? 0) * q.g.S, z: mz + (p.at?.[1] ?? 0) * q.g.S, ry: p.ry ?? 0 }, done = () => { q.path = null; q.x = t.x; q.z = t.z; q.want = t.ry; if (++pair.n === 2) who.forEach((w, j) => { w.list = null; w.what = what; w.g.strike({ ...list[j] }, 0.55); w.mood = pair.s; if (def.prop?.[j * 2]) this.hold(w, def.prop[j * 2], def.prop[j * 2 + 1]); }); else this.pose(q, 'idle', 0.3); }; if (Math.hypot(t.x - q.x, t.z - q.z) < 0.55) { q.slide = { x: t.x, z: t.z }; q.want = t.ry; done(); } else this.go(q, t, done); });
+    const pair = { who, list, mirror, dance: def.dance, n: 0, prop: def.prop, what, s: def.s ?? 0.5 }; who.forEach((q, i) => { q.pair = pair; q.seat = false; const p = list[i], t = { x: mx + (p.at?.[0] ?? 0) * q.g.S, z: mz + (p.at?.[1] ?? 0) * q.g.S, ry: p.ry ?? 0 }, done = () => { q.path = null; q.x = t.x; q.z = t.z; q.want = t.ry; if (++pair.n === 2) who.forEach((w, j) => { w.list = null; w.what = what; w.g.strike({ ...list[j] }, 0.55); w.mood = pair.s; if (def.prop?.[j * 2]) this.hold(w, def.prop[j * 2], def.prop[j * 2 + 1]); }); else this.pose(q, 'idle', 0.3); }; if (Math.hypot(t.x - q.x, t.z - q.z) < 0.55) { q.slide = { x: t.x, z: t.z }; q.want = t.ry; done(); } else this.go(q, t, done); });
   }
 
   // ---------------------------------------------------------------- words
@@ -187,7 +209,7 @@ export class Director {
       if (a.slide) { a.x = damp(a.x, a.slide.x, 7, dt); a.z = damp(a.z, a.slide.z, 7, dt); if (Math.hypot(a.x - a.slide.x, a.z - a.slide.z) < 0.004) a.slide = null; } if (!a.pair && !a.extra) { if (!a.seat) a.want = this.face(a) + (a.turnBy ?? 0) * (this.face(a) < 0 ? -1 : 1); a.h += wrap((a.want ?? a.h) - a.h) * (1 - Math.exp(-(isDance(a.what) ? 8 : 4.5) * dt)); } else if (a.pair) a.h += wrap((a.want ?? a.h) - a.h) * (1 - Math.exp(-7 * dt));
       if (a.list && a.list.length > 1) { a.gt += dt; const quick = a.speaking || !TALK.includes(a.what); if (a.gt > a.list.t * (0.82 + 0.4 * Math.abs(Math.sin(a.i * 2.3 + a.seed))) && quick) { a.gt = 0; a.i = (a.i + 1) % a.list.length; g.strike(a.list[a.i], Math.min(0.7, a.list.t * 0.72)); } }
     }
-    g.root.position.set(a.x, 0, a.z); g.heading = a.h; const o = a.extra ? null : this.speaker && this.speaker !== a ? this.speaker : this.partner(a); if (!a.path && !a.extra) { const e = (a.eyes ??= V(a.x, 2, a.z + 3)); if (o) this.headOf(o, _b); else _b.copy(this.cam.position); if (a.what === 'look_back' || a.what === 'camera') _b.copy(this.cam.position); const w = Math.sin(this.t * 0.31 + a.seed * 3); if (w > 0.94) _b.x += 0.7; e.lerp(_b, 1 - Math.exp(-6 * dt)); g.gaze = e; } else g.gaze = null;
+    g.root.position.set(a.x, 0, a.z); g.heading = a.h; const o = a.extra ? null : this.on.get(this.exchange?.[a.id]) ?? (this.speaker && this.speaker !== a ? this.speaker : this.partner(a)); if (!a.path && !a.extra) { const e = (a.eyes ??= V(a.x, 2, a.z + 3)); if (o) this.headOf(o, _b); else _b.copy(this.cam.position); if (a.what === 'look_back' || a.what === 'camera') _b.copy(this.cam.position); const w = Math.sin(this.t * 0.31 + a.seed * 3); if (w > 0.94) _b.x += 0.7; e.lerp(_b, 1 - Math.exp(-6 * dt)); g.gaze = e; } else g.gaze = null;
     a.mouth = damp(a.mouth, a.speaking && this.ui.typing?.() ? 0.25 + 0.75 * Math.abs(Math.sin(this.t * 13 + a.seed) * Math.sin(this.t * 7.3)) : 0, 22, dt); if (g.talk) g.talk.value = a.mouth; a.sm = damp(a.sm ?? a.mood, a.mood * (a.speaking ? 0.75 : 1), 5, dt); g.setSmile(a.sm); if (g.belly && a.id === 'me') BELLY.value = swell.k = g.belly.value > 0.15 ? g.belly.value : 0.6; if (g.belly) g.belly.value = damp(g.belly.value, a.id === 'me' ? this.bump?.() ?? (this.state.flag('pregnant') ? 1 : 0) : this.carries?.(a.id) ? 1 : 0, 9, dt);
   }
 

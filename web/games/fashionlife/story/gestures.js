@@ -93,7 +93,32 @@ const byR = (r) => { for (const f of BOOK) { const p = f[2].find((q) => q.r === 
 const m = (legs, a, ry, aL, aR, o = {}) => ({ clear: 1, look: 0, ...legs, at: a, ry, aL, aR, ...o }), W = PI / 2, face = (x) => ({ hr: [0.03 + x * 0.4, 0, 0], sp: [x * 0.6, 0, 0], ch: [x * 0.6, 0, 0] });
 // a hand that lies along the other one's back: the arm goes round, the wrist follows the body
 const flat = (o, s, y, x = 0.13) => ({ of: o, on: 'chest', a: [-s * x, y, -0.155], k: [s, -0.55, 0.1], h: [0.1, -0.5, 1.15] }), waist = (o, s) => ({ of: o, on: 'hips', a: [-s * 0.13, 0.24, -0.11], k: [s, -0.4, 0], h: [0.1, -0.4, 1.0] }), shoulder = (o, s) => ({ of: o, on: 'chest', a: [-s * 0.15, 0.4, -0.02], k: [s, -0.6, 0], h: [0.35, 0, 0.35] });
+// Shared footprints keep the couple in place as the lead guides the dance.
+// Side targets follow the fitted hip width, including mirrored pairs.
+function guidedDance(step) {
+  const [lead, guest] = byN('Hug from behind').g;
+  const side = (s, y, z, inset = 0) => ({
+    of: 0, on: 'side', sd: s, a: [inset, y, z], k: [s, -.45, -.35], h: [.05, -.18, .32],
+  });
+  const guide = (s, y, z) => ({ on: 'side', a: [.035, y, z], k: [s, -.6, -.35], h: [.12, -.25, .6] });
+  const [tilt, turn, left, right, handL, handR] = {
+    invite: [.02, .12, guide(1,.14,.12), guide(-1,.14,.12), side(1,.12,.08,.055), side(-1,.12,.08,.055)],
+    hip: [-.09, -.13, HP(1), { on: 'chest', a: [-.115,.395,.135], k: [-1,-.8,-.2] }, side(1,-.01,-.065,-.006), side(-1,.145,.045,-.04)],
+    guide: [.065, .08, { on: 'chest', a: [.135,.39,.125], k: [1,-.65,-.1] }, guide(-1,.265,.04), side(1,.125,.025,-.03), side(-1,.235,.055,-.06)],
+    part: [-.025, .22, guide(1,.035,.04), guide(-1,.055,.055), side(1,.11,-.15,.11), side(-1,.11,-.15,.11)],
+  }[step];
+  return { dance: true, s: .62, g: [
+    { ...lead, at: [-.085,.21], ry: 0, look: 1, hr: [0,-turn*.45,tilt], sp: [0,turn*.55,-tilt*.6],
+      ch: [-.035,turn,-tilt*.35], hd: [0,0,tilt*.6], aL: left, aR: right },
+    { ...guest, at: [.195,-.185], ry: -.38, hr: [.04,0,-tilt*.55], hd: [.09,-.12,.08],
+      aL: handL, aR: handR },
+  ] };
+}
 export const PAIRS = {
+  dance_invite: () => guidedDance('invite'),
+  dance_hip: () => guidedDance('hip'),
+  dance_guide: () => guidedDance('guide'),
+  dance_part: () => guidedDance('part'),
   hug: () => ({ hug: [1, 1, 0.1], s: 0.6, g: [m({ ...face(0.09), ...TOG }, [-0.3, 0], W, waist(1, 1), flat(1, -1, 0.16), { hd: [0.04, 0.05, -0.16] }), m({ ...face(0.07), ...TOG }, [0.3, 0], -W, shoulder(0, 1), flat(0, -1, 0.24), { hd: [0.02, 0, -0.14] })] }),
   kiss: () => ({ hug: [1, 1, 0.12], s: 0.3, g: [m({ ...face(0.1), ...TOG }, [-0.31, 0], W, waist(1, 1), { of: 1, on: 'head', a: [0.11, -0.08, 0.06], k: [-0.8, -1, 0], h: [0.1, 0, 0.3] }, { nk: [0.1, 0, 0], hd: [0.12, 0.04, 0.2] }), m({ ...face(0.1), ...TOG }, [0.31, 0], -W, shoulder(0, 1), shoulder(0, -1), { nk: [0.06, 0, 0], hd: [0.02, -0.04, 0.2] })] }),
   cheek_kiss: () => byN('Kiss on the cheek'), hold_hands: () => byN('Hand in hand'), whisper: () => byN('Whisper'), link_arms: () => byR('o007'), selfie: () => byR('o016'), handshake: () => byR('o002'), high_five: () => byN('High five'), salsa: () => byN('Salsa for two'), slow_dance: () => byN('Slow dance'), dip: () => byR('d002'), carry: () => byR('d009'), side_hug: () => byR('o015'), fore: () => byN('Forehead to forehead'), behind: () => byN('Hug from behind'),

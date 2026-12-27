@@ -3,7 +3,7 @@
 // Paz is twenty-two and answers for herself. The evening is for both, but whatever is more than an evening is asked of each of them alone; and a lie is found out at the door.
 import { scenes } from './write.js';
 import { CLIENTS } from './script5.js';
-import { CLIENTS8 } from './script8.js';
+import { CLIENTS8, contactOffer } from './script8.js';
 
 /** ask: the offer. up: when {name} asks for more. no: when it is no. see: the two of them in the doorway. door: what is asked of Paz, alone, while {name} fetches the coats. */
 const SISTER = {
@@ -42,7 +42,7 @@ export const COMPANY = {
 };
 /** The night, in two rooms at two ends of the house, or for one of them only. */
 const NIGHTS = (id, co) => ({
-  both: { t: 'We both stay. Two rooms, at two ends of the house.', fx: { sis_two: 'both', paz_did: 'night', heat: 8, rep: -5, brands: -1, whisper: 1, fame: 1 }, beats: [['do', 'me', 'side_hug', 'paz'], ['say', 'paz', "Yes, for my part. Seven o'clock, at the gate. Whoever is late buys breakfast.", 'nod'], ['exit', 'paz', 'offL'], ['exit', co, 'offL'], ['do', 'me', 'hold_hands', id], ['fx', 'fade'], ['narr', 'Two doors closed, a long way apart.'], ['narr', 'At seven they met on the gravel, each with her shoes in her hand, and laughed until a dog barked.']] },
+  both: { t: 'Separate clients, separate rooms. 3x the night fee each.', fx: { sis_two: 'both', paz_did: 'night', heat: 8, rep: -5, brands: -1, whisper: 1, fame: 1 }, beats: [['do', 'me', 'side_hug', 'paz'], ['say', 'paz', "Yes, for my part. Seven o'clock, at the gate. Whoever is late buys breakfast.", 'nod'], ['exit', 'paz', 'offL'], ['exit', co, 'offL'], ['do', 'me', 'hold_hands', id], ['fx', 'fade'], ['narr', 'Two doors closed, a long way apart.'], ['narr', 'At seven they met on the gravel, each with her shoes in her hand, and laughed until a dog barked.']] },
   me: { t: 'I stay. Paz takes the taxi.', fx: { sis_two: 'me', heat: 6, rep: -4, brands: -1, whisper: 1 }, beats: [['say', 'paz', "Ring me when you're up. Not text. RING.", 'point'], ['do', 'me', 'hug', 'paz'], ['exit', 'paz', 'offL'], ['do', 'me', 'hold_hands', id], ['fx', 'fade'], ['narr', '{name} rang at nine. Paz picked up before it had finished ringing once.']] },
   paz: { t: 'Paz stays, and I go home. She knows her own mind.', fx: { sis_two: 'paz', paz_did: 'night', heat: 4, rep: -2, friend_paz: 1 }, beats: [['say', 'me', "I'm three streets away, with the telephone on my chest.", 'plead'], ['say', 'paz', "On your CHEST. You'll never sleep. I want to stay. Go home.", 'laugh'], ['exit', 'me', 'offL'], ['fx', 'fade'], ['narr', '{name} did not sleep. At nine there was a key in the door, and a bag of warm rolls came round it before Paz did.']] },
 });
@@ -150,7 +150,11 @@ paz: You first. You're older. [laugh]
 #close me
 ? All of it. The way it was. | friend_paz=2 sis_open=all
   {my_did=bust}
+  {pv_skin}
+  me: We agreed on skin contact and half as much again. I counted to twenty. {my_pay}. [shy]
+  {else}
   me: {my_who} asked to touch me. I said my breasts, over the dress, and I counted to twenty. {my_pay}. [shy]
+  {/}
   paz: For TWENTY SECONDS? [surprise]
   me: I counted slowly. [laugh]
   {/}
@@ -203,25 +207,37 @@ paz: You first. You're older. [laugh]
 paz: My turn. While you were looking at that door, I was behind it, with {paz_who}. [shy]
 {/}
 {sis_touch=both}
+{sis_dance}
+paz: I could see you trying not to laugh when I got that second compliment from {paz_who}. [laugh]
+{else}
 paz: My turn. While you were in there, I was at the other end of the house with {paz_who}. [shy]
 {/}
-{!sis_touch}
+{/}
+{sis_touch=coats}
 paz: My turn. I got asked, too, while you were doing the coats. By {paz_who}. [shy]
 {/}
+{sis_paz_skin}
+paz: I said yes to skin contact. I guided the hand myself. With the extra half, that made {paz_pay}.
+{else}
 paz: I said yes. My waist, then up here, over the dress. I moved the hand myself, and I took it off again myself. {paz_pay}.
+{/}
 paz: It was warm. It was a bit like being a cat. Then it was enough, and I said 'peaches', and it stopped. It really just stopped! [surprise]
 {/}
 {paz_did=night}
+{sis_shared}
+paz: All three of us at breakfast. {paz_who} trying to work out who ordered twelve rolls. You knew, of course. [laugh]
+{else}
 {sis_two=both}
 paz: My turn. Same house, other end. First a hand, over the dress, where I put it. Then {paz_who} asked about the night, and I thought about it for a whole glass of water. Then I stayed. [shy]
 {else}
 paz: My turn. You went home, and I didn't. {paz_who} asked, and I thought about it for a whole glass of water. Then I stayed. [shy]
 {/}
+{/}
 paz: {paz_pay}. I put it in a sock. I don't know why a sock.
 paz: It was nice, mostly. It was strange when it got light. I wanted my own mug. [think_down]
 {/}
 {paz_did=no}
-paz: My turn. {paz_who} asked me, by myself, very politely. I said no. By myself, very politely. [proud]
+paz: My turn. {paz_who} asked very politely. I said no, very politely. [proud]
 paz: And I still got {paz_pay} for eating prawns! I've been undercharging for prawns all my LIFE! [laugh]
 {/}
 {!paz_did}
@@ -297,6 +313,47 @@ paz: And I've paid the dentist, and I bought Mum a lamp, and I've got forty left
   paz: Send them a card. Say we're washing our hair. Say we've got a LOT of hair. [shrug]
 `);
 const THINK = "She's twenty-two. She can say yes, and she can say no. What she can't do is answer a question I haven't passed on.";
+// Both answers precede the dance. A night is a separate invitation.
+function togetherDance(id, guest) {
+  const partner = guest || id;
+  return { t: 'Yes, a dance in here. We stay in sight of each other.', if: { sis_go: 'yes' },
+    fx: { sis_touch: 'both', sis_two: 'hands', paz_did: 'touch', sis_dance: true, heat: 9, rep: -4, charm: 1 },
+    beats: [
+      ['cam', 'wide'], L(id, 'May we get a little closer? Tell me where I can put my hands.'),
+      L('me', 'Yes. My hips and my bottom, over the dress. One song.', 'nod'),
+      L(partner, 'And you, Paz?'), L('paz', 'Yes. My waist and my breasts, over the fabric. If either of us says peaches, we stop.', 'nod'),
+      L(id, 'Understood. Either of you.'),
+      ['do', 'me', 'dance_invite', id], ...(guest ? [['do', 'paz', 'dance_invite', guest]] : []),
+      ['do', 'me', 'dance_hip', id],
+      ['exchange', 'me', 'paz'], ['wait', 1], ...contactOffer(id, 'sis_me_skin'),
+      ['narr', 'A hand settled on her hip and traced the curve she had indicated. Across the room Paz caught her eye and raised an eyebrow.'],
+      L(id, 'That beautiful face, and that little smile. You know exactly what a turn like that does to me.'),
+      L('me', 'You were looking at my face?'), L(id, 'Sometimes. Your hips and your bottom deserve a compliment of their own.'),
+      L('me', 'Paz, did you hear that?'), L('paz', 'I heard. My turn. Let’s see if I can get two sentences.'),
+      ...(!guest ? [['do', 'me', 'dance_part', id], ['do', 'me', 'idle', 'paz'], ['walk', 'me', 'right'], ['do', 'paz', 'dance_invite', id]] : []),
+      ['do', 'paz', 'dance_guide', partner], ...contactOffer(partner, 'sis_paz_skin'),
+      ['narr', 'Paz guided a hand from her waist up over her dress. She kept her eyes on {name}, who gave her a small nod.'],
+      L(partner, 'You have a beautiful figure, Paz. The curve of your breasts, the way that seam follows your body all the way down.'),
+      L('paz', 'You mean the seam at my crotch?'), L(partner, 'Yes. And now you’re laughing at me. You have a lovely laugh, too.'),
+      L('paz', 'Two sentences. I win.'), ['wait', 1], L('me', 'Still good?'), L('paz', 'Yes. And that’s the last note. Peaches.'),
+      ['exchange'], ['cam', 'wide'], ['dance_end'],
+      ['do', 'paz', 'idle', 'me'], ['do', 'me', 'idle', 'paz'], ['cam', 'wide'],
+      ['narr', 'The hands fell away. Paz reached for her glass.'],
+    ] };
+}
+
+function sharedNight(id, guest) {
+  return { t: 'Both stay with the host. 3x the night fee each.',
+    fx: { sis_two: 'both', sis_shared: true, paz_did: 'night', heat: 8, rep: -5, brands: -1, whisper: 1, fame: 1 },
+    beats: [
+      L('me', 'I’d like to stay with you. Paz, what do you want?'),
+      L('paz', 'I want to stay too. Together. And we can still change our minds.', 'nod'),
+      L(id, 'Of course. Triple the night fee for each of you, paid separately.'),
+      ...(guest ? [['exit', guest, 'offL']] : []), ['fx', 'fade'],
+      ['narr', 'The three of them spent the night together. At sunrise, Paz ordered three coffees and a ridiculous number of rolls.'],
+    ] };
+}
+
 for (const [id, o] of Object.entries(SISTER)) {
   const c = ALL[id], set = c.set, both = [['put', id, 'right', 'idle'], ['enter', 'me', 'mid', 'offL'], ['enter', 'paz', 'left', 'offL'], ['cam', 'wide']];
   SCENES9['ps_' + id] = { set, time: 'night', beats: [['put', id, 'right', 'talk'], ['put', 'me', 'mid', 'hip'], ['cam', 'two', id], ['music', 'soft'], L(id, o.ask, 'talk'), ['cam', 'close', 'me'], ['think', THINK], ['choice', [
@@ -318,26 +375,45 @@ for (const [id, o] of Object.entries(SISTER)) {
       ]]] },
     ]]] };
   // asked of Paz, by herself, with {name} out of the room
-  SCENES9['sd_' + id] = { set, time: 'night', beats: [['put', id, 'right', 'think'], ['put', 'paz', 'mid', 'idle'], ['cam', 'two', id], ['music', 'soft'], ['narr', '{name} had gone for the coats.'], L(id, o.door, 'talk'), ['cam', 'close', 'paz'], ['wait', 1],
+  SCENES9['sd_' + id] = { set, empty: true, time: 'night', beats: [['put', id, 'right', 'think'], ['put', 'paz', 'mid', 'idle'], ['cam', 'two', id], ['music', 'soft'], ['narr', '{name} had gone for the coats.'], L(id, o.door, 'talk'), ['cam', 'close', 'paz'], ['wait', 1],
     ['if', { sis_go: 'yes' }, [['if', { paz_charm: '>=3' }, [
       L('paz', "Ask me something first. Ask me what I'd like for breakfast.", 'think'), ['do', id, 'laugh'], L('paz', "Then I'll stay. I've decided it, just now, and nobody's holding my coat.", 'proud'), ['set', { paz_did: 'night', paz_charm: 1 }], ['fx', 'fade'], ['narr', '{name} went down in the lift with two coats, and sent one of them back up.'],
     ], [
-      L('paz', "Yes. But I say where, and it's over the dress, and when I say 'peaches' you turn into furniture.", 'proud'), ['do', 'paz', 'slow_dance', id], ['cam', 'close', 'paz'], ['wait', 2], L('paz', 'Peaches.', 'nod'), ['do', id, 'surprise'], ['narr', 'It stopped at once. {name} came in with the coats and looked from one to the other, and Paz was smiling at the ceiling.'], ['set', { paz_did: 'touch' }],
+      L('paz', "Yes. But I say where, and it's over the dress, and when I say 'peaches' you turn into furniture.", 'proud'), ['do', 'paz', 'slow_dance', id], ['cam', 'close', 'paz'], ...contactOffer(id, 'sis_paz_skin'), ['wait', 2], L('paz', 'Peaches.', 'nod'), ['do', id, 'surprise'], ['narr', 'It stopped at once. {name} came in with the coats and looked from one to the other, and Paz was smiling at the ceiling.'], ['set', { paz_did: 'touch', sis_touch: 'coats' }],
+      L(id, 'Paz, would you like to stay tonight?'),
+      ['choice', [
+        { t: 'Paz — Stay the night.', fx: { paz_did: 'night', sis_two: 'paz' }, beats: [L('paz', 'Yes. I’ll let my sister know.'), ['fx', 'fade']] },
+        { t: 'Paz — Catch the taxi home.', beats: [L('paz', 'No, thank you. My coat’s already on its way.')] },
+      ]],
     ]]], [
       L('paz', "No, thank you. I had a lovely time, and I'm going home with my sister.", 'shake_head'), L(id, 'Then I shall ring for the car. Thank you for the evening.', 'nod'), ['enter', 'me', 'left', 'offL'], ['do', 'me', 'link_arms', 'paz'], ['set', { paz_did: 'no', friend_paz: 1 }],
     ]]] };
   // two of them and two of us: each sister with somebody else, each at her own end of the house, and either may go
-  const co = COMPANY[id]; if (co) SCENES9['sq_' + id] = { set, time: 'night', beats: [['put', id, 'right', 'talk'], ['put', co[0], 'backR', 'idle'], ['put', 'me', 'mid', 'hip'], ['put', 'paz', 'left', 'idle'], ['cam', 'wide'], ['music', 'soft'], L(id, co[1], 'talk'), ['do', 'me', 'cheers', id], L(id, PRAISE[id][0], 'talk'), L(co[0], PRAISE[id][1], 'talk'), ['cam', 'two', 'paz'], ['do', 'paz', 'idle', 'me'], ['do', 'me', 'idle', 'paz'], ['wait', 1], ['think', "Paz looked at me, and I looked at Paz. It's the look we have for landlords, waiters and good news."], ['walk', co[0], 'farL'], ['wait', 1.6], ['do', 'paz', 'idle', co[0]], ['do', co[0], 'talk', 'paz'], ['cam', 'two', co[0]], L(co[0], co[2], 'talk'), ['cam', 'close', 'paz'], ['wait', 0.8],
+  const co = COMPANY[id]; if (co) SCENES9['sq_' + id] = { set, empty: true, time: 'night', beats: [['put', id, 'right', 'talk'], ['put', co[0], 'backR', 'idle'], ['put', 'me', 'mid', 'hip'], ['put', 'paz', 'left', 'idle'], ['cam', 'wide'], ['music', 'soft'], L(id, co[1], 'talk'), ['do', 'me', 'cheers', id], L(id, PRAISE[id][0], 'talk'), L(co[0], PRAISE[id][1], 'talk'), ['cam', 'two', 'paz'], ['do', 'paz', 'idle', 'me'], ['do', 'me', 'idle', 'paz'], ['wait', 1], ['think', "Paz looked at me, and I looked at Paz. It's the look we have for landlords, waiters and good news."], ['walk', co[0], 'farL'], ['wait', 1.6], ['do', 'paz', 'idle', co[0]], ['do', co[0], 'talk', 'paz'], ['cam', 'two', co[0]], L(co[0], co[2], 'talk'), ['cam', 'close', 'paz'], ['wait', 0.8],
     ['if', { sis_go: 'yes' }, [L('paz', "I like her asking. ...I mean, I like being asked. I'd say yes, for my part. You do your end of the house, and I'll do mine.", 'shy')], [L('paz', "That's a lovely offer, and no. I've got a taxi and a word, and I'm using both.", 'shake_head')]],
-    ['cam', 'close', 'me'], ['think', "Two of them, two of us, and a house with more than one staircase. We've shared a bath, a coat and chickenpox. We're not sharing this."], ['choice', [
-      { t: 'A hand each, where each of us says. Different rooms.', if: { sis_go: 'yes' }, fx: { sis_touch: 'both', sis_two: 'hands', paz_did: 'touch', heat: 9, rep: -4, charm: 1 }, beats: [['exit', 'paz', 'offL'], ['exit', co[0], 'offL'], ['do', 'me', 'slow_dance', id], ['cam', 'close', 'me'], ['wait', 2], ['think', 'I could hear a gramophone, a long way off. I said where, and I said how long, and I said stop.'], ['enter', 'paz', 'left', 'offL'], ['enter', co[0], 'farL', 'offL'], ['cam', 'close', 'paz'], L('paz', "Hello. I said 'peaches'. It works in there, too.", 'laugh')] },
-      { t: 'I will, and Paz sits this one out.', fx: { sis_touch: 'me', sis_two: 'hands', paz_did: 'no', heat: 7, rep: -3, charm: 1 }, beats: [L('paz', "I'll be on the sofa. With the cheese. WATCHING THE CLOCK.", 'point'), ['do', 'me', 'slow_dance', id], ['cam', 'close', 'me'], ['wait', 2], ['think', 'I said where, and I counted to twenty, and I said stop. Paz had counted, too. She had got to nineteen.']] },
-      { t: 'Paz says yes for herself. I would rather not.', if: { sis_go: 'yes' }, fx: { sis_touch: 'paz', sis_two: 'hands', paz_did: 'touch', heat: 6, rep: -2, friend_paz: 1 }, beats: [['exit', 'paz', 'offL'], ['exit', co[0], 'offL'], ['cam', 'close', 'me'], ['think', 'I drank a glass of water and looked at a door. It was a perfectly ordinary door.'], ['enter', 'paz', 'left', 'offL'], ['enter', co[0], 'farL', 'offL'], ['cam', 'close', 'paz'], L('paz', "You've been looking at the door, haven't you? I said when, and it stopped.", 'laugh')] },
+    ['cam', 'close', 'me'], ['think', "Two of them, two of us. I catch Paz’s eye. We can stay together or go our separate ways."], ['choice', [
+      togetherDance(id, co[0]),
+      { t: 'A hand each, where each of us says. Different rooms.', if: { sis_go: 'yes' }, fx: { sis_touch: 'both', sis_two: 'hands', paz_did: 'touch', heat: 9, rep: -4, charm: 1 }, beats: [['do', 'paz', 'slow_dance', co[0]], ['cam', 'two', 'paz'], ...contactOffer(co[0], 'sis_paz_skin'), ['exit', 'paz', 'offL'], ['exit', co[0], 'offL'], ['cam', 'two', 'me'], ['do', 'me', 'slow_dance', id], ...contactOffer(id, 'sis_me_skin'), ['cam', 'close', 'me'], ['wait', 2], ['think', 'I could hear a gramophone, a long way off. I said where, and I said how long, and I said stop.'], ['enter', 'paz', 'left', 'offL'], ['enter', co[0], 'farL', 'offL'], ['cam', 'close', 'paz'], L('paz', "Hello. I said 'peaches'. It works in there, too.", 'laugh')] },
+      { t: 'I will, and Paz sits this one out.', fx: { sis_touch: 'me', sis_two: 'hands', paz_did: 'no', heat: 7, rep: -3, charm: 1 }, beats: [L('paz', "I'll be on the sofa. With the cheese. WATCHING THE CLOCK.", 'point'), ['do', 'me', 'slow_dance', id], ...contactOffer(id, 'sis_me_skin'), ['cam', 'close', 'me'], ['wait', 2], ['think', 'I said where, and I counted to twenty, and I said stop. Paz had counted, too. She had got to nineteen.']] },
+      { t: 'Paz says yes for herself. I would rather not.', if: { sis_go: 'yes' }, fx: { sis_touch: 'paz', sis_two: 'hands', paz_did: 'touch', heat: 6, rep: -2, friend_paz: 1 }, beats: [['do', 'paz', 'slow_dance', co[0]], ['cam', 'two', 'paz'], ...contactOffer(co[0], 'sis_paz_skin'), ['exit', 'paz', 'offL'], ['exit', co[0], 'offL'], ['cam', 'close', 'me'], ['think', 'I drank a glass of water and looked at a door. It was a perfectly ordinary door.'], ['enter', 'paz', 'left', 'offL'], ['enter', co[0], 'farL', 'offL'], ['cam', 'close', 'paz'], L('paz', "You've been looking at the door, haven't you? I said when, and it stopped.", 'laugh')] },
       { t: '"Peaches." We are both going home.', fx: { sis_touch: 'none', sis_two: 'none', paz_did: 'no', rep: 4, friend_paz: 2, brands: 1 }, beats: [['do', 'me', 'link_arms', 'paz'], L(id, 'Peaches it is. Somebody find the coats. Thank you for the evening, both of you.', 'nod'), ['exit', 'me', 'offL'], ['exit', 'paz', 'offL']] },
     ]],
     // the night is a second question, and only for whoever has said yes to the first
-    ...[['both', ['both', 'me', 'paz']], ['me', ['me']], ['paz', ['paz']]].map(([k, l]) => ['if', { sis_touch: k }, [['cam', 'two', id], L(id, k === 'paz' ? "It's late, and it's raining. Paz, there's a room at the far end of the house, if you'd like it. That's a new question, and it can have a new answer." : "It's late, and it's raining. There are rooms at both ends of this house. That's a new question, and it can have a new answer.", 'talk'), ['choice', [...l.map((q) => NIGHTS(id, co[0])[q]), { t: 'That was enough for one evening. Our coats, please.', fx: { rep: 1, friend_paz: 1 }, beats: [L(id, 'Then it was a good evening. The car is warm.', 'nod'), ['do', 'me', 'link_arms', 'paz'], ['exit', 'me', 'offL'], ['exit', 'paz', 'offL']] }]]], []]),
+    ...[['both', ['both', 'me', 'paz']], ['me', ['me']], ['paz', ['paz']]].map(([k, l]) => ['if', { sis_touch: k }, [['cam', 'two', id], L(id, k === 'paz' ? "It's late, and it's raining. Paz, there's a room at the far end of the house, if you'd like it. That's a new question, and it can have a new answer." : "It's late, and it's raining. There are rooms at both ends of this house. That's a new question, and it can have a new answer.", 'talk'), ['choice', [...(k === 'both' ? [sharedNight(id, co[0])] : []), ...l.map((q) => NIGHTS(id, co[0])[q]), { t: 'That was enough for one evening. Our coats, please.', fx: { rep: 1, friend_paz: 1 }, beats: [L(id, 'Then it was a good evening. The car is warm.', 'nod'), ['do', 'me', 'link_arms', 'paz'], ['exit', 'me', 'offL'], ['exit', 'paz', 'offL']] }]]], []]),
   ] };
+
+  if (!co) {
+    const solo = SCENES9['sd_' + id];
+    const dance = togetherDance(id);
+    dance.beats.push(L(id, 'Would you both like to stay tonight? Triple the usual night fee each.'),
+      ['choice', [sharedNight(id), { t: 'Just the dance. We’re heading home.', beats: [L('paz', 'I’ll call the taxi.', 'nod')] }]]);
+    solo.beats = [['if', { sis_go: 'yes' }, [
+      ['put', id, 'right', 'talk'], ['put', 'paz', 'left', 'idle'], ['put', 'me', 'mid', 'idle'], ['cam', 'wide'],
+      L(id, 'One last dance with each of you before you go?'),
+      ['choice', [dance, { t: 'I’ll fetch the coats. Paz can answer for herself.', beats: [['exit', 'me', 'offL'], ...solo.beats] },
+        { t: 'No, thank you. We’re leaving together.', fx: { paz_did: 'no' }, beats: [L('paz', 'Taxi’s here.', 'wave')] }]],
+    ], solo.beats]];
+  }
 
   // the lie, found out in the first minute
   SCENES9['st_' + id] = { set, time: 'night', beats: [...both, ['music', 'tense'], L(id, o.see, 'surprise'), L('paz', 'Hello! Where do you want us? Are the gloves here already?', 'cheers'), ['cam', 'close', id], L(id, 'Gloves? ...Your sister said you knew what the evening was.', 'surprise'), ['cam', 'close', 'paz'], ['wait', 1.2], L('paz', '{name}. What is the evening?', 'think_down'), ['cam', 'close', 'me'], ['think', 'She had done her nails.'], ['choice', [
