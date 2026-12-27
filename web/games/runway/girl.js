@@ -10,6 +10,7 @@ import { buildBow } from '../archer/characters/body.js';
 import { buildHair, mane, cap, pony } from '../archer/characters/hair.js';
 import { hairline, loose, combed, tail as fall, braid, tie } from '../downhill/riders/strands.js';
 import { applyShape, growOf, useShapes, ownShape, minOf, SLIDERS, SLIDER_MAX } from '../archer/characters/shape.js';
+import { topFit, fabricDetail } from './topfit.js';
 import { fabricShader } from './fabric.js';
 import { drapery, drape, hang, bends, loosen } from './drape.js';
 
@@ -59,9 +60,9 @@ class PartRig extends RigBuilder {
   _tag(g, o) { if (g) g.userData.tag = { phase: this.phase, rough: o.rough ?? 0.62, metal: o.metal ?? 0, sheer: !!o.sheer }; return g; }
 }
 /** 1 where the cloth must stay opaque: over the chest and around the hips. */
-export function guardOf(B, J) {
+export function guardOf(B, J, hasBrief = false) {
   const yb = J.hips[1] + 0.35, T = J.thighL[1];
-  return (x, y, z, arm = 0) => (1 - sm(0.35, 0.7, arm)) * Math.max(z > -0.02 ? 1 - sm(1, 1.18, Math.hypot((Math.abs(x) - 0.12) / 0.17, (y - yb) / (y > yb ? 0.13 : 0.205))) : 0, sm(T - 0.24, T - 0.19, y) * (1 - sm(T + 0.03, T + 0.08, y)));
+  return (x, y, z, arm = 0) => (1 - sm(0.35, 0.7, arm)) * Math.max(z > -0.02 ? 1 - sm(1, 1.18, Math.hypot((Math.abs(x) - 0.12) / 0.17, (y - yb) / (y > yb ? 0.13 : 0.205))) : 0, hasBrief ? 0 : sm(T - 0.24, T - 0.19, y) * (1 - sm(T + 0.03, T + 0.08, y)));
 }
 const ARM = new Set([6, 7, 8, 9, 10, 11]), armOf = (g, i) => { const b = g.attributes.skinIndex.array, w = g.attributes.skinWeight.array; let s = 0; for (let k = i * 4; k < i * 4 + 4; k++) if (ARM.has(b[k])) s += w[k]; return s; };
 const lum = (r, g, b) => r * 0.3 + g * 0.6 + b * 0.1;
@@ -73,7 +74,7 @@ function piecesOf(parts) {
     const n = g.attributes.position.count, c = g.attributes.color.array, si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, y = g.attributes.position.array, W = {}; let r = 0, gg = 0, b = 0, ym = 0;
     for (let i = 0; i < n; i++) { r += c[i * 3]; gg += c[i * 3 + 1]; b += c[i * 3 + 2]; ym += y[i * 3 + 1]; for (let k = 0; k < 4; k++) if (sw[i * 4 + k]) { const z = ZONE[si[i * 4 + k]]; W[z] = (W[z] ?? 0) + sw[i * 4 + k]; } }
     r /= n; gg /= n; b /= n; let zone = t.phase === 'shoes' ? 'Shoes' : Object.entries(W).sort((p, q) => q[1] - p[1])[0][0]; if (t.metal > 0.5 && n < 2500) zone = 'Metal';
-    const s = new THREE.Color(r, gg, b), hex = s.getHex(), q = [16, 8, 0].map((k) => Math.round(((hex >> k) & 255) / 42)).join(''), key = `${zone}.${q}${t.sheer ? 's' : ''}`;
+    const s = new THREE.Color(r, gg, b), hex = s.getHex(), q = [16, 8, 0].map((k) => Math.round(((hex >> k) & 255) / 42)).join(''), key = `${zone}.${q}${t.sheer ? 's' : ''}${g.userData.slotOpacity == null ? '' : '@'+g.userData.slotOpacity}`;
     if (!map.has(key)) map.set(key, { key, zone, hex, parts: [], sheer: t.sheer, verts: 0 }); const p = map.get(key); p.parts.push(g); p.verts += n;
   }
   const order = ['Top', 'Bottom', 'Arms', 'Legs', 'Shoes', 'Neck', 'Head', 'Metal'], list = [...map.values()].sort((a, b) => order.indexOf(a.zone) - order.indexOf(b.zone) || b.verts - a.verts), seen = {};
@@ -85,7 +86,7 @@ function clearOf(skin, c, i, w) {
   for (let e = 0; e < 3; e++) c[i + e] = dark ? c[i + e] + 0.16 * k : c[i + e] * (1 - k);
 }
 const deep = (c, k) => c.setRGB(c.r ** k, c.g ** k, c.b ** k, THREE.LinearSRGBColorSpace);   // under the stage lights a deeper tone reads like the swatch
-const isSee = (e) => e.a != null && e.a < 0.99, editsOf = (look) => { const E = look.edits?.[look.outfit] ?? {}; return (p) => ({ ...(E.all ?? {}), ...(E[p.key] ?? {}) }); };
+const isSee = (e) => e.a != null && e.a < 1, editsOf = (look) => { const E = look.edits?.[look.outfit] ?? {}; return (p) => ({ a:p.parts[0].userData.slotOpacity, ...(E.all ?? {}), ...(E[p.key] ?? {}) }); };
 /** Paint a piece from its own colours again; `tone`: her skin was changed, so untouched cloth is checked too. */
 export function restyle(p, e, guard, skin, tone) {
   const see = isSee(e), m = e.m ? PBR[e.m] : null, tgt = e.c != null ? deep(new THREE.Color(e.c), 1.4) : null, avg = new THREE.Color(p.hex), L = lum(avg.r, avg.g, avg.b) + 0.03;
@@ -130,8 +131,10 @@ export function buildGirl(look) {
   if (def.real) for (const k of ['skin', 'hair', 'hair2', 'eyes', 'lips', 'brow', 'shadow']) colors[k] = def.palette[k];   // her face is her own, whatever outfit she wears
   colors.platform = Math.max(colors.platform ?? 0, 0.085); const B = realProps(def), rig = new PartRig(B); B.lift = colors.platform;
   const ctx = makeRealCtx(rig, def, colors); ctx.track = 'all'; ctx.grow = outfit.fits ? growOf(def.id) : 0;
+  const shape = { ...ownShape(def.id), ...look.shape };
+  topFit(ctx, shape, look.fixedTop ? growOf(def.id) : 0);
   outfit.build(ctx); rig.phase = 'shoes'; buildFootwear(ctx);
-  const pieces = piecesOf(rig.parts), edits = editsOf(look), J = ctx.real.J, guard = guardOf(B, J); uncover(ctx, pieces, edits, guard);
+  const pieces = piecesOf(rig.parts), edits = editsOf(look), J = ctx.real.J, guard = guardOf(B, J, rig.parts.some(p=>p.userData.brief==='satin')); uncover(ctx, pieces, edits, guard);
   rig.phase = 'hair'; const st = look.hair === 'own' ? hair?.style ?? def.id : look.hair; if (def.mane) def.mane(ctx); else if (EXTRA[st]) EXTRA[st](ctx); else buildHair(ctx, st);
   // legs under a loose skirt are kept: they are needed when the cloth falls another way (drape.js)
   const loose = new Map(), cellOf = (x, y, z) => `${Math.floor(x / 0.02)}|${Math.floor(y / 0.02)}|${Math.floor(z / 0.02)}`; if (ctx.loose) { const P = ctx.real.P, T = J.thighL[1] - 0.03; ctx.loose.forEach((on, i) => { if (!on || P[i * 3 + 1] > T) return; ctx.covered[i] = 0; const k = cellOf(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]), l = loose.get(k); if (l) l.push(i); else loose.set(k, [i]); }); }
@@ -148,9 +151,10 @@ export function buildGirl(look) {
   const real = ctx.real, mat = fabricShader(createCharacterMaterial({ eye: real.J.eyeL, mouth: mouthOf(def.id), iris: colors.eyes, lip: colors.lips, brow: colors.brow ?? colors.hair, shadow: colors.shadow ?? colors.lips, fem: true }));
   firmHips(rig.parts, real.J); const parts = rig.build(mat); if (parts.veil) { fabricShader(parts.veil.material, true); if (pieces.some((p) => isSee(edits(p)))) parts.veil.material.depthWrite = true; }   // hidden hems must not show through the lining
   const bow = buildBow({ ...(def.bow ?? {}), ...(outfit.bow ?? {}), ...(K.bow != null ? { wood: K.bow } : {}), ...(K.bowTrim != null ? { trim: K.bowTrim, gem: K.bowTrim } : {}) }); bow.drawLen = 0.66; bow.arrowLen = 1.35;
-  const g = new Girl(parts, B, bow, def); const sigOf = (e) => pieces.filter((p) => isSee(e(p))).map((p) => p.key).join(), sig = sigOf(edits); g.outfit = { ...outfit, id: `${outfit.id}|${st}|${sig}` }; g.cut = ctx.grow; g.round = !!outfit.round; g.parts = rig.parts;
+  const g = new Girl(parts, B, bow, def); const sigOf = (e) => pieces.filter((p) => isSee(e(p))).map((p) => p.key).join(), sig = sigOf(edits); g.outfit = { ...outfit, id: `${outfit.id}|${st}|${sig}|${ctx.crop}|${shape.drop ?? 0}` }; g.cut = ctx.grow; g.round = !!outfit.round; g.parts = rig.parts;
   { const at = [0, 0]; for (const p of rig.parts) { const v = p.userData.sheer ? 1 : 0; p.userData.at = [v, at[v]]; at[v] += p.attributes.position.count; } }
-  applyShape(g, { ...ownShape(def.id), ...(look.shape ?? {}) });
+  applyShape(g, shape);
+  fabricDetail(g, look, shape, ownShape(def.id).bust);
  
   /** New colours, fabrics or opacity without building her again; false = a piece became see-through (or stopped being so): build. */
   g.repaint = (l) => {
@@ -238,7 +242,7 @@ export class Girl extends Character {
     this.bow.group.traverse((o) => { const M = o.isMesh && o.material; if (!M || seen.has(M)) return; seen.add(M); M.userData.own ??= [M.roughness, M.metalness]; M.roughness = m ? m[0] : M.userData.own[0]; M.metalness = m ? m[1] : M.userData.own[1]; M.transparent = a < 0.99; M.opacity = Math.max(0.1, a); M.needsUpdate = true; });
   }
   makeup(c) { const u = this.material.userData.u; for (const [k, n] of [['eyes', 'uIris'], ['lips', 'uLip'], ['shadow', 'uShadow'], ['brow', 'uBrow']]) if (c[k] != null) u[n].value.set(c[k]); }
-  reshape(shape) { if (this.cloth) loosen(this.cloth); this.look.shape = shape; useShapes({ [this.def.id]: shape }); applyShape(this, { ...ownShape(this.def.id), ...shape }); this.measure({ J: this.J }); }
+  reshape(shape) { if (this.cloth) loosen(this.cloth); this.look.shape = shape; useShapes({ [this.def.id]: shape }); applyShape(this, { ...ownShape(this.def.id), ...shape }); fabricDetail(this, this.look, shape, ownShape(this.def.id).bust); this.measure({ J: this.J }); }
   _snap() { this.boneList.forEach((b, i) => this.snap[i].copy(b.quaternion)); this.snapP.copy(this.boneList[1].position); this.snapY = this.yawNode.position.y; }
   /** Her way of walking (gaits.js). */
   gait(id) { const w = walkOf(id); if (w === this.way) return; if (this.mode === 'strut') { this._snap(); this.blend = 0; this.blendT = 0.5; } this.way = w; }

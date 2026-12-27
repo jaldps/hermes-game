@@ -222,6 +222,7 @@ export function makeRealCtx(rig, def, colors) {
   }
 
   const ctx = {
+    hem: (x,z,h) => h,
     onyxBrief,
     skirtBrief(top = -0.03) { return onyxBrief(Math.min(top, -0.028), 0.002, true); },
     rig, B, J: OJ, C: colors, def, F: def.face ?? {}, real: R, garment, covered, mapY, armShare: (i) => armS[i],

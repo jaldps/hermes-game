@@ -142,13 +142,17 @@ function addHead(ctx, id, hex, kind, o = {}) {
 /** fine: the skin of the body gets up to four times the triangles, for scenes with one woman seen from near. */
 export const detail = { fine: true };
 /** Long edges are cut in two and the new points bulge out to the round of the surface. They hang on the same skin points, so sliders and poses move them alike. */
-function finer(m, top, E = 0.013) {
+function finer(m, top, E = 0.013, chestOnly = false) {
   const pos = Array.from(m.pos), nor = Array.from(m.nor), si = Array.from(m.si), sw = Array.from(m.sw), fx = Array.from(m.fx), uv = Array.from(m.uv), src = m.src.slice(), idx = [], mid = new Map();
   const cut = (a, b) => {
-    const A = a * 3, B = b * 3; if (pos[A + 1] > top || pos[B + 1] > top || (pos[A] - pos[B]) ** 2 + (pos[A + 1] - pos[B + 1]) ** 2 + (pos[A + 2] - pos[B + 2]) ** 2 < E * E) return -1; const k = a < b ? a * 65536 + b : b * 65536 + a, had = mid.get(k); if (had !== undefined) return had; const n = pos.length / 3; mid.set(k, n);
+    const A = a * 3, B = b * 3;
+    if (chestOnly && (Math.abs(pos[A]) > .235 || Math.abs(pos[B]) > .235 ||
+      Math.min(pos[A+1],pos[B+1]) < 1.36 || Math.max(pos[A+1],pos[B+1]) > 1.78 ||
+      Math.max(pos[A+2],pos[B+2]) < .01)) return -1;
+    if (pos[A + 1] > top || pos[B + 1] > top || (pos[A] - pos[B]) ** 2 + (pos[A + 1] - pos[B + 1]) ** 2 + (pos[A + 2] - pos[B + 2]) ** 2 < E * E) return -1; const k = a < b ? a * 65536 + b : b * 65536 + a, had = mid.get(k); if (had !== undefined) return had; const n = pos.length / 3; mid.set(k, n);
     let da = 0, db = 0; for (let c = 0; c < 3; c++) { const h = (pos[B + c] - pos[A + c]) / 2; da += h * nor[A + c]; db -= h * nor[B + c]; } const q = []; for (let c = 0; c < 3; c++) { pos.push((pos[A + c] + pos[B + c]) / 2 - 0.36 * (da * nor[A + c] + db * nor[B + c])); q.push(nor[A + c] + nor[B + c]); } const l = Math.hypot(...q) || 1; nor.push(q[0] / l, q[1] / l, q[2] / l);
     const w = new Map(); for (const v of [a, b]) for (let e = 0; e < 4; e++) if (sw[v * 4 + e]) w.set(si[v * 4 + e], (w.get(si[v * 4 + e]) ?? 0) + sw[v * 4 + e] / 2); const t = [...w].sort((x, y) => y[1] - x[1]).slice(0, 4), s = t.reduce((x, y) => x + y[1], 0); for (let e = 0; e < 4; e++) { si.push(t[e]?.[0] ?? 0); sw.push((t[e]?.[1] ?? 0) / s); }
-    for (let c = 0; c < 2; c++) { fx.push(c ? (fx[a * 2 + 1] + fx[b * 2 + 1]) / 2 : fx[a * 2]); uv.push((uv[a * 2 + c] + uv[b * 2 + c]) / 2); } src.push([[m.src[a][0][0], 0.5], [m.src[b][0][0], 0.5]]); return n;
+    for (let c = 0; c < 2; c++) { fx.push(c ? (fx[a * 2 + 1] + fx[b * 2 + 1]) / 2 : fx[a * 2]); uv.push((uv[a * 2 + c] + uv[b * 2 + c]) / 2); } src.push([...m.src[a],...m.src[b]].map(([i,w])=>[i,w*.5])); return n;
   };
   for (let t = 0; t < m.idx.length; t += 3) {
     const v = [m.idx[t], m.idx[t + 1], m.idx[t + 2]], e = [cut(v[0], v[1]), cut(v[1], v[2]), cut(v[2], v[0])], n = (e[0] >= 0) + (e[1] >= 0) + (e[2] >= 0); if (!n) { idx.push(...v); continue; }
@@ -164,7 +168,10 @@ function skin(ctx) {
   for (let t = 0; t < IDX.length; t += 3) { const a = FROM[IDX[t]], b = FROM[IDX[t + 1]], c = FROM[IDX[t + 2]]; if (scalp.KIND[a] === 3 || (covered[a] && covered[b] && covered[c])) continue; idx.push(IDX[t], IDX[t + 1], IDX[t + 2]); }
   if (s.look.mane === 'mane_joy') for (let i = 0; i < M; i++) { const x = pos[i * 3], a = Math.abs(x); if (a > 0.076 && pos[i * 3 + 1] > 1.96) pos[i * 3] = Math.sign(x) * (0.076 + (a - 0.076) * 0.2); }   /* the bob hangs straight down over her ears */
   if (s.look.mane === 'bun') { const under = (i) => { const v = FROM[i] * 3, x = Math.abs(P0[v]), y = P0[v + 1], z = P0[v + 2]; return y > 2.0 && y - 1.25 * (z - 0.055) > (z > 0.03 ? 2.05 : 2.026) && !(x > 0.083 && z < 0.056 && z > 0.004 && y < 2.05); }; for (let t = idx.length - 3; t >= 0; t -= 3) if (under(idx[t]) && under(idx[t + 1]) && under(idx[t + 2])) idx.splice(t, 3); }   /* pinned hair lies closer than her scalp */
-  const F = detail.fine ? finer({ pos, nor, idx, si, sw, src, fx, uv: UV }, ctx.real.J.neck[1] + 0.05) : { pos, nor, idx, si, sw, src, fx, uv: UV }, n = F.pos.length / 3;
+  const body = { pos, nor, idx, si, sw, src, fx, uv: UV };
+  const base = detail.fine ? finer(body, ctx.real.J.neck[1] + .05) : body;
+  // The lateral and lower arcs stretch furthest. Refine only those torso triangles.
+  const F = finer(base, 1.78, .006, true), n = F.pos.length / 3;
   const g = rig.addSkinned(F, 0xffffff, { rough: 0.5, fx: F.fx, outline: 0 }), a = AVG[s.look.skin], c = new THREE.Color().setRGB(...a, THREE.SRGBColorSpace), C = g.attributes.color.array; for (let i = 0; i < n; i++) { C[i * 3] = Math.min(1, c.r * s.look.tone); C[i * 3 + 1] = Math.min(1, c.g * s.look.tone); C[i * 3 + 2] = Math.min(1, c.b * s.look.tone); }
   g.userData.face = { kind: -2, uv: F.uv, n };
 }
@@ -185,7 +192,7 @@ export const figureOf = (id) => ({ ...R.own, ...byId.get(id).figure });
 /** Pictures and values her material needs. */
 export const paint = (id) => { const s = state.get(id); if (!s) return null; const a = new THREE.Color().setRGB(...AVG[s.look.skin], THREE.SRGBColorSpace); return { root: new THREE.Color(s.look.hair).multiplyScalar(0.45), age: s.look.age ?? 0, deep: Math.min(1, Math.max(0, (a.r * 0.3 + a.g * 0.6 + a.b * 0.1 - 0.03) / 0.25)), skin: texs.get(`skin_${s.look.skin}.jpg`), hair: texs.get(`${s.look.mane}.jpg`), brow: texs.get(`${s.look.brow}.jpg`) ?? texs.get(`${s.look.lash ?? 'lash_soft'}.jpg`), lash: texs.get(`${s.look.lash ?? 'lash_soft'}.jpg`), avg: new THREE.Vector3(a.r, a.g, a.b), lipK: s.look.lipK }; };
 export const REAL_GLSL = `if (kd == 1) {
-  skinK = 1.; vec3 sk = texture2D(uSkin, vUv4.xy).rgb; vec3 tone = diffuseColor.rgb; diffuseColor.rgb *= sk / uSkinAvg; skL = dot(sk / uSkinAvg, vec3(.3, .6, .1)); vec2 e = vec2(abs(vBind.x) - uEye.x, vBind.y - uEye.y); float face = smoothstep(uEye.z - .05, uEye.z - .02, vBind.z);
+  skinK = 1.; vec3 sk = texture2D(uSkin, vUv4.xy).rgb; vec3 tone = diffuseColor.rgb; float smoothBust = smoothstep(.075,.16,vBind.z) * (1. - smoothstep(.185,.25,abs(vBind.y-1.56))); diffuseColor.rgb *= mix(sk/uSkinAvg, vec3(1.), .56*smoothBust); skL = dot(sk / uSkinAvg, vec3(.3, .6, .1)); vec2 e = vec2(abs(vBind.x) - uEye.x, vBind.y - uEye.y); float face = smoothstep(uEye.z - .05, uEye.z - .02, vBind.z);
   float lp = smoothstep(.22, .6, vFx.y) * face; vec3 lc = uLip * (.35 + .75 * clamp(skL * 1.25, .3, 1.5)); diffuseColor.rgb = mix(diffuseColor.rgb, lc, lp * uLipK); fxR = -.22 * lp; diffuseColor.rgb = mix(diffuseColor.rgb, uRoot * (.75 + .5 * skL), smoothstep(.1, .8, -vFx.y));
   float lid = smoothstep(.030, .012, length((e - vec2(.002, .008)) / vec2(1.3, .75))) * smoothstep(-.002, .004, e.y); diffuseColor.rgb *= mix(vec3(1.), vec3(.6, .5, .5), lid * face * .55);
   float ck = exp(-dot((e - vec2(.016, -.04)) / vec2(.022, .016), (e - vec2(.016, -.04)) / vec2(.022, .016))); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.06, .8, .78), ck * face * .4);
@@ -196,7 +203,7 @@ export const REAL_GLSL = `if (kd == 1) {
     float fy = e.y - .052 + .003 * sin(ax * 40.); ln += .35 * exp(-pow((fract(fy / .0125) - .5) / .10, 2.)) * smoothstep(-.004, .004, fy) * smoothstep(.036, .028, fy) * smoothstep(.05, .02, ax);
     diffuseColor.rgb *= mix(vec3(1.), vec3(.62, .5, .46), clamp(ln, 0., 1.) * uAge);
   }
-  fxR += .06 * (n3(vBind * 420.) - .5) - .05 * face * uDeep + .1 * (1. - uDeep);
+  fxR += .06 * (1. - .9*smoothBust) * (n3(vBind * 420.) - .5) - .05 * face * uDeep + .1 * (1. - uDeep);
 } else if (kd == 2) {
   vec3 c = vec3(vBind.x > 0. ? uEye.x : -uEye.x, uEye.yz), d = normalize(vBind - c); float a = acos(clamp(d.z, -1., 1.)), th = atan(d.y, d.x);
   a *= .86; float fib = n3(vec3(th * 14., a * 5., 1.)) * .6 + n3(vec3(th * 34., a * 9., 3.)) * .4; vec3 ir = pow(uIris, vec3(1.12)) * .85 * (.45 + .9 * fib) * mix(1.35, .8, smoothstep(-.4, .4, d.y)); ir = mix(ir * vec3(1.25, 1.1, .8), ir, smoothstep(.2, .34, a)); ir *= mix(1., .28, smoothstep(.44, .54, a)); ir *= smoothstep(.17, .2, a);

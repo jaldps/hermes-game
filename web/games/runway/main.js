@@ -124,7 +124,7 @@ app.quick = async () => { save(); pend = app.who; if (live) { again = true; retu
 /** kind: paint (colours, fabric, opacity), shape, makeup, bow, build */
 app.edit = (kind, last = true) => {
   const i = app.who, g = app.people[i], l = profile.people[i]; save(); if (!g) return;
-  if (kind === 'shape') { g.reshape(g.real ? { ...ownFigure(l.hero), ...l.shape } : l.shape); if (last && g.outfit && Math.abs((g.cut ?? 0)) >= 0 && l.shape.bust !== undefined && g.bustWas !== l.shape.bust) { g.bustWas = l.shape.bust; if (g.cut || l.shape.bust > 1) kind = 'build'; } if (kind === 'shape') return; }
+  if (kind === 'shape') { g.reshape(g.real ? { ...ownFigure(l.hero), ...l.shape } : l.shape); if (last && l.shape.drop !== undefined && l.shape.drop !== g.dropWas) { g.dropWas = l.shape.drop; kind = 'build'; } if (last && g.outfit && l.shape.bust !== undefined && g.bustWas !== l.shape.bust) { g.bustWas = l.shape.bust; if (l.fixedTop || g.cut || l.shape.bust > 1) kind = 'build'; } if (kind === 'shape') return; }
   if (kind === 'makeup') { if (!g.real) g.makeup(l.colors); g.setSmile(l.smile); return; } if (kind === 'bow') { g.armed(l); return; } if (kind === 'paint' && g.repaint?.(l)) return;
   pend = i; clearTimeout(bT); bT = setTimeout(async () => { ui.load('Sewing…', 0.7, true); await paint(); let ok = true; try { ok = await resew(i); } catch (e) { console.error(e); } if (ok) { ui.load(null); ui.built(); } }, kind === 'build' ? 60 : 160);
 };

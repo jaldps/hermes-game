@@ -32,11 +32,12 @@ export const CUTS = {
     k.cloth([(i) => y(i) - 0.033, n, sh, k.arm], 0.0115, c, TECH); k.accent(() => { for (const v of [0.215, 0.185]) k.G([...band((i) => y(i) - v - k.d * 0.6, 0.007), k.arm], 0.0135, W, { ...TECH, coverAt: 9 }); });
   },
   /** Cotton tank rolled up and knotted under the bust, black straps of the bra beside its own. */
-  knotcrop(k, c) {
-    const { x, y, z, ab, yn, d, H } = k, COT = { rough: 0.88 }, nk = (i) => (z(i) > 0 ? 0.418 + d * 0.5 : 0.47) + 0.13 * (ab(i) / 0.108) ** 4 - y(i), sh = (i) => 0.152 - ab(i) + Math.max(0, 0.43 - y(i)) * 1.5, hb = (X, Z) => 0.222 + d * 0.3 + (Z > 0 ? 0.016 * Math.exp(-((X / 0.045) ** 2)) : 0), hem = (i) => y(i) - hb(x(i), z(i));
-    const pull = (X, Y, Z) => { const v = Y - H - 0.24 - d * 0.3, r = Math.hypot(X, v), w = Z > 0 ? sm((0.16 - r) / 0.12) * sm((0.09 - v) / 0.05) : 0; return tint(c, 1 - 0.13 * w * (0.5 + 0.5 * Math.sin(Math.atan2(v + 0.012, Math.abs(X) + 0.004) * 17))); };
+  knotcrop(k, c, ctx) {
+    const rise = .092 * (ctx.crop ?? 0);
+    const { x, y, z, ab, yn, d, H } = k, COT = { rough: 0.88 }, nk = (i) => (z(i) > 0 ? 0.418 + d * 0.5 : 0.47) + 0.13 * (ab(i) / 0.108) ** 4 - y(i), sh = (i) => 0.152 - ab(i) + Math.max(0, 0.43 - y(i)) * 1.5, hb = (X, Z) => 0.222 + d * 0.3 + rise * sm((Z + .025) / .09) + (Z > 0 ? 0.016 * Math.exp(-((X / 0.045) ** 2)) : 0), hem = (i) => y(i) - ctx.hem(x(i),z(i),hb(x(i), z(i)));
+    const pull = (X, Y, Z) => { const v = Y - H - 0.24 - d * 0.3 - rise, r = Math.hypot(X, v), w = Z > 0 ? sm((0.16 - r) / 0.12) * sm((0.09 - v) / 0.05) : 0; return tint(c, 1 - 0.13 * w * (0.5 + 0.5 * Math.sin(Math.atan2(v + 0.012, Math.abs(X) + 0.004) * 17))); };
     k.cloth([hem, nk, sh, k.arm], 0.0125, pull, { ...COT, dome: [0.137, 0.366 + d * 0.24, 0.1] }); k.G([hem, (i) => 0.011 - hem(i), k.arm], 0.0148, tint(c, 0.96), { ...COT, coverAt: 9 });
-    const Y = H + 0.232 + d * 0.3, Z = k.front(0, 0.232 + d * 0.3) + 0.024, dk = tint(c, 0.9); k.add('chest', xf(ball(0.021, 0.017, 0.014, 16), [0, Y, Z], [0, 0, 0.35]), c, COT); k.add('chest', xf(torus(0.0155, 0.0062, 20, 8), [0.002, Y + 0.001, Z + 0.004], [0.2, 0.35, 0.5]), dk, COT);
+    const Y = H + 0.232 + d * 0.3 + rise, Z = k.front(0, 0.232 + d * 0.3 + rise) + 0.024, dk = tint(c, 0.9); k.add('chest', xf(ball(0.021, 0.017, 0.014, 16), [0, Y, Z], [0, 0, 0.35]), c, COT); k.add('chest', xf(torus(0.0155, 0.0062, 20, 8), [0.002, Y + 0.001, Z + 0.004], [0.2, 0.35, 0.5]), dk, COT);
     for (const [s, a, l] of [[-1, -0.35, 0.05], [1, 0.75, 0.036]]) k.add('chest', xf(ball(0.0105, l / 2, 0.006, 12), [s * 0.012 + Math.sin(a) * l * 0.42, Y - 0.012 - Math.cos(a) * l * 0.42, Z - 0.001], [0.12, 0, a]), c, COT);
     k.accent(() => { for (const s of [1, -1]) k.G([...band((i) => s * x(i) - 0.158, 0.0045), (i) => y(i) - 0.478, k.arm], 0.0125, 0x141416, { rough: 0.45, coverAt: 9 }); });
   },

@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 // Fabrics drawn on top of the shared character shader. aFx.x >= 10 marks cloth: 10 = as designed, 11.. = MATERIALS; aFx.y = opacity.
 const CLOTH = `float bmpH = 0., bmpK = 0., sheen = 0., glint = 0.; vec3 fb = vBind; float px = length(fwidth(fb));
 if (kd > 10) {
@@ -16,7 +17,23 @@ if (kd > 10) {
 `;
 const BUMP = `
 if (bmpK > 0.) { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1); vec2 dh = vec2(dFdx(bmpH), dFdy(bmpH)) * bmpK; normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2)); }`;
+// Two smooth height scales in cloth space. Change only the lighting normal.
+const PRESSURE = `
+  vec2 offsetTop = vec2(abs(vBind.x),vBind.y) - uClothPeak.xy;
+  float radius2 = dot(offsetTop,offsetTop);
+  float gradientTop = -(.0021/.00031 * exp(-radius2/.00031) + .0038/.000068 * exp(-radius2/.000068));
+  float strength = vTop * uClothPeak.w * smoothstep(uClothPeak.z,uClothPeak.z+.035,vBind.z)
+                 * (1.-smoothstep(.006,.018,px));
+  vec2 slope = 2.*gradientTop*vec2(dot(offsetTop,dFdx(offsetTop)),dot(offsetTop,dFdy(offsetTop)));
+  vec3 dxTop = dFdx(-vViewPosition), dyTop = dFdy(-vViewPosition);
+  if (strength > .001 && radius2 < .0016) {
+    vec3 aTopX = cross(dyTop,normal), aTopY = cross(normal,dxTop);
+    float detTop = dot(dxTop,aTopX);
+    if (abs(detTop) > 1.e-12) normal = normalize(abs(detTop)*normal - sign(detTop)*strength*(slope.x*aTopX+slope.y*aTopY));
+  }
+`;
 export function fabricShader(m, veil) {
+  if (!veil) m.userData.clothPeak = { value:new THREE.Vector4(0,0,0,0) };
   const base = m.onBeforeCompile, key = m.customProgramCacheKey();
   m.onBeforeCompile = (s, r) => {
     base.call(m, s, r);
@@ -24,8 +41,13 @@ export function fabricShader(m, veil) {
       s.vertexShader = s.vertexShader.replace('.016 * aPbr.z', '(aFx.x > 9.5 ? .02 : .016 * aPbr.z)');
       s.fragmentShader = s.fragmentShader.replace(/#include <opaque_fragment>(?![\s\S]*#include <opaque_fragment>)/, 'if (vFx.x > 9.5) { float o = clamp(vFx.y, 0., 1.); diffuseColor.a = mix(o, 1., .45 * pow(1. - nv, 2.) * (1. - o)); if (kd == 19) diffuseColor.a = mix(diffuseColor.a, 1., laceK * .85); }\n#include <opaque_fragment>'); return;
     }
+    if (m.userData.clothPeak.value.z) {
+      s.uniforms.uClothPeak = m.userData.clothPeak;
+      s.vertexShader = 'attribute float aTop; varying float vTop;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvTop = aTop;');
+      s.fragmentShader = 'uniform vec4 uClothPeak; varying float vTop;\n' + s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + PRESSURE);
+    }
     s.fragmentShader = s.fragmentShader.replace('float roughnessFactor =', 'float laceK = 0.; ' + CLOTH + 'float roughnessFactor =').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + BUMP)
       .replace('outgoingLight += uRim * fr * uRimAmt;', 'outgoingLight += uRim * fr * uRimAmt; outgoingLight += (diffuseColor.rgb * 1.6 + .04) * sheen * pow(1. - nv, 2.) + vec3(1., .97, .9) * glint * (.4 + 1.6 * diffuseColor.rgb);');
   };
-  m.customProgramCacheKey = () => key + (veil ? '-veil2' : '-fab2'); return m;
+  m.customProgramCacheKey = () => key + (veil ? '-veil2' : m.userData.clothPeak.value.z ? '-fab3-top' : '-fab3'); return m;
 }

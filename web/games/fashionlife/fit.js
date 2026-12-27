@@ -63,8 +63,49 @@ export function sewOn(ctx, hero, id, o = {}) {
   if (!FLOWS.has(id) || o.sheer) return sew(ctx, hero, id, o); const was = ctx.covered.slice(), g = sew(ctx, hero, id, o), P = g.attributes.position.array, T = ctx.real.J.thighL[1]; let bot = 9, a = 9, b = -9; for (let i = 0; i < P.length; i += 3) { bot = Math.min(bot, P[i + 1]); if (Math.abs(P[i + 1] - T + 0.15) < 0.05) { a = Math.min(a, P[i + 2]); b = Math.max(b, P[i + 2]); } }
   if (b > a) { g.userData.shell = { top: T + 0.12, bot, zc: (a + b) / 2 }; ctx.loose ??= new Uint8Array(was.length); for (let i = 0; i < was.length; i++) if (ctx.covered[i] && !was[i]) ctx.loose[i] = 1; } return g;
 }
+// Clip the five imported crop tops in rest space, before doubling the lining.
+// Each crossing gets a shared vertex with interpolated UVs and bone weights.
+const cropTops = new Set(['retrotop','tubetop','croptank','sportbra','highcrop']);
+function shortFront(f, body, amount, hip, hem) {
+  const P = f.pos[body], edge = (x,y,z) => {
+    const a = Math.min(1, Math.max(0, (z+.045)/.12));
+    const front = a*a*(3-2*a);
+    return y - hip - hem(x,z,.025 + .294*amount - .22*(1-front) - .05*Math.max(0,Math.abs(x)-.12));
+  };
+  const dist = Array.from({length:f.n}, (_,i)=>edge(P[3*i]*K,P[3*i+1]*K,P[3*i+2]*K));
+  const p=[], uv=[], si=[], sw=[], idx=[], seen=new Map();
+  function point(a,b=a) {
+    if (a>b) [a,b]=[b,a];
+    const key=a*f.n+b;
+    if (seen.has(key)) return seen.get(key);
+    const v=p.length/3, t=a===b ? 0 : dist[a]/(dist[a]-dist[b]);
+    seen.set(key,v);
+    for (const [src,out,n] of [[P,p,3],[f.uv,uv,2]])
+      for(let j=0;j<n;j++) out.push(src[n*a+j]*(1-t)+src[n*b+j]*t);
+    const weights=new Map();
+    for (const [i,w] of [[a,1-t],[b,t]]) for(let j=4*i;j<4*i+4;j++)
+      weights.set(f.si[j],(weights.get(f.si[j])??0)+w*f.sw[j]);
+    const best=[...weights].sort((a,b)=>b[1]-a[1]);
+    for(let k=0;k<4;k++){si.push(best[k]?.[0]??0);sw.push(best[k]?.[1]??0);}
+    return v;
+  }
+  for(let i=0;i<f.idx.length;i+=3) {
+    const face=[];
+    for(let j=0;j<3;j++) {
+      const a=f.idx[i+j], b=f.idx[i+(j+1)%3];
+      if(dist[a]>=0) face.push(point(a));
+      if(dist[a]*dist[b]<0) face.push(point(a,b));
+    }
+    for(let j=2;j<face.length;j++) idx.push(face[0],face[j-1],face[j]);
+  }
+  const pos=f.pos.slice(); pos[body]=p;
+  return {...f, pos, uv, si, sw, idx, n:p.length/3, t:idx.length/3, edge};
+}
 function sew(ctx, hero, id, o = {}) {
-  const f = files.get(id); if (!f?.n) throw new Error('not loaded: ' + id); const n = f.n, body = HERO[hero] ?? 3, P = f.pos[body], pos = new Array(n * 6), nor = new Float32Array(n * 3), lift = (o.lift ?? 0) / 100;
+  let f = files.get(id); if (!f?.n) throw new Error('not loaded: ' + id);
+  const body = HERO[hero] ?? 3;
+  if (ctx.crop && cropTops.has(id)) f = shortFront(f,body,ctx.crop,ctx.real.J.hips[1],ctx.hem);
+  const n = f.n, P = f.pos[body], pos = new Array(n * 6), nor = new Float32Array(n * 3), lift = (o.lift ?? 0) / 100;
   const key = new Map(), w = new Uint32Array(n); for (let i = 0; i < n; i++) { const k = P[i * 3] + ',' + P[i * 3 + 1] + ',' + P[i * 3 + 2]; if (!key.has(k)) key.set(k, i); w[i] = key.get(k); }   // smooth across the seams of the picture
   for (let k = 0; k < f.idx.length; k += 3) { const a = f.idx[k] * 3, b = f.idx[k + 1] * 3, c = f.idx[k + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], q = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]; for (const i of [a, b, c]) { const j = w[i / 3] * 3; for (let e = 0; e < 3; e++) nor[j + e] += q[e]; } }
   // Leave ease for the waistband, fading to the original cut at the hem
@@ -74,7 +115,7 @@ function sew(ctx, hero, id, o = {}) {
   let idx = Array.from(f.idx); if (o.close) { const far = (f.far ??= {}); far[body] ??= standoff(P, n, ctx.real.P); idx = idx.filter((_, k) => { const t = k - k % 3; return !(far[body][f.idx[t]] > o.close || far[body][f.idx[t + 1]] > o.close || far[body][f.idx[t + 2]] > o.close); }); }   /* worn under a dress: no bows and loops */ const t = idx.length; for (let k = 0; k < t; k += 3) idx.push(n + idx[k], n + idx[k + 2], n + idx[k + 1]); const sw = Array.from(f.sw), si = Array.from(f.si); for (let i = 0; i < n * 4; i += 4) { const s = sw[i] + sw[i + 1] + sw[i + 2] + sw[i + 3] || 1; for (let e = 0; e < 4; e++) sw[i + e] /= s; }   // the stored shares are rounded: made to add up to one again, or every point strays by some millimetres
   const g = ctx.rig.addSkinned({ pos, nor: N2, idx, si: [...si, ...si], sw: [...sw, ...sw] }, 0xffffff, { rough: o.rough ?? 0.8, metal: o.metal ?? 0, outline: 0, sheer: !!o.sheer }), C = g.attributes.color.array, col = o.c != null ? new THREE.Color(o.c) : new THREE.Color().setRGB(...f.m.avg, THREE.SRGBColorSpace);
   for (let i = 0; i < n * 2; i++) { const s = i < n ? 1 : 0.6; C[i * 3] = col.r * s; C[i * 3 + 1] = col.g * s; C[i * 3 + 2] = col.b * s; }
-  g.userData.fit = { f, own: o.c == null, cut: o.cut }; const B = ctx.real.P, H = f.hide[body], main = (S, W, i) => { let m = 0; for (let e = 1; e < 4; e++) if (W[i * 4 + e] > W[i * 4 + m]) m = e; return S[i * 4 + m]; }, worn = new Set(); for (let i = 0; i < n; i++) worn.add(main(f.si, f.sw, i)); /* a wrist that rests beside the hip is not inside the shorts */ if (!o.sheer) for (let i = 0; i < nBody; i++) if (H[i >> 3] >> (i & 7) & 1 && (!LIMB.has(main(ctx.real.SI, ctx.real.SW, i)) || worn.has(main(ctx.real.SI, ctx.real.SW, i))) && !openAt(o.cut, B[i * 3], B[i * 3 + 1], B[i * 3 + 2])) ctx.covered[i] = 1; if (!o.sheer) behind(ctx, f, pos, (i) => openAt(o.cut, B[i * 3], B[i * 3 + 1], B[i * 3 + 2])); return g;
+  g.userData.fit = { f, own: o.c == null, cut: o.cut }; const B = ctx.real.P, H = f.hide[body], open = (x,y,z) => (f.edge && f.edge(x,y,z)<.028) || openAt(o.cut,x,y,z), main = (S, W, i) => { let m = 0; for (let e = 1; e < 4; e++) if (W[i * 4 + e] > W[i * 4 + m]) m = e; return S[i * 4 + m]; }, worn = new Set(); for (let i = 0; i < n; i++) worn.add(main(f.si, f.sw, i)); /* a wrist that rests beside the hip is not inside the shorts */ if (!o.sheer) for (let i = 0; i < nBody; i++) if (H[i >> 3] >> (i & 7) & 1 && (!LIMB.has(main(ctx.real.SI, ctx.real.SW, i)) || worn.has(main(ctx.real.SI, ctx.real.SW, i))) && !open(B[i * 3], B[i * 3 + 1], B[i * 3 + 2])) ctx.covered[i] = 1; if (!o.sheer) behind(ctx, f, pos, (i) => open(B[i * 3], B[i * 3 + 1], B[i * 3 + 2])); return g;
 }
 const LEGS = new Set(['jeans', 'bootcut', 'skinny', 'cargo', 'denimshorts', 'palazzo', 'ruffleflare', 'romper']);   // closed between the legs
 /** The triangles of a garment around a height, in steps of two centimetres. */
@@ -126,7 +167,7 @@ export function pictures(g, parts, B, J, real) {
   m.onBeforeCompile = (s, r) => {
     base.call(m, s, r); Object.assign(s.uniforms, { uTex: { value: T }, uAvg: { value: avg }, uCut: { value: cut } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aUv; varying vec4 vUv4;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvUv4 = aUv;');
-    if (real) { Object.assign(s.uniforms, { uSkin: { value: real.skin }, uHair: { value: real.hair }, uBrowT: { value: real.brow }, uLash: { value: real.lash }, uSkinAvg: { value: real.avg }, uRoot: { value: real.root }, uAge: { value: real.age ?? 0 }, uLipK: { value: real.lipK }, uDeep: { value: real.deep } }); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uSkin, uHair, uBrowT, uLash; uniform vec3 uSkinAvg, uRoot; uniform float uLipK, uDeep, uAge; float skL = 1.;').replace('if (kd == 1) { ', REAL_GLSL + 'if (kd == 1) { ').replace('outgoingLight += uRim * fr * uRimAmt;', 'float hr = vUv4.z < -2.5 ? 1. : 0.; outgoingLight *= mix(1., mix(.35, 1., smoothstep(-.35, .35, dot(normalize(vNormal), normalize(vViewPosition)))), hr); outgoingLight += uRim * fr * uRimAmt * (1. - hr) * mix(1., .35, skinK);').replace('float roughnessFactor =', 'if (skinK > .5) { bmpH = skL; bmpK = .0010 * (.2 + .8 * uDeep) * clamp(1.5 - px * 200., 0., 1.); }\nfloat roughnessFactor ='); }
+    if (real) { Object.assign(s.uniforms, { uSkin: { value: real.skin }, uHair: { value: real.hair }, uBrowT: { value: real.brow }, uLash: { value: real.lash }, uSkinAvg: { value: real.avg }, uRoot: { value: real.root }, uAge: { value: real.age ?? 0 }, uLipK: { value: real.lipK }, uDeep: { value: real.deep } }); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uSkin, uHair, uBrowT, uLash; uniform vec3 uSkinAvg, uRoot; uniform float uLipK, uDeep, uAge; float skL = 1.;').replace('if (kd == 1) { ', REAL_GLSL + 'if (kd == 1) { ').replace('outgoingLight += uRim * fr * uRimAmt;', 'float hr = vUv4.z < -2.5 ? 1. : 0.; outgoingLight *= mix(1., mix(.35, 1., smoothstep(-.35, .35, dot(normalize(vNormal), normalize(vViewPosition)))), hr); outgoingLight += uRim * fr * uRimAmt * (1. - hr) * mix(1., .35, skinK);').replace('float roughnessFactor =', 'if (skinK > .5) { bmpH = skL; bmpK = .0010 * (1. - .97 * smoothstep(.07,.15,vBind.z) * (1. - smoothstep(.19,.26,abs(vBind.y-1.56)))) * (.2 + .8 * uDeep) * clamp(1.5 - px * 200., 0., 1.); }\nfloat roughnessFactor ='); }
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('float laceK = 0.;', BODY + 'float laceK = 0.;').replace('if (kd > 10)', 'if (kd > 10 && kd < 21)');
   };
   if (real) { m.alphaToCoverage = true; m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.ZeroFactor; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor;   /* soft edges by coverage; the picture itself stays opaque */ g.mesh.children.forEach((o) => { if (o.material?.side === THREE.BackSide) o.visible = false; }); }

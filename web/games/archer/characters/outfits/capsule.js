@@ -33,7 +33,7 @@ function jeans(ctx, t, ripped = false) {
 
 function tank(ctx,t,c,lace=false) {
   const { y, ab, z, arm, yn, d, H } = t;
-  const hem = i => y(i) - (lace ? .075+.051*Math.cos(20*ab(i)) : .174 + d*.35);
+  const hem = i => y(i) - (lace ? .075+.051*Math.cos(20*ab(i)) : ctx.hem(ab(i),z(i),.174 + d*.35 + .139*(ctx.crop ?? 0)*t.f(i)));
   const neck = i => (z(i)>0 ? .421+d*.25 : .462) + 11*ab(i)**2 - y(i);
   const side = i => .145 + .108*Math.exp(-(((y(i)-.338-d*.35)/.111)**2)) - t.round(i);
   const edge = [hem,neck,side,arm,i=>yn+.025-y(i)];
@@ -60,12 +60,21 @@ function tank(ctx,t,c,lace=false) {
 
 function harness(ctx,t,c) {
   const {y,z,yn,ab,low,arm,d}=t;
-  const hem=i=>y(i)-.293-d*.45+.071*(ab(i)/.2)**2;
-  bound(t,[arm,hem,i=>.446+10*ab(i)**2-y(i),i=>yn+.02-y(i),
-    i=>.157+Math.max(0,.49-y(i))*.65-ab(i)],c,black);
-  const track=i=>ab(i)-(.108+.056*y(i));
+  const hem=i=>y(i)-ctx.hem(ab(i),z(i),.293+d*.45-.071*(ab(i)/.2)**2+.048*(ctx.crop ?? 0)*t.f(i));
+  // Bind this top on its own surface, so the trim cannot separate at the armholes.
+  const edges = [arm,hem,i=>.446+10*ab(i)**2-y(i),i=>yn+.02-y(i),
+    i=>.157+Math.max(0,.49-y(i))*.65-ab(i)];
+  const top = t.cloth(edges,.014,c,{ ...knit, sub:2 });
+  if (top?.userData.src) {
+    const rgb = top.attributes.color;
+    top.userData.src.forEach((refs,v)=>{
+      if (edges.some(edge=>refs.reduce((sum,[i,w])=>sum+w*edge(i),0)<.005))
+        rgb.setXYZ(v,.006,.005,.008);
+    });
+  }
+  const track=i=>ab(i)-(.108+.056*y(i)+.042*(ctx.crop ?? 0)*Math.max(0,Math.min(1,(y(i)-.08)/.14)));
   for(const side of [z,i=>-z(i)]) {
-    const straps=[arm,side,i=>y(i)+.03,i=>.31-y(i)];
+    const straps=[arm,side,i=>y(i)+.03,i=>.31+.018*(ctx.crop ?? 0)*t.f(i)-y(i)];
     t.line([...straps,...strip(track,.013)],black,.019);
     for(const v of [.137,.168]) t.line([...straps,...strip(track,.021),...strip(i=>y(i)-v,.005)],0x858590,.023);
   }
@@ -98,7 +107,7 @@ export const capsule = {
   starheart:{name:'Star & Heart',top:0xf4edef,trim:0xce8888,wear:star},
   midnightband:{name:'Midnight Bandeau',top:black,trim:black,wear(ctx,t,c){
     const {y,z,arm,ab,d}=t;
-    t.cloth([arm,i=>.438+d*.35-y(i),i=>y(i)-.278-d*.5+.023*Math.cos(ab(i)*19)*Math.sign(z(i))],.014,c,vinyl);
+    t.cloth([arm,i=>.438+d*.35-y(i),i=>y(i)-ctx.hem(ab(i),z(i),.278+d*.5+.047*(ctx.crop ?? 0)*t.f(i)-.023*Math.cos(ab(i)*19)*Math.sign(z(i)))],.014,c,vinyl);
     t.hot(.05,c,{look:vinyl,hem:0x353039});t.waistband(.05,black,.027,.017,vinyl);
   }},
 };
@@ -126,7 +135,10 @@ for(const [id, title, text, top, ink] of [
   ['gothic','Graphite','666',0x303136,0xb8b8bf],
 ]) capsule['tee'+id]={name:'Twist · '+title,top,trim:ink,wear(ctx,t,c){
   const {y,ab,z,yn,d,arm}=t;
-  const hem=i=>y(i)-.317-d*.4+.34*ab(i);
+  // Keep the existing length at her own size. Compensate for the extra
+  // cloth pulled down the front by the bust morph, fading out at each side.
+  const rise = .055 * (ctx.crop ?? 0);
+  const hem = i => y(i)-ctx.hem(ab(i),z(i),.317+d*.4-.34*ab(i)+rise*t.f(i));
   const edges=[arm,hem,i=>yn+.027-y(i),i=>yn-.059+8*ab(i)**2-y(i)];
   t.cloth(edges,.015,print(t,c,text,ink),{...knit,sub:2});
   t.cloth([...edges,i=>.017-hem(i)],.018,tint(c,.87),accent);
