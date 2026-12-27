@@ -193,7 +193,7 @@ export function makeRealCtx(rig, def, colors) {
 
   // Use one opaque lining even when both a skirt and its outfit request it.
   let underlayer;
-  function onyxBrief(top = -0.012, lift = 0.009) {
+  function onyxBrief(top = -0.012, lift = 0.009, lining = false) {
     if (underlayer) return underlayer;
     const waist = Math.max(-0.055, Math.min(-0.012, top));
     const h = i => y(i) - J.hips[1], hip = i => 0.05 - armW[i];
@@ -209,11 +209,12 @@ export function makeRealCtx(rig, def, colors) {
     const panel = garment(fields, lift, colors.skin, finish);
     if (!panel) return;
     panel.userData.brief = 'satin';
+    if (lining) return underlayer = panel; // seamless under skirts, no raised edges or hip cord
     // Bind the leg openings and run a continuous band around the hips.
     const trim = new THREE.Color(colors.skin).multiplyScalar(0.42).getHex();
     const binding = { ...finish, rough: 0.53, coverAt: 9, surfaceOnly: true };
     const hem = garment([...fields, i => 0.006 - edge(i)], lift + 0.002, trim, binding);
-    const band = lift < 0.005 ? null : garment([i => waist + 0.003 - h(i), i => h(i) - waist + 0.008, hip],
+    const band = garment([i => waist + 0.003 - h(i), i => h(i) - waist + 0.008, hip],
       lift + 0.0025, trim, { ...binding, surfaceOnly: false });
     for (const g of [hem, band]) if (g) g.userData.brief = 'binding';
     underlayer = panel;
@@ -222,7 +223,7 @@ export function makeRealCtx(rig, def, colors) {
 
   const ctx = {
     onyxBrief,
-    skirtBrief(top = -0.03) { return onyxBrief(Math.min(top, -0.028), 0.002); },
+    skirtBrief(top = -0.03) { return onyxBrief(Math.min(top, -0.028), 0.002, true); },
     rig, B, J: OJ, C: colors, def, F: def.face ?? {}, real: R, garment, covered, mapY, armShare: (i) => armS[i],
     torsoShell(a, b, color, inf = 0.014, opts = {}) {
       const Y0 = mapY(a), Y1 = mapY(b), fl = opts.flare;

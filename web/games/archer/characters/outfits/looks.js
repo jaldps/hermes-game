@@ -156,7 +156,7 @@ const LOOKS = {
     strap([...band(x, 0.0075), (i) => yn + 0.02 - y(i), (i) => y(i) - 0.15, z]); strap([...band((i) => y(i) - 0.45 + 0.35 * Math.max(0, ab(i) - 0.05) - d * 0.1, 0.0075), z, arm]);
     for (const s of [1, -1]) strap([...band((i) => s * x(i) - (0.06 + 0.105 * sm((yn - y(i)) / 0.13)), 0.0075), (i) => y(i) - 0.3, (i) => yn + 0.015 - y(i), z, arm]);
     for (const v of [yn - 0.03, 0.45 + d * 0.1, 0.24, 0.185]) ring(0, v, 0.011); ctx.limbShell('foreArm', 0.8, 0.94, BLACK, 0.015, L);
-    ctx.onyxBrief(-0.012, 0.0085);
+    ctx.skirtBrief();
     const pw = (Y, Z = 1) => 0.108 + 0.052 * sm((0.02 - Z) / 0.06) + 0.25 * sm((Y - 0.045) / 0.05) - 0.012 * sm((-0.02 - Y) / 0.1), panel = (X, Y, Z) => pw(Y, Z) - Math.abs(X), hs = [-0.035, -0.155], K = { col: 0x22222a, look: L };
     const S = shell(ctx, t, { top: 0.17, bot: -0.2, n: 60, slope: 0.9, pad: (Y, u) => 0.015 + 0.0025 * Math.sin(Y * 60 + u * 3), hide: false, layers: [
       { F: (X, Y, Z, u) => [panel(X, Y, Z)], ...K }, { F: (X, Y, Z) => [0.006 - Math.abs(panel(X, Y, Z) - 0.004) * 1, 0.05 - Y], col: 0x3a3a44, lift: 0.0015, look: L }, { F: (X, Y) => [0.0014 - Math.abs(Y - 0.128)], col: 0x5a5a64, lift: 0.0015, look: L }, { F: (X, Y) => [Y - 0.13], col: 0x2a2a32, lift: 0.001, look: L },

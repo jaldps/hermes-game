@@ -302,6 +302,7 @@ export class Girl extends Character {
   solveArms(pose, t, others) {
     if (pose.clip) return;   // solved with the rest of her
     for (const n of ['L', 'R']) {
+      if (this.mode === 'strut' && !pose['a' + n]) continue;
       const s = n === 'L' ? 1 : -1, a = pose['a' + n] ?? { on: 'hips', a: [s * 0.3, -0.02, 0.03] }, T = _t.clone();
       if (a.of != null && others?.[a.of]) { const o = others[a.of], d = a.sd ?? s; if (a.on === 'side') T.set(d * (o.size.hipW + a.a[0]), a.a[1] * o.k, a.a[2] * o.k).applyQuaternion(o.Q[1]).add(o.P[1]); else o.anchor(a.on, a.a, T); o.yawNode.localToWorld(T); this.yawNode.worldToLocal(T); }
       else if (a.on === 'side') T.set(s * (this.size.hipW + a.a[0]), 0, 0).add(_a.set(0, a.a[1] * this.k, a.a[2] * this.k)).applyQuaternion(this.Q[1]).add(this.P[1]);   // beside the hip, whatever its width
