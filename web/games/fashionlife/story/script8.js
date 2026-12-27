@@ -13,6 +13,10 @@ export const CAST8 = {
   lucan: { n: 'Councillor Prewitt', role: 'a private client. Standing for mayor, mostly behind curtains.' },
   emeric: { n: 'Emeric Dahl', role: 'a private client. Thirty-one, sold a company, bought a sofa.' },
   valentina: { n: 'Contessa Sforzi', role: 'a private client. Three husbands, two theatres, no regrets she can name.' },
+  carla: { n: 'Carla Bellandi', role: 'Rocco\'s sister. Runs his corner, his books and his temper.' },
+  ilse: { n: 'Ilse Varga', role: 'Mr. Varga\'s sister. Broke every one of his rules before he had written them down.' },
+  maren: { n: 'Maren Dahl', role: 'Emeric\'s older sister. Reads the card before he does.' },
+  ines: { n: 'Ines Duarte', role: 'Dorian\'s oldest friend. Plays the records at the Velvet.' },
 };
 
 /** The evening itself, written like CLIENTS in script5.js. need: when they begin to ring. night: what staying is worth, in fees. brings: what it opens. */

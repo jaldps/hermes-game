@@ -289,7 +289,7 @@ const GOODS = {
 let TROPHY = []; /** What stands in her own place. */ export const furnish = (list) => { TROPHY = [...new Set(list)]; };
 
 export const SETS = [...Object.keys(BUILD), 'hall'];
-const SPOT = { left: [-1.15, 0.7], mid: [0, 0.8], right: [1.15, 0.7], backL: [-2.5, -1.6], back: [0, -1.8], backR: [2.5, -1.6], offL: [-6.0, 1.3], offR: [6.0, 1.3] };
+const SPOT = { left: [-1.15, 0.7], mid: [0, 0.8], right: [1.15, 0.7], backL: [-2.5, -1.6], back: [0, -1.8], backR: [2.5, -1.6], farL: [-2.2, 1.15], offL: [-6.0, 1.3], offR: [6.0, 1.3] };
 /** Build a place. hall = the runway itself, which main.js owns. */
 export function buildSet(name, time = 'day') {
   if (!BUILD[name]) name = 'loft'; const k = new Kit(), o = BUILD[name](k, SKY[time] ? time : 'day'), root = k.done(), t = SKY[time] ? time : 'day';
