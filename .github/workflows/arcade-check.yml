@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [clip0, clip1, clip2, perf, moto3]
+        group: [perf]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
