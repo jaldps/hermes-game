@@ -11,7 +11,7 @@ const groundAt = (T, s, u) => { frameAt(T, s, _f); return _f.y + _f.bank * u + p
 
 /** Obstacles on the open stretches between jumps and corners. There is always a clear way past; `low` ones can also be hopped over. */
 export function planHurdles(T, seed) {
-  const R = mulberry(seed * 17 + 3), rr = (a, b) => a + (b - a) * R(), out = [], used = new Uint8Array(T.N), kinds = SOLID[T.biome];
+  const R = mulberry(seed * 17 + 3), rr = (a, b) => a + (b - a) * R(), out = [], used = new Uint8Array(T.N), kinds = T.road ? ['barrel'] : SOLID[T.biome];
   const block = (a, b) => { for (let j = Math.max(0, Math.floor(a)); j < Math.min(T.N, b); j++) used[j] = 1; };
   for (const f of T.feats) block(f.s0 - 10, f.s1 + (['kicker', 'drop', 'gap'].includes(f.type) ? 24 : 7));
   T.cps.forEach((c) => block(c - 8, c + 6)); for (let j = 0; j < T.N; j++) if (Math.abs(T.K[j]) > 0.034) block(j - 3, j + 5);
@@ -21,10 +21,11 @@ export function planHurdles(T, seed) {
   while (s < T.finish - 60) {
     if (!free(s - 3, s + 3)) { s += 1.5; continue; }
     frameAt(T, s, _f); const tw = _f.w / 2, kind = kinds[Math.floor(R() * kinds.length)], roll = R(); side = -side;
-    if (roll < 0.45) put(s, side * (tw - LOG - 0.05), 'log');
+    if (T.road) put(s, side * (tw - rr(0.7, 1.5)), kind);   // the lanes belong to the cars
+    else if (roll < 0.45) put(s, side * (tw - LOG - 0.05), 'log');
     else if (roll < 0.75 || !free(s, s + 21)) put(s, side * rr(0.1, 0.55) * tw, kind);
     else { put(s, side * tw * 0.45, kind); put(s + 18, -side * tw * 0.45, kind); s += 18; }   // a small slalom
-    s += rr(17, 30) / T.course.feat;
+    s += T.road ? rr(45, 80) : rr(17, 30) / T.course.feat;
   }
   return out;
 }

@@ -1,11 +1,11 @@
 // Fingers on the glass. Every finger has its own job, so steering, jumping, boosting and braking can happen together:
 //  - a finger on the steering side (or the only finger, anywhere) steers from where it lands;
 //  - a finger on a button works that button and may slide on to the next one without lifting;
-//  - any further finger on empty glass jumps, so a near miss next to a button still counts.
-// With one hand, the steering finger does it all: flick up = jump / trick, pull down = brake / drift, double tap = boost.
+//  - any further finger on empty glass works the nearest button, so a near miss still counts.
+// With one hand, the steering finger does it all: flick up = jump / trick, pull down = brake / drift, double tap = hit whoever is in reach, otherwise boost.
 const SLOP = 14, STAY = 40, PULL = 58, FLICK = 34, WINDOW = 90;
 
-/** o: { input, buttons: { jump, boost, brake } elements, live(): riding now?, first(): a touch before the ride starts, span(): finger travel for a full lean, lefty(), pad(x, y, v, braking) / pad(null), curve(v) } */
+/** o: { input, buttons: { jump, boost, brake, hit } elements, double(): what a double tap does now, live(): riding now?, first(): a touch before the ride starts, span(): finger travel for a full lean, lefty(), pad(x, y, v, braking) / pad(null), curve(v) } */
 export function touch(o) {
   const F = new Map(), I = o.input, B = Object.entries(o.buttons); let lag = 0, tap = null;
   const now = () => performance.now(), steerer = () => { for (const f of F.values()) if (f.job === 'steer') return f; return null; };
@@ -13,7 +13,7 @@ export function touch(o) {
   const hit = (x, y, slop) => { let k = null, m = slop; for (const [n, el] of B) { const d = near(el, x, y); if (d < m) { m = d; k = n; } } return k; };
   const lit = (k, on) => { const el = o.buttons[k]; if (on) el.classList.add('dn'); else if (![...F.values()].some((f) => f.on === k)) el.classList.remove('dn'); };
   const flash = (k) => { lit(k, true); setTimeout(() => lit(k, false), 160); };
-  const fire = (k) => { if (k === 'jump') I.jump = 0.14; else if (k === 'boost') I.boost = 0.4; };
+  const fire = (k) => { if (k === 'jump') I.jump = 0.14; else if (k === 'boost') I.boost = 0.4; else if (k === 'hit') I.hit = 0.25; };
   const brakes = () => { I.brake = now() < lag || [...F.values()].some((f) => f.on === 'brake'); };
   /** the brake lets go a moment late, so brake then jump in one slide still counts as both */
   const off = (f) => { const k = f.on; f.on = null; if (!k) return; lit(k, false); if (k === 'brake') { lag = now() + 140; setTimeout(brakes, 150); } brakes(); };
@@ -28,8 +28,8 @@ export function touch(o) {
     if (k) { f.job = 'button'; if (!quiet) set(f, k); return; }
     if (!s || (f.home && !s.home)) {
       if (s) { off(s); s.job = 'spare'; } begin(f, t);
-      if (!quiet && last && t - last.t < 300 && Math.hypot(x - last.x, y - last.y) < 70) { fire('boost'); flash('boost'); tap = null; }
-    } else if (!quiet) { fire('jump'); flash('jump'); }
+      if (!quiet && last && t - last.t < 300 && Math.hypot(x - last.x, y - last.y) < 70) { const w = o.double(); fire(w); flash(w); tap = null; }
+    } else if (!quiet) { const w = hit(x, y, 170) ?? 'jump'; if (w === 'brake') { f.job = 'button'; set(f, w); } else { fire(w); flash(w); } }
   }
   function move(e) {
     const f = F.get(e.pointerId); if (!f) { if (e.buttons && !e.target.closest?.('[data-a]')) down(e, true); return; }   // still down after a pause: it goes on from here
@@ -51,7 +51,7 @@ export function touch(o) {
     const next = [...F.values()].reverse().find((q) => q.job === 'spare'); if (next) begin(next, e.timeStamp); else o.pad(null);
   }
   /** lets go of everything: pause, end of the race, a call coming in */
-  function release() { F.clear(); lag = 0; tap = null; I.steer = 0; I.brake = false; I.jump = I.boost = 0; for (const [, el] of B) el.classList.remove('dn'); o.pad(null); }
+  function release() { F.clear(); lag = 0; tap = null; I.steer = 0; I.brake = false; I.jump = I.boost = I.hit = 0; for (const [, el] of B) el.classList.remove('dn'); o.pad(null); }
   addEventListener('pointerdown', (e) => { if (e.target.closest?.('[data-a]')) return; o.first(); if (o.live()) down(e); });
   addEventListener('pointermove', (e) => { if (o.live()) move(e); });
   for (const t of ['pointerup', 'pointercancel']) addEventListener(t, up);

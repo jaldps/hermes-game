@@ -36,6 +36,8 @@ export function ride(r, dt) {
   if (r && v > 1 && !r.pedaling && r.crashT <= 0) { tickAcc += dt * Math.min(30, v * 2.1); if (tickAcc > 1) { tickAcc = 0; noise(t, 0.018, 4200, 0.055, 'bandpass', 3); } }
 }
 const FX = {
+  swing: (t, k = 1) => noise(t, 0.16, 900, 0.12 * k, 'bandpass', 1.2, 2600), hit: (t, k = 1) => { noise(t, 0.09, 1500, 0.32 * k, 'lowpass', 0.8, 300); tone(170, t, 0.13, 'sine', 0.32 * k, sfxBus, 60); if (k > 0.9) tone(620, t, 0.3, 'triangle', 0.09, sfxBus, 560); },
+  siren: (t, k = 1) => { tone(620, t, 0.3, 'triangle', 0.05 * k, sfxBus, 820); tone(820, t + 0.3, 0.3, 'triangle', 0.05 * k, sfxBus, 620); },
   count: (t) => tone(440, t, 0.18, 'square', 0.11), go: (t) => { tone(880, t, 0.5, 'square', 0.12); FX.cheer(t); },
   hop: (t) => noise(t, 0.14, 800, 0.16, 'bandpass', 1, 1900), pop: (t) => { tone(300, t, 0.24, 'sine', 0.2, sfxBus, 900); noise(t, 0.2, 700, 0.18, 'bandpass', 1, 2400); },
   land: (t, k = 0.5) => { noise(t, 0.18, 420, 0.22 + 0.3 * k, 'lowpass', 0.8, 90); tone(110, t, 0.14, 'sine', 0.2 + 0.25 * k, sfxBus, 48); },

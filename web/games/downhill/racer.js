@@ -5,6 +5,8 @@ import { TUNE, LEVEL } from './config.js';
 import { clamp, lerp, damp, smoothstep, rand } from './rng.js';
 import { nearest, frameAt, trackY, lerpArr, propOffset } from './track.js';
 import { heightAt } from './terrain.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { fresh } from './fight.js';
 import { buildBike, poseBike, pedalPos, gripPos, BIKE } from './rig.js';
 
 const G = TUNE.G;
@@ -24,7 +26,7 @@ const V = () => new THREE.Vector3();
 export class Racer {
   constructor(scene, T, o) {
     this.quality = o.quality || 'high';
-    this.T = T; this.name = o.name; this.isPlayer = !!o.isPlayer; this.skill = o.skill ?? 1; this.idx = o.idx ?? 0; this.char = { att: o.att ?? 0.6, def: o.def ?? 0.5, risk: o.risk ?? 1, lean: !!o.lean };
+    this.T = T; this.name = o.name; this.isPlayer = !!o.isPlayer; this.skill = o.skill ?? 1; this.idx = o.idx ?? 0; this.char = { att: o.att ?? 0.6, def: o.def ?? 0.5, risk: o.risk ?? 1, temper: o.temper ?? 'racer', armed: o.armed ?? 0 }; this.cop = !!o.cop;
     this.col = o.col || o.paint?.frame; this.paint = o.paint; this.up = o.up || { speed: 0, grip: 0, armor: 0, boost: 0 };
     this.bikeRoot = new THREE.Group(); this.riderRoot = new THREE.Group(); this.pace = 1; this.draft = 0;
     if (scene) { // without a scene the racer is pure simulation (used by the balance test)
@@ -44,7 +46,7 @@ export class Racer {
     this.crashT = 0; this.ghostT = 0; this.hp = 100; this.power = 0; this.boostT = 0; this.finished = false; this.finishTime = 0; this.dnf = false;
     this.cp = 0; this.trick = null; this.trickQueue = 0; this.tricks = 0; this.totalAir = 0; this.topSpeed = 0; this.crashes = 0; this.place = 1;
     this.steerIn = 0; this.bar = 0; this.slide = 0; this.wob = 0; this.bermT = 0; this.out = false; this.lastCp = -1; this.braking = false; this.pedaling = false; this.jumpBuf = 0; this.lastTape = 0; this.offTrail = false; this.surfaceKind = 0; this.drifting = false; this.driftT = 0; this.driftA = 0; this.combo = 0; this.hopped = null;
-    this.started = false; this.raceTime = 0; this.splits = []; this.heavy = 0; this.load = 1; this.flow = 0; this.kick = 0; this.effort = 0;
+    fresh(this); this.started = false; this.raceTime = 0; this.splits = []; this.heavy = 0; this.load = 1; this.flow = 0; this.kick = 0; this.effort = 0;
     this.ai = { kick: rand() < 0.65, err: 0, mistake: 0, kind: '', think: 0, plan: '', planT: 0, side: 0, cool: 1, grudge: 0 };
   }
   /** sideways speed (m/s, + = right) and the most the rider can ask for */
@@ -65,7 +67,8 @@ export class Racer {
   step(dt, input, race) {
     const T = this.T;
     if (this.finished && !this.isPlayer) input = { steer: 0, brake: this.v > 6, jump: false, boost: false };
-    if (this.crashT > 0) { if (input.jump && this.rag.t > 0.5) this.crashT = Math.min(this.crashT, dt); this.updateCrash(dt); return; }
+    if (this.crashT > 0) { if (input.jump && this.rag.t > 0.5 && !T.road) this.crashT = Math.min(this.crashT, dt); this.rag.hurry = !!(input.jump || input.boost); this.updateCrash(dt); return; }
+    if (this.stun > 0) input = { ...input, steer: input.steer * 0.3, brake: false, boost: false };
     if (!race.go) { this.steerIn = 0; this.y = this.groundAt(this.s, this.u); return; }
     if (this.ghostT > 0) this.ghostT -= dt;
     frameAt(T, this.s, _f);
@@ -87,7 +90,7 @@ export class Racer {
     const sdot = this.v * Math.cos(this.psi) / (1 + k * this.u);
     this.bar = damp(this.bar, st, TUNE.leanK, dt); this.wob = Math.max(0, this.wob - dt * 0.5);
     this.slide = damp(this.slide, this.air ? 0 : Math.sign(k) * clamp(over - 1, 0, 0.7) * TUNE.slide * (this.drifting ? 0.3 : 1), 4, dt);   // too fast for the corner: pushed to the outside
-    const latT = this.bar * this.latMax() + this.slide + (this.wob > 0.15 ? Math.sin(this.raceTime * 17) * this.wob * 1.6 : 0); this.raceTime += dt;
+    const latT = this.bar * this.latMax() + this.slide + (this.wob > 0.15 ? Math.sin(this.raceTime * 17) * this.wob * 1.6 : 0) + this.shove; this.raceTime += dt;
     this.psi = damp(this.psi, -Math.asin(clamp(latT / Math.max(this.v, 4), -0.7, 0.7)), this.air && this.airT > 0.25 ? 6 : TUNE.turnK, dt);
     // riding the banked outside of a corner without sliding carries speed and fills the boost bar
     const berm = !this.air && Math.abs(k) > 0.016 && this.v > 8 && over < 1.15 && Math.sign(k) * this.u > tw * 0.2 && Math.abs(this.u) < tw + 0.1;
@@ -97,7 +100,7 @@ export class Racer {
     const gy0 = this.groundAt(this.s + 0.6, this.u), gy1 = this.groundAt(this.s - 0.6, this.u);
     const slope = (gy0 - gy1) / 1.2;
     const uPrev = this.u, sPrev = this.s;
-    const dragK = TUNE.drag * (1 - this.up.speed * 0.04) * (1 - this.draft * 0.22) / (this.pace * this.pace) * (this.boostT > 0 ? 1 / (TUNE.boostV * TUNE.boostV) : 1) * (1 - 0.14 * this.flow);
+    const dragK = TUNE.drag * (T.road ? 0.58 : 1) * (1 - this.up.speed * 0.04) * (1 - this.draft * 0.22) / (this.pace * this.pace) * (this.boostT > 0 ? 1 / (TUNE.boostV * TUNE.boostV) : 1) * (1 - 0.14 * this.flow);
     let a = -dragK * this.v * this.v;
     this.offTrail = Math.abs(this.u) > tw + 0.35;
     this.pedaling = false;
@@ -109,6 +112,7 @@ export class Racer {
       if (race.go && (!this.braking || this.drifting) && this.v < TUNE.pedalV + (this.isPlayer ? 0 : 0.5)) { a += TUNE.pedalA * (1 - this.v / (TUNE.pedalV + 2)); this.pedaling = true; }
       if (this.drifting) a -= D.slow; else if (this.braking) a -= TUNE.brakeA * clamp(this.v / 3, 0.3, 1);
     }
+    if (this.sprint && !this.isPlayer && !this.air) a += 3;
     if (this.boostT > 0) { a += TUNE.boostA; this.boostT -= dt; }
     if (!race.go) { a = 0; this.v = 0; }
     this.v = clamp(this.v + a * dt, 0, 40);
@@ -212,8 +216,9 @@ export class Racer {
   }
   crash(kind) {
     this.crashT = 1.2; this.crashes++; this.drifting = false; this.driftT = 0; this.trick = null; this.combo = 0; this.boostT = 0;
-    const dmg = kind === 'trick' ? 28 : 34; this.hp = Math.max(0, this.hp - dmg * (1 - this.up.armor * 0.12));
+    const dmg = kind === 'ko' ? 12 : kind === 'trick' ? 28 : 34; if (this.T.road) this.crashT = 9; this.act = null; this.shove = 0; this.hp = Math.max(0, this.hp - dmg * (1 - this.up.armor * 0.12));
     this.events.push({ t: 'crash', kind });
+    frameAt(this.T, this.s, _f); this.world.set(_f.x - Math.cos(_f.th) * this.u, this.y, _f.z + Math.sin(_f.th) * this.u);
     // tumble state: rider & bike get world velocities + spins
     const th = lerpArr(this.T.TH, this.s) + this.psi;
     const fx = Math.sin(th), fz = Math.cos(th); const sp = Math.max(4, this.v);
@@ -230,6 +235,7 @@ export class Racer {
   /** ground under any point, bridge decks and ramps included */
   floorAt(x, z) { return nearest(this.T, x, z, 14, _nq) ? this.groundAt(_nq.s, _nq.u) : heightAt(x, z); }
   updateCrash(dt) {
+    const T = this.T;
     const r = this.rag; r.t += dt; this.crashT -= dt;
     const tumble = (p, v, q, w, rad) => {
       v.y -= G * dt; p.addScaledVector(v, dt);
@@ -237,15 +243,27 @@ export class Racer {
       if (p.y < gy) { p.y = gy; if (v.y < 0) v.y = -v.y * 0.35; v.x *= 0.82; v.z *= 0.82; w.multiplyScalar(0.8); }
       const ang = w.length() * dt; if (ang > 1e-5) { _qq.setFromAxisAngle(_ax.copy(w).normalize(), ang); q.premultiply(_qq); }
     };
+    if (T.road) { this.getUp(dt, tumble); return; }
     tumble(r.rp, r.rv, r.rq, r.rw, 0.25); tumble(r.bp, r.bv, r.bq, r.bw, 0.3);
     if (this.crashT <= 0) {
       if (this.hp <= 0 && this.isPlayer) { this.dnf = true; this.crashT = 1e9; return; }
-      const T = this.T; frameAt(T, r.sCrash, _f);
+      frameAt(T, r.sCrash, _f);
       this.s = Math.max(T.start, r.sCrash - 1.5); this.u = clamp(this.u, -_f.w * 0.5 + 0.6, _f.w * 0.5 - 0.6);
       if (Math.abs(this.u) > 1.2) this.u *= 0.5;
       this.psi = 0; this.bar = this.slide = this.wob = 0; this.v = 12; this.y = this.groundAt(this.s, this.u); this.vy = 0; this.ghostT = 1.8; this.rag = null; this.crashT = 0; this.prevPhi = null;
       this.events.push({ t: 'respawn' });
     }
+  }
+
+  /** on the road: slide to a stop, stand up, run to the bike, swing a leg over it and go. Pressing jump or boost runs faster. */
+  getUp(dt, tumble) {
+    const T = this.T, r = this.rag; tumble(r.bp, r.bv, r.bq, r.bw, 0.3);
+    if (!r.run) { tumble(r.rp, r.rv, r.rq, r.rw, 0.25); if (r.t < 0.95) return; if (this.hp <= 0 && this.isPlayer) { this.dnf = true; this.crashT = 1e9; return; } r.run = 1e-4; r.yaw = Math.atan2(r.bp.x - r.rp.x, r.bp.z - r.rp.z); r.bv.set(0, 0, 0); r.bw.set(0, 0, 0); r.rp.y = this.floorAt(r.rp.x, r.rp.z); r.q0 = r.bq.clone(); }
+    const dx = r.bp.x - r.rp.x, dz = r.bp.z - r.rp.z, d = Math.hypot(dx, dz), v = r.hurry ? 8 : 6; r.run += dt;
+    if (d > 0.75 && !r.up && r.run < 3) { if (r.run > 0.3) { r.rp.x += dx / d * v * dt; r.rp.z += dz / d * v * dt; } r.rp.y = this.floorAt(r.rp.x, r.rp.z); r.yaw = Math.atan2(dx, dz); return; }
+    r.up = (r.up || 0) + dt; if (r.up < 0.4) return;
+    if (nearest(T, r.bp.x, r.bp.z, 14, _nq)) { this.s = clamp(_nq.s, T.start, T.N - 3); this.u = _nq.u; } else this.s = r.sCrash; frameAt(T, this.s, _f); this.u = clamp(this.u, -_f.w * 0.5 + 0.5, _f.w * 0.5 - 0.5);
+    this.psi = this.bar = this.slide = this.wob = this.shove = 0; this.v = 7; this.y = this.groundAt(this.s, this.u); this.vy = 0; this.ghostT = 1.6; this.rag = null; this.crashT = 0; this.prevPhi = null; this.st = Math.max(this.st, 70); this.stun = this.safe = 0; this.events.push({ t: 'respawn' });
   }
 
   // ------------------------------------------------------------------ AI
@@ -270,6 +288,8 @@ export class Racer {
     else if (front && straight && gf > 2 && front.v > this.v - 2) target = front.u + A.err * 0.3;   // in the slipstream
     else if (front && gf < 2.4 && Math.abs(front.u - this.u) < 0.9) target = front.u + (front.u > 0 ? -1.2 : 1.2);
     else if (race.items && !this.isPlayer) for (let i = this.itemI | 0; i < race.items.length && race.items[i].s < this.s + 30; i++) { const o = race.items[i]; if (o.s > this.s + 3 && !race.taken[i] && Math.abs(o.u - target) < 1.8) { target = o.u; break; } }   // energy near the line is worth a small detour
+    // a feud: get next to them and stay there, from whichever side has room
+    let feud = 0; const F = this.foe; if (F && !this.isPlayer && F.crashT <= 0 && !F.out && Math.abs(F.s - this.s) < 40) { const d = F.s - this.s; feud = d; if (Math.abs(d) < 9) { if (!A.flank || Math.abs(F.u + A.flank * 1.2) > tw - 0.2) A.flank = Math.sign(this.u - F.u) || (F.u > 0 ? -1 : 1); if (Math.abs(F.u + A.flank * 1.2) > tw - 0.2) A.flank *= -1; target = F.u + A.flank * (this.act?.phase === 'wind' || this.hitCool < 0.5 ? 1 : 1.45); A.plan = ''; } }
     // obstacles ahead
     const obs = race.obstacles, slip = A.mistake > 0 && A.kind === 'late';
     for (const o of obs) {
@@ -280,8 +300,6 @@ export class Racer {
     for (const f of T.feats) if (f.type === 'kicker' && f.s0 > this.s && f.s0 < this.s + 25) { target = A.kick ? f.u0 : (Math.abs(target - f.u0) < f.half + 0.4 ? f.u0 - Math.sign(f.u0 || 1) * (f.half + 0.6) : target); }
     // rock gardens: line up with the clear lane early
     for (const f of T.feats) if (f.type === 'rocks' && f.s0 < this.s + 26 && f.s1 > this.s) { target = f.lane + A.err * 0.45; rocks = true; }
-    // elbows: the rough ones, and anyone who was just hit, lean on whoever is next to them
-    if (!rocks && (C.lean || A.grudge > 0)) for (const o of race.racers) if (o !== this && !o.out && o.crashT <= 0 && o.ghostT <= 0 && Math.abs(o.s - this.s) < 1.4 && Math.abs(o.u - this.u) < 1.5 && (A.grudge > 0 || A.think > 1.6)) target = o.u;
     // logs, barrels and the like: pass the nearest one on the side with room
     let hop = false; for (const o of obs) {
       if (!o.hurdle || o.s < this.s - 0.4) continue; const ds = o.s - this.s; if (ds > 26) break;
@@ -289,6 +307,8 @@ export class Racer {
       if (side * (target - o.u) < o.r + 0.7) target = o.u + side * (o.r + 0.85);
       hop = o.low && Math.abs(this.u - o.u) < o.r + 0.2 && ds < this.v * 0.25 && ds > this.v * 0.06; break;
     }
+    // cars: look as far ahead as they close in
+    if (race.traffic && this.stun <= 0) for (const c of race.traffic.cars) { if (!c.on) continue; const d = c.s - this.s, close = this.v - c.dir * c.v; if (d < -2.5 || d > 7 + Math.max(0, close) * 1.7) continue; const w = c.w / 2 + 0.75; if (Math.abs(target - c.u) < w || (Math.abs(this.u - c.u) < w && d > 0)) { const a = c.u + w + 0.15, b = c.u - w - 0.15; target = b < -tw + 0.4 || (a < tw - 0.4 && Math.abs(a - this.u) < Math.abs(b - this.u)) ? a : b; } }
     // ---- mistakes: more of them when pushing or with someone on the rear wheel ----
     const skill = this.skill * race.rivalSkill, e = this.isPlayer ? 0 : this.effort;
     if (A.think <= 0) {
@@ -300,14 +320,14 @@ export class Racer {
     target = clamp(target, -tw + 0.45, tw - 0.45);
     // ---- speed: corners are taken nearer the limit when chasing, with a margin when clear in front ----
     const vt = Math.min(lerpArr(T.VS, this.s + look * 0.6), lerpArr(T.VS, this.s + 3)) * (0.88 + 0.12 * skill) * (1 + 0.04 * e) * (this.isPlayer ? 1 : LEVEL.corner(race.level ?? 4)) * (1 + this.up.grip * 0.03) * (slip ? 1.15 : 1);
-    const brake = this.v > vt * 1.03;
+    const brake = this.v > vt * 1.03 || (feud && Math.abs(feud) < 14 && this.v > 9 && this.v > F.v + clamp(feud * 0.9, -4, 5) + 0.5); this.sprint = !!feud && feud > -1 && feud < 25 && this.v < F.v + clamp(feud * 0.9, -2, 5) - 0.2;   // hangs on next to the one it is after
     const uErr = target - this.u, steer = clamp((clamp((uErr - this.lat * 0.25) * 1.9, -4.5, 4.5) - this.slide) / this.latMax(), -1, 1);
     // jumps
     let jump = hop && !this.air;
     const fi = T.FI[Math.floor(this.s + 1)]; const f = fi >= 0 ? T.feats[fi] : null;
     if (!this.air && f && f.lip !== undefined) { const dl = f.lip - this.s; if (dl > 0.2 && dl < 1.4 && rand() < 0.5 * skill * dt * 60 * 0.2) jump = true; }
     if (this.air && !this.trick && this.airT > 0.08) { const rem = this.predictAir(); if (rem > 0.7 && rand() < 0.06 * skill) jump = true; }
-    const boost = this.power >= 1 && Math.abs(K(25)) < 0.02 && this.v < vt * 0.95 && !this.air && rand() < (A.plan === 'pass' ? 0.12 : 0.015 + 0.03 * Math.max(0, e)) * LEVEL.boost(race.level ?? 4) ** 2;
+    const boost = (feud > 3.5 && this.power >= 1 && rand() < 0.05) || this.power >= 1 && Math.abs(K(25)) < 0.02 && this.v < vt * 0.95 && !this.air && rand() < (A.plan === 'pass' ? 0.12 : 0.015 + 0.03 * Math.max(0, e)) * LEVEL.boost(race.level ?? 4) ** 2;
     return { steer, brake, jump, boost };
   }
 
@@ -390,7 +410,20 @@ export class Racer {
       if (name === 'SUPERMAN') { o.footK[k] = tw; o.foot[k].copy(o.pel).add(_tmp.set(side * 0.13, 0.02, -0.86)); }
       if (name === 'CAN-CAN' && side < 0) { o.footK[k] = tw; o.foot[k].copy(o.pel).add(_tmp.set(0.5, -0.3, 0.36)); }
     });
-    this.rider.ride(o); const q = clamp(this.v / 22, 0, 1.2); this.rider.wind(0.26 * q * q, 0.035 * q, time);
+    o.fist = !!(this.act || this.weapon); if (this.act) this.poseHit(o); else o.hk[0] = o.hk[1] = o.handK; if (this.grabbing) { const k = this.grabbing > 0 ? 0 : 1, sx = k ? 1 : -1; o.hk[k] = 1; o.hand[k].set(sx * 0.95, 1.25, 0.25); }
+    if (this.stun > 0) { o.nod += 0.35; o.ta += 0.12; }
+    this.rider.ride(o); this.showWeapon(); const q = clamp(this.v / 22, 0, 1.2); this.rider.wind(0.26 * q * q, 0.035 * q, time);
+  }
+  /** the moving arm or leg: drawn back, thrown out, back to the bike. Everything in the bike's own space; the rider's right is -x. */
+  poseHit(o) {
+    const a = this.act, sx = -a.side, k = a.side > 0 ? 0 : 1, wind = a.phase === 'wind' ? smoothstep(0, 1, a.t / a.wind) : 0, out = a.phase === 'hit' ? smoothstep(0, 1, a.t / 0.07) : a.phase === 'rest' ? 1 - smoothstep(0, 1, a.t / 0.24) : 0, on = Math.max(wind, a.phase === 'hit' ? 1 : out), th = a.phase === 'wind' ? 0 : out; o.hk[0] = o.hk[1] = 0;
+    if (a.kind === 'kick') { o.footK[k] = on; o.foot[k].set(lerp(sx * 0.3, sx * 1.12, th), lerp(0.74, 0.82, th), lerp(-0.1, 0.12, th)); o.pel.x -= sx * 0.09 * on; o.pel.y += 0.05 * on; o.lean += sx * 0.16 * on; o.look = -sx * -0.7 * on; o.knee[k] += 0.5 * (1 - th); }
+    else { const w = a.kind === 'swing'; o.hk[k] = on; o.hand[k].set(lerp(sx * (w ? 0.5 : 0.42), sx * (w ? 1.02 : 0.98), th), lerp(w ? 1.82 : 1.42, w ? 1.18 : 1.36, th), lerp(-0.34, w ? 0.3 : 0.12, th)); o.lean += sx * lerp(0.1, -0.2, th) * on; o.look = sx * 0.75 * on; o.pel.x += sx * 0.05 * th; }
+  }
+  /** what they carry sits in the hand that will use it */
+  showWeapon() {
+    if (!this.bike) return; const id = this.weapon?.id || ''; if (id !== this.armId) { this.arm?.removeFromParent(); this.arm = id ? weaponMesh(id) : null; this.armId = id; this.armK = -1; }
+    if (this.arm) { const k = this.act ? (this.act.side > 0 ? 0 : 1) : 0; if (k !== this.armK) { this.armK = k; this.rider.hold(this.arm, k); } }
   }
   /** menu: the rider standing next to the bike */
   poseStand(dt, time) {
@@ -405,7 +438,11 @@ export class Racer {
     gripPos(this.vsteer, f, _tmp).x -= d; _tmp.y += this.world.y - ru.position.y; _tmp.applyAxisAngle(_ay, -at.face); this.rider.win(at.kind, t, _tmp, f < 0); this.rider.wind(0.02, 0.012, time * 0.4);
   }
   poseCrash(dt, time) {
-    const r = this.rag;
+    const r = this.rag; this.showWeapon();
+    if (r.run) {
+      const up = smoothstep(0, 1, Math.min(1, (r.up || 0) / 0.3)), th = lerpArr(this.T.TH, this.s); this.bikeRoot.quaternion.copy(r.q0).slerp(_qq.setFromAxisAngle(_ay, th), up); this.bikeRoot.position.copy(r.bp).y -= 0.3; poseBike(this.bike, 0.2 * (1 - up), -this.spinF, -this.spinR, 0);
+      this.riderRoot.position.copy(r.rp); this.riderRoot.quaternion.setFromAxisAngle(_ay, r.yaw); this.rider.run(r.run, r.hurry ? 1.25 : 1, smoothstep(0, 0.3, r.run), up); this.world.copy(r.rp); this.bikeRoot.visible = this.riderRoot.visible = true; return;
+    }
     this.bikeRoot.position.copy(r.bp).y -= 0.3; this.bikeRoot.quaternion.copy(r.bq);
     this.riderRoot.position.copy(r.rp); this.riderRoot.quaternion.copy(r.rq); this.riderRoot.position.sub(_tmp.set(0, 0.95, 0).applyQuaternion(r.rq));   // spins around the hips
     this.world.copy(r.rp);
@@ -419,9 +456,19 @@ export class Racer {
     this.rider.setSeen(o < 1 ? 0.35 : 1); for (const m of this.bike.mats) { m.opacity = o; const t = o < 1; if (m.transparent !== t) { m.transparent = t; m.needsUpdate = true; } }
   }
   dispose(scene) {
-    if (!this.bike) return; scene.remove(this.bikeRoot); scene.remove(this.riderRoot); this.rider.setSeen(1); this.rider.mesh.removeFromParent();   // riders are kept for the next race
+    if (!this.bike) return; this.arm?.removeFromParent(); this.arm = null; scene.remove(this.bikeRoot); scene.remove(this.riderRoot); this.rider.setSeen(1); this.rider.mesh.removeFromParent();   // riders are kept for the next race
     const m = this.bike; m.mesh.geometry.dispose(); m.mats.forEach(x => { x.map?.dispose(); x.dispose(); }); m.mesh.skeleton.dispose();
   }
 }
 const _qq = new THREE.Quaternion(), _ax = new THREE.Vector3(), _ay = new THREE.Vector3(0, 1, 0), _axX = new THREE.Vector3(1, 0, 0), _e = new THREE.Euler();
-const _tmp = V(), _ride = { pel: V(), ta: 0, lean: 0, look: 0, nod: 0, grip: [V(), V()], pedal: [V(), V()], hand: [V(), V()], handK: 0, foot: [V(), V()], footK: [0, 0], knee: [0, 0], elbow: 0 };
+const _tmp = V(), _ride = { pel: V(), ta: 0, lean: 0, look: 0, nod: 0, grip: [V(), V()], pedal: [V(), V()], hand: [V(), V()], handK: 0, foot: [V(), V()], footK: [0, 0], knee: [0, 0], elbow: 0, hk: [0, 0] };
+const tint = (g, hex) => { const n = g.attributes.position.count, a = new Float32Array(n * 3), c = new THREE.Color(hex); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+const ARM = {}; let armMat = null;
+/** comic gear, long side along +y, held at the origin */
+function weaponMesh(id) {
+  armMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
+  ARM[id] ??= mergeGeometries(id === 'baguette' ? [tint(new THREE.CapsuleGeometry(0.05, 0.62, 5, 12).translate(0, 0.3, 0), 0xd9963f), ...[0.08, 0.2, 0.32, 0.44, 0.56].map((y) => tint(new THREE.TorusGeometry(0.047, 0.011, 5, 12, 3.4).rotateX(1.1).translate(0, y, 0.004), 0xf6dca4))]
+    : id === 'pan' ? [tint(new THREE.CylinderGeometry(0.018, 0.022, 0.4, 8).translate(0, 0.16, 0), 0x2a2420), tint(new THREE.CylinderGeometry(0.17, 0.14, 0.05, 24).rotateX(Math.PI / 2).translate(0, 0.52, 0), 0x33363b), tint(new THREE.CylinderGeometry(0.145, 0.145, 0.052, 24).rotateX(Math.PI / 2).translate(0, 0.52, 0.004), 0x55595f)]
+    : [tint(new THREE.CylinderGeometry(0.036, 0.036, 0.46, 12).translate(0, 0.22, 0), 0x2f8fe0), tint(new THREE.CylinderGeometry(0.012, 0.012, 0.2, 8).translate(0, 0.54, 0), 0xc9ced6), tint(new THREE.CylinderGeometry(0.02, 0.02, 0.2, 8).rotateZ(Math.PI / 2).translate(0, 0.64, 0), 0x22262c)]);
+  const m = new THREE.Mesh(ARM[id], armMat); m.castShadow = true; return m;
+}

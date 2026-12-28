@@ -171,14 +171,22 @@ export class Rider {
     const s = 1 / this.s, ta = r.ta, L = r.lean ?? 0; this._spine(_d.copy(r.pel).multiplyScalar(s), { hips: [ta * 0.62, 0, L * 0.5], spine: [ta * 0.92, 0, L * 0.75], chest: [ta * 1.06, (r.look ?? 0) * 0.25, L * 0.95], neck: [ta * 0.5, (r.look ?? 0) * 0.6, L * 1.2], head: [ta * 0.16 + (r.nod ?? 0), r.look ?? 0, L * 1.5] });
     for (let k = 0; k < 2; k++) {
       const n = k ? 'L' : 'R', sd = k ? 1 : -1;
-      const w = _T.copy(r.grip[k]).multiplyScalar(s); w.y += 0.045; w.z -= 0.075; w.x -= sd * 0.01; if (r.hand) w.lerp(_U.copy(r.hand[k]).multiplyScalar(s), r.handK);
-      this._limb('upperArm' + n, 'foreArm' + n, 'hand' + n, 'chest', w, _pole.set(sd * 0.95, (r.elbow ?? 0) - 0.35, -0.45), this.L.ua, this.L.fa, _f1.set(-sd * 0.35, 0.2, 1), _f2.set(-sd * 0.8, 0.5, 0.5)); this.close(k, 1 - Math.min(1, (r.hand ? r.handK : 0) * 3));
-      if (r.hand && r.handK > 0.5) this._aim('hand' + n, _c.set(sd, 0.4, 0), _f1.set(0, 0, 1)); else this._aim('hand' + n, _c.set(-sd * 0.05, -0.42, 1), _f1.set(-sd, 0.1, 0));
+      const w = _T.copy(r.grip[k]).multiplyScalar(s); w.y += 0.045; w.z -= 0.075; w.x -= sd * 0.01; const hk = r.hk ? r.hk[k] : r.handK || 0; if (r.hand) w.lerp(_U.copy(r.hand[k]).multiplyScalar(s), hk);
+      this._limb('upperArm' + n, 'foreArm' + n, 'hand' + n, 'chest', w, _pole.set(sd * 0.95, (r.elbow ?? 0) - 0.35, -0.45), this.L.ua, this.L.fa, _f1.set(-sd * 0.35, 0.2, 1), _f2.set(-sd * 0.8, 0.5, 0.5)); this.close(k, 1 - Math.min(1, (r.hand && !r.fist ? hk : 0) * 3));
+      if (r.hand && hk > 0.5) this._aim('hand' + n, _c.set(sd, 0.4, 0), _f1.set(0, 0, 1)); else this._aim('hand' + n, _c.set(-sd * 0.05, -0.42, 1), _f1.set(-sd, 0.1, 0));
       const a = _T.copy(r.pedal[k]).multiplyScalar(s); a.y += this.ankle + 0.005; a.z -= this.ball; if (r.foot) a.lerp(_U.copy(r.foot[k]).multiplyScalar(s), r.footK[k]);
       this._limb('thigh' + n, 'shin' + n, 'foot' + n, 'hips', a, _pole.set(sd * (0.3 + (r.knee?.[k] ?? 0)), 0.12, 1), this.L.th, this.L.sh, _f1.set(sd * 0.12, 0.3, 1), _f2.set(sd * 0.1, 0, 1));
       const fk = r.foot ? r.footK[k] : 0; this.Q[BI['foot' + n]].setFromEuler(_e.set(0.06 + fk * 1.1, sd * 0.1, 0));
     }
     this._write();
+  }
+  /** something in hand k: along the thumb side, tipped forward */
+  hold(m, k) { this.bones[BI[k ? 'handL' : 'handR']].add(m); m.scale.setScalar(1 / this.s); m.position.set((k ? -1 : 1) * 0.045, -0.085, 0.02); m.rotation.set(2.15, 0, 0); }
+  /** on foot to the bike. t = seconds, pace, k = how upright yet (0 = still getting up), up = a leg over the bike (0..1) */
+  run(t, pace, k, up) {
+    const a = t * 11 * pace, w = (1 - up) * k, s = Math.sin(a), c = Math.cos(a), low = 1 - k, leg = (x) => -0.35 + 0.95 * x, shin = (x) => 0.35 + 1.05 * Math.max(0, x);
+    this._euler({ hips: [0.18 + 0.7 * low, 0.12 * s * w, 0], spine: [0.1 + 0.3 * low, 0, 0], chest: [0.05, -0.22 * s * w, 0], head: [-0.2 - 0.3 * low, 0, 0], thighL: [leg(-s) * w - 1.3 * low, 0, 0.04], thighR: [leg(s) * w - 1.1 * low - 0.9 * up, 0, -0.04 - 0.5 * up], shinL: [shin(c) * w + 1.7 * low, 0, 0], shinR: [shin(-c) * w + 1.5 * low + 0.9 * up, 0, 0], upperArmL: [0.9 * s * w - 0.7 * up, 0, 0.18], upperArmR: [-0.9 * s * w - 0.7 * up, 0, -0.18], foreArmL: [-1.35 * k, 0, 0], foreArmR: [-1.35 * k, 0, 0] });
+    this.bones[1].position.copy(this.rest[1]); this.bones[1].position.y += this.lift - 0.05 - 0.45 * low + 0.045 * Math.abs(c) * w;
   }
   /** hand k (0 = right) closes around the bar: 0 open .. 1 closed */
   close(k, v) { const i = BONES.length + (k ? 0 : 2), sd = k ? 1 : -1; if (!this.bones[i]) return; this.bones[i].rotation.z = -sd * CURL[0] * v; this.bones[i + 1].rotation.z = sd * CURL[1] * v; }
