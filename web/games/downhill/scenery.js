@@ -306,12 +306,12 @@ function buildProps(scene, T, bio, biomeId, P, R, out, seed) {
     const p = fr(s, 0); p.y = trackY(T, s) + 0.035;
     box(T.W[Math.round(s)] + 0.4, 0.025, 0.12, p, thAt(s), key, s);
   }
-  const bannerMat = fenceMat = new THREE.MeshStandardMaterial({ map: bannerTexture(...fenceText, 1024, 128), roughness: 0.7, side: THREE.DoubleSide });
+  const bannerMat = fenceMat = new THREE.MeshStandardMaterial({ map: bannerTexture(...fenceText, 1024, 128), roughness: 0.7 });
   const banners = [];
   const fence = (s0, s1, side) => {
     for (let s = s0; s < s1; s += 3) {
       const i = Math.round(s); const u = side * (T.W[i] * 0.5 + 1.7); const a = fr(s, u), b = fr(s + 3, u); a.y = heightAt(a.x, a.z); b.y = heightAt(b.x, b.z);
-      const m = a.clone().add(b).multiplyScalar(0.5); const g = new THREE.PlaneGeometry(a.distanceTo(b), 0.8); g.rotateY(Math.atan2(b.x - a.x, b.z - a.z) + Math.PI / 2); g.translate(m.x, m.y + 0.62, m.z); banners.push(g);
+      const m = a.clone().add(b).multiplyScalar(0.5); const g = new THREE.PlaneGeometry(a.distanceTo(b), 0.8); const back = g.clone(), turn = Math.atan2(b.x - a.x, b.z - a.z) + Math.PI / 2; g.rotateY(turn); back.rotateY(turn + Math.PI); for (const q of [g, back]) { q.translate(m.x, m.y + 0.62, m.z); banners.push(q); }   // the name reads the right way round from both sides
       const pp = a.clone(); pp.y -= 0.1; cyl(0.04, 1.15, pp, 'metal', s, 5);
     }
   };

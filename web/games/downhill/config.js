@@ -113,7 +113,7 @@ export const TUNE = {
   leanK: 16, turnK: 14,  // how fast the bike leans in, and how fast it changes line
   slide: 4.2,           // outward drift when a corner is taken too fast
   offTrailA: 2.6,
-  drift: { min: 9, lat: 1.4, slow: 2.4, gain: 0.45, ang: 0.42, kick: 1.8 },   // brake while steering: slower than riding, but it turns harder and pays back with a push
+  drift: { min: 9, lat: 0.55, slow: 2.4, gain: 0.45, ang: 0.42, kick: 1.8 },   // brake while steering: it holds the inside of the corner, fills the bar and pays back with a push
   hop: 3.2, pop: 3.6,
   trickT: 0.62,
 };

@@ -9,7 +9,7 @@ import { unfold } from './cards.js';
 import { transfer } from './transfer.js';
 import { gesture } from './victory.js';
 import { buildStyle, HAIR_COLORS, SKINS } from './hair.js';
-import { pieceOf, LONG, CLOSE } from './wardrobe.js';
+import { pieceOf, LONG, CLOSE, BARE } from './wardrobe.js';
 
 const BI = Object.fromEntries(BONES.map((b, i) => [b, i])), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Qn = () => new THREE.Quaternion();
 /** the shared material darkens colours; the new clothes should look like their swatch */
@@ -30,7 +30,7 @@ function hang(d, seat, [gap, fall], J) {
   for (let i = 0; i < d.pos.length / 3; i++) {
     const x = Math.abs(d.pos[i * 3]), y = d.pos[i * 3 + 1], z = d.pos[i * 3 + 2]; if (inner.has(i) || y > seat.top || y < seat.fork - 0.02) continue; if (z > 0.02) continue; const w = seat.width(y) + gap; if (x > w || [0, 1, 2, 3].some((j) => d.sw[i * 4 + j] > 0.05 && ARM.has(d.si[i * 4 + j]))) continue;
     const to = to0(x, y, w), e = ease((y - seat.fork) / 0.05) * ease((seat.top - y) / 0.1); if (to < z) { d.pos[i * 3 + 2] += (to - z) * e; dz.set(i, (to - z) * e); if (e > 0.02) moved.push([i, e, (to0(x + 0.004, y, w) - to) / 0.004 * Math.sign(d.pos[i * 3]), (to0(x, y + 0.006, w) - to0(x, y - 0.006, w)) / 0.012]); }
-    const k = 0.94 * ease((0.21 - x) / 0.12) * ease((y - T + 0.15) / 0.1) * ease((0.01 - z) / 0.06); if (!k) continue; let m = 0, h = -1, free = -1;
+    const k = 0.94 * ease((0.21 - x) / 0.12) * ease((y - T + 0.15) / 0.1) * ease((0.01 - z) / 0.06) * ease((seat.top - y) / 0.07); if (!k) continue; let m = 0, h = -1, free = -1;
     for (let j = i * 4; j < i * 4 + 4; j++) { if (!d.sw[j]) free = j; else if (d.si[j] === BI.hips) h = j; else if (d.si[j] === BI.thighL || d.si[j] === BI.thighR) m += d.sw[j] * k; }
     if (h < 0) h = free; if (h < 0 || !m) continue; for (let j = i * 4; j < i * 4 + 4; j++) if (d.sw[j] && (d.si[j] === BI.thighL || d.si[j] === BI.thighR)) d.sw[j] *= 1 - k; d.si[h] = BI.hips; d.sw[h] += m;
   }
@@ -104,7 +104,8 @@ export function buildRider(look, slot = 'p', o = {}) {
   const def = { ...src, id }, rig = new RideRig(realProps(def)), ctx = makeRealCtx(rig, def, colors);
   // women's clothes are cut straight on the rider; men's on a fixed body and then carried over
   const cut = g === 'f' ? id : cutBody(), cr = new RideRig(realProps({ ...def, id: cut })), cx = makeRealCtx(cr, { ...def, id: cut }, colors); cx.track = true; cr.exact = true;
-  cx.shoesId = shoes.id; cx.longLegs = LONG[bottom.id]; if (g === 'f') cr.seat = seatOf(real); cr.lay = [0.013, 0]; bottom.build(cx); cr.lay = [0.03, 1]; top.build(cx); cr.seat = null; shoes.build(cx);
+  cx.shoesId = shoes.id; cx.longLegs = LONG[bottom.id]; if (g === 'f') { cr.seat = seatOf(real); if (BARE.has(top.id)) cr.seat = { ...cr.seat, full: cr.seat.top, top: real.J.hips[1] + 0.04 }; }   // with a bare midriff the waistband lies on the skin
+  cr.lay = [0.013, 0]; bottom.build(cx); if (cr.seat?.full) cr.seat.top = cr.seat.full; cr.lay = [0.03, 1]; top.build(cx); cr.seat = null; shoes.build(cx);
   rig.hems = []; rig.eyeY = real.J.eyeL[1]; rig.parts.push(...transfer(cr.parts, cx.real, real, g === 'f', rig.hems)); ctx.covered.set(cx.covered);
   buildStyle(ctx, g, look.hair); buildSkin(ctx);
   const mat = riderMaterial({ eye: real.J.eyeL, mouth: mouthOf(id), iris: colors.eyes, lip: colors.lips, brow: colors.brow ?? colors.hair, shadow: colors.shadow, fem: g === 'f', J: real.J, stubble: colors.stubble ? 0.4 : 0, photo: who.photo ? who.id : null, brows: who.photo === 2, dark: lum(colors.skin) < 0.32, style: ctx.style });
