@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [fists5, fists2]
+        group: [moto1, moto2, moto3, fists1]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -23,7 +23,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: |
-          if [ ${{ matrix.group }} = fists1 ]; then git fetch -q --depth 1 origin wip/juegos-reparados && git worktree add /tmp/base FETCH_HEAD && node /tmp/base/tools/serve.mjs 8081 & fi
+          if [ ${{ matrix.group }} = fists1 ]; then git fetch -q --depth 1 origin guardado/ridgeline-bicis && git worktree add /tmp/base FETCH_HEAD && node /tmp/base/tools/serve.mjs 8081 & fi
           node tools/serve.mjs 8080 & sleep 15
           node tools/arcade-check.mjs ${{ matrix.group }} out
       - uses: actions/upload-artifact@v7
