@@ -17,6 +17,7 @@ import { SLIDERS, PRESETS, FACES } from './riders/body.js';
 import { PEOPLE } from './riders/base/people.js';
 import { skinTone } from './riders/look.js';
 import { HAIR, HAIR_COLORS, SKINS } from './riders/hair.js';
+import { touch } from './touch.js';
 import { store as S, LOOKS, save, noSave, totalStars } from './store.js';
 import { winScene } from './podium.js';
 import * as Cam from './camera.js';
@@ -77,11 +78,11 @@ function cull(dt) { cullT -= dt; if (cullT > 0) return; cullT = 0.2; const p = R
 const busy = (fn) => { UI.veil(true); setTimeout(() => { try { fn(); } finally { UI.veil(false); last = performance.now(); } }, 40); };
 const open = (i) => i === 0 || (S.stars[COURSES[i - 1].id] | 0) > 0;
 function start(now = false) {
-  const go = () => { buildWorld(sel); look = structuredClone(S.looks[S.g]); paint = S.paint; newRace(true); mode = 'play'; paused = false; UI.show(null); UI.hud(true, race.mode); UI.goal(race); UI.count(''); intro = Q.auto || Q.scene ? 0 : race.racers.length > 1 ? 4.2 : 1.6; if (!intro) { UI.count('3'); A.sfx('count'); } UI.lineup(intro ? race : null); A.setCalm(false); A.music(true); lesson = Q.auto ? 99 : S.tutorial ? (S.driftTip ? 99 : LESSON.length - 1) : 0; lessonT = 0; UI.hint(null); };
+  const go = () => { buildWorld(sel); look = structuredClone(S.looks[S.g]); paint = S.paint; newRace(true); mode = 'play'; paused = false; UI.show(null); release(); edges(true); UI.hud(true, race.mode, S.lefty); guideT = Q.auto || S.ctl ? 0 : 3.4; UI.goal(race); UI.count(''); intro = Q.auto || Q.scene ? 0 : race.racers.length > 1 ? 4.2 : 1.6; if (!intro) { UI.count('3'); A.sfx('count'); } UI.lineup(intro ? race : null); A.setCalm(false); A.music(true); lesson = Q.auto ? 99 : S.tutorial ? (S.driftTip ? 99 : LESSON.length - 1) : 1; lessonT = 0; UI.hint(null); };
   now || built === sel && (rivals.length >= 4 || S.mode === 'show') ? go() : busy(go);
 }
 function toMenu(t = 'race') {
-  tab = t; const go = () => { buildWorld(sel); revert(); newRace(); mode = 'menu'; paused = false; intro = 0; UI.lineup(null); UI.hud(false); UI.show('menu'); drawMenu(); A.setCalm(true); A.music(true); A.ride(null); R.fx.speed = R.fx.blur = 0; };
+  tab = t; const go = () => { buildWorld(sel); revert(); newRace(); mode = 'menu'; paused = false; intro = 0; UI.lineup(null); release(); edges(false); UI.hud(false); UI.show('menu'); drawMenu(); A.setCalm(true); A.music(true); A.ride(null); R.fx.speed = R.fx.blur = 0; };
   built === sel ? go() : busy(go);
 }
 /** what is tried on but not bought goes back on the hanger */
@@ -98,8 +99,8 @@ function drawMenu() {
   const body = tab !== 'body' ? null : { g, part: part.body, sliders: SLIDERS[g].map(([k, n]) => [k, n, look.body[k]]), presets: PRESETS[g], faces: FACES[g].map((f) => PEOPLE[f].name), face: look.face, skins: [skinTone((PEOPLE[FACES[g][look.face]] ?? PEOPLE[FACES[g][0]]).palette.skin), ...SKINS], skin: look.skin + 1, hairs: HAIR[g], hair: look.hair, colors: HAIR_COLORS.map((h) => [h[0], h[1], h[2]]), color: look.color };
   UI.menu({ tab, wear, body, deals: { open: dealsOpen, list: SPONSORS.map(deal) }, modes: MODES, mode: S.mode, coins: S.coins, stars: totalStars(), up: S.up, course: { ...c, locked: !open(sel), prev: sel ? COURSES[sel - 1].name : '', level: S.mode === 'show' ? 0 : S.level, stars: st[c.id] | 0, best: S.mode === 'race' ? S.best[c.id] : 0 }, dots: COURSES.map((d, i) => (S.stars[d.id] ? 'done' : open(i) ? 'open' : '') + (i === sel ? ' cur' : '')), item: { ...PAINTS[paint], owned: S.ownedPaints.includes(paint) } });
 }
-function pauseOn() { if (mode !== 'play' || paused || race.over) return; if (intro > 0) { endIntro(); } paused = true; resumeT = 0; release(); UI.pause(S, true); UI.show('pause'); A.ride(null); A.music(false); }
-function pauseOff() { UI.show(null); if (mode !== 'play') { UI.show('menu'); return; } A.music(true); if (race.go) { resumeT = 2.4; UI.count('3'); A.sfx('count'); } else paused = false; }
+function pauseOn() { if (mode !== 'play' || paused || race.over) return; if (intro > 0) { endIntro(); } paused = true; resumeT = 0; release(); edges(false); UI.pause(S, true); UI.show('pause'); A.ride(null); A.music(false); }
+function pauseOff() { UI.show(null); if (mode !== 'play') { UI.show('menu'); return; } A.music(true); edges(true); if (race.go) { resumeT = 2.4; UI.count('3'); A.sfx('count'); } else paused = false; }
 /** first place, or all three stars in a trick show */
 const won = () => !race.player.dnf && !race.knocked && (race.mode === 'show' ? race.score >= SHOW.map((n) => Math.round(n * COURSES[built].len / 1e4) * 10)[2] : race.place === 1);
 function results(wrecked) {
@@ -112,7 +113,7 @@ function results(wrecked) {
   const canNext = sel + 1 < COURSES.length && open(sel + 1);
   const est = (r) => r.finished ? r.finishTime : race.clock + (T.finish - r.s) / 14;
   UI.over({ level: show ? null : [lv, S.level], deal: dl, wrecked, out, show, score: race.score, need, goal: { name: race.goal.name, done: race.goalDone, pay: race.goal.pay }, hops: race.stats.hops, downs: race.stats.downs, place, stars: st, record, coins, unlocked: canNext && !nextOpen ? COURSES[sel + 1].name : '', next: !wrecked && canNext && st > 0, top: Math.round(p.topSpeed), tricks: race.stats.tricks, crashes: p.crashes, table: race.order.map((r) => ({ name: r.name, me: r === p, col: r === p ? '#ff6a1a' : r.col, t: r.out ? 'Out' : UI.clock(est(r)) })) }); idleT = 0; fresh = true;
-  UI.hud(false); if (won()) { podium = winScene(race, T); mode = 'win'; UI.win(show ? 'Three stars!' : 'You win!', p.rider.g); } else shown(); A.ride(null); A.setCalm(true); A.sfx(st ? 'win' : 'lose');
+  release(); edges(false); UI.hud(false); if (won()) { podium = winScene(race, T); mode = 'win'; UI.win(show ? 'Three stars!' : 'You win!', p.rider.g); } else shown(); A.ride(null); A.setCalm(true); A.sfx(st ? 'win' : 'lose');
 }
 function act(a, v) {
   A.unlock(); idleT = 0; if (a !== 'upgrade' && a !== 'buy' && a !== 'pay') A.sfx('click');
@@ -121,6 +122,7 @@ function act(a, v) {
   else if (a === 'sound' || a === 'music') { S[a] = !S[a]; save(); A.apply(); UI.pause(S, mode === 'play'); }
   else if (a === 'quality') { S.quality = S.quality === 'low' ? 'high' : 'low'; S.autoQ = ''; save(); location.reload(); }
   else if (a === 'steer') { S.steer = (S.steer + 1) % 3; save(); UI.pause(S, mode === 'play'); }
+  else if (a === 'lefty') { S.lefty = !S.lefty; save(); UI.hud(mode === 'play', race.mode, S.lefty); UI.pause(S, mode === 'play'); }
   else if (a === 'deals') { dealsOpen = !dealsOpen; drawMenu(); }
   else if (a === 'sign') { S.sponsor = S.sponsor === v ? '' : v; dealsOpen = false; save(); newRace(); drawMenu(); }
   else if (a === 'mode') { S.mode = v; save(); drawMenu(); }
@@ -161,9 +163,10 @@ function on(t, e, r) {
 }
 
 // ------------------------------------------------------------------ first race lesson, taught when each thing matters
-let lesson = 99, lessonT = 0;
-const LESSON = [['Drag left or right to steer', 'steer', () => race.go && lessonT > 4], ['Tap Jump right at the lip of a ramp', 'jump', (p) => p.air && p.airT > 0.25, (p) => T.feats.some((f) => f.lip > p.s + 4 && f.lip < p.s + 34)], ['Tap again in the air for a trick', 'jump', (p) => race.stats.tricks > 0 || !p.air, (p) => p.air && p.predictAir() > 0.5], ['Tricks fill the bar. Tap Boost!', 'boost', (p) => p.boostT > 0, (p) => p.power >= 1 && !p.air], ['Hold Brake when the sign turns red', 'brake', (p) => p.braking, (p) => hotTurn], ['Jump over logs, steer around the rest', 'jump', (p) => p.air, (p) => !p.air && T.obstacles.some((o) => o.low && o.s > p.s + 12 && o.s < p.s + 40)], ['In a turn, hold Brake while you steer to drift', 'brake', (p) => p.driftT > 0.6, (p) => !p.air && p.v > 12 && Math.abs(lerpArr(T.K, p.s + 14)) > 0.022]];
+let lesson = 99, lessonT = 0, guideT = 0;   // guideT: how much longer the picture of the controls stays up once the race is on
+const LESSON = [['Slide your thumb to steer', 'steer', () => race.go && lessonT > 4], ['Tap Jump right at the lip of a ramp', 'jump', (p) => p.air && p.airT > 0.25, (p) => T.feats.some((f) => f.lip > p.s + 4 && f.lip < p.s + 34)], ['Tap again in the air for a trick', 'jump', (p) => race.stats.tricks > 0 || !p.air, (p) => p.air && p.predictAir() > 0.5], ['Tricks fill the bar. Tap Boost!', 'boost', (p) => p.boostT > 0, (p) => p.power >= 1 && !p.air], ['Hold Brake when the sign turns red', 'brake', (p) => p.braking, (p) => hotTurn], ['Jump over logs, steer around the rest', 'jump', (p) => p.air, (p) => !p.air && T.obstacles.some((o) => o.low && o.s > p.s + 12 && o.s < p.s + 40)], ['In a turn, hold Brake while you steer to drift', 'brake', (p) => p.driftT > 0.6, (p) => !p.air && p.v > 12 && Math.abs(lerpArr(T.K, p.s + 14)) > 0.022]];
 function teach(dt) {
+  if (guideT > 0) { UI.guide(true); if (race.go) guideT -= dt; if (guideT <= 0 || race.over) { guideT = 0; UI.guide(false); S.ctl = 1; save(); } return; }
   if (lesson >= LESSON.length || race.over) return; const p = race.player, L = LESSON[lesson];
   if (L.on !== race) { if (!L[3] || L[3](p)) { L.on = race; lessonT = 0; UI.hint(L[0], L[1]); } return; }
   lessonT += dt; if (L[2](p) || lessonT > 9) { const missed = lesson === 2 && !race.stats.tricks && lessonT <= 9; if (missed) L.on = null; else lesson++; UI.hint(null); lessonT = 0; }
@@ -207,18 +210,18 @@ function loop(now) {
   if (!document.hidden && raw < 0.2) adaptResolution(raw, Q.fixed); tick(dt); draw(dt);
 }
 
-// ------------------------------------------------------------------ input: drag anywhere to steer, round buttons for the rest
-let sid = null, sx = 0; const cv = document.getElementById('cv'), span = () => [118, 84, 60][S.steer] ?? 84;   // finger travel for a full lean
-const release = () => { sid = null; input.steer = 0; input.brake = false; UI.pad(null); };
-cv.addEventListener('pointerdown', (e) => { A.unlock(); if (mode === 'win') { if (podium.t > 0.8) shown(); return; } if (mode === 'menu' && stage()) { sid = e.pointerId; sx = e.clientX; return; } if (mode === 'play' && intro > 0) { endIntro(); return; } if (mode !== 'play' || paused || sid !== null) return; sid = e.pointerId; sx = e.clientX; try { cv.setPointerCapture(sid); } catch (x) {} const o = UI.el('hud').getBoundingClientRect(); UI.pad(clamp(e.clientX - o.left, 80, o.width - 80), Math.min(e.clientY, innerHeight - 40), 0); });
-cv.addEventListener('pointermove', (e) => { if (e.pointerId !== sid) return; if (mode === 'menu') { spin += (e.clientX - sx) * 0.012; sx = e.clientX; return; } const SPAN = span(); let d = e.clientX - sx; if (Math.abs(d) > SPAN) { sx = e.clientX - Math.sign(d) * SPAN; d = Math.sign(d) * SPAN; } const v = d / SPAN; input.steer = Math.sign(v) * Math.pow(Math.max(0, Math.abs(v) - 0.03) / 0.97, 1.12); UI.el('knob').style.transform = `translateX(${v * 44}px)`; });
-for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, (e) => { if (e.pointerId === sid) { sid = null; input.steer = 0; UI.pad(null); } });
+// ------------------------------------------------------------------ input: see touch.js for the ride; here only the menu's turntable and the keyboard
+let sid = null, sx = 0; const cv = document.getElementById('cv');
+cv.addEventListener('pointerdown', (e) => { A.unlock(); if (mode === 'win') { if (podium.t > 0.8) shown(); } else if (mode === 'menu' && stage()) { sid = e.pointerId; sx = e.clientX; } });
+cv.addEventListener('pointermove', (e) => { if (e.pointerId === sid && mode === 'menu') { spin += (e.clientX - sx) * 0.012; sx = e.clientX; } });
+for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, (e) => { if (e.pointerId === sid) sid = null; });
 UI.initUI(act);
-const hold = (id, dn, up) => { const b = UI.el(id); b.addEventListener('pointerdown', (e) => { e.preventDefault(); A.unlock(); b.classList.add('dn'); dn(); }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, () => { b.classList.remove('dn'); up && up(); }); };
-hold('bJump', () => { input.jump = 0.14; }); hold('bBoost', () => { input.boost = 0.4; }); hold('bBrake', () => { input.brake = true; }, () => { input.brake = false; });
+const fingers = touch({ input, buttons: { jump: UI.el('bJump'), boost: UI.el('bBoost'), brake: UI.el('bBrake') }, live: () => mode === 'play' && !paused && !race.over, first: () => { A.unlock(); if (mode === 'play' && intro > 0) endIntro(); }, lefty: () => !!S.lefty,
+  span: () => [118, 84, 60][S.steer] ?? 84, curve: (v) => Math.sign(v) * Math.pow(Math.max(0, Math.abs(v) - 0.03) / 0.97, 1.12), pad: UI.pad });
+const release = () => fingers.release(), edges = (on) => { try { window.AndroidHost?.keepEdges?.(on); } catch (e) {} };   // while riding, a thumb near the edge must not count as the phone's back gesture
 const K = {}; let keySteer = 0, keyBrake = false;
 addEventListener('keydown', (e) => { if (e.repeat) return; K[e.code] = true; A.unlock(); if (mode === 'play') { if (e.code === 'Space') { input.jump = 0.14; e.preventDefault(); } if (e.code === 'ShiftLeft' || e.code === 'KeyX' || e.code === 'ArrowUp') input.boost = 0.4; } if (e.code === 'Escape') back(); }); addEventListener('keyup', (e) => { K[e.code] = false; });
-function keys(dt) { const d = (K.ArrowRight || K.KeyD ? 1 : 0) - (K.ArrowLeft || K.KeyA ? 1 : 0), b = !!(K.ArrowDown || K.KeyS); if (d || keySteer) { keySteer = d ? damp(keySteer, d, 12, dt) : 0; if (sid === null) input.steer = keySteer; } if (b !== keyBrake) { keyBrake = b; input.brake = b; } }
+function keys(dt) { const d = (K.ArrowRight || K.KeyD ? 1 : 0) - (K.ArrowLeft || K.KeyA ? 1 : 0), b = !!(K.ArrowDown || K.KeyS); if (d || keySteer) { keySteer = d ? damp(keySteer, d, 12, dt) : 0; if (!fingers.steering()) input.steer = keySteer; } if (b !== keyBrake) { keyBrake = b; input.brake = b; } }
 function back() { if (mode === 'play') { paused && !resumeT ? pauseOff() : pauseOn(); return true; } if (mode === 'win') { shown(); return true; } if (mode === 'over') { toMenu(); return true; } if (UI.el('pause').classList.contains('on')) { UI.show('menu'); return true; } return false; }
 onBack(back); onPauseResume(() => { pauseOn(); A.suspend(true); }, () => { A.suspend(false); last = performance.now(); }); addEventListener('resize', resize); addEventListener('contextmenu', (e) => e.preventDefault());
 

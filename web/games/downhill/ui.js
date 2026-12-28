@@ -24,7 +24,7 @@ export function initUI(handler) {
   <div class="row"><div class="bars"><div class="bar hp">${ICON.heart}<i><u id="hp"></u></i></div><div class="bar pw">${ICON.bolt}<i><u id="pw"></u><s></s></i></div></div><div class="rt"><div class="time" id="time">0:00.00</div><div class="mu" id="mult"></div></div></div>
   <canvas id="map" width="200" height="200"></canvas>
   <div class="turn" id="turn">${ICON.turn}</div><div class="pop" id="pop"></div><div class="big" id="count"></div><div class="hint" id="hint"></div><div class="goal" id="goal"></div><div class="line" id="line"></div>
-  <div class="pad" id="pad"><i id="knob"></i></div>
+  <div class="pad rest" id="pad"><i id="knob"></i></div><div class="guide" id="guide"><p class="gs"><b>Left thumb</b>steers</p><p class="gb"><b>Right thumb</b>buttons</p><p class="g1"><b>One hand?</b>Flick up: jump. Pull down: brake. Double tap: boost.</p></div>
   <button class="cb brake" id="bBrake">${ICON.brake}<span id="bl">Brake</span></button><button class="cb boost" id="bBoost">${ICON.bolt}<span>Boost</span></button><button class="cb jump" id="bJump">${ICON.jump}<span id="jl">Jump</span></button></div>
   <div class="scr" id="menu"></div><div class="scr dim" id="pause"></div><div class="scr dim" id="over"></div><div class="scr" id="win"></div><div class="veil" id="veil"><b>Ridgeline</b><small>Building the trail…</small></div>`;
   root.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b.dataset.v); });
@@ -32,7 +32,9 @@ export function initUI(handler) {
 }
 export const el = (id) => $('#' + id);
 export function show(n) { for (const k of ['menu', 'pause', 'over', 'win']) $('#' + k).classList.toggle('on', k === n); }
-export function hud(on, mode = 'race') { $('#hud').classList.toggle('on', on); $('#hud').classList.toggle('show', mode === 'show'); if (!on) { hint(null); turn(0); $('#vig').style.opacity = 0; } }
+/** the picture of the controls, on the first ride with them */
+export function guide(on) { const e = $('#guide'); if (e.classList.contains('on') !== on) e.classList.toggle('on', on); }
+export function hud(on, mode = 'race', lefty) { if (lefty !== undefined) { $('#hud').classList.toggle('lefty', !!lefty); $('#guide .gs b').textContent = lefty ? 'Right thumb' : 'Left thumb'; $('#guide .gb b').textContent = lefty ? 'Left thumb' : 'Right thumb'; } $('#hud').classList.toggle('on', on); $('#hud').classList.toggle('show', mode === 'show'); if (!on) { guide(false); hint(null); turn(0); $('#vig').style.opacity = 0; } }
 export function veil(on) { $('#veil').classList.toggle('on', on); }
 export function hudUpdate(race) {
   const p = race.player; set('speed', String(Math.round(p.speedKmh))); const show = race.mode === 'show'; set('place', show ? fmt(race.score) : String(race.place)); set('of', show ? 'points' : '/' + race.racers.filter((r) => !r.out).length); set('mult', race.mult > 1 ? 'x' + race.mult : ''); goal(race); set('time', clock(race.time));
@@ -48,7 +50,10 @@ export function goal(race) { const g = race.goal, n = Math.min(g.n, g.get(race))
 /** names on the grid before the start */
 export function lineup(race) { const e = $('#line'); e.classList.toggle('on', !!race); $('#hud').classList.toggle('pre', !!race); if (race) e.innerHTML = `<small>${race.racers.length > 1 ? 'Today against' : 'Trick show'}</small>${race.racers.length > 1 ? race.racers.slice(1).map((r) => `<b><i style="background:${r.col}"></i>${r.name}</b>`).join('') : ''}<span>Goal: ${race.goal.name}</span>`; }
 export function hurt() { const v = $('#vig'); v.style.transition = 'none'; v.style.opacity = 1; void v.offsetWidth; v.style.transition = 'opacity .7s'; v.style.opacity = 0; }
-export function pad(x, y, v) { const e = $('#pad'); if (x == null) { e.classList.remove('on'); return; } e.classList.add('on'); e.style.left = x + 'px'; e.style.top = y + 'px'; $('#knob').style.transform = `translateX(${v * 44}px)`; }
+export function pad(x, y, v, br) {   // resting on the steering side when nobody steers
+  const e = $('#pad'), k = $('#knob'); e.classList.toggle('rest', x == null); e.classList.toggle('br', !!br); if (x == null) { e.style.left = e.style.top = k.style.transform = ''; return; }
+  const w = innerWidth, o = $('#hud').getBoundingClientRect(); e.style.left = Math.min(w - 78, Math.max(78, x)) - o.left + 'px'; e.style.top = Math.min(y, innerHeight - 34) + 'px'; k.style.transform = `translateX(${v * 44}px)`;
+}
 // ---- minimap: the course is drawn once, only the riders move ----
 let base = null, M = null;
 export function buildMap(T) {
@@ -100,7 +105,7 @@ export function menu(s) {
 export function win(title) { $('#win').innerHTML = `<h1>${title}</h1><small>Tap to continue</small>`; show('win'); }
 const STEER = ['calm', 'normal', 'quick'];
 export function pause(s, inRace) {
-  $('#pause').innerHTML = `<div class="card"><h1>${inRace ? 'Paused' : 'Settings'}</h1><button class="btn go" data-a="resume">${inRace ? 'Resume' : 'Done'}</button><div class="two"><button class="btn ${s.sound ? '' : 'off'}" data-a="sound">Sound ${s.sound ? 'on' : 'off'}</button><button class="btn ${s.music ? '' : 'off'}" data-a="music">Music ${s.music ? 'on' : 'off'}</button></div><button class="btn" data-a="steer">Steering: ${STEER[s.steer] ?? STEER[1]}</button><button class="btn" data-a="quality">Graphics: ${s.quality === 'low' ? 'light' : 'full'}</button>${inRace ? '<div class="two"><button class="btn" data-a="play">Restart</button><button class="btn red" data-a="menu">Quit</button></div>' : ''}</div>`;
+  $('#pause').innerHTML = `<div class="card"><h1>${inRace ? 'Paused' : 'Settings'}</h1><button class="btn go" data-a="resume">${inRace ? 'Resume' : 'Done'}</button><div class="two"><button class="btn ${s.sound ? '' : 'off'}" data-a="sound">Sound ${s.sound ? 'on' : 'off'}</button><button class="btn ${s.music ? '' : 'off'}" data-a="music">Music ${s.music ? 'on' : 'off'}</button></div><button class="btn" data-a="steer">Steering: ${STEER[s.steer] ?? STEER[1]}</button><button class="btn" data-a="lefty">Buttons: ${s.lefty ? 'left' : 'right'} side</button><button class="btn" data-a="quality">Graphics: ${s.quality === 'low' ? 'light' : 'full'}</button>${inRace ? '<div class="two"><button class="btn" data-a="play">Restart</button><button class="btn red" data-a="menu">Quit</button></div>' : ''}<p class="one">One hand: flick up to jump, pull down to brake, double tap to boost.</p></div>`;
 }
 export function over(s) {
   const title = s.wrecked ? 'Bike wrecked' : s.out ? 'Knocked out' : s.show ? fmt(s.score) + ' points' : s.place === 1 ? 'You win!' : POS_NAMES[s.place - 1].toLowerCase() + ' place';

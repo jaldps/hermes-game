@@ -106,6 +106,11 @@ public class MainActivity extends Activity {
     });
   }
 
+  void edges(boolean on) {
+    if (Build.VERSION.SDK_INT < 29) return;
+    web.setSystemGestureExclusionRects(on ? java.util.Collections.singletonList(new android.graphics.Rect(0, web.getHeight() / 2, web.getWidth(), web.getHeight())) : java.util.Collections.<android.graphics.Rect>emptyList());
+  }
+
   class Bridge {
     @JavascriptInterface public void setOrientation(String o) {
       runOnUiThread(() -> setRequestedOrientation("landscape".equals(o) ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : "portrait".equals(o) ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));
@@ -115,6 +120,8 @@ public class MainActivity extends Activity {
       if (v == null) return;
       if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createOneShot(Math.max(1, ms), VibrationEffect.DEFAULT_AMPLITUDE)); else v.vibrate(ms);
     }
-    @JavascriptInterface public void exitGame() { runOnUiThread(() -> web.loadUrl(ORIGIN + "index.html")); }
+    /** A game that is steered near the edges asks the phone not to read those strokes as its back gesture (lower half of the screen only). */
+    @JavascriptInterface public void keepEdges(boolean on) { runOnUiThread(() -> edges(on)); }
+    @JavascriptInterface public void exitGame() { runOnUiThread(() -> { edges(false); web.loadUrl(ORIGIN + "index.html"); }); }
   }
 }
