@@ -25,8 +25,8 @@ const hsl = { h: 0, s: 0, l: 0 };
 /** make-up and eye colours toned down to what they are on a person */
 function iris(hex) { const c = new THREE.Color(hex ?? 0x5a4632); c.getHSL(hsl, THREE.SRGBColorSpace); let { h, s, l } = hsl; if (h > 0.66 && h < 0.95) h = 0.6; return c.setHSL(h, Math.min(0.34, s * 0.42), Math.min(0.3, l * 0.62), THREE.SRGBColorSpace); }
 function calm(hex, ks, kl = 1) { const c = new THREE.Color(hex ?? 0); c.getHSL(hsl, THREE.SRGBColorSpace); return c.setHSL(hsl.h, hsl.s * ks, hsl.l * kl, THREE.SRGBColorSpace); }
-/** skin as it photographs: a little less orange than the palette */
-export const skinTone = (hex) => calm(hex, 0.7, 0.98).getHex();
+/** skin as it photographs: a little less orange than the palette, and dark skin lifted, since the game's light and tone curve swallow its shades */
+export function skinTone(hex) { const c = calm(hex, 0.7, 0.98), l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11; return c.multiplyScalar(1 + 0.9 * (1 - THREE.MathUtils.smoothstep(l, 0.05, 0.36))).getHex(); }
 
 export function createRiderMaterial(L = {}) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, side: THREE.DoubleSide });
