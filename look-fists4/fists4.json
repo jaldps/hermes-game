@@ -1,0 +1,21 @@
+[
+ {
+  "name": "mountain",
+  "seconds": 42,
+  "errors": [],
+  "notes": [
+   "0.5166666666666666"
+  ]
+ },
+ {
+  "name": "finish",
+  "seconds": 217,
+  "errors": [],
+  "notes": [
+   "ok results shown",
+   "busted true",
+   "ok busted ends the race",
+   "coins 10635 then 10523"
+  ]
+ }
+]

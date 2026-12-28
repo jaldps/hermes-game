@@ -1,0 +1,56 @@
+[
+ {
+  "name": "touch-new",
+  "seconds": 40,
+  "errors": [
+   "[check failed] steering survives the other finger lifting",
+   "[check failed] steer and boost",
+   "[check failed] steer and brake",
+   "[check failed] slide from brake to hit",
+   "[check failed] three fingers",
+   "[check failed] one hand: flick up jumps",
+   "[check failed] a cancelled touch lets go"
+  ],
+  "notes": [
+   "{\"steer\":0.61,\"brake\":false,\"log\":\"jump\"}",
+   "ok steer and jump together",
+   "ok slide on to jump",
+   "ok brake let go after sliding off",
+   "ok steering finger up",
+   "ok full left by the edge: -0.98",
+   "ok pause lets go of everything",
+   "flick {\"steer\":0.32,\"brake\":false,\"log\":\"\"}",
+   "ok one hand: pull down brakes"
+  ]
+ },
+ {
+  "name": "touch-old",
+  "seconds": 13,
+  "errors": [
+   "[check failed] steering survives the other finger lifting",
+   "[check failed] steer and boost",
+   "[check failed] steer and brake"
+  ],
+  "notes": [
+   "{\"steer\":0.61,\"brake\":false,\"log\":\"jump\"}",
+   "ok steer and jump together",
+   "old controls"
+  ]
+ },
+ {
+  "name": "layout",
+  "seconds": 40,
+  "errors": [
+   "[check failed] 320x568 bHit over pad",
+   "[check failed] 320x568 left bHit over pad",
+   "[check failed] 360x640 bHit over pad",
+   "[check failed] 360x640 left bHit over pad"
+  ],
+  "notes": [
+   "ok 412x915 ",
+   "ok 412x915 left ",
+   "ok 480x1040 ",
+   "ok 480x1040 left "
+  ]
+ }
+]
