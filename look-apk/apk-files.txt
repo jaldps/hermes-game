@@ -97,7 +97,7 @@ Archive:  dist/ClearplayArcade.apk
     17787  1981-01-01 01:01   assets/games/downhill/foliage.js
      5212  1981-01-01 01:01   assets/games/downhill/fx.js
       578  1981-01-01 01:01   assets/games/downhill/index.html
-    37154  1981-01-01 01:01   assets/games/downhill/main.js
+    37572  1981-01-01 01:01   assets/games/downhill/main.js
       103  1981-01-01 01:01   assets/games/downhill/meta.json
      6954  1981-01-01 01:01   assets/games/downhill/pickups.js
      1270  1981-01-01 01:01   assets/games/downhill/podium.js
@@ -1243,4 +1243,4 @@ Archive:  dist/ClearplayArcade.apk
       420  1981-01-01 01:01   res/rZ.xml
      1136  1981-01-01 01:01   resources.arsc
 ---------                     -------
- 32402790                     1241 files
+ 32403208                     1241 files

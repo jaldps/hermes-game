@@ -1,0 +1,52 @@
+[
+ {
+  "name": "touch-new",
+  "seconds": 51,
+  "errors": [],
+  "notes": [
+   "{\"steer\":0.61,\"brake\":false,\"log\":\"jump\"}",
+   "ok steer and jump together",
+   "ok steering survives the other finger lifting",
+   "ok steer and boost",
+   "ok steer and brake",
+   "down3p@cv down4@svg up4@svg down5@svg up5@svg down6@path",
+   "{\"steer\":0.61,\"brake\":true,\"log\":\"\"}",
+   "ok slide from brake to hit",
+   "ok slide on to jump",
+   "ok brake let go after sliding off",
+   "ok three fingers",
+   "{\"steer\":0,\"brake\":false,\"log\":\"\"}down7@path up7@path up3@cv",
+   "ok steering finger up",
+   "ok full left by the edge: -0.98",
+   "ok pause lets go of everything",
+   "flick {\"steer\":0.32,\"brake\":false,\"log\":\"jump\"}",
+   "ok one hand: flick up jumps",
+   "ok one hand: pull down brakes",
+   "ok a cancelled touch lets go"
+  ]
+ },
+ {
+  "name": "touch-old",
+  "seconds": 0,
+  "errors": [
+   "[script] page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8081/games/downhill/index.html?course=0&quality=low\nCall log:\n  - navigating to \"http://127.0.0.1:8081/games/downhill/index.html?course=0&quality=low\", waiting until \"load\"\n",
+   "[pageerror] SecurityError: Failed to read the 'localStorage' property from 'Window': Access is denied for this document.\n    at <anonymous>:2:141\n    at <anonymous>:3:7"
+  ],
+  "notes": []
+ },
+ {
+  "name": "layout",
+  "seconds": 49,
+  "errors": [],
+  "notes": [
+   "ok 320x568 ",
+   "ok 320x568 left ",
+   "ok 360x640 ",
+   "ok 360x640 left ",
+   "ok 412x915 ",
+   "ok 412x915 left ",
+   "ok 480x1040 ",
+   "ok 480x1040 left "
+  ]
+ }
+]
