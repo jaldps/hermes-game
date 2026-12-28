@@ -12,7 +12,8 @@ import { learn } from './gestures.js';
 import { createTwo } from './two.js';
 import { SCENES8 } from './script8.js';
 import { favourScenes } from './privateArc.js';
-import { SCENES9 } from './script9.js';
+import { addGuests, toastCost, reaction, vipParty } from './companions.js';
+import { SCENES9, COMPANY } from './script9.js';
 import { storyCast } from './roster.js';
 import { createStage, priceOf } from './stage.js';
 import { isTwo, setTwo } from '../expecting.js';
@@ -38,13 +39,20 @@ const SC = { ...ONE, SCENES: { ...ONE.SCENES, ...TWO.SCENES2, ...SCENES3, ...FOU
 for (const q of ONE.CHARM) Object.assign(SC.SCENES, favourScenes(q.who, SC.SCENES[q.scene].set));
 /** Every list of answers in a scene, however deep. */
 const asks = (beats, f) => { for (const b of beats ?? []) if (b[0] === "choice") { f(b[1]); for (const o of b[1]) asks(o.beats, f); } else if (b[0] === "if") { asks(b[2], f); asks(b[3], f); } };
-// the last question of the story has two more doors, and a woman who carries a child is never poured a glass
+// the last question of the story has two more doors
 for (const q of Object.values(SC.SCENES)) asks(q.beats, (l) => { if (l.some((o) => o.fx?.fin === "road") && !l.some((o) => o.fx?.fin === "sisters")) l.push(...FIVE.LAST_DOOR, ...SEVEN.LAST_DOOR7); });
 for (const q of SC.HOOKS) if (q.scene === "who_test") q.need = { ...q.need, expecting: false };
 FOUR.FORKS.push(...SEVEN.FORKS7);
 // nothing is told twice: some older pages keep quiet once a career for two has begun
 for (const l of [SC.LIFE.random, ...Object.values(FIVE.LINES)]) for (const [i, q] of l.entries()) if (SEVEN.NEED7[q.scene]) l[i] = { ...q, need: { ...q.need, ...SEVEN.NEED7[q.scene] } };
-for (const q of Object.values(SIX.SCENES6)) asks(q.beats, (l) => { for (const o of l) if (o.fx?.vodka > 0) o.if = { ...o.if, expecting: false }; });
+addGuests(SC.SCENES, COMPANY, SC.CAST);
+SC.SCENES.vip_party = vipParty;
+for (const [id, q] of Object.entries(SIX.SCENES6)) asks(q.beats, choices => {
+  const host = {mo_land:'irina',mo_anya:'anya',mo_end:'irina',mo_party:'viktor',mo_paz:'paz'}[id];
+  for (const o of choices) if (o.fx?.vodka > 0 && host && host !== 'paz') {
+    o.beats = [['if',{expecting:true},[['say',host,reaction],['set',toastCost],['narr','VIP invitation · Private referrals +1 · Reputation −4']]], ...o.beats ?? []];
+  }
+});
 FOUR.FORKS.push({ ch: 2, k: "paz_path", n: "What she told Paz", o: { charm: "Walk through the doors that open", work: "Work, and it stays yours", own: "Find your own thing" } }, { ch: 3, k: "nico_done", n: "The man with the cranes", o: { told: "Told her sister", silent: "Kept the keys and the secret", quit: "Keys in his glass", found: "Paz found the drawer", warned: "Warned her" } }, { ch: 4, k: "two_end", n: "Two sisters, one heart", o: { share: "A very clear calendar", choose: "Let them choose", duel: "Pole or carpet", gave: "Gave way" } },
   { ch: 2, k: "mo_choice", n: "Moscow: the knee", o: { lean: "Let her lean", told: "Told Irina", took: "Took her walk" } }, { ch: 3, k: "to_choice", n: "Tokyo: one day off", o: { swap: "Was Miyu for a day", say: "Said it on the stage", sell: "Sold the secret" } }, { ch: 3, k: "la_choice", n: "Los Angeles: the cut", o: { both: "Both or neither", cut: "Kept her head down", bet: "The cry-off" } }, { ch: 2, k: "mx_choice", n: "Mexico: the wish", o: { back: "Gave it back", free: "Freed Ximena", keep: "Kept it" } }, { ch: 3, k: "ri_choice", n: "Rio: the wing", o: { cover: "Stood up for Jussara", sew: "Red thread, nine minutes", crooked: "We go crooked" } }, { ch: 4, k: "ny_choice", n: "New York: September", o: { quiet: "Never on a roof", print: "Print it", horses: "Two covers" } }, { ch: 4, k: "sh_choice", n: "Shanghai: one dress", o: { two: "Cut in two", hers: "Hers", mine: "Mine" } });
 // answers that only somebody dressed for them can give join the first question of their scene
@@ -163,6 +171,7 @@ export function createStory(app, d) {
   const world = createWorld({ two, T, SC, S, ui, dir, jobs, life, setMode: (m) => { Q.mode = m; }, stage: null, covers: null, on: () => Q.on, play: (id) => play(id), pass: (e) => pass(e), go: (f) => go(f), hubBack: () => hubBack(), hub: () => hub(), panel: (...a) => life.panel(...a), lovers, card: (...a) => card(...a), albumPage: (t, b) => albumPage(t, b), jobsHere: () => side().length + gigs().length, people: (k) => people(k), sober: () => { jobs.shape = null; }, dress: (t) => dress(t), changed: () => { dir.heroDirty = true; }, redo: () => { dir.placeKey = null; }, own: (id) => { if (!T.s.wore.includes(id)) T.s.wore.push(id); } });
   const ownsPiece = (p) => !app.lock_(p); const stage = createStage({ two, isTwo: (id) => (id === 'me' ? dir.bump() > 0.3 : dir.carries(id)), setTwo: (id, on) => setTwo(id === 'me' ? T.s.me.hero : isTwo(SC.CAST[id].hero) && !on ? SC.CAST[id].hero : HEROES[SC.CAST[id].hero] ? 's_' + id : SC.CAST[id].hero, on), d, dir, ui, T, SC, S, trying, note: (t, c) => ui.note(t, c), own: ownsPiece, turn: TURN, flip: flipScreen, mode: (m) => { Q.mode = m; }, keep: (img, title, o) => keepPhoto(img, title, o), mirror: () => dress('set'), buy: (p) => { T.s.wore.push(p.id); T.s.me.wear = { set: { id: p.id }, shoes: T.s.me.wear.shoes ?? { id: 'heels' } }; ui.note(`${esc(p.n)} is hers`, 'up'); T.save(); }, gift: (id, p, cost) => { (life.x().gift ??= {})[id] = p.id; const k = T.get('love_' + id) >= 1 && id !== 'mum' ? 'love_' : 'friend_'; T.apply({ [k + id]: cost > 350 ? 2 : 1 }); ui.note(`${esc(SC.CAST[id].n)} is keeping it`, 'up'); } });
   const covers = createCovers({ T, ui, stage, women: () => Object.entries(SC.CAST).filter(([, c]) => c.kind !== 'guest').map(([id, c]) => [id, c.n, c.role]), city: () => world.city(), cityName: (k) => SIX.CITIES[k].n, sensual: () => jobs.sensual(), go: (f) => go(f), panel: (...a) => life.panel(...a), dress: (t) => dress(t), alive: () => Q.on, pass: (e) => pass(e), sound: () => audio.sfx.applause(2) }); world.use({ stage, covers });
+  dir.privateWear = id => stage.privateWear(id);
   function partyPage() { ui.keep = 0; const on = least(LIFE.party); ui.page('Tonight', `<div class="jobs"><button class="job open" data-a="in" ${on ? '' : 'disabled style="opacity:.5"'}><b>See who is there</b><span>A party, and whatever comes of it</span></button><button class="job open" data-a="solo"><b>Dance by herself</b><span>Pole, belly dance, samba, slow. She chooses, and people pay to watch</span></button><button class="job open" data-a="girls"><b>A night with the girls</b><span>Dance together, pose, photos and films at the Neon</span></button></div>`, { in: () => go(() => party()), solo: () => go(() => world.alone()), girls: () => world.together(() => partyPage(), { set: 'club', time: 'night', title: 'A night with the girls', name: 'Girls’ night', shop: false, line: 'The Neon has kept a corner free.', say: 'Pick a dance for everybody, or one for each.' }) }, hubBack); }
   function meet(kind) { ui.keep = 0; ui.page(kind === 'date' ? 'Who tonight?' : 'Who has time?', people(kind).map((k) => { const id = k.slice(k.indexOf('_') + 1), c = SC.CAST[id], v = T.get((kind === 'date' ? 'love_' : 'friend_') + id); return `<div class="row2"><div><b>${esc(c.n)}</b><p>${esc(c.role)}</p><p>${'♥'.repeat(clamp(Math.ceil(v), 0, 8))}</p>${kind === 'date' ? since(id) : ''}</div>${kind === 'date' && life.loves().includes(id) && life.x().rang[id] !== T.s.day ? `<button class="btn" data-a="r:${id}">Just ring</button>` : ''}<button class="btn hot" data-a="w:${k}">Go out</button></div>`; }).join(''), { r: (id) => { if (life.ring(id)) ui.note(`${esc(SC.CAST[id].n)} liked that`, 'up'); meet(kind); }, w: (k) => go(() => life.evening(kind, k.slice(k.indexOf('_') + 1))) }, hubBack); }
   const since = (id) => { const l = life.x().last[id], n = l == null ? 0 : T.s.day - l, w = life.wonders(id); return `${n >= 3 ? `<p class="${n >= 5 ? 'late' : ''}">Not seen for ${n} days${T.flag('other_' + id) ? '. There is somebody else' : T.flag('cold_' + id) ? '. It has cooled' : ''}</p>` : ''}${w ? `<p class="late">${w}</p>` : ''}`; };
@@ -212,7 +221,7 @@ export function createStory(app, d) {
   async function watch(t, tab, back) {
     if (!t || replay) return; const keep = S.story, was = canSave.on, home = Q.mode; canSave.on = false; ui.clear(); dir.end(); S.story = copy(t.state); hero = null; dir.heroDirty = true; dir.fade = 1; replay = { picks: t.picks, i: 0 }; Q.on = true;
     try { if (await play(t.start, { more: t.more }) && t.end) { Q.mode = 'over'; await credits(ENDINGS.find((e) => e.id === t.end)); } } catch (e) { console.error(e); }
-    replay = null; dir.end(); S.story = keep; canSave.on = was; hero = null; dir.heroDirty = true; ui.clear(); ui.calm(); ui.top(null); audio.music.mood(null); dir.fade = dir.fadeTo = 1;
+    replay = null; stage.undress(); dir.end(); S.story = keep; canSave.on = was; hero = null; dir.heroDirty = true; ui.clear(); ui.calm(); ui.top(null); audio.music.mood(null); dir.fade = dir.fadeTo = 1;
     if (home === 'hub' && keep && !keep.over) { await hub(); Q.mode = 'album'; } else Q.mode = home; albumPage(tab, back);
   }
   function openAlbum(tab = 'ends') { Q.on = true; Q.busy = false; Q.mode = 'album'; app.mode = 'story'; dir.fade = dir.fadeTo = 1; ui.show(true); albumPage(tab, () => { Q.on = false; Q.mode = 'off'; dir.end(); ui.show(false); app.home(); }); }

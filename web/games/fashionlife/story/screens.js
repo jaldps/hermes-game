@@ -9,6 +9,28 @@ export function createScreens({ audio, S, save, quiet }) {
   function next() { if (!cur) return; audio.unlock(); if (typing) { typing = false; clearTimeout(tm); box.querySelector('p').textContent = cur.text; box.classList.add('ok'); if (S.set.autotalk) tm = setTimeout(next, 700 + cur.text.length * 34); return; } const c = cur; cur = null; clearTimeout(tm); c.r(); }
   const still = () => performance.now() - (ui.dragged ?? -999) > 250; box.addEventListener('click', () => { if (still()) next(); }); tap.addEventListener('click', () => { if (cur && still()) next(); });
   const ui = {
+    encoreControl(name, change) {
+      root.querySelector('.encore-control')?.remove();
+      if (!change) return;
+      const button = document.createElement('button');
+      button.className = 'btn encore-control';
+      button.style.cssText = 'position:absolute;right:calc(10px + var(--sr));top:calc(60px + var(--st));pointer-events:auto;z-index:12';
+      const display = on => {
+        button.setAttribute('aria-pressed',String(on));
+        button.textContent = name + ' · Hand motion ' + (on ? 'ON' : 'OFF');
+        button.style.background = on ? '#992452' : '#271b2c';
+        button.style.color = '#fff';
+      };
+      display(false);
+      button.onpointerdown = e => e.stopPropagation();
+      button.onclick = e => {
+        e.stopPropagation();
+        const on = button.getAttribute('aria-pressed') !== 'true';
+        change(on);
+        display(on);
+      };
+      root.append(button);
+    },
     root, click, typing: () => typing,
     show(on) { root.hidden = !on; if (!on) { this.say(null); this.choices(null); this.clear(); bar.hidden = true; dark.style.opacity = 0; } },
     /** Where the picture may use the screen freely. */

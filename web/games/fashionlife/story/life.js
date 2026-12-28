@@ -21,7 +21,7 @@ export function createLife(h) {
     for (const [k, v] of Object.entries(e)) {
       const i = k.indexOf('_'), who = k.slice(i + 1); if (k.startsWith('doubt_')) stat(k, clamp(T.s.stats[k] ?? 0, 0, 100)); else if (k.startsWith('deed_')) x().at[who] = now(); else if (k.startsWith('hush_') && HELLO[who]) { const d = { money: 'bribed', favour: 'kind', truth: 'truth' }[v]; if (d) deed(who, d); } else if (DONE[k] && v === true) deed(...DONE[k]); else if (k.startsWith('friend_') && HELLO[who] && !e['deed_' + who]) { if (v >= 2) deed(who, 'kind'); else if (v <= -2) deed(who, 'hurt'); }
       if (k === 'parted' && v) { Object.assign(T.s.flags, { ['hurt_' + v]: true, ['affair_' + v]: false, parted: '' }); if (T.s.flags.partner === v) T.s.flags.partner = 'none'; for (const q of ['love_', 'doubt_']) stat(q + v, 0); ui.note(`${esc(name(v))} and she: over`, 'dn'); }
-      if (k === 'wild' && v > 0 && !T.flag('expecting')) x().drunk = now(); if (!h.watching() && FORKS.some((f) => f.k === k && f.o[v])) { const l = ((S.storyMap ??= {})[k] ??= []); if (!l.includes(String(v))) l.push(String(v)); }
+      if (k === 'wild' && v > 0) x().drunk = now(); if (!h.watching() && FORKS.some((f) => f.k === k && f.o[v])) { const l = ((S.storyMap ??= {})[k] ??= []); if (!l.includes(String(v))) l.push(String(v)); }
     } deep = 0; T.save();
   };
 
@@ -114,7 +114,7 @@ export function createLife(h) {
   /** Something goes wrong, now and then: never twice in a short time. */
   function trouble(type) { const q = x(); let l = MISHAPS.filter((m) => m.type.includes(type)); if (q.force) l = l.filter((m) => m.id === q.force); else if (rnd() > 0.24 || now() - (q.mis ?? -9) < 4 || !T.s.done.m_debut) return null; if (!l.length) return null; const fresh = l.filter((m) => m.id !== q.lastMis), m = pick(fresh.length ? fresh : l), who = m.who?.find((id) => id !== 'cassandra' || T.flag('cas_met')); q.mis = now(); q.lastMis = m.id; q.force = null; return { ...m, who, say: m.say.replaceAll('{who}', who ? name(who) : '') }; }
   /** 2: still drunk, 1: the morning after, 0: fine. Asked once, before the work. */
-  function state() { const q = x(), d = q.drunk == null ? 9 : now() - q.drunk; if (q.forceState) { const v = q.forceState; q.forceState = 0; return STATES[v]; } if (d !== 1 || rnd() < 0.35 || T.flag('expecting')) return null; q.drunk = null; return STATES[T.s.night ? 2 : 1]; }
+  function state() { const q = x(), d = q.drunk == null ? 9 : now() - q.drunk; if (q.forceState) { const v = q.forceState; q.forceState = 0; return STATES[v]; } if (d !== 1 || rnd() < 0.35) return null; q.drunk = null; return STATES[T.s.night ? 2 : 1]; }
   async function afterWork(m, r) { const s = T.s; if (r.pass && s.ch >= 2 && ['show', 'shoot', 'dance'].includes(m.type) && !s.seen.mis_admirer && !m.after && (x().forceAdmirer || rnd() < 0.09)) return h.play('mis_admirer'); return true; }
 
   // ---------------------------------------------------------------- the map

@@ -101,13 +101,33 @@ export function expectingScenes(id,c) {
         {t:'My hips only to start.',fx:{pv_touch:'hips',['touch_'+id]:'yes',heat:7},beats:[...closer(id,'pv_skin','hips')]},
         {t:'No more contact.',fx:{pv_touch:'no'},beats:[say(id,'Of course. Shall we sit?')]})]),
     ['pn_'+id]:scene(c.set,[...start,say(id,'Would you like to stay tonight as my lover? The night has its own fee.'),
-      pick({t:'Stay the night.',fx:{pv_night:'yes',['night_'+id]:'yes',whisper:1},beats:[me('Yes. I want that too.'),['fx','fade'],['narr','They spent the night as lovers. The morning found two cups cooling by the window.']]},
+      pick({t:'Stay the night.',fx:{pv_night:'yes',['night_'+id]:'yes',whisper:1},beats:[me('Yes. I want that too.'),['fx','fade']]},
         {t:'Go home.',fx:{pv_night:'no',['night_'+id]:false},beats:[me('My own bed tonight.')]})])
   };
 }
 
+function firstMorning(watcher) {
+  const other = watcher === 'me' ? paz : me, seated = watcher === 'me' ? me : paz;
+  return pick(
+    {t: 'Talk about the dance.',beats:[
+      seated('About last night, in the chair… I got carried away. I’m sorry.'),
+      other('Hey. It’s okay.'),
+      pick({t:'Business is business.',fx:{sis_answer:'business'},beats:[other('Business is business. We did the job and we got paid.')]},
+           {t:'I enjoyed it too.',fx:{sis_answer:'enjoyed'},beats:[other('Honestly? I enjoyed it too. I’m glad you told me.')]}),
+      seated('Can we keep this between us? Even from Mum?'),
+      other('Especially from Mum. Our secret.'),['set',{sis_secret:true}]
+    ]},
+    {t:'Leave the dance in the past.'}
+  );
+}
 export const debrief = scene('loft',[...kitchen,
   iff({sis_late:true},[['narr','The following morning, just before the first bus.']]),
+  iff({sis_two:'both',sis_first_done:false},[
+    iff({sis_watcher:'paz'},[firstMorning('paz')]),
+    iff({sis_watcher:'me'},[firstMorning('me')]),
+    ['set',{sis_first_done:true}]
+  ]),
+  iff({sis_shared:true},[['narr','At sunrise, Paz ordered three coffees and a ridiculous number of rolls.']]),
   ['narr','Paz tipped the coins out of her shoes. One rolled under the fridge. Neither of them moved.'],
   paz('I made {paz_pay}. Now tell me about {sis_n}.'),
   iff({sis_two:['both','me']},[me('As a lover? Tender. I thought the music had stopped. It was just that I’d stopped listening.')],
@@ -163,17 +183,44 @@ export function styling(id, set) {
   ]);
 }
 
+function changeForNight(who) {
+  const key = who === 'me' ? 'pv_minimal' : 'sis_minimal';
+  return iff({[key]:false},[
+    say(who,'Give me a minute to slip out of this outfit. I’m keeping the stickers and the band.'),
+    ['changeForNight',[who]], ['wait',.7]
+  ]);
+}
+
+function bedside(partner, first, second) {
+  const offset = second ? -.8 : -.48;
+  return [
+    ['bedPose',first,'sit',offset],
+    ...(second ? [['bedPose',second,'sit',.8]] : []),
+    ['wait',1.4], ['bedPose',partner,'sit',second ? 0 : .48], ['wait',1],
+    ['bedPose',partner,'lie',second ? 0 : .48], ['wait',1.5],
+    ['bedPose',first,'lie',offset], ['wait',1.1],
+    ...(second ? [['bedPose',second,'lie',.8],['wait',1.1]] : []),
+    ['fx','hearts'], ['wait',2.5], ['fx','fade']
+  ];
+}
+
 function timeAlone(who, partner) {
   const her = t => say(who,t), them = t => say(partner,t);
   return [
     ['put',who,'mid','idle'],['put',partner,'right','idle'],['cam','two',partner],
     them('The light by the bed has two settings. Too bright and completely dark.'),
     her(who === 'paz' ? 'Open the curtains. There’s a whole city out there doing the lighting for us.' : 'Then leave the curtains open and turn it off.'),
+    changeForNight(who),
     ['do',who,'hold_hands',partner],['wait',1.2],
     them('What would you like to remember about tonight?'),
     pick({t:'A slow dance before bed.',beats:[['do',who,'slow_dance',partner],['wait',2],her('This. You counting under your breath when you thought I couldn’t hear.'),them('It worked better downstairs. I had shoes on.')]},
       {t:'A kiss by the window.',beats:[her('Kiss me?'),them('Yes.'),['do',who,'kiss',partner],['wait',2],['do',who,'fore',partner],her('There. Now I know what I’ll remember.')]}),
-    ['narr','They stayed together as lovers. Outside, the lights went out one window at a time.'],['fx','fade']
+    them('Can I hold you a little closer?'),her('Yes. Here, give me your hand.'),
+    ['do',who,'guide_close',partner],['wait',1.4],
+    her('Your heart is racing. I can feel it from here.'),them('You’re the one who put my hand there.'),
+    ['dance_end'],['do',who,'fore',partner],['wait',1],
+    her(who === 'paz' ? 'All right. Time for some fun.' : 'Come here. Time to make that dream of yours come true.'),
+    ...bedside(partner,who)
   ];
 }
 export function nightRoom(id, guest) {
@@ -183,17 +230,35 @@ export function nightRoom(id, guest) {
       ['put','paz','left','idle'],['put','me','mid','idle'],['put',id,'right','idle'],['cam','wide'],
       ['narr','Upstairs, the music from the ballroom was barely audible. Paz tried the switch twice.'],
       paz('Which of these turns off the chandelier?'),say(id,'The one marked curtains. Don’t ask.'),
+      changeForNight('me'),changeForNight('paz'),
+      iff({pv_minimal:true,sis_minimal:true},[
+        paz('I kept meaning to tell you downstairs. Your shoulders look beautiful in that light.'),
+        me('And look at you. Those curves and that smile. You look so sure of yourself tonight.'),
+        paz('I had a good teacher. Thank you.')
+      ]),
       me('We’re spending the night with you as lovers. Can we leave the business downstairs?'),
       say(id,'Gladly. I’ve already forgotten what time breakfast is.'),
       pick({t:'Ask for one last dance.',beats:[['do','me','slow_dance',id],['wait',2],['dance_end'],paz('My turn. This time I’m leading.'),['do','paz','slow_dance',id],['wait',2]]},
         {t:'Sit by the window and talk.',beats:[me('Tell us something you never tell your guests.'),say(id,'I’m afraid of sleeping alone in a house this big.'),paz('Tonight you won’t have to.')]}),
-      ['fx','fade'],['narr','At sunrise, Paz ordered three coffees and a ridiculous number of rolls.']
+      me('All right. Let’s get to the part we came for.'),...bedside(id,'me','paz')
     ],[
       iff({sis_two:['me','both']},timeAlone('me',id)),
-      iff({sis_two:'both'},[['exit','me','offL'],['exit',id,'offR'],['narr','Across the hall, a few hours earlier…']]),
+      iff({sis_two:'both'},[['roomReset'],['put','paz','left','idle'],['put',guest,'right','idle'],['cam','wide'],['narr','Across the hall, a few hours earlier…']]),
       iff({paz_did:'night'},timeAlone('paz',guest))
     ])
   ]), empty:true};
+}
+
+export function morningAfter(c) {
+  return {set:'loft', time:'morning', beats:[
+    ['put','me','seatA','sit'],['cam','wide'],
+    ['narr', c.yes ?? 'The morning found two cups cooling by the window.'],
+    ...(c.yes && c.perk ? [['narr','What it opened: '+c.perk+' What it closed: two houses with clean windows have stopped returning calls.']] : [])
+  ]};
+}
+
+export function soloRoom(id) {
+  return {...scene('suite', [['music','soft'], ...timeAlone('me',id)]), empty:true};
 }
 
 const lines = {

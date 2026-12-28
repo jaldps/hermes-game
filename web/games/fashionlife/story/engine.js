@@ -4,6 +4,7 @@ import { furnish, buildSet, HALLSPOTS, HALLSEATS } from './sets.js';
 import { poses, isSit, isDance, PAIRS } from './gestures.js';
 import { buildGuest, speaking } from './people.js';
 import { danceTo } from '../../runway/dances.js';
+import { BOUDOIR } from '../../runway/poses_more.js';
 import { HEEL_UP, flip, inTrousers } from '../../runway/poses.js';
 import { makeProp } from '../../runway/props.js';
 import { held, carry } from './held.js';
@@ -50,12 +51,23 @@ export class Director {
     this.shot = { k: 'wide', id: null }; this.held = 2; this.cut = 1; this.count = 0; const stage = []; for (const b of sc.beats) { if (b[0] === 'put') stage.push(b); else if (['say', 'enter', 'think', 'choice'].includes(b[0])) break; } for (const b of stage) this.place(b[1], b[2], b[3]); if (sc.empty) { for (const a of this.extras ?? []) this.drop(a); this.extras = []; } else if (newPlace) this.crowd(); this.lead = 'me'; this.ui.loading(false); this.fadeTo = 0; this.update(0.016);
     const r = await this.run(sc.beats, alive, new Set(stage)); if (!alive()) return null; this.ui.say(null); this.playing = false; return { go: r?.go ?? null };
   }
-  stop() { this.tokens++; this.playing = false; this.ui.say(null); this.ui.choices(null); this.resume?.(); }
+  stop() { this.ui.encoreControl?.(); this.tokens++; this.playing = false; this.ui.say(null); this.ui.choices(null); this.resume?.(); }
   end() { this.stop(); for (const a of this.pool.values()) this.drop(a); this.pool.clear(); this.on.clear(); this.clearPlace(); this.hall(-1); this.fade = this.fadeTo = 0; this.lights.pop.intensity = 0; }
 
   async run(beats, alive, done) {
+    let encoreReply = null;
     for (const b of beats) {
       if (!alive()) return; if (done?.has(b)) continue; const [k, a, c, d, e] = b;
+      // Finish the current line before switching. Keep the final stage reset
+      // even if the button was first pressed during the very last pause.
+      if (encoreReply?.motion?.started) {
+        if (!encoreReply.played) {
+          encoreReply.played = true;
+          await this.run(encoreReply.lines, alive);
+          if (!alive()) return;
+        }
+        if (k !== 'encore') continue;
+      }
       if (k === 'say' && a !== 'me' && this.hello) { const h = this.hello(a, this.sceneId); if (h && (await this.run(h, alive))?.go) return; if (!alive()) return; }
       if (k !== "say" && k !== "think" && k !== "narr") this.ui.hush?.(); if (k === 'put') this.place(a, c, d); else if (k === 'enter') { this.enter(a, c, d); await this.wait(0.5); }
       else if (k === 'walk') { this.walk(a, c); await this.wait(0.7); } else if (k === 'exit') { this.exit(a, c); await this.wait(0.35); }
@@ -66,11 +78,42 @@ export class Director {
         }
         await this.wait(.85);
       }
+      else if (k === 'changeForNight') {
+        this.release_();
+        await this.fx('fade');
+        if (!alive()) return;
+        for (const id of a) {
+          const actor = this.on.get(id);
+          if (!actor) continue;
+          this.release(actor);
+          this.hide(actor);
+          this.on.delete(id);
+          this.privateWear(id);
+          await this.load(id);
+          if (!alive()) return;
+          this.place(id,id === 'me' ? 'mid' : 'left','idle');
+        }
+        this.fadeTo = 0;
+        this.camera('wide');
+      }
+      else if (k === 'bedPose') this.bedPose(a,c,d);
+      else if (k === 'roomReset') {
+        for (const actor of this.on.values()) this.hide(actor);
+        this.on.clear();
+        this.fadeTo = 0;
+      }
       else if (k === 'encore') {
-        if (a) this.encore(a,c);
-        else {
+        if (a) {
+          this.encore(a,c);
+          if (d && [a,c].every(id => ['me','paz','mum'].includes(id))) {
+            encoreReply = {motion:this.on.get(c)?.encoreHand, lines:d, played:false};
+          }
+        } else {
+          encoreReply = null;
+          this.ui.encoreControl?.();
           this.exchange = null;
           for (const actor of this.on.values()) if (actor.what === 'encore') {
+            actor.encoreHand = null;
             this.unchair(actor);
             actor.seat = false;
             this.pose(actor,'idle',.45);
@@ -97,7 +140,11 @@ export class Director {
   wait(s, always) { if (this.skip && !always) return Promise.resolve(); return new Promise((r) => { this.waits ??= []; this.waits.push({ t: s, r }); }); }
 
   // ---------------------------------------------------------------- moving people
-  hide(a) { a.g.root.visible = false; this.unhold(a); a.path = a.pair = a.slide = null; if (a.chair) { this.scene.remove(a.chair); a.chair.userData.dispose(); a.chair = null; } a.seat = null; }
+  hide(a) {
+    if (a.encoreHand) this.ui.encoreControl?.();
+    a.encoreHand = null;
+    a.bedY = 0; a.bedMove = null;
+    a.g.root.visible = false; this.unhold(a); a.path = a.pair = a.slide = null; if (a.chair) { this.scene.remove(a.chair); a.chair.userData.dispose(); a.chair = null; } a.seat = null; }
   free(x, z, who, r = 0.92) { for (const o of this.on.values()) if (o !== who && Math.hypot((o.path?.x ?? o.x) - x, (o.path?.z ?? o.z) - z) < r) return false; return true; }
   target(id, spot) {
     const a = this.pool.get(id), s = this.seats[{ seatA: 'A', seatB: 'B', seatC: 'C' }[spot]]; if (s) { const f = 0.3; let [x, z, ry] = s; if (!this.free(x + Math.sin(ry) * f, z + Math.cos(ry) * f, a, 0.55)) { x += Math.cos(ry) * 0.85; z -= Math.sin(ry) * 0.85; } return { x: x + Math.sin(ry) * f, z: z + Math.cos(ry) * f, ry, seat: 1 }; }
@@ -148,7 +195,42 @@ export class Director {
     };
     set(lead,-.94,.75,1.05,[clip]);
     set(seated,1.14,.9,-1.12,Object.assign(poses,{t:1.15}));
+    // Only edit private copies. The source pose is shared with photo mode.
+    for (const p of poses) p.ls = poses[0].L;
+    seated.encoreHand = { active:false, phase:0 };
+    this.ui.encoreControl?.(this.nameOf(watcher), on => {
+      const motion = seated.encoreHand;
+      if (!motion) return;
+      if (on && !motion.started) {
+        motion.started = true;
+        this.state.apply({ sis_watcher: watcher });
+      }
+      motion.active = on;
+      for (const p of poses) p.aR = on
+        ? { on:'hips', a:[-.045,-.025,.16], k:[-1,-.6,.1], h:[.16,-.32,.38] }
+        : HEEL_UP.aR;
+      seated.gt = 0;
+      seated.g.strike(poses[seated.i], .65);
+    });
     this.exchange = { [dancer]:watcher, [watcher]:dancer };
+  }
+  bedPose(id, mode, offset) {
+    const a = this.show(id);
+    this.release(a);
+    this.unchair(a);
+    const sit = mode === 'sit';
+    const base = BOUDOIR.find(p => p.n === (sit ? 'Edge of the bed' : 'Lying back on the bed'));
+    const pose = sit ? { ...base, seat:.68/(a.g.k*a.g.S),
+      L:{...base.L,a:[.33,0,.32],k:[.43,.7,1]},
+      R:{...base.R,a:[-.33,0,.32],k:[-.43,.7,1]} } : {
+      ...base, hd:[.1,offset > 0 ? -.18 : .18,0], aL:{...base.aL,a:[.135,.08,.03]}
+    };
+    const x = -.9+offset, z = sit ? -1.16 : -2.48, y = sit ? 0 : .68;
+    a.bedMove = {time:0,x0:a.x,z0:a.z,y0:a.bedY ?? 0,x,z,y};
+    Object.assign(a,{
+      h:0,want:0,path:null,slide:null,seat:true,what:'bedPose',list:[pose],i:0,gt:0});
+    a.g.strike(pose,.85);
+    if (this.shot.k !== 'bed') this.camera('bed',id);
   }
   unchair(a) { if (a.chair) { this.scene.remove(a.chair); a.chair.userData.dispose(); a.chair = null; } }
   atHome(a) { return !a.g.guest && AT_HOME.has(a.id) && !(a.g.belly?.value > 0.15) && !this.carries?.(a.id); }
@@ -206,11 +288,12 @@ export class Director {
     else if (sh.k === 'orbit' && a) { T.set(a.x, this.headY(a) * 0.62, a.z); hh = 2.2; ww = 1.3; az = clamp((sh.side ?? 1) * (0.75 - t * 0.13), -0.75, 0.75); el = 0.07; }
     else if (sh.k === 'over' && a) { const b = this.partner(a); if (b) { this.headOf(b, T); T.y -= 0.2; this.headOf(a, _b); const dx = _b.x - T.x, dz = _b.z - T.z; az = clamp(Math.atan2(dx, dz + 1.1), -max, max) ; ww = 1.25; hh = 1.45; el = 0.05; const s = Math.sign(dx) || 1; az -= s * 0.16; } else { this.headOf(a, T); hh = 1.3; ww = 1; } }
     else if (sh.k === "home" && a) { T.set(a.x, 1.42, a.z); hh = 2.95; ww = port ? 1.7 : sh.wide ? 4.6 : 3; az = 0.1 * Math.sin(t * 0.2); el = 0.04; }
+    else if (sh.k === 'bed') { T.set(-.9,1.12,-2.12); hh=3.35; ww=3.45; az=.11; el=.51; }
     else if (sh.k === "track" && a) { T.set(a.x, 1.38, a.z); hh = 3.0; ww = 1.5; az = (sh.back ? 0.35 : 0.14) * (sh.side ?? 1); el = sh.back ? 0.12 : 0.03; }
     else if (sh.k === "pose" && a) { T.set(a.x, 1.38, a.z); hh = 2.95 - Math.min(0.25, t * 0.06); ww = 1.5; az = 0.16 * (sh.side ?? 1); el = 0.03; }
     else if (sh.k === "fit" && this.group) { let l = 9, q = -9, u = 0, dn = 9, zz = 0, n = 0; for (const o of this.group) for (let i = 1; i < 18; i++) { o.g.boneList[i].getWorldPosition(_b); l = Math.min(l, _b.x); q = Math.max(q, _b.x); u = Math.max(u, _b.y); dn = Math.min(dn, _b.y); zz += _b.z; n++; } el = Math.max(0.05, sh.el || 0); if (sh.crop) { dn = u - 0.95; } T.set((l + q) / 2, (u + 0.35 + Math.max(0, dn - 0.2)) / 2, zz / n); ww = q - l + 0.8; hh = Math.max(1.25, u + 0.6 - Math.max(0, dn - 0.2) + (sh.el || 0) * 1.4); }
     else { if (list.length) { let l = 9, q = -9, zz = 0; for (const o of list) { l = Math.min(l, o.x); q = Math.max(q, o.x); zz += o.z; } T.set((l + q) / 2, 1.32, zz / list.length); ww = Math.max(2.4, q - l + 1.5); if (port) ww = Math.min(ww, 4.4); } hh = 2.95; az = 0.13 * Math.sin(t * 0.16 + 0.6); el = 0.045; }
-    const wantOff = this.clear(a, sh, T, az, max); sh.off = this.cut || sh.off == null ? wantOff : sh.off + (wantOff - sh.off) * Math.min(1, dt * 2); az += sh.off;
+    const wantOff = sh.k === 'bed' ? 0 : this.clear(a, sh, T, az, max); sh.off = this.cut || sh.off == null ? wantOff : sh.off + (wantOff - sh.off) * Math.min(1, dt * 2); az += sh.off;
     const dist = Math.max(hh / (2 * tn), ww / (2 * tn * asp)) + 0.15; if (el > 0.2 && this.set && !this.set.open) el = Math.min(el, Math.asin(clamp((3.95 - T.y) / dist, 0.05, 1))); const ce = Math.cos(el); _c.set(T.x + Math.sin(az) * ce * dist, T.y + Math.sin(el) * dist, T.z + Math.cos(az) * ce * dist); const lim = this.set?.open ? 9 : this.hallOn ? 8 : 5.9; _c.x = clamp(_c.x, -lim, lim); _c.y = Math.max(0.28, _c.y);
     const M = this.mine; if (M) { if (this.hallOn && a) { M.at.z += a.z - (M.z0 ?? a.z); M.z0 = a.z; } const c = Math.cos(M.el); T.copy(M.at); let r = M.r; if (this.set && !this.set.open && M.el > 0.05) r = Math.min(r, Math.max(0.75, (4.1 - T.y) / Math.sin(M.el))); _c.set(T.x + Math.sin(M.az) * c * r, Math.max(0.2, T.y + Math.sin(M.el) * r), T.z + Math.cos(M.az) * c * r); _c.x = clamp(_c.x, -lim, lim); }
     const k = this.cut ? 1 : 1 - Math.exp(-(M ? 16 : sh.k === "track" ? 9 : 3.2) * dt); this.look.lerp(T, k); this.eye.lerp(_c, k); this.cut = 0; cam.position.copy(this.eye); if (this.shake > 0) { this.shake -= dt; const s = this.shake * 0.06; cam.position.x += Math.sin(this.t * 61) * s; cam.position.y += Math.sin(this.t * 47) * s; }
@@ -240,6 +323,22 @@ export class Director {
     this.frame(dt);
   }
   live(a, dt) {
+    if (a.bedMove) {
+      const m = a.bedMove;
+      const u = Math.min(1,(m.time += dt)/.85), blend = u*u*(3-2*u);
+      a.x = m.x0 + (m.x-m.x0)*blend;
+      a.z = m.z0 + (m.z-m.z0)*blend;
+      a.bedY = m.y0 + (m.y-m.y0)*blend;
+      if (u===1) a.bedMove=null;
+    }
+    if (a.encoreHand?.active) {
+      const m = a.encoreHand;
+      m.phase += dt * 2.15;
+      const pos = a.list[a.i].aR.a;
+      pos[0] = -.032 + .012 * Math.sin(m.phase);
+      pos[1] = -.026 + .024 * Math.cos(m.phase);
+      pos[2] = .146 + .012 * Math.sin(m.phase + .6);
+    }
     const g = a.g; if (a.id !== 'me' && g.belly) { const v = this.carries?.(a.id) ? 1 : 0; if (a.manual) g.belly.value = v; if (v) { swell.k = BELLY.value = v; } } if (g.belly && !a.extra) { const two = g.belly.value > 0.3; if (two && g.way !== WALK7) { a.way = g.way; g.way = WALK7; } else if (!two && a.way) { g.way = a.way; a.way = null; } }
     if (a.manual && !a.path) { if (g.belly && a.id === 'me') { g.belly.value = this.bump?.() ?? 0; swell.k = BELLY.value = g.belly.value || 0.6; } g.root.position.set(a.x, a.y ?? 0, a.z); g.heading = a.h; g.gaze = this.cam.position; a.sm = damp(a.sm ?? 0.3, a.mood, 5, dt); g.setSmile(a.sm); if (g.talk) g.talk.value = 0; return; }
     if (a.path) {
@@ -249,7 +348,7 @@ export class Director {
       if (a.slide) { a.x = damp(a.x, a.slide.x, 7, dt); a.z = damp(a.z, a.slide.z, 7, dt); if (Math.hypot(a.x - a.slide.x, a.z - a.slide.z) < 0.004) a.slide = null; } if (!a.pair && !a.extra) { if (!a.seat) a.want = this.face(a) + (a.turnBy ?? 0) * (this.face(a) < 0 ? -1 : 1); a.h += wrap((a.want ?? a.h) - a.h) * (1 - Math.exp(-(isDance(a.what) ? 8 : 4.5) * dt)); } else if (a.pair) a.h += wrap((a.want ?? a.h) - a.h) * (1 - Math.exp(-7 * dt));
       if (a.list && a.list.length > 1) { a.gt += dt; const quick = a.speaking || !TALK.includes(a.what); if (a.gt > a.list.t * (0.82 + 0.4 * Math.abs(Math.sin(a.i * 2.3 + a.seed))) && quick) { a.gt = 0; a.i = (a.i + 1) % a.list.length; g.strike(a.list[a.i], Math.min(0.7, a.list.t * 0.72)); } }
     }
-    g.root.position.set(a.x, 0, a.z); g.heading = a.h; const o = a.extra ? null : this.on.get(this.exchange?.[a.id]) ?? (this.speaker && this.speaker !== a ? this.speaker : this.partner(a)); if (!a.path && !a.extra) { const e = (a.eyes ??= V(a.x, 2, a.z + 3)); if (o) this.headOf(o, _b); else _b.copy(this.cam.position); if (a.what === 'look_back' || a.what === 'camera') _b.copy(this.cam.position); const w = Math.sin(this.t * 0.31 + a.seed * 3); if (w > 0.94) _b.x += 0.7; e.lerp(_b, 1 - Math.exp(-6 * dt)); g.gaze = e; } else g.gaze = null;
+    g.root.position.set(a.x, a.bedY ?? 0, a.z); g.heading = a.h; const o = a.extra ? null : this.on.get(this.exchange?.[a.id]) ?? (this.speaker && this.speaker !== a ? this.speaker : this.partner(a)); if (!a.path && !a.extra) { const e = (a.eyes ??= V(a.x, 2, a.z + 3)); if (o) this.headOf(o, _b); else _b.copy(this.cam.position); if (a.what === 'look_back' || a.what === 'camera') _b.copy(this.cam.position); const w = Math.sin(this.t * 0.31 + a.seed * 3); if (w > 0.94) _b.x += 0.7; e.lerp(_b, 1 - Math.exp(-6 * dt)); g.gaze = e; } else g.gaze = null;
     a.mouth = damp(a.mouth, a.speaking && this.ui.typing?.() ? 0.25 + 0.75 * Math.abs(Math.sin(this.t * 13 + a.seed) * Math.sin(this.t * 7.3)) : 0, 22, dt); if (g.talk) g.talk.value = a.mouth; a.sm = damp(a.sm ?? a.mood, a.mood * (a.speaking ? 0.75 : 1), 5, dt); g.setSmile(a.sm); if (g.belly && a.id === 'me') BELLY.value = swell.k = g.belly.value > 0.15 ? g.belly.value : 0.6; if (g.belly) g.belly.value = damp(g.belly.value, a.id === 'me' ? this.bump?.() ?? (this.state.flag('pregnant') ? 1 : 0) : this.carries?.(a.id) ? 1 : 0, 9, dt);
   }
 

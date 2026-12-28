@@ -2,7 +2,7 @@
 // how the two of them work one client together, and what they tell each other about it afterwards, at two in the morning.
 // Paz is twenty-two and answers for herself. The evening is for both, but whatever is more than an evening is asked of each of them alone; and a lie is found out at the door.
 import { CLIENTS7 } from './script7.js';
-import { nightRoom, styling, invitation, debrief, wardrobe, advice, expectingScenes } from './privateArc.js';
+import { nightRoom, soloRoom, morningAfter, styling, invitation, debrief, wardrobe, advice, expectingScenes } from './privateArc.js';
 import { scenes } from './write.js';
 import { CLIENTS } from './script5.js';
 import { CLIENTS8, contactOffer } from './script8.js';
@@ -326,7 +326,14 @@ function sistersEncore(host, guest) {
       L(dancer, pazLeads ? 'You always get the first eight counts. Tonight they’re mine.' : 'You taught me that turn in the kitchen. Let me show you what I did with it.'),
       L(watcher, 'Then I want the best seat in the house.'),
       ['walk',host,'backR'], ['walk',guest,'backL'], ['wait',1.3],
-      ['encore',dancer,watcher], ['cam','wide'], ['wait',2.5],
+      ['encore',dancer,watcher,[
+        ['cam','wide'], L(dancer,'Are you touching yourself?'),
+        ['cam','two',watcher], L(watcher,'Ohhh… yeah… keep… keep doing it… I’m almost there.'),
+        ['cam','wide'], L(dancer,'Do you like it?'),
+        L(watcher,'OHH!!! Yeah, I LOVE it!! Ohhh!!! I’m… I’m… oh my God!'),
+        L(dancer,'I noticed. You made a mess of your crotch.'),
+        ['fx','spotlight'], ['wait',.8]
+      ]], ['cam','wide'], ['wait',2.5],
       L(dancer,'Ahhh… keep looking at me. Do you like it?'),
       ['cam','two',watcher], ['narr','A low moan escaped her before she could answer.'],
       L(watcher,pazLeads ? 'Uhhh… yes, Paz. When did you learn to do that?' : 'Ahmm… yes. Oh God! You kept the turn!'),
@@ -419,6 +426,8 @@ for (const [id, c] of Object.entries(ALL)) {
 }
 
 for (const [id, o] of Object.entries(SISTER)) {
+  SCENES9['pv_morning_'+id] = morningAfter(ALL[id]);
+  SCENES9['solo_suite_'+id] = soloRoom(id);
   SCENES9['suite_'+id] = nightRoom(id, COMPANY[id][0]);
   const request = styling(id, ALL[id].set);
   if (request) SCENES9['style_'+id] = request;

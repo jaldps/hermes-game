@@ -1247,7 +1247,7 @@ export function evenings(list, to) { for (const [id, c] of Object.entries(list))
     { t: 'No hands. But I do know what that pole is for.', fx: { pv: 'pole', fame: 1 }, beats: [['do', 'me', 'flirt'], ['fx', 'spotlight'], L(id, c.pole, 'surprise')] },
   ]]] };
   to['pn_' + id] = { set: c.set, time: 'night', beats: [['put', id, 'right', 'think'], ['put', 'me', 'mid', 'idle'], ['cam', 'two', id], ['music', 'soft'], L(id, c.offer, 'talk'), ['cam', 'close', 'me'], ['choice', [
-    { t: 'Stay the night as lovers', fx: { pv_night: 'yes', ['night_' + id]: 'yes' }, beats: [['do', 'me', 'hold_hands', id], ['wait', 1], ['fx', 'fade'], ['narr', c.yes], ['set', { whisper: 1, rep: -7, brands: -1, heat: 14, charm: 1, fame: 1 }], ['narr', `What it opened: ${c.perk} What it closed: two houses with clean windows have stopped returning calls.`]] },
+    { t: 'Stay the night as lovers', fx: { pv_night: 'yes', ['night_' + id]: 'yes' }, beats: [['do', 'me', 'hold_hands', id], ['wait', 1], ['fx', 'fade'], ['set', { whisper: 1, rep: -7, brands: -1, heat: 14, charm: 1, fame: 1 }]] },
     { t: 'Thank you, no. The car, please.', fx: { pv_night: 'no', ['night_' + id]: false, rep: 4, brands: 1 }, beats: [['do', 'me', 'nod'], L(id, c.no), ['think', 'The word went down in the lift ahead of me. By the morning somebody with clean windows had heard it.']] },
     ...(c.paz ? [{ t: 'I have a sister. She might like the walking.', fx: { pv_night: 'paz', ['night_' + id]: 'paz', ['pazfor_' + id]: true, pv_name: c.n, paz_offer: id }, beats: [L(id, c.paz, 'think')] }] : []),
   ]]] };
