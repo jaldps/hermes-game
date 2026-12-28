@@ -1,13 +1,13 @@
 [
  {
   "name": "menu",
-  "seconds": 137,
+  "seconds": 116,
   "errors": [],
   "notes": []
  },
  {
   "name": "menu-f",
-  "seconds": 164,
+  "seconds": 149,
   "errors": [],
   "notes": [
    "ok 7 faces"
@@ -15,7 +15,7 @@
  },
  {
   "name": "menu-m",
-  "seconds": 166,
+  "seconds": 152,
   "errors": [],
   "notes": [
    "ok 6 faces"
