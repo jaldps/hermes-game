@@ -6,6 +6,7 @@ export const ICON = {
   pause: P('M6 4h4v16H6zM14 4h4v16h-4z'), gear: P('M10 2h4l.6 2.800 1.900.8L19 4l2.600 2.800-1.500 2.400.8 1.900 2.600.9-2.600.9-.8 1.900 1.500 2.400L19 20l-2.500-1.600-1.900.8L14 22h-4l-.6-2.800-1.900-.8L5 20l-2.600-2.800 1.500-2.400-.8-1.900L.5 12l2.600-.9.800-1.900L2.400 6.800 5 4l2.500 1.600 1.900-.8zM12 8.500a3.500 3.500 0 100 7 3.500 3.500 0 000-7z', 'currentColor', 'fill-rule="evenodd"'),
   home: P('M12 2.500L1.500 12H5v9h5v-6h4v6h5v-9h3.500z'), left: P('M16 3L6 12l10 9z'), right: P('M8 3l10 9-10 9z'), lock: P('M6 10V7a6 6 0 0112 0v3h2v12H4V10zM9 10h6V7a3 3 0 00-6 0z', 'currentColor', 'fill-rule="evenodd"'),
   star: P('M12 1.500l3.200 6.800 7.300 1-5.300 5.200 1.300 7.400L12 18.300l-6.500 3.600 1.300-7.400L1.500 9.300l7.300-1z'), bolt: P('M14 1L4 14h6l-2 9L20 9h-7z'), jump: P('M12 2l9 10h-5.500v5h-7v-5H3zM5 19.500h14v2.500H5z'), heart: P('M12 21.500C4 15.500 1.500 12 1.500 8A5.500 5.500 0 0112 5.500 5.500 5.500 0 0122.500 8c0 4-2.500 7.500-10.500 13.500z'),
+  fist: P('M5 9.500V7a2 2 0 013.500-1.300A2 2 0 0112 5.300a2 2 0 013.500.4A2 2 0 0119 7v6.500c0 4-2.500 7.500-7 7.500-3.800 0-6-2-7-5.500L4 12a1.800 1.800 0 011-2.500zM8.300 8.500v3.200M12 8.200v3.500M15.600 8.500v3.200', 'currentColor', 'stroke="#101a2c" stroke-width="1.300"'),
   brake: P('M7.500 1.500h9l6 6v9l-6 6h-9l-6-6v-9zM6 10.500v3h12v-3z', 'currentColor', 'fill-rule="evenodd"'),
   turn: '<svg viewBox="0 0 48 48"><path d="M15 43V25q0-9 9-9h6" fill="none" stroke="currentColor" stroke-width="8.500" stroke-linecap="square"/><path d="M28 4l17 12-17 12z" fill="currentColor"/></svg>',
   hand: '<svg viewBox="0 0 24 24"><path d="M9 11V4a2 2 0 014 0v6l5.500 1.500c1.500.5 2 1.500 1.800 3L19.500 20c-.3 1.500-1 2-2.500 2h-5c-1 0-2-.5-2.500-1.300L5 15c-1-1.500 1-3 2.300-1.900z" fill="#fff" stroke="#101a2c" stroke-width="1.500" stroke-linejoin="round"/></svg>',
@@ -21,18 +22,33 @@ export function initUI(handler) {
   act = handler;
   root.innerHTML = `<div class="vig" id="vig"></div><div id="hud">
   <div class="top"><button class="ib" data-a="pause" aria-label="Pause">${ICON.pause}</button><div class="spd"><b id="speed">0</b><small>km/h</small></div><div class="place"><b id="place">1</b><small id="of">/5</small></div></div>
-  <div class="row"><div class="bars"><div class="bar hp">${ICON.heart}<i><u id="hp"></u></i></div><div class="bar pw">${ICON.bolt}<i><u id="pw"></u><s></s></i></div></div><div class="rt"><div class="time" id="time">0:00.00</div><div class="mu" id="mult"></div></div></div>
+  <div class="row"><div class="bars"><div class="bar hp">${ICON.heart}<i><u id="hp"></u></i></div><div class="bar pw">${ICON.bolt}<i><u id="pw"></u><s></s></i></div><div class="bar fi">${ICON.fist}<i><u id="fi"></u></i></div></div><div class="rt"><div class="time" id="time">0:00.00</div><div class="mu" id="mult"></div></div></div>
   <canvas id="map" width="200" height="200"></canvas>
   <div class="turn" id="turn">${ICON.turn}</div><div class="pop" id="pop"></div><div class="big" id="count"></div><div class="hint" id="hint"></div><div class="goal" id="goal"></div><div class="line" id="line"></div>
-  <div class="pad" id="pad"><i id="knob"></i></div>
-  <button class="cb brake" id="bBrake">${ICON.brake}<span id="bl">Brake</span></button><button class="cb boost" id="bBoost">${ICON.bolt}<span>Boost</span></button><button class="cb jump" id="bJump">${ICON.jump}<span id="jl">Jump</span></button></div>
+  <div class="pad rest" id="pad"><i id="knob"></i></div><div class="guide" id="guide"><p class="gs"><b>Left thumb</b>steers</p><p class="gb"><b>Right thumb</b>buttons</p><p class="g1"><b>One hand?</b>Flick up: jump. Pull down: brake. Double tap: hit or boost.</p></div>
+  <div class="foe" id="foe"><b id="foeN"></b><i><u id="foeB"></u></i></div><div class="warn" id="warnL">!</div><div class="warn r" id="warnR">!</div><div class="bust" id="bust"><b>Patrol</b><i><u id="bustB"></u></i></div><div class="pow" id="pow"></div>
+  <button class="cb hit" id="bHit">${ICON.fist}<span id="hl">Punch</span></button><button class="cb brake" id="bBrake">${ICON.brake}<span id="bl">Brake</span></button><button class="cb boost" id="bBoost">${ICON.bolt}<span>Boost</span></button><button class="cb jump" id="bJump">${ICON.jump}<span id="jl">Jump</span></button></div>
   <div class="scr" id="menu"></div><div class="scr dim" id="pause"></div><div class="scr dim" id="over"></div><div class="scr" id="win"></div><div class="veil" id="veil"><b>Ridgeline</b><small>Building the trail…</small></div>`;
   root.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b.dataset.v); });
   root.addEventListener('change', (e) => { if (e.target.dataset.k) act('slide', e.target.dataset.k + ':' + e.target.value); });
 }
+const HIT = { punch: 'Punch', kick: 'Kick', grab: 'Grab!' };
+/** everything about the fight: own strength, who is in reach, what the hit button does, the patrol */
+export function fight(race, W) {
+  const p = race.player, a = race.aim, w = p.weapon, foe = a.at ?? [...race.all].filter((r) => r !== p && !r.out && r.crashT <= 0 && Math.abs(r.s - p.s) < 13).sort((x, y) => Math.abs(x.s - p.s) - Math.abs(y.s - p.s))[0];
+  css('fi', 'transform', `scaleX(${Math.max(0, p.st / 100).toFixed(2)})`); set('hl', a.kind === 'swing' && w ? `${W[w.id].name.split(' ').pop()} ${w.uses}` : HIT[a.kind] ?? 'Punch');
+  const b = $('#bHit').classList; b.toggle('ready', !!a.at); b.toggle('grab', a.kind === 'grab');
+  const f = $('#foe').classList, on = !!foe && race.go && !race.over; f.toggle('on', on); if (on) { set('foeN', foe.name + (foe.weapon ? ' · ' + W[foe.weapon.id].name : '')); css('foeB', 'transform', `scaleX(${Math.max(0, foe.st / 100).toFixed(2)})`); f.toggle('mad', foe.foe === p); }
+  const c = race.cop?.on && !race.over; $('#bust').classList.toggle('on', !!c); if (c) css('bustB', 'transform', `scaleX(${race.bust.toFixed(2)})`);
+}
+/** a rival is winding up on that side */
+export function warn(side) { const e = $(side > 0 ? '#warnR' : '#warnL'); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
+export function pow(t) { const e = $('#pow'); e.textContent = t; e.classList.remove('on'); void e.offsetWidth; e.style.left = 30 + Math.random() * 30 + '%'; e.classList.add('on'); }
 export const el = (id) => $('#' + id);
 export function show(n) { for (const k of ['menu', 'pause', 'over', 'win']) $('#' + k).classList.toggle('on', k === n); }
-export function hud(on, mode = 'race') { $('#hud').classList.toggle('on', on); $('#hud').classList.toggle('show', mode === 'show'); if (!on) { hint(null); turn(0); $('#vig').style.opacity = 0; } }
+/** the picture of the controls, on the first ride with them */
+export function guide(on) { const e = $('#guide'); if (e.classList.contains('on') !== on) e.classList.toggle('on', on); }
+export function hud(on, mode = 'race', lefty) { if (lefty !== undefined) { $('#hud').classList.toggle('lefty', !!lefty); $('#guide .gs b').textContent = lefty ? 'Right thumb' : 'Left thumb'; $('#guide .gb b').textContent = lefty ? 'Left thumb' : 'Right thumb'; } $('#hud').classList.toggle('on', on); $('#hud').classList.toggle('show', mode === 'show'); if (!on) { guide(false); hint(null); turn(0); $('#vig').style.opacity = 0; } }
 export function veil(on) { $('#veil').classList.toggle('on', on); }
 export function hudUpdate(race) {
   const p = race.player; set('speed', String(Math.round(p.speedKmh))); const show = race.mode === 'show'; set('place', show ? fmt(race.score) : String(race.place)); set('of', show ? 'points' : '/' + race.racers.filter((r) => !r.out).length); set('mult', race.mult > 1 ? 'x' + race.mult : ''); goal(race); set('time', clock(race.time));
@@ -48,7 +64,10 @@ export function goal(race) { const g = race.goal, n = Math.min(g.n, g.get(race))
 /** names on the grid before the start */
 export function lineup(race) { const e = $('#line'); e.classList.toggle('on', !!race); $('#hud').classList.toggle('pre', !!race); if (race) e.innerHTML = `<small>${race.racers.length > 1 ? 'Today against' : 'Trick show'}</small>${race.racers.length > 1 ? race.racers.slice(1).map((r) => `<b><i style="background:${r.col}"></i>${r.name}</b>`).join('') : ''}<span>Goal: ${race.goal.name}</span>`; }
 export function hurt() { const v = $('#vig'); v.style.transition = 'none'; v.style.opacity = 1; void v.offsetWidth; v.style.transition = 'opacity .7s'; v.style.opacity = 0; }
-export function pad(x, y, v) { const e = $('#pad'); if (x == null) { e.classList.remove('on'); return; } e.classList.add('on'); e.style.left = x + 'px'; e.style.top = y + 'px'; $('#knob').style.transform = `translateX(${v * 44}px)`; }
+export function pad(x, y, v, br) {   // resting on the steering side when nobody steers
+  const e = $('#pad'), k = $('#knob'); e.classList.toggle('rest', x == null); e.classList.toggle('br', !!br); if (x == null) { e.style.left = e.style.top = k.style.transform = ''; return; }
+  const w = innerWidth, o = $('#hud').getBoundingClientRect(); e.style.left = Math.min(w - 78, Math.max(78, x)) - o.left + 'px'; e.style.top = Math.min(y, innerHeight - 34) + 'px'; k.style.transform = `translateX(${v * 44}px)`;
+}
 // ---- minimap: the course is drawn once, only the riders move ----
 let base = null, M = null;
 export function buildMap(T) {
@@ -60,7 +79,7 @@ export function buildMap(T) {
 }
 export function mapUpdate(race) {
   const g = $('#map').getContext('2d'); g.clearRect(0, 0, 200, 200); g.drawImage(base, 0, 0);
-  for (const r of [...race.racers].reverse()) { if (r.out) continue; const [x, y] = M(r.s); g.beginPath(); g.arc(x, y, r.isPlayer ? 11 : 8, 0, 7); g.fillStyle = r.isPlayer ? '#ff6a1a' : r.col; g.fill(); g.lineWidth = 3; g.strokeStyle = r.isPlayer ? '#fff' : '#101a2c'; g.stroke(); }
+  for (const r of [...race.all].reverse()) { if (r.out) continue; const [x, y] = M(r.s); g.beginPath(); g.arc(x, y, r.isPlayer ? 11 : 8, 0, 7); g.fillStyle = r.isPlayer ? '#ff6a1a' : r.cop ? '#2f6bff' : r.col; g.fill(); g.lineWidth = 3; g.strokeStyle = r.isPlayer ? '#fff' : '#101a2c'; g.stroke(); }
 }
 // ---- screens ----
 const TABS = [['race', 'Race'], ['body', 'Body'], ['wear', 'Wear'], ['bike', 'Bike'], ['up', 'Tune']];
@@ -100,15 +119,15 @@ export function menu(s) {
 export function win(title) { $('#win').innerHTML = `<h1>${title}</h1><small>Tap to continue</small>`; show('win'); }
 const STEER = ['calm', 'normal', 'quick'];
 export function pause(s, inRace) {
-  $('#pause').innerHTML = `<div class="card"><h1>${inRace ? 'Paused' : 'Settings'}</h1><button class="btn go" data-a="resume">${inRace ? 'Resume' : 'Done'}</button><div class="two"><button class="btn ${s.sound ? '' : 'off'}" data-a="sound">Sound ${s.sound ? 'on' : 'off'}</button><button class="btn ${s.music ? '' : 'off'}" data-a="music">Music ${s.music ? 'on' : 'off'}</button></div><button class="btn" data-a="steer">Steering: ${STEER[s.steer] ?? STEER[1]}</button><button class="btn" data-a="quality">Graphics: ${s.quality === 'low' ? 'light' : 'full'}</button>${inRace ? '<div class="two"><button class="btn" data-a="play">Restart</button><button class="btn red" data-a="menu">Quit</button></div>' : ''}</div>`;
+  $('#pause').innerHTML = `<div class="card"><h1>${inRace ? 'Paused' : 'Settings'}</h1><button class="btn go" data-a="resume">${inRace ? 'Resume' : 'Done'}</button><div class="two"><button class="btn ${s.sound ? '' : 'off'}" data-a="sound">Sound ${s.sound ? 'on' : 'off'}</button><button class="btn ${s.music ? '' : 'off'}" data-a="music">Music ${s.music ? 'on' : 'off'}</button></div><button class="btn" data-a="steer">Steering: ${STEER[s.steer] ?? STEER[1]}</button><button class="btn" data-a="lefty">Buttons: ${s.lefty ? 'left' : 'right'} side</button><button class="btn" data-a="quality">Graphics: ${s.quality === 'low' ? 'light' : 'full'}</button>${inRace ? '<div class="two"><button class="btn" data-a="play">Restart</button><button class="btn red" data-a="menu">Quit</button></div>' : ''}<p class="one">One hand: flick up to jump, pull down to brake, double tap to hit or boost.</p></div>`;
 }
 export function over(s) {
-  const title = s.wrecked ? 'Bike wrecked' : s.out ? 'Knocked out' : s.show ? fmt(s.score) + ' points' : s.place === 1 ? 'You win!' : POS_NAMES[s.place - 1].toLowerCase() + ' place';
-  $('#over').innerHTML = `<div class="card"><h1>${title}</h1>${s.wrecked ? '<p>Too many crashes. Checkpoints repair the bike.</p>' : s.out ? '<p>You were last through the checkpoint.</p>' : stars(s.stars, 'lg')}
+  const title = s.wrecked ? 'Bike wrecked' : s.out ? 'Knocked out' : s.bust ? 'Busted' : s.show ? fmt(s.score) + ' points' : s.place === 1 ? 'You win!' : POS_NAMES[s.place - 1].toLowerCase() + ' place';
+  $('#over').innerHTML = `<div class="card"><h1>${title}</h1>${s.wrecked ? '<p>Too many crashes. Checkpoints repair the bike.</p>' : s.out ? '<p>You were last through the checkpoint.</p>' : s.bust ? '<p>The patrol got you. Keep moving, or knock them down.</p>' : stars(s.stars, 'lg')}
   ${s.show && !s.wrecked && s.stars < 3 ? `<p>Next star at ${fmt(s.need[s.stars])}</p>` : ''}${s.record ? '<div class="nb">New best time</div>' : ''}${s.unlocked ? `<div class="nb un">Unlocked: ${s.unlocked}</div>` : ''}
   ${s.wrecked || s.show ? '' : `<ol>${s.table.map((r) => `<li class="${r.me ? 'me' : ''}"><i style="background:${r.col}"></i><b>${r.name}</b><span>${r.t}</span></li>`).join('')}</ol>`}
   <div class="gr ${s.goal.done ? 'ok' : ''}">${ICON.star}<span>${s.goal.name}</span><b>${s.goal.done ? '+' + s.goal.pay : 'Missed'}</b></div>
   ${s.deal ? `<div class="gr ${s.deal.paid ? 'ok' : ''}">${ICON.star}<span>${s.deal.name}: ${s.deal.goal.toLowerCase()} ${s.deal.have}/${s.deal.n}</span><b>${s.deal.paid ? '+' + s.deal.paid : ''}</b></div>` : ''}
-  ${s.level && s.level[0] !== s.level[1] ? `<p>Rivals ${s.level[1] > s.level[0] ? 'move up' : 'ease off'} to level ${s.level[1]}</p>` : ''}<div class="st"><div><b>${s.hops}</b>Logs hopped</div><div><b>${s.tricks}</b>Tricks</div>${s.show ? '' : `<div><b>${s.downs}</b>Rivals down</div>`}<div><b>${s.crashes}</b>Crashes</div></div><div class="earn">${ICON.coin}+${s.coins}</div>
+  ${s.level && s.level[0] !== s.level[1] ? `<p>Rivals ${s.level[1] > s.level[0] ? 'move up' : 'ease off'} to level ${s.level[1]}</p>` : ''}<div class="st"><div><b>${s.hops}</b>Logs hopped</div><div><b>${s.tricks}</b>Tricks</div>${s.show ? '' : `<div><b>${s.downs}</b>Rivals down</div>`}<div><b>${s.crashes}</b>Crashes</div></div><div class="earn">${ICON.coin}+${s.coins}</div>${s.cost ? `<p>${[s.repairs && `Repairs −${s.repairs}`, s.fine && `Fine −${s.fine}`].filter(Boolean).join(' · ')}</p>` : ''}
   ${s.next ? '<button class="btn go" data-a="next">Next race</button>' : ''}<button class="btn ${s.next ? '' : 'go'}" data-a="play">${s.wrecked || s.out ? 'Try again' : 'Race again'}</button><button class="btn off" data-a="menu">Menu</button></div>`;
 }

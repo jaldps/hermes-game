@@ -136,7 +136,7 @@ export function makeTrailMaterial(bio, id, quality = 'high') {
   if (quality === 'low') return new THREE.MeshLambertMaterial({ map: trail, vertexColors: true });
   const ground = groundTexture(bio, id), rock = rockTexture(bio, id), noise = noiseTexture();
   const m = new THREE.MeshLambertMaterial({ map: trail, bumpMap: trail, bumpScale: bio.trail === 'cobble' ? 2 : 0.9, vertexColors: true });
-  const cobble = bio.trail === 'cobble';
+  const road = bio.trail === 'road', cobble = bio.trail === 'cobble';
   const tint2 = new THREE.Color(id === 'desert' ? '#e0a070' : id === 'autumn' ? '#d08a40' : id === 'village' ? '#c8b880' : '#a8b860');
   m.onBeforeCompile = sh => {
     commonUniforms(sh, { tRock: { value: rock }, tNoise: { value: noise }, tGround: { value: ground }, uTint2: { value: tint2 }, uRockA: { value: 0.3 }, uRockB: { value: 0.5 } });
@@ -147,7 +147,7 @@ export function makeTrailMaterial(bio, id, quality = 'high') {
         float u = vT.x, tw = vT.y, s = vT.z;
         float n1 = texture2D(tNoise, vec2(s * 0.031, u * 0.05)).r;
         float n3 = texture2D(tNoise, vWPos.xz * 0.21).r;
-        ${cobble ? `float edge = tw + 0.05; float m = 1.0 - smoothstep(edge - 0.06, edge + 0.06, abs(u));` :
+        ${road ? `float edge = tw + 0.1 + (n3 - 0.5) * 0.25; float m = 1.0 - smoothstep(edge - 0.08, edge + 0.08, abs(u));` : cobble ? `float edge = tw + 0.05; float m = 1.0 - smoothstep(edge - 0.06, edge + 0.06, abs(u));` :
         `float edge = tw - 0.1 + (n1 - 0.5) * 1.2 + (n3 - 0.5) * 0.6; float m = 1.0 - smoothstep(edge - 0.3, edge + 0.3, abs(u));`}
         vec4 dc = texture2D(map, vMapUv);
         float wob = sin(s * 0.045) * 0.35 + sin(s * 0.13 + 1.3) * 0.12;
@@ -155,12 +155,12 @@ export function makeTrailMaterial(bio, id, quality = 'high') {
         float rut = exp(-pow((du - 0.45) / 0.15, 2.0));
         float worn = 1.0 - smoothstep(0.0, tw, du);
         vec3 tr = dc.rgb * (0.84 + 0.26 * worn);
-        ${cobble ? `tr *= 1.0 - 0.25 * smoothstep(0.82, 1.0, abs(u) / tw); vec3 curb = vec3(0.86, 0.84, 0.8); tr = mix(tr, curb, smoothstep(tw - 0.32, tw - 0.22, abs(u)));` :
+        ${road ? `float au = abs(u), wear = 0.55 + 0.45 * n3; tr *= 0.94 + 0.12 * n1; tr *= 1.0 - 0.1 * exp(-pow((abs(au - tw * 0.5) - 0.7) / 0.28, 2.0)); float ln = 1.0 - smoothstep(0.06, 0.09, abs(au - tw + 0.42)); tr = mix(tr, vec3(0.86, 0.86, 0.83), ln * wear); float ds = (1.0 - smoothstep(0.07, 0.1, au)) * step(fract(s / 7.0), 0.45); tr = mix(tr, vec3(0.93, 0.7, 0.16), ds * wear);` : cobble ? `tr *= 1.0 - 0.25 * smoothstep(0.82, 1.0, abs(u) / tw); vec3 curb = vec3(0.86, 0.84, 0.8); tr = mix(tr, curb, smoothstep(tw - 0.32, tw - 0.22, abs(u)));` :
         `tr *= 1.0 - 0.2 * rut; tr *= 1.0 - 0.22 * smoothstep(0.5, 1.0, abs(u) / max(edge, 0.5)); tr *= 0.92 + 0.16 * n3;`}
         diffuseColor.rgb *= mix(terr, tr, m);
       `);
   };
-  m.customProgramCacheKey = () => 'trail_' + id;
+  m.customProgramCacheKey = () => 'trail_' + bio.trail + id;
   return m;
 }
 

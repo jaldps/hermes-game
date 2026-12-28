@@ -129,7 +129,7 @@ export function groundTexture(b, id) {
 
 // ------------------------------------------------------------------ trail surface
 export function trailTexture(b, id) {
-  return mk('trail_' + id, 512, 512, (g, w, h) => {
+  return mk('trail_' + b.trail + id, 512, 512, (g, w, h) => {
     const R = mulberry(91 + id.length * 3);
     if (b.trail === 'cobble') {
       noiseFill(g, w, h, 33, ['#9d978c', '#b5aea2', '#c4bdb0'], 6, 3);
@@ -148,6 +148,10 @@ export function trailTexture(b, id) {
       }
       speckle(g, w, h, R, ['#7d776c', '#e8e2d6'], 900, 1.6, [0.1, 0.35]);
       return;
+    }
+    if (b.trail === 'road') {   // worn asphalt; the painted lines are drawn by the material
+      noiseFill(g, w, h, 27, ['#4e4f53', '#5a5b5f', '#66676b', '#54555a'], 6, 5, 1.1); speckle(g, w, h, R, ['#7b7c80', '#3c3d41', '#8d8c88'], 5200, 1.5, [0.2, 0.6]);
+      g.strokeStyle = 'rgba(28,28,32,0.5)'; g.lineWidth = 1.6; for (let k = 0; k < 7; k++) { let x = R() * w, y = R() * h; g.beginPath(); g.moveTo(x, y); for (let q = 0; q < 8; q++) { x += (R() - 0.5) * 44; y += (R() - 0.5) * 44; g.lineTo(x, y); } g.stroke(); } return;
     }
     noiseFill(g, w, h, 21 + id.length, [shade(b.dirt[3], 0.85), b.dirt[1], b.dirt[0], b.dirt[2], b.dirt[4] || b.dirt[2]], 6, 5, 1.2);
     speckle(g, w, h, R, b.dirt, 2600, 3.5, [0.15, 0.55]);

@@ -1,0 +1,44 @@
+// Cars on the road: a handful that keep moving ahead of the player. They brake for riders who are down in front of them.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { frameAt, lerpArr } from './track.js';
+import { mulberry, clamp } from './rng.js';
+
+const _f = {}, KINDS = [{ len: 4.1, w: 1.75, h: 1.35 }, { len: 4.7, w: 1.95, h: 2.1 }, { len: 4.3, w: 1.8, h: 1.55 }], COLORS = [0xd8392b, 0x2f77c8, 0xf0f0ea, 0xf2b21e, 0x3a9a62, 0x4a4f5a], COUNT = 8, SEEN = 175, LANE = 0.43;
+
+export class Traffic {
+  constructor(T, seed) { this.T = T; this.seed = seed; this.reset(); }
+  reset() { this.R = mulberry(this.seed * 7 + 9); this.next = { 1: 120, '-1': 170 }; this.cars = Array.from({ length: COUNT }, (_, i) => ({ id: i, on: false, kind: i % KINDS.length, col: COLORS[(i * 5 + 1) % COLORS.length], ...KINDS[i % KINDS.length], v: 0, dir: 1, s: 0, u: 0 })); }
+  put(c, dir, s) { const tw = lerpArr(this.T.W, s) / 2; c.on = true; c.dir = dir; c.s = s; c.u = dir * tw * LANE; c.top = dir > 0 ? 8 + this.R() * 3 : 9 + this.R() * 3; c.v = c.top; c.braked = 0; c.passed = false; }
+  step(dt, all, p) {
+    const T = this.T;
+    for (const c of this.cars) {
+      if (!c.on) { const dir = this.cars.filter((q) => q.on && q.dir < 0).length < 3 ? -1 : 1, s = p.s + SEEN - 25 + this.R() * 90; if (s < T.finish - 45 && s > 110 && !this.cars.some((q) => q.on && q.dir === dir && Math.abs(q.s - s) < 34)) this.put(c, dir, s); continue; }
+      let stop = false; for (const r of all) { const d = (r.world && r.crashT > 0 && r.rag ? r.rag.sCrash + 4 : r.s) - c.s, a = d * c.dir; if (a > -1 && a < 6 + c.v * 1.5 && (r.crashT > 0 || (r.v < 6 && Math.abs(r.u - c.u) < 1.7)) && !r.out) stop = true; }
+      for (const q of this.cars) if (q !== c && q.on && q.dir === c.dir) { const a = (q.s - c.s) * c.dir; if (a > 0 && a < 8 + c.v * 0.6 && q.v < c.v) stop = true; }
+      c.v = clamp(c.v + (stop ? -13 : 4) * dt, 0, c.top); c.s += c.dir * c.v * dt; c.u = (c.dir > 0 ? 1 : -1) * lerpArr(T.W, clamp(c.s, 0, T.N - 2)) / 2 * LANE;
+      if (c.s < p.s - 45 || c.s > T.finish - 8 || c.s < 30) c.on = false;
+    }
+  }
+  /** the car this rider is touching, if any */
+  hit(r) { for (const c of this.cars) if (c.on && Math.abs(c.s - r.s) < c.len / 2 + 0.55 && Math.abs(c.u - r.u) < c.w / 2 + 0.24 && r.y - r.groundAt(r.s, r.u) < c.h - 0.1) return c; return null; }
+}
+
+const paint = (g, hex) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); const n = g.attributes.position.count, a = new Float32Array(n * 3), c = new THREE.Color(hex); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+/** a side view cut out and given a width: car bodies and their windows. pts: [z, y], front at +z */
+const slab = (pts, w, hex, bevel = 0.06) => paint(new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y))), { depth: w - bevel * 2, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, steps: 1 }).translate(0, 0, -w / 2 + bevel).rotateY(-Math.PI / 2), hex);
+function model(k, col) {
+  const p = [], L = KINDS[k].len / 2, W = KINDS[k].w, dark = 0x1c2530, box = (w, h, d, x, y, z, c) => p.push(paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c)), pane = (z0, y0, z1, y1, w) => p.push(slab([[z0 + 0.04, y0], [z1 + 0.04, y1], [z1 - 0.03, y1], [z0 - 0.03, y0]], w, dark, 0));   // the windscreen
+  if (k === 1) { p.push(slab([[-L, 0.35], [L, 0.35], [L, 0.95], [L - 0.35, 1.15], [L - 0.95, 2.02], [-L, 2.02]], W, col)); p.push(slab([[L - 0.42, 1.2], [L - 1, 1.86], [L - 1.9, 1.86], [L - 1.9, 1.2]], W + 0.03, dark, 0)); pane(L - 0.38, 1.24, L - 0.9, 1.94, W - 0.3); box(W * 0.8, 0.5, 0.05, 0, 1.55, -L - 0.03, dark); }
+  else { const h = k ? 0.12 : 0; p.push(slab([[-L, 0.34], [L, 0.34], [L, 0.72], [L - 0.9, 0.9 + h], [-L + 0.55, 0.92 + h], [-L, 0.84 + h]], W, col)); p.push(slab([[L - 1.15, 0.86 + h], [L - 1.85, 1.34 + h], [-L + 1.05, 1.36 + h], [-L + (k ? 0.18 : 0.55), 0.9 + h]], W - 0.24, col)); p.push(slab([[L - 1.24, 0.9 + h], [L - 1.86, 1.27 + h], [-L + 1.1, 1.28 + h], [-L + (k ? 0.36 : 0.72), 0.94 + h]], W - 0.18, dark, 0)); box(W - 0.5, 0.3, 0.03, 0, 1.1 + h, -L + (k ? 0.5 : 0.72), dark); pane(L - 1.17, 0.9 + h, L - 1.82, 1.3 + h, W - 0.5); }
+  for (const x of [-1, 1]) for (const z of [L - 0.85, -L + 0.8]) { p.push(paint(new THREE.CylinderGeometry(0.34, 0.34, 0.22, 16).rotateZ(Math.PI / 2).translate(x * (W / 2 - 0.09), 0.34, z), 0x17181b)); p.push(paint(new THREE.CylinderGeometry(0.18, 0.18, 0.24, 10).rotateZ(Math.PI / 2).translate(x * (W / 2 - 0.09), 0.34, z), 0xb9bec6)); }
+  for (const x of [-1, 1]) { box(0.34, 0.15, 0.06, x * (W / 2 - 0.32), 0.68, L + 0.04, 0xfff3c4); box(0.3, 0.16, 0.06, x * (W / 2 - 0.28), 0.76, -L - 0.04, 0xe02a1e); } box(W - 0.2, 0.14, 0.1, 0, 0.42, L + 0.04, 0x2a2d33); box(W - 0.2, 0.14, 0.1, 0, 0.42, -L - 0.04, 0x2a2d33);
+  return mergeGeometries(p);
+}
+export class TrafficView {
+  constructor(scene, tr) { this.scene = scene; this.tr = tr; this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.15 }); this.m = tr.cars.map((c) => { const m = new THREE.Mesh(model(c.kind, c.col), this.mat); m.castShadow = true; m.visible = false; scene.add(m); return m; }); }
+  update() {
+    this.tr.cars.forEach((c, i) => { const m = this.m[i]; m.visible = c.on; if (!c.on) return; frameAt(this.tr.T, c.s, _f); const y0 = lerpArr(this.tr.T.Y, clamp(c.s - 1.3, 0, this.tr.T.N - 2)), y1 = lerpArr(this.tr.T.Y, clamp(c.s + 1.3, 0, this.tr.T.N - 2)); m.position.set(_f.x - Math.cos(_f.th) * c.u, _f.y + _f.bank * c.u, _f.z + Math.sin(_f.th) * c.u); m.rotation.set(Math.atan2(y0 - y1, 2.6) * c.dir, _f.th + (c.dir > 0 ? 0 : Math.PI), -Math.atan(_f.bank) * c.dir, 'YXZ'); });
+  }
+  dispose() { this.m.forEach((m) => { this.scene.remove(m); m.geometry.dispose(); }); this.mat.dispose(); }
+}

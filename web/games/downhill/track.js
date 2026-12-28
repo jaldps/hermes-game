@@ -2,7 +2,7 @@
 // width, bank, ground profile (jumps, drops, rollers, bridges, stairs...), racing line and safe-speed profile.
 // Lateral coordinate u: positive = rider's right. right(θ) = (-cosθ, sinθ) in xz; forward = (sinθ, cosθ).
 import { mulberry, smoothstep, clamp } from './rng.js';
-import { BIOMES, TUNE } from './config.js';
+import { bioOf, TUNE } from './config.js';
 
 function smoothArr(a, win, passes = 2) {
   const n = a.length; let src = a, out = new Float32Array(n); const h = win >> 1;
@@ -16,7 +16,7 @@ function smoothArr(a, win, passes = 2) {
 }
 
 export function buildTrack(course) {
-  const bio = BIOMES[course.biome];
+  const bio = bioOf(course);
   for (let attempt = 0; attempt < 80; attempt++) {
     const t = tryBuild(course, bio, course.seed * 977 + attempt * 7919);
     if (t) { t.attempt = attempt; return t; }
@@ -32,7 +32,7 @@ function tryBuild(course, bio, seed) {
   let i = 0, h = 0, lastSwitch = -9999, lastFlat = 0;
   const [g0, g1] = bio.grade;
   const seg = (len, k, g, w = W0) => { len = Math.round(len); for (let j = 0; j < len && i < N; j++, i++) { kRaw[i] = k; gRaw[i] = g; wRaw[i] = w; h += k; } };
-  const turnTo = (target, radius, g, w) => { const ang = target - h; const len = Math.max(6, Math.abs(ang) * radius); seg(len, ang / Math.round(len), g, w); };
+  const wide = course.road ? 2 : 1, turnTo = (target, radius, g, w) => { radius *= wide; const ang = target - h; const len = Math.max(6, Math.abs(ang) * radius); seg(len, ang / Math.round(len), g, w); };
   const tight = course.biome === 'village';
 
   seg(30, 0, -0.03, W0 + 3.5); // start area
@@ -41,7 +41,7 @@ function tryBuild(course, bio, seed) {
   while (i < endPlan) {
     if (Math.abs(h) > 0.95) { turnTo(rr(-0.25, 0.25), rr(26, 40), rr(g0, g1)); seg(rr(15, 30), 0, rr(g0, g1)); continue; }
     const r = R(); const left = endPlan - i;
-    if (r < 0.12 && i - lastSwitch > 380 && left > 300 && i > 140) {
+    if (!course.road && r < 0.12 && i - lastSwitch > 380 && left > 300 && i > 140) {
       const side = h >= 0 ? 1 : -1, n = 2; let dir = side;
       turnTo(dir * 1.35, 24, g0 * 0.8);
       seg(rr(40, 55), 0, g0 * 0.9);
@@ -95,7 +95,7 @@ function tryBuild(course, bio, seed) {
     return false;
   };
   const tw = j => W[j] * 0.5;
-  const weights = {
+  const weights = course.road ? { kicker: 5, rollers: 1 } : {
     pine: { table: 3, kicker: 3, rollers: 2, rocks: 2, roots: 2, bridge: 1, drop: 1, gap: 1 },
     village: { stairs: 4, kicker: 3, drop: 2, rollers: 1, table: 1 },
     desert: { table: 3, gap: 2, kicker: 3, drop: 2, rocks: 2, bridge: 1, rollers: 1 },
@@ -140,8 +140,8 @@ function tryBuild(course, bio, seed) {
       feats.push({ type: 'rollers', s0, s1: s0 + n * P, n, P, A });
     });
     else if (f === 'kicker') place(10, 0.02, s0 => {
-      const side = R() < 0.3 ? 0 : (R() < 0.5 ? -1 : 1);
-      const half = 1.05, u0 = side * Math.max(0, tw(s0) - half - 0.35);
+      const side = R() < 0.3 && !course.road ? 0 : (R() < 0.5 ? -1 : 1);
+      const half = 1.05, u0 = side * Math.max(0, tw(s0) - half - (course.road ? -0.1 : 0.35));
       feats.push({ type: 'kicker', s0, s1: s0 + 4, lip: s0 + 4, H: rr(1.0, 1.25), len: 4, u0, half });
     });
     else if (f === 'rocks') place(20, 0.03, s0 => {
@@ -191,7 +191,7 @@ function tryBuild(course, bio, seed) {
 
   const cps = [Math.round(N * 0.25), Math.round(N * 0.5), Math.round(N * 0.75)];
   const finish = N - 40;
-  const t = { N, X, Z, Y, TH, K, W, GOFF, BANK, FI, feats, VS, LINE, cps, finish, start: 14, surf, biome: course.biome, course, obstacles: [] };
+  const t = { N, X, Z, Y, TH, K, W, GOFF, BANK, FI, feats, VS, LINE, cps, finish, start: 14, surf, biome: course.biome, road: !!course.road, course, obstacles: [] };
   t.minX = Infinity; t.maxX = -Infinity; t.minZ = Infinity; t.maxZ = -Infinity;
   for (let j = 0; j < N; j++) { t.minX = Math.min(t.minX, X[j]); t.maxX = Math.max(t.maxX, X[j]); t.minZ = Math.min(t.minZ, Z[j]); t.maxZ = Math.max(t.maxZ, Z[j]); }
   buildHash(t);

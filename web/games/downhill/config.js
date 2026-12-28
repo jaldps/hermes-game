@@ -40,6 +40,7 @@ export const BIOMES = {
 };
 
 export const COURSES = [
+  { id: 'road1', biome: 'desert', road: true, name: 'Canyon Highway', sub: 'Open road', seed: 19, len: 1900, skill: 0.92, pace: 1.1, feat: 0.45 },
   { id: 'pine1', biome: 'pine', name: 'Pine Ridge', sub: 'Alpine singletrack', seed: 11, len: 1450, skill: 0.84, pace: 0.890, feat: 1.0 },
   { id: 'cliff1', biome: 'village', name: 'Whitecliff Steps', sub: 'Cobbles & stairs', seed: 23, len: 1350, skill: 0.87, pace: 0.925, feat: 1.0 },
   { id: 'canyon1', biome: 'desert', name: 'Red Canyon', sub: 'Desert slickrock', seed: 37, len: 1550, skill: 0.9, pace: 0.935, feat: 1.1 },
@@ -49,6 +50,10 @@ export const COURSES = [
   { id: 'canyon2', biome: 'desert', name: 'Mesa Drop', sub: 'Pro · canyon', seed: 71, len: 1800, skill: 0.99, pace: 1.060, feat: 1.35 },
   { id: 'ember2', biome: 'autumn', name: 'Hollow Falls', sub: 'Pro · woods', seed: 83, len: 1800, skill: 1.01, pace: 1.083, feat: 1.35 },
 ];
+
+/** the look of a course: its landscape, and for a road the asphalt on top of it */
+const ROAD = { trail: 'road', width: 9.4, grade: [-0.075, -0.115] };
+export const bioOf = (c) => (c.road ? { ...BIOMES[c.biome], ...ROAD } : BIOMES[c.biome]);
 
 export const UPGRADES = [
   { id: 'speed', name: 'FRAME', desc: 'Top speed', icon: 'speed' },
@@ -69,19 +74,25 @@ export const PAINTS = [
 ];
 
 /** the four rivals' form; who they are is decided at the start line (riders/lineup.js) */
-/** att: how readily they try to pass; def: how readily they cover their line; risk: how often it goes wrong; lean: elbows out */
-export const RIVALS = [{ name: 'A', skill: 1.0, att: 0.6, def: 0.35, risk: 0.5 }, { name: 'B', skill: 0.985, att: 1, def: 0.3, risk: 1.1, lean: true }, { name: 'C', skill: 0.975, att: 0.5, def: 1, risk: 0.7 }, { name: 'D', skill: 0.965, att: 0.9, def: 0.6, risk: 1.5, lean: true }];
+/** att: how readily they try to pass; def: how readily they cover their line; risk: how often it goes wrong; temper: racer (minds its own business), hothead (starts it), grudge (never forgets), gang (hit one and the other comes too); armed: how often they bring something */
+export const RIVALS = [{ name: 'A', skill: 1.0, att: 0.6, def: 0.35, risk: 0.5, temper: 'racer' }, { name: 'B', skill: 0.985, att: 1, def: 0.3, risk: 1.1, temper: 'hothead', armed: 0.7 }, { name: 'C', skill: 0.975, att: 0.5, def: 1, risk: 0.7, temper: 'gang', armed: 0.55 }, { name: 'D', skill: 0.965, att: 0.9, def: 0.6, risk: 1.3, temper: 'gang', armed: 0.35 }, { name: 'E', skill: 0.955, att: 0.7, def: 0.5, risk: 0.9, temper: 'grudge', armed: 0.2 }];
 /** Rival level 1 to 10: set before the start by how the last races went, shown to the player, and never touched during a race. */
 export const LEVEL = { min: 1, max: 10, start: 4, step: 0.02, pace: (l) => 1 + (l - 4) * 0.02, corner: (l) => 1 + (l - 4) * (l < 4 ? 0.05 : 0.01), boost: (l) => Math.min(1.3, 0.1 + l * 0.22), after: (l, r) => Math.max(1, Math.min(10, l + (r.place === 1 ? (r.lead > 40 ? 2 : 1) : r.place >= 4 ? (r.gap > 90 ? -2 : -1) : 0))) };
 
+/** what a day on the road costs, in coins */
+export const COSTS = { crash: 12, bust: 120, down: 30 };
+
 /** one side goal per race, worth extra prize money */
 export const GOALS = [
-  { name: 'Hop over 3 logs', pay: 80, n: 3, get: (r) => r.stats.hops },
+  { trail: true, name: 'Hop over 3 logs', pay: 80, n: 3, get: (r) => r.stats.hops },
   { name: 'Land 4 tricks', pay: 80, n: 4, get: (r) => r.stats.tricks },
   { name: 'Knock 1 rival off', pay: 90, n: 1, get: (r) => r.stats.downs, race: true },
-  { name: 'Ride 3 berms', pay: 70, n: 3, get: (r) => r.stats.berms },
+  { trail: true, name: 'Ride 3 berms', pay: 70, n: 3, get: (r) => r.stats.berms },
   { name: '3 perfect jumps', pay: 80, n: 3, get: (r) => r.stats.pops },
   { name: 'Drift out of 3 corners', pay: 80, n: 3, get: (r) => r.stats.drifts },
+  { name: 'Knock 2 rivals off', pay: 120, n: 2, get: (r) => r.stats.downs, race: true, road: true },
+  { name: 'Take a weapon from a rival', pay: 100, n: 1, get: (r) => r.stats.grabs, race: true, road: true },
+  { name: 'Shake off the patrol', pay: 120, n: 1, get: (r) => r.stats.escapes, race: true, road: true, only: true },
   { name: 'Finish without crashing', pay: 90, n: 1, get: (r) => (r.player.finished && !r.player.crashes ? 1 : 0) },
 ];
 GOALS.forEach((g) => { g.test = (r) => g.get(r) >= g.n; });
@@ -91,6 +102,7 @@ export const SPONSORS = [
   { id: 'brumbix', name: 'Brumbix Energy', col: ['#1fa857', '#fff27a'], perk: 'Start with 2 boosts', power: 2, goal: 'Use boosts', n: 10, pay: 240, get: (r) => r.stats.boosts },
   { id: 'pikkaro', name: 'Pikkaro Helmets', col: ['#1f6fe0', '#ffffff'], perk: 'Crashes do less damage', up: { armor: 2 }, goal: 'Finish races without a crash', n: 2, pay: 280, get: (r) => (r.player.finished && !r.player.crashes ? 1 : 0) },
   { id: 'valdrisk', name: 'Valdrisk Gear', col: ['#ff7a1a', '#14203a'], perk: '20% more prize money', prize: 1.2, goal: 'Finish in the top 3', n: 3, pay: 320, get: (r) => (r.mode !== 'show' && r.player.finished && r.place <= 3 ? 1 : 0) },
+  { id: 'trompazo', name: 'Trompazo Gloves', col: ['#7a2be0', '#ffe14a'], perk: 'Your hits land harder', up: { fist: 1 }, goal: 'Knock rivals off', n: 4, pay: 280, get: (r) => r.stats.downs },
 ];
 export const DEAL_MAX = 5;
 /** what sponsor s asks and pays at level l (0 = the first deal) */
