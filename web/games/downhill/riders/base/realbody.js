@@ -24,14 +24,9 @@ const armS = (() => { let a = armW.slice(); for (let k = 0; k < 8; k++) { const 
 // same neighbours, flat (fast to walk)
 const NO = new Uint32Array(N + 1), NL = new Uint16Array(NB.reduce((s, a) => s + a.length, 0)); { let k = 0; for (let i = 0; i < N; i++) { NO[i] = k; for (const j of NB[i]) NL[k++] = j; } NO[N] = k; }
 const cache = new Map();
-/** Positions, normals, joints and measurements of one baked body. */
-export function bodyOf(id) {
-  if (cache.has(id)) return cache.get(id);
-  const C = meta.chars[id]; if (!C) return null;
-  const q = new Int16Array(buf, C.off, N * 3), P = new Float32Array(N * 3); for (let i = 0; i < P.length; i++) P[i] = q[i] * 2.6 / 32000;
-  return registerBody(id, P, C.J, C.heel);
-}
-/** Measure a body (same vertex order as the baked ones) and make it available under `id`. Ridgeline registers its custom riders here. */
+/** Positions, normals, joints and measurements of a registered body. */
+export const bodyOf = (id) => cache.get(id) ?? null;
+/** Measure a body (same vertex order as the shared topology in bodies.bin) and make it available under `id`. */
 export function registerBody(id, P, J, heel, its = heel ? 70 : 24) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(TRI, 1)); g.computeVertexNormals();
   const Nn = g.attributes.normal.array;

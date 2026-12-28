@@ -93,13 +93,13 @@ function riderMaterial(look) {
       if (aFx.x > 3.5) { float hd = max(0., uEye.y - .02 - position.y), hs = uWind.y * hd * sin(uWind.z * 7. + position.y * 9. + position.x * 5.); transformed.z -= uWind.x * hd * hd; transformed.x += hs; transformed.z += hs * .5; }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSeen;').replace('#include <color_fragment>', 'if (uSeen < 1. && fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584)))) > uSeen) discard;\n#include <color_fragment>');
   };
-  m.customProgramCacheKey = () => 'ridge-rider-v3'; return m;
+  m.customProgramCacheKey = () => 'ridge-rider-v4'; return m;
 }
 
 /** look: { g, body, face, skin, hair, color, top, bottom, shoes }. An unknown skin number means the face's own skin. */
 export function buildRider(look, slot = 'p', o = {}) {
   const g = look.g, part = (s) => pieceOf(g, s, look[s]), top = part('top'), bottom = part('bottom'), shoes = part('shoes'), id = 'rider:' + slot; makeBody(id, g, look.body, look.face);
-  const real = bodyOf(id), src = PEOPLE[FACES[g][0]], face = PEOPLE[FACES[g][look.face]]?.palette ?? src.palette, hc = HAIR_COLORS[look.color] ?? HAIR_COLORS[0];
+  const real = bodyOf(id), src = PEOPLE[FACES[g][0]], who = PEOPLE[FACES[g][look.face]] ?? src, face = who.palette, hc = HAIR_COLORS[look.color] ?? HAIR_COLORS[0];
   const colors = { skin: skinTone(SKINS[look.skin] ?? face.skin), eyes: face.eyes, lips: face.lips ?? 0xc04050, shadow: face.shadow ?? face.lips ?? 0x8a3a4a, hair: hc[1], hair2: hc[2], streak: 0, brow: hc[3], gold: 0xf2c14e, stubble: g === 'm' ? face.stubble : 0, platform: 0.024 };
   const def = { ...src, id }, rig = new RideRig(realProps(def)), ctx = makeRealCtx(rig, def, colors);
   // women's clothes are cut straight on the rider; men's on a fixed body and then carried over
@@ -107,7 +107,7 @@ export function buildRider(look, slot = 'p', o = {}) {
   cx.shoesId = shoes.id; cx.longLegs = LONG[bottom.id]; if (g === 'f') cr.seat = seatOf(real); cr.lay = [0.013, 0]; bottom.build(cx); cr.lay = [0.03, 1]; top.build(cx); cr.seat = null; shoes.build(cx);
   rig.hems = []; rig.eyeY = real.J.eyeL[1]; rig.parts.push(...transfer(cr.parts, cx.real, real, g === 'f', rig.hems)); ctx.covered.set(cx.covered);
   buildStyle(ctx, g, look.hair); buildSkin(ctx);
-  const mat = riderMaterial({ eye: real.J.eyeL, mouth: mouthOf(id), iris: colors.eyes, lip: colors.lips, brow: colors.brow ?? colors.hair, shadow: colors.shadow, fem: g === 'f', J: real.J, stubble: colors.stubble ? 0.4 : 0, dark: lum(colors.skin) < 0.32, style: ctx.style });
+  const mat = riderMaterial({ eye: real.J.eyeL, mouth: mouthOf(id), iris: colors.eyes, lip: colors.lips, brow: colors.brow ?? colors.hair, shadow: colors.shadow, fem: g === 'f', J: real.J, stubble: colors.stubble ? 0.4 : 0, photo: who.photo ? who.id : null, dark: lum(colors.skin) < 0.32, style: ctx.style });
   return new Rider(rig.build(mat), real, colors.platform, g, o);
 }
 
@@ -175,9 +175,9 @@ export class Rider {
   _euler(e) { for (const b of BONES) { const v = e[b] ?? ZERO; this.bones[BI[b]].rotation.set(v[0], v[1], v[2], 'YXZ'); } }
   /** menu: standing, weight on one leg, hand on the hip */
   stand(t) {
-    const br = Math.sin(t * 2.1), f = this.g === 'f', aw = f ? 0.16 : 0.2, sw = Math.sin(t * 0.8);
+    const br = Math.sin(t * 2.1), f = this.g === 'f', aw = f ? 0.16 : 0.1, sw = Math.sin(t * 0.8);
     this._euler({ hips: [0, 0, 0.05 + 0.01 * sw], spine: [0.02 * br, 0, -0.04], chest: [0.02 * br, -0.06, -0.02], neck: [0, 0, 0], head: [-0.04 + 0.03 * Math.sin(t * 0.9), 0.1 * Math.sin(t * 0.37), 0.06],
-      upperArmR: f ? [0.18, 0, -0.64 - aw] : [0.1, 0, -0.1 - aw], foreArmR: f ? [-0.22, 0, 1.4] : [-0.3, 0, 0], upperArmL: [0.08, 0, 0.16 + aw], foreArmL: [-0.3, 0, 0], thighL: [-0.1, 0, 0.09], thighR: [0.02, 0, -0.14], shinL: [0.12, 0, 0], shinR: [0.03, 0, 0], footL: [-0.02, 0, 0] });
+      upperArmR: f ? [0.18, 0, -0.64 - aw] : [0.1, 0, -0.1 - aw], foreArmR: f ? [-0.22, 0, 1.4] : [-0.22, 0, 0.04], upperArmL: [0.08, 0, 0.16 + aw], foreArmL: [-0.3, 0, 0], thighL: [-0.1, 0, 0.09], thighR: [0.02, 0, -0.14], shinL: [0.12, 0, 0], shinR: [0.03, 0, 0], footL: [-0.02, 0, 0] });
     this.bones[1].position.copy(this.rest[1]); this.bones[1].position.y += this.lift - 0.012 + 0.004 * br;
   }
   /** crash: loose limbs; t = seconds since the fall */

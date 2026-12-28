@@ -8,8 +8,18 @@ async function photo(name, w, h, color, rgb) {
   const b = await (await fetch(new URL(`./${name}.jpg`, import.meta.url))).blob(), k = LOW ? 0.5 : 1, img = await createImageBitmap(b, { imageOrientation: 'flipY', resizeWidth: w * k, resizeHeight: h * k, colorSpaceConversion: 'none' });
   const t = new THREE.Texture(img); t.flipY = false; t.anisotropy = 4; if (color) t.colorSpace = THREE.SRGBColorSpace; else if (!rgb) { t.format = THREE.RedFormat; t.unpackAlignment = 1; } t.needsUpdate = true; return t;
 }
-const [FOLD, skins, hairs] = await Promise.all([photo('folds', 1024, 1024, 0, 1), Promise.all(['f0', 'f1', 'm0', 'm1'].map((n) => photo('skin_' + n, 2048, 2048, 1))), Promise.all(HAIRS.map((n) => photo('hair_' + n, 1024, 2048, 0)))]);
-const SKIN = Object.fromEntries(['f0', 'f1', 'm0', 'm1'].map((n, i) => [n, skins[i]])), HAIR = Object.fromEntries(HAIRS.map((n, i) => [n, hairs[i]]));
+const [FOLD, hairs] = await Promise.all([photo('folds', 1024, 1024, 0, 1), Promise.all(HAIRS.map((n) => photo('hair_' + n, 1024, 2048, 0)))]);
+const HAIR = Object.fromEntries(HAIRS.map((n, i) => [n, hairs[i]]));
+
+// Skin pictures are big: each is fetched when a rider first needs it and let go when nobody at the start line has that face.
+const SKIN = new Map(), PLAIN = new THREE.DataTexture(new Uint8Array([199, 199, 199, 255]), 1, 1); PLAIN.colorSpace = THREE.SRGBColorSpace; PLAIN.needsUpdate = true;
+/** waits for the skins asked for so far */
+export const skinsReady = () => Promise.all([...SKIN.values()].map((s) => s.job));
+function wearSkin(name, u) {
+  let s = SKIN.get(name); if (!s) { s = { n: 0, tex: null, on: new Set() }; SKIN.set(name, s); s.job = photo('skin_' + name, 2048, 2048, 1).then((t) => { if (SKIN.get(name) !== s) { t.dispose(); return; } s.tex = t; for (const q of s.on) q.value = t; }).catch((e) => console.warn('skin ' + name, e)); }
+  s.on.add(u); u.value = s.tex ?? PLAIN; let gone = false;
+  return () => { if (gone) return; gone = true; s.on.delete(u); setTimeout(() => { if (!s.on.size && SKIN.get(name) === s) { SKIN.delete(name); s.tex?.dispose(); } }, 4000); };   // the same face often comes straight back
+}
 
 const hsl = { h: 0, s: 0, l: 0 };
 /** make-up and eye colours toned down to what they are on a person */
@@ -22,8 +32,8 @@ export function createRiderMaterial(L = {}) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, side: THREE.DoubleSide });
   const at = (b) => ({ value: new THREE.Vector3(...(L.J?.[b] ?? [0, 0, 0])) }), u = { uRim: { value: new THREE.Color(0xfff2dd) }, uRimAmt: { value: 0.03 }, uFlash: { value: new THREE.Color(0xffffff) }, uFlashAmt: { value: 0 },
     uEye: { value: new THREE.Vector3(...(L.eye ?? [0, 0, 0])) }, uIris: { value: iris(L.iris) }, uLip: { value: calm(L.lip, 0.62, L.dark ? 0.6 : 0.92) }, uBrow: { value: calm(L.brow, L.dark ? 0.3 : 0.6, L.dark ? 0.3 : 0.62) }, uShadow: { value: calm(L.shadow, 0.4, 0.8) }, uFem: { value: L.fem ? 1 : 0 }, uStub: { value: L.stubble ?? 0 },
-    uMouth: { value: new THREE.Vector3(...(L.mouth ?? [0, 0, 0])) }, uSmile: { value: 0 }, uShl: at('upperArmL'), uElb: at('foreArmL'), uThi: at('thighL'), uKne: at('shinL'), uAnk: at('footL'), uWri: at('handL'), uFold: { value: FOLD }, uSkin: { value: SKIN[(L.fem ? 'f' : 'm') + (L.dark ? 1 : 0)] }, uGloss: { value: L.style === 'afro01' ? 0.06 : 0.5 }, uHair: { value: HAIR[L.style] ?? HAIR.long01 } };
-  mat.userData.u = u;
+    uMouth: { value: new THREE.Vector3(...(L.mouth ?? [0, 0, 0])) }, uSmile: { value: 0 }, uShl: at('upperArmL'), uElb: at('foreArmL'), uThi: at('thighL'), uKne: at('shinL'), uAnk: at('footL'), uWri: at('handL'), uFold: { value: FOLD }, uSkin: { value: PLAIN }, uOwn: { value: L.photo ? 1 : 0 }, uGloss: { value: L.style === 'afro01' ? 0.06 : 0.5 }, uHair: { value: HAIR[L.style] ?? HAIR.long01 } };
+  mat.userData.u = u; mat.addEventListener('dispose', wearSkin(L.photo ?? (L.dark ? 'm1' : 'm0'), u.uSkin));
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aPbr; attribute vec2 aFx, aUv; varying vec2 vMap; varying vec3 vSide, vRise; uniform vec3 uMouth, uEye; uniform float uSmile; varying vec3 vPbr; varying vec2 vFx; varying vec3 vBind;')
@@ -35,7 +45,7 @@ export function createRiderMaterial(L = {}) {
         transformed += vec3(sd * (.0065 * a + .001 * b), .0072 * a + .003 * b + .0018 * c, -.002 * a + .0035 * b);
       }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vPbr; varying vec2 vFx, vMap; varying vec3 vBind, vSide; uniform sampler2D uSkin, uHair; uniform float uGloss; uniform vec3 uMouth; uniform float uSmile; uniform vec3 uRim, uFlash, uEye, uIris, uLip, uBrow, uShadow; uniform float uRimAmt, uFlashAmt, uFem, uStub;
+varying vec3 vPbr; varying vec2 vFx, vMap; varying vec3 vBind, vSide; uniform sampler2D uSkin, uHair; uniform float uGloss; uniform vec3 uMouth; uniform float uSmile; uniform vec3 uRim, uFlash, uEye, uIris, uLip, uBrow, uShadow; uniform float uRimAmt, uFlashAmt, uFem, uStub, uOwn;   // uOwn: her picture already has the brows, lids and cheeks
 float h31(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.-2.*f); return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }
 float bell(vec2 p){ return exp(-dot(p, p)); }
@@ -64,16 +74,16 @@ vec4 folds(vec3 p, float px){
         diffuseColor.rgb *= mix(vec3(.985, 1.003, 1.005), vec3(1.012, .99, .985), a) * (.985 + .03 * c);
         vec3 tx = textureGrad(uSkin, vMap, mx, my).rgb / .578; diffuseColor.rgb *= tx; bump += dot(tx, vec3(.33)) * .0007 * mid;
         float red = bell((e - vec2(.017, -.041)) / vec2(.024, .019)) * .8 + bell(vec2(vBind.x, e.y + .043) / vec2(.013, .012)) * .65 + smoothstep(.066, .078, abs(vBind.x)) * (1. - face) * .7 + bell(vec2(vBind.x, e.y + .098) / vec2(.018, .01)) * .3;
-        diffuseColor.rgb *= mix(vec3(1.), vec3(1.02, .9, .88), clamp(red, 0., 1.) * head * (.3 + .25 * uFem));
+        diffuseColor.rgb *= mix(vec3(1.), vec3(1.02, .9, .88), clamp(red, 0., 1.) * head * (.3 + .25 * uFem) * (1. - .8 * uOwn));
         diffuseColor.rgb *= 1. - vec3(.03, .04, .03) * bell((e - vec2(-.004, -.0145)) / vec2(.017, .006)) * face;                    // under the eyes
         diffuseColor.rgb *= 1. - vec3(.06, .08, .08) * bell((e - vec2(-.018, .004)) / vec2(.008, .014)) * face;                      // inner corner, side of the nose
         diffuseColor.rgb *= 1. - .1 * head * smoothstep(uEye.y - .1, uEye.y - .125, vBind.y);                                       // under the chin
-        float lid = smoothstep(.03, .013, length((e - vec2(.003, .009)) / vec2(1.2, .75))) * smoothstep(-.002, .006, e.y); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * .45 + uShadow * .4, lid * face * (.06 + .12 * uFem));
-        float rim = length(e / vec2(1.02, e.y > 0. ? mix(.6, .5, uFem) : .6)), ln = smoothstep(.0205, .0165, rim) * mix(.3, 1., smoothstep(-.003, .003, e.y)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.03, .017, .014), ln * face * (.2 + .35 * uFem));
+        float lid = smoothstep(.03, .013, length((e - vec2(.003, .009)) / vec2(1.2, .75))) * smoothstep(-.002, .006, e.y); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * .45 + uShadow * .4, lid * face * (.06 + .12 * uFem) * (1. - uOwn));
+        float rim = length(e / vec2(1.02, e.y > 0. ? mix(.6, .5, uFem) : .6)), ln = smoothstep(.0205, .0165, rim) * mix(.3, 1., smoothstep(-.003, .003, e.y)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.03, .017, .014), ln * face * (.2 + .35 * uFem) * (1. - .5 * uOwn));
         // brows: separate hairs, sparse at the inner end, leaning outwards
         float bx = (e.x + .022) / .054, k = clamp(bx, 0., 1.), by = mix(.0245, .0292, uFem) + sin(k * 2.5) * mix(.003, .0056, uFem) - .003 * bx, bw = mix(.0068, .0057, uFem) * (1. - .58 * k) * smoothstep(-.2, .25, bx);
         float hs = n3(vec3((e.x - (e.y - by) * mix(.5, 2.2, k)) * 1900., (e.y - by) * 160., 2.)), br = smoothstep(bw * 1.35, bw * .2, abs(e.y - by) + (hs - .5) * .0022) * smoothstep(-.04, .1, bx) * smoothstep(1.06, .86, bx);
-        diffuseColor.rgb = mix(diffuseColor.rgb, uBrow, br * face * mix(.82, .58 + .4 * smoothstep(.25, .7, hs), fine));
+        diffuseColor.rgb = mix(diffuseColor.rgb, uBrow, (1. - uOwn) * br * face * mix(.82, .58 + .4 * smoothstep(.25, .7, hs), fine));
         // lips: skin that turns darker and redder, with fine creases
         float lp = smoothstep(.2, 1., vFx.y + (b - .5) * .2), cr = n3(vec3(vBind.x * 620., vBind.y * 70., 1.)); vec3 bare = diffuseColor.rgb;
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(bare * mix(vec3(.86, .8, .8), vec3(1.), uFem), uLip * (.42 + .56 * dot(tx, vec3(.33))), .42 * uFem) * (.88 + .16 * cr), lp); fxR = -.13 * lp * uFem; bump -= lp * .00022 * smoothstep(.55, .2, cr) * fine;

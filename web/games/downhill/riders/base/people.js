@@ -1,4 +1,4 @@
-// The six faces of Ridgeline: colours of each, and the two sets of proportions that hair ties and other loose pieces were drawn on.
+// The faces of Ridgeline: name and colours of each, and the two sets of proportions that hair ties and other loose pieces were drawn on.
 const WOMAN = {
     legLen: 1.08, hipW: 0.112, thighLen: 0.5, shinLen: 0.5,
     thighR: [0.154, 0.076], shinR: [0.08, 0.043],
@@ -26,12 +26,20 @@ const WOMAN = {
       [1.57, 0.4, 0.19, 0], [1.63, 0.3, 0.155, -0.02], [1.69, 0.14, 0.115, -0.01],
     ],
   };
-const P = (id, name, gender, palette) => ({ id, name, gender, naturalArms: gender === 'f', palette, body: gender === 'f' ? WOMAN : MAN });
+const P = (g, id, name, palette, photo) => ({ id, name, gender: g, naturalArms: g === 'f', palette, photo, body: g === 'f' ? WOMAN : MAN });
+/** photo: this face has its own picture of skin, brows and lips (skin_<id>.jpg); the others share one picture of plain skin */
 export const PEOPLE = {
-  vela: P('vela', 'Vela', 'f', { skin: 0xf0cdb2, hair: 0xd23a1f, hair2: 0xff7a3a, eyes: 0x2fae66, lips: 0xd02a48, brow: 0x7a2a16, shadow: 0x8a3a4a }),
-  nyx: P('nyx', 'Nyx', 'f', { skin: 0xf7d2bc, hair: 0x2c1850, hair2: 0x6a3cc0, eyes: 0xb04aff, lips: 0xa01e5e, brow: 0x22143a, shadow: 0x6a2aa8 }),
-  sahra: P('sahra', 'Sahra', 'f', { skin: 0xb98a66, hair: 0xb9803a, hair2: 0xf0cf86, eyes: 0x22c0a8, lips: 0xb0343e, brow: 0x5a3a1c, shadow: 0x9a5a28 }),
-  brock: P('brock', 'Brock', 'm', { skin: 0xc79a78, hair: 0x2b1a10, hair2: 0x5a3820, eyes: 0x3a78d8, brow: 0x24150c, stubble: 0x8a5a40 }),
-  kaito: P('kaito', 'Kaito', 'm', { skin: 0xe9b58c, hair: 0x1b1626, hair2: 0x3a3058, eyes: 0xe0a22a, brow: 0x1b1626 }),
-  bjorn: P('bjorn', 'Bjorn', 'm', { skin: 0xf2b48c, hair: 0xe0862a, hair2: 0xffb648, eyes: 0x3a8ad8, brow: 0xc0641a }),
+  natural: P('f', 'natural', 'Sofia', { skin: 0xd3987e, hair: 0x4a3020, eyes: 0x4a3524, lips: 0xa04c48, brow: 0x34190c, shadow: 0x6a4a40 }, 1),
+  noelle: P('f', 'noelle', 'Noelle', { skin: 0xb88f71, hair: 0x9a6a3c, eyes: 0x7a8a6a, lips: 0xc06a64, brow: 0x6e5232, shadow: 0x6a4a40 }, 1),
+  anna: P('f', 'anna', 'Anna', { skin: 0x8e6354, hair: 0x2a1c14, eyes: 0x4a3020, lips: 0xa8584c, brow: 0x20140c, shadow: 0x4a302a }, 1),
+  alina: P('f', 'alina', 'Mei', { skin: 0xcda48c, hair: 0x1a1412, eyes: 0x3a2418, lips: 0xb8606a, brow: 0x140e0c, shadow: 0x6a4a40 }, 1),
+  walking: P('f', 'walking', 'Marisol', { skin: 0xbe9079, hair: 0x5a2f1a, eyes: 0x4a3020, lips: 0xb05a54, brow: 0x34190c, shadow: 0x6a4a40 }, 1),
+  kira: P('f', 'kira', 'Kira', { skin: 0x805342, hair: 0x141218, eyes: 0x5a4a30, lips: 0xb0605c, brow: 0x100e14, shadow: 0x4a302a }, 1),
+  amara: P('f', 'amara', 'Amara', { skin: 0x623f31, hair: 0x141218, eyes: 0x2a1810, lips: 0x9a4a40, brow: 0x100e14, shadow: 0x3a201a }, 1),
+  plain: P('m', 'plain', 'Marco', { skin: 0xc48e6a, hair: 0x5a2f1a, eyes: 0x5a4a30, brow: 0x34190c, stubble: 1 }),
+  h1: P('m', 'h1', 'Kofi', { skin: 0x6e4630, hair: 0x141218, eyes: 0x2a1810, brow: 0x100e14 }),
+  h2: P('m', 'h2', 'Kenji', { skin: 0xd0a482, hair: 0x141218, eyes: 0x3a2214, brow: 0x100e14 }),
+  h3: P('m', 'h3', 'Davi', { skin: 0x966448, hair: 0x141218, eyes: 0x4a3018, brow: 0x100e14, stubble: 1 }),
+  h4: P('m', 'h4', 'Nico', { skin: 0xdcab88, hair: 0x9a6a3c, eyes: 0x5a7896, brow: 0x5a4028 }),
+  h5: P('m', 'h5', 'Bjorn', { skin: 0xdcab88, hair: 0x5a2f1a, eyes: 0x4a6a80, brow: 0x34190c, stubble: 1 }),
 };
