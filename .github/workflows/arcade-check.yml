@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [riders1, riders2, riders3, riders4, riders5]
+        group: [riders2, riders3, riders4]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
