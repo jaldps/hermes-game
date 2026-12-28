@@ -1,43 +1,34 @@
 [
  {
   "name": "frames-old0",
-  "seconds": 27,
+  "seconds": 23,
   "errors": [],
   "notes": [
-   "frames 22"
+   "frames 10"
   ]
  },
  {
   "name": "frames-new0",
-  "seconds": 28,
+  "seconds": 30,
   "errors": [],
   "notes": [
-   "frames 20"
+   "frames 9"
   ]
  },
  {
   "name": "frames-old1",
-  "seconds": 31,
+  "seconds": 20,
   "errors": [],
   "notes": [
-   "frames 21"
+   "frames 16"
   ]
  },
  {
   "name": "frames-new1",
-  "seconds": 38,
+  "seconds": 19,
   "errors": [],
   "notes": [
    "frames 15"
-  ]
- },
- {
-  "name": "menu",
-  "seconds": 5,
-  "errors": [],
-  "notes": [
-   "ok no Brawl Girls in the menu",
-   "ok no links to them"
   ]
  }
 ]
