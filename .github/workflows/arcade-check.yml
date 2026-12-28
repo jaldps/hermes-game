@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [riders2, riders3, riders4]
+        group: [feel1, feel2, riders3, riders4]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -40,9 +40,14 @@ jobs:
       - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - uses: gradle/actions/setup-gradle@v6
         with: { gradle-version: '8.9' }
-      - run: |
+      - env:
+          KEY: ${{ secrets.ARCADE_KEYSTORE_B64 }}
+          ARCADE_KEYSTORE_PASSWORD: ${{ secrets.ARCADE_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEY" ]; then echo "$KEY" | base64 -d > "$RUNNER_TEMP/release.jks"; export ARCADE_KEYSTORE="$RUNNER_TEMP/release.jks"; fi
           rm dist/ClearplayArcade.apk
           bash tools/apk.sh
+          rm -f "$RUNNER_TEMP/release.jks"
           mkdir out && cp dist/ClearplayArcade.apk out/ && unzip -l dist/ClearplayArcade.apk > out/apk-files.txt
       - uses: actions/upload-artifact@v7
         with: { name: look-apk, path: out/, retention-days: 3 }
