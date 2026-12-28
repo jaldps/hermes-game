@@ -27,7 +27,7 @@ const WOMAN = {
     ],
   };
 const P = (g, id, name, palette, photo) => ({ id, name, gender: g, naturalArms: g === 'f', palette, photo, body: g === 'f' ? WOMAN : MAN });
-/** photo: this face has its own picture of skin, brows and lips (skin_<id>.jpg); the others share one picture of plain skin */
+/** photo: this face has its own picture of skin, brows and lips (skin_<id>.jpg); the others share one picture of plain skin. 2: brows drawn over it */
 export const PEOPLE = {
   natural: P('f', 'natural', 'Sofia', { skin: 0xd3987e, hair: 0x4a3020, eyes: 0x4a3524, lips: 0xa04c48, brow: 0x34190c, shadow: 0x6a4a40 }, 1),
   noelle: P('f', 'noelle', 'Noelle', { skin: 0xb88f71, hair: 0x9a6a3c, eyes: 0x7a8a6a, lips: 0xc06a64, brow: 0x6e5232, shadow: 0x6a4a40 }, 1),
@@ -35,7 +35,7 @@ export const PEOPLE = {
   alina: P('f', 'alina', 'Mei', { skin: 0xcda48c, hair: 0x1a1412, eyes: 0x3a2418, lips: 0xb8606a, brow: 0x140e0c, shadow: 0x6a4a40 }, 1),
   walking: P('f', 'walking', 'Marisol', { skin: 0xbe9079, hair: 0x5a2f1a, eyes: 0x4a3020, lips: 0xb05a54, brow: 0x34190c, shadow: 0x6a4a40 }, 1),
   kira: P('f', 'kira', 'Kira', { skin: 0x805342, hair: 0x141218, eyes: 0x5a4a30, lips: 0xb0605c, brow: 0x100e14, shadow: 0x4a302a }, 1),
-  amara: P('f', 'amara', 'Amara', { skin: 0x623f31, hair: 0x141218, eyes: 0x2a1810, lips: 0x9a4a40, brow: 0x100e14, shadow: 0x3a201a }, 1),
+  amara: P('f', 'amara', 'Amara', { skin: 0x623f31, hair: 0x141218, eyes: 0x2a1810, lips: 0x9a4a40, brow: 0x100e14, shadow: 0x3a201a }, 2),
   plain: P('m', 'plain', 'Marco', { skin: 0xc48e6a, hair: 0x5a2f1a, eyes: 0x5a4a30, brow: 0x34190c, stubble: 1 }),
   h1: P('m', 'h1', 'Kofi', { skin: 0x6e4630, hair: 0x141218, eyes: 0x2a1810, brow: 0x100e14 }),
   h2: P('m', 'h2', 'Kenji', { skin: 0xd0a482, hair: 0x141218, eyes: 0x3a2214, brow: 0x100e14 }),

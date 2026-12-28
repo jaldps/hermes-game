@@ -93,7 +93,7 @@ function riderMaterial(look) {
       if (aFx.x > 3.5) { float hd = max(0., uEye.y - .02 - position.y), hs = uWind.y * hd * sin(uWind.z * 7. + position.y * 9. + position.x * 5.); transformed.z -= uWind.x * hd * hd; transformed.x += hs; transformed.z += hs * .5; }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSeen;').replace('#include <color_fragment>', 'if (uSeen < 1. && fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584)))) > uSeen) discard;\n#include <color_fragment>');
   };
-  m.customProgramCacheKey = () => 'ridge-rider-v4'; return m;
+  m.customProgramCacheKey = () => 'ridge-rider-v5'; return m;
 }
 
 /** look: { g, body, face, skin, hair, color, top, bottom, shoes }. An unknown skin number means the face's own skin. */
@@ -107,7 +107,7 @@ export function buildRider(look, slot = 'p', o = {}) {
   cx.shoesId = shoes.id; cx.longLegs = LONG[bottom.id]; if (g === 'f') cr.seat = seatOf(real); cr.lay = [0.013, 0]; bottom.build(cx); cr.lay = [0.03, 1]; top.build(cx); cr.seat = null; shoes.build(cx);
   rig.hems = []; rig.eyeY = real.J.eyeL[1]; rig.parts.push(...transfer(cr.parts, cx.real, real, g === 'f', rig.hems)); ctx.covered.set(cx.covered);
   buildStyle(ctx, g, look.hair); buildSkin(ctx);
-  const mat = riderMaterial({ eye: real.J.eyeL, mouth: mouthOf(id), iris: colors.eyes, lip: colors.lips, brow: colors.brow ?? colors.hair, shadow: colors.shadow, fem: g === 'f', J: real.J, stubble: colors.stubble ? 0.4 : 0, photo: who.photo ? who.id : null, dark: lum(colors.skin) < 0.32, style: ctx.style });
+  const mat = riderMaterial({ eye: real.J.eyeL, mouth: mouthOf(id), iris: colors.eyes, lip: colors.lips, brow: colors.brow ?? colors.hair, shadow: colors.shadow, fem: g === 'f', J: real.J, stubble: colors.stubble ? 0.4 : 0, photo: who.photo ? who.id : null, brows: who.photo === 2, dark: lum(colors.skin) < 0.32, style: ctx.style });
   return new Rider(rig.build(mat), real, colors.platform, g, o);
 }
 
