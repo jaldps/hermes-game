@@ -1,27 +1,18 @@
 [
  {
   "name": "faces",
-  "seconds": 24,
+  "seconds": 90,
   "errors": [],
   "notes": [
-   "women-a [[475,44814,null],[299,46058,null],[341,46224,null],[313,49180,null]]",
-   "women-b [[315,42628,null],[243,44814,null],[354,42898,null]]",
-   "women-front [[231,44814,null],[169,46058,null],[298,46224,null],[344,49180,null]]",
-   "women-side [[233,49180,null],[189,42628,null],[312,44814,null],[353,42898,null]]",
-   "men-a [[197,44538,null],[138,43052,null],[217,44204,null]]",
-   "men-b [[121,44538,null],[143,41910,null],[122,44538,null]]",
-   "men-front [[134,44538,null],[131,43052,null],[134,44204,null]]"
-  ]
- },
- {
-  "name": "bodies",
-  "seconds": 18,
-  "errors": [],
-  "notes": [
-   "women [[457,44814,null],[203,46058,null],[316,46224,null],[360,49180,null]]",
-   "men [[205,44538,null],[170,43052,null],[155,44204,null],[260,44538,null]]",
-   "women-sliders [[240,44810,null],[177,44814,null],[316,44790,null],[349,44056,null]]",
-   "men-sliders [[205,44538,null],[144,44538,null],[219,44538,null],[291,43466,null]]"
+   "women-a [[944,44814,null],[626,46058,null],[491,46224,null]]",
+   "women-b [[598,49180,null],[861,42628,null],[748,44814,null]]",
+   "women-c [[424,42898,null],[445,44814,null],[703,44814,null]]",
+   "women-side [[428,44814,null],[590,46058,null],[756,46224,null]]",
+   "men-a [[340,44538,null],[289,43052,null],[508,44204,null]]",
+   "men-b [[246,44538,null],[268,41910,null],[212,44538,null]]",
+   "men-front [[257,44538,null],[207,43052,null],[195,44204,null]]",
+   "one-woman [[445,46058,null]]",
+   "one-man [[203,44538,null]]"
   ]
  }
 ]

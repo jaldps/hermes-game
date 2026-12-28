@@ -1,18 +1,15 @@
 [
  {
   "name": "bike",
-  "seconds": 50,
+  "seconds": 31,
   "errors": [],
   "notes": [
-   "women-front [[400,44814,null],[586,46224,null],[452,42628,null]]",
-   "women-side [[388,46058,null],[407,42898,null]]",
-   "men-front [[369,44538,null],[185,43052,null],[344,41910,null]]",
-   "men-side [[165,44204,null],[178,44538,null]]",
-   "back [[367,49180,null],[244,44538,null],[391,44814,null]]",
-   "extreme [[227,44810,null],[234,44790,null],[521,44538,null],[351,44538,null]]",
-   "armour [[358,52580,null],[206,51710,null],[263,48644,null]]",
-   "closeup-woman [[305,42628,null]]",
-   "closeup-man [[165,44538,null]]"
+   "pair [[617,46224,null],[323,44538,null]]",
+   "women [[529,44814,null],[483,46224,null],[388,49180,null]]",
+   "closeup-woman [[453,46058,null]]",
+   "closeup-man [[247,44538,null]]",
+   "extreme [[325,44810,null],[338,44790,null],[243,44538,null],[473,44538,null]]",
+   "armour [[343,52580,null],[214,51710,null],[249,48644,null]]"
   ]
  }
 ]
