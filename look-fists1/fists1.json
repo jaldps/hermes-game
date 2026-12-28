@@ -1,22 +1,22 @@
 [
  {
   "name": "touch-new",
-  "seconds": 40,
+  "seconds": 30,
   "errors": [
-   "[check failed] steering survives the other finger lifting",
-   "[check failed] steer and boost",
-   "[check failed] steer and brake",
-   "[check failed] slide from brake to hit",
-   "[check failed] three fingers",
+   "[check failed] steering finger up",
    "[check failed] one hand: flick up jumps",
    "[check failed] a cancelled touch lets go"
   ],
   "notes": [
    "{\"steer\":0.61,\"brake\":false,\"log\":\"jump\"}",
    "ok steer and jump together",
+   "ok steering survives the other finger lifting",
+   "ok steer and boost",
+   "ok steer and brake",
+   "ok slide from brake to hit",
    "ok slide on to jump",
    "ok brake let go after sliding off",
-   "ok steering finger up",
+   "ok three fingers",
    "ok full left by the edge: -0.98",
    "ok pause lets go of everything",
    "flick {\"steer\":0.32,\"brake\":false,\"log\":\"\"}",
@@ -25,28 +25,27 @@
  },
  {
   "name": "touch-old",
-  "seconds": 13,
+  "seconds": 8,
   "errors": [
-   "[check failed] steering survives the other finger lifting",
    "[check failed] steer and boost",
    "[check failed] steer and brake"
   ],
   "notes": [
    "{\"steer\":0.61,\"brake\":false,\"log\":\"jump\"}",
    "ok steer and jump together",
+   "ok steering survives the other finger lifting",
    "old controls"
   ]
  },
  {
   "name": "layout",
-  "seconds": 40,
-  "errors": [
-   "[check failed] 320x568 bHit over pad",
-   "[check failed] 320x568 left bHit over pad",
-   "[check failed] 360x640 bHit over pad",
-   "[check failed] 360x640 left bHit over pad"
-  ],
+  "seconds": 38,
+  "errors": [],
   "notes": [
+   "ok 320x568 ",
+   "ok 320x568 left ",
+   "ok 360x640 ",
+   "ok 360x640 left ",
    "ok 412x915 ",
    "ok 412x915 left ",
    "ok 480x1040 ",
