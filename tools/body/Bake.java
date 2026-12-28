@@ -29,15 +29,26 @@ public class Bake {
   static final String RF = "macrodetails/proportions/female-young-averagemuscle-averageweight-idealproportions .9 macrodetails/height/female-young-averagemuscle-averageweight-maxheight .35 neck/neck-scale-vert-incr .3 "
     + "mouth/mouth-upperlip-volume-incr 1.1 mouth/mouth-lowerlip-volume-incr 1.1 mouth/mouth-cupidsbow-incr .4 nose/nose-scale-horiz-decr .6 nose/nose-volume-decr .5 nose/nose-point-up .35 nose/nose-width3-decr .4 "
     + "@cheek-bones-incr .6 @cheek-volume-decr .35 #eye-scale-incr .7 #eye-corner2-up .5 #eye-height2-incr .3 #eye-bag-decr .7 macrodetails/caucasian-female-young 1 head/head-oval .5 chin/chin-triangle .4 mouth/mouth-angles-up .9 ";
-  static final String RM = MAL + "macrodetails/caucasian-male-young .8 macrodetails/african-male-young .2 head/head-square .8 chin/chin-width-incr .6 chin/chin-prominent-incr .5 chin/chin-bones-incr .6 ";
+  // the men: an average young man (MakeHuman's own averages, nothing sculpted) and steps towards a trained one; hN = the same man with another face
+  static final String[] MEN = {
+    "macrodetails/caucasian-male-young 1 head/head-oval .5 chin/chin-width-decr .2 nose/nose-hump-incr .2 #eye-bag-decr .3 ",
+    "macrodetails/african-male-young 1 head/head-oval .3 chin/chin-prominent-incr .2 #eye-bag-decr .4 ",
+    "macrodetails/asian-male-young 1 head/head-oval .3 @cheek-volume-decr .3 #eye-bag-decr .4 ",
+    "macrodetails/caucasian-male-young .55 macrodetails/african-male-young .45 head/head-rectangular .4 chin/chin-triangle .2 nose/nose-scale-horiz-decr .3 #eye-bag-decr .4 ",
+    "macrodetails/caucasian-male-young .6 macrodetails/asian-male-young .4 head/head-square .3 chin/chin-prominent-incr .4 nose/nose-hump-incr .4 nose/nose-scale-vert-incr .3 ",
+    "macrodetails/caucasian-male-young 1 head/head-rectangular .5 head/head-age-incr .35 nose/nose-scale-vert-incr .4 nose/nose-point-down .3 chin/chin-width-incr .3 @cheek-bones-incr .4 ",
+  };
   static String rf(double bust, double cup, double waist, double hips, double glutes, double thighs) { return RF + "measure/measure-bust-circ-incr " + bust + " breast/female-young-averagemuscle-averageweight-maxcup-maxfirmness " + cup + " measure/measure-waist-circ-decr " + waist + " measure/measure-hips-circ-incr " + hips + " buttocks/buttocks-volume-incr " + glutes + " measure/measure-thigh-circ-incr " + thighs; }
-  static String rm(double mus, double sho, double arm, double waist, double leg) { return RM + "macrodetails/universal-male-young-maxmuscle-averageweight " + (.1 + .9 * mus) + " torso/torso-muscle-dorsi-incr " + mus + " torso/torso-muscle-pectoral-incr " + mus + " torso/torso-vshape-incr " + sho + " measure/measure-shoulder-dist-incr " + .8 * sho + " measure/measure-upperarm-circ-incr " + arm + " measure/measure-neck-circ-incr " + .8 * arm + " measure/measure-waist-circ-decr " + .4 * waist + " measure/measure-thigh-circ-incr " + .7 * leg + " measure/measure-calf-circ-incr " + .6 * leg; }
+  static String rm(int face, double mus, double sho, double arm, double waist, double leg) { return MEN[face] + "macrodetails/proportions/male-young-averagemuscle-averageweight-idealproportions .5 "
+    + "macrodetails/universal-male-young-averagemuscle-averageweight " + (1 - .7 * mus) + " macrodetails/universal-male-young-maxmuscle-averageweight " + .7 * mus + " torso/torso-vshape-incr " + .3 * sho + " measure/measure-shoulder-dist-incr " + sho
+    + " measure/measure-upperarm-circ-incr " + arm + " measure/measure-neck-circ-incr " + .5 * arm + " measure/measure-waist-circ-decr " + waist + " measure/measure-thigh-circ-incr " + leg + " measure/measure-calf-circ-incr " + .8 * leg; }
   static Ch f(String id, double heel, String t) { return new Ch(id, true, 2.2, 1.07, 1.1, heel, t); }
-  static Ch m(String id, String t) { return new Ch(id, false, 2.2, 1, 1.05, 0, t); }
+  static Ch m(String id, String t) { return new Ch(id, false, 2.2, 1, 1, 0, t); }
   static final Ch[] RIDERS = {
     f("f0", 30, rf(0, .2, .3, .2, .15, 0)), f("f1", 30, rf(1.1, 2.25, .3, .2, .15, 0)), f("f2", 30, rf(1.1, 2.25, 1.5, .2, .15, 0)), f("f3", 30, rf(1.1, 2.25, 1.5, 2.25, .15, 0)),
     f("f4", 30, rf(1.1, 2.25, 1.5, 2.25, 1.4, 0)), f("f5", 30, rf(1.1, 2.25, 1.5, 2.25, 1.4, 1.05)), f("f6", 0, rf(1.1, 2.25, 1.5, 2.25, 1.4, 1.05)),   // f6 = f5 on flat feet, for sports shoes
-    m("m0", rm(0, 0, 0, 0, 0)), m("m1", rm(1, 0, 0, 0, 0)), m("m2", rm(1, 1, 0, 0, 0)), m("m3", rm(1, 1, 1, 0, 0)), m("m4", rm(1, 1, 1, 1, 0)), m("m5", rm(1, 1, 1, 1, 1)),
+    m("m0", rm(0, 0, 0, 0, 0, 0)), m("m1", rm(0, 1, 0, 0, 0, 0)), m("m2", rm(0, 1, 1, 0, 0, 0)), m("m3", rm(0, 1, 1, 1, 0, 0)), m("m4", rm(0, 1, 1, 1, 1, 0)), m("m5", rm(0, 1, 1, 1, 1, 1)),
+    m("h1", rm(1, 0, 0, 0, 0, 0)), m("h2", rm(2, 0, 0, 0, 0, 0)), m("h3", rm(3, 0, 0, 0, 0, 0)), m("h4", rm(4, 0, 0, 0, 0, 0)), m("h5", rm(5, 0, 0, 0, 0, 0)),
   };
 
   static String group(String b) {
@@ -144,7 +155,7 @@ public class Bake {
       Map<String,double[]> MB = new HashMap<>();
       for (String q : bones.keySet()) { String gr = group(q); String s = q.endsWith(".L") ? "L" : "R"; double[] mm = M.get(gr); if (q.startsWith("toe")) mm = M.get("toes"+s); MB.put(q, mm); }
       for (String s : new String[]{"L","R"}) for (int f = 1; f <= 5; f++) { double[] p = M.get("hand"+s); double sg = s.equals("L") ? -1 : 1;
-        boolean soft = like.equals("sahra") || like.equals("nyx") || like.equals("vela"); double[] cu = f == 1 ? new double[]{10, 25, 30} : s.equals("L") ? new double[]{48, 62, 38} : new double[]{38 + f*3, 62, 34}; if (soft) cu = f == 1 ? new double[]{22, 26, 20} : s.equals("L") ? cu : new double[]{20 + f*4, 34, 20};   // relaxed hand
+        boolean soft = riders || like.equals("sahra") || like.equals("nyx") || like.equals("vela"); double[] cu = f == 1 ? new double[]{10, 25, 30} : s.equals("L") ? new double[]{48, 62, 38} : new double[]{38 + f*3, 62, 34}; if (soft) cu = f == 1 ? new double[]{22, 26, 20} : s.equals("L") ? cu : new double[]{20 + f*4, 34, 20};   // relaxed hand
         for (int k = 1; k <= 3; k++) { double[] o = J(v, "finger"+f+"-"+k+"."+s+"____head"), q = ap(p, o); p = mul(about(soft && f == 1 ? rot(new double[]{1,0,0}, Math.toRadians(cu[k-1])) : rot(new double[]{0,0,1}, sg*Math.toRadians(cu[k-1])), q, q), p); MB.put("finger"+f+"-"+k+"."+s, p); } }
       double[][] r = new double[n][];
       for (int k = 0; k < n; k++) { int i = keep.get(k); double[] q = new double[3]; for (var e : w.get(i).entrySet()) { double[] p = ap(MB.getOrDefault(e.getKey(), M.get("head")), v[i]); for (int d = 0; d < 3; d++) q[d] += p[d] * e.getValue(); } r[k] = q; }

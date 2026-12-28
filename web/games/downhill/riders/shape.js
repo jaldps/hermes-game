@@ -5,11 +5,11 @@ export const SLIDERS = {
   m: [['build', 'Upper body'], ['shoulders', 'Shoulders'], ['waist', 'Waist'], ['legs', 'Legs']],
 };
 export const PRESETS = [['Slim', 0.15], ['Average', 0.5], ['Strong', 0.9]];
-/** How far each baked step goes for slider values s: small shares of them, so every figure is one you could meet on a trail
-    The waist step narrows, so a wider waist is a negative share. */
+/** How far each figure step goes for slider values s: small shares of them, so every figure is one you could meet on a trail.
+    Women's steps go both ways from their body as baked; their waist step narrows, so a wider waist is a negative share. */
 export const STEPS = {
-  f: (s) => ({ bust: 0.1 + 0.2 * s.build, waist: -0.4 - 0.9 * s.waist - 0.25 * s.build, hips: 0.02 + 0.26 * s.hips, glutes: 0.1 * s.hips, thighs: 0.45 * s.legs }),
-  m: (s) => ({ muscle: 0.7 * s.build - 0.1, shoulders: 0.55 * s.shoulders - 0.12, arms: 0.5 * s.build - 0.1, waist: 0.6 - 1.7 * s.waist, legs: 0.75 * s.legs - 0.1 }),
+  f: (s) => ({ bust: 0.7 * s.build - 0.85, waist: -1.5 - 1.5 * s.waist, hips: 0.7 * s.hips - 0.5, glutes: 0.6 * s.hips - 0.4, thighs: 0.9 * s.legs - 0.5, calves: 0.7 * s.legs - 0.35, arms: 0.6 * s.build - 0.4, shoulders: 0.3 * s.build, tone: 0.3 * (s.build + s.legs) / 2 }),
+  m: (s) => ({ muscle: 0.8 * s.build, shoulders: 0.8 * s.shoulders - 0.9, arms: 0.6 * s.build - 0.3, waist: 0.5 - 1.3 * s.waist, legs: 0.9 * s.legs - 0.4 }),
 };
 /** only known sliders, always numbers within 0..1 */
 export const shapeOf = (g, shape) => Object.fromEntries(SLIDERS[g].map(([k]) => { const v = Number(shape?.[k] ?? 0.5); return [k, Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.5]; }));

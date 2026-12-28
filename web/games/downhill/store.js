@@ -5,8 +5,8 @@ import { restyle } from './restyle.js';
 const KEY = 'downhill.save';
 /** first look of each rider: an average figure in riding clothes */
 export const LOOKS = {
-  f: { g: 'f', body: shapeOf('f'), face: 0, skin: 1, hair: 0, color: 0, top: 'jersey', bottom: 'cycle', shoes: 'runner' },
-  m: { g: 'm', body: shapeOf('m'), face: 0, skin: 3, hair: 0, color: 3, top: 'jersey', bottom: 'track', shoes: 'runner' },
+  f: { g: 'f', body: shapeOf('f'), face: 0, skin: -1, hair: 0, color: 3, top: 'jersey', bottom: 'cycle', shoes: 'runner' },
+  m: { g: 'm', body: shapeOf('m'), face: 0, skin: -1, hair: 0, color: 3, top: 'jersey', bottom: 'track', shoes: 'runner' },
 };
 const DEF = { coins: 300, sel: 0, best: {}, stars: {}, up: { speed: 0, grip: 0, armor: 0, boost: 0 }, g: 'f', looks: LOOKS, wear: [], mode: 'race', medals: {}, paint: 0, ownedPaints: [0], steer: 1, sound: true, music: true, quality: 'high', autoQ: '', races: 0, tutorial: false, fit: 3 };
 const KIT_COST = [0, 300, 450, 600, 800, 1100];   // the jersey colours sold before there were real clothes: paid back

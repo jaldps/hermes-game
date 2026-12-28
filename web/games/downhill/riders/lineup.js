@@ -1,8 +1,8 @@
-// Who else is at the start line: six regulars with a name and a face, and riders made up on the spot. Figures and riding clothes are drawn the same way for women and men.
+// Who else is at the start line: thirteen regulars with a name and a face, and riders made up on the spot. Figures and riding clothes are drawn the same way for women and men.
 import { PEOPLE } from './base/people.js';
 import { WARDROBE } from './wardrobe.js';
 import { SLIDERS, FACES } from './body.js';
-import { HAIR, HAIR_COLORS, SKINS } from './hair.js';
+import { HAIR, HAIR_COLORS } from './hair.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)], rr = (a, b) => a + (b - a) * Math.random();
 const NAMES = { f: ['Mila', 'Rita', 'Bianca', 'Zoe', 'Carmen', 'Lexi', 'Paloma', 'Ivy', 'Jade', 'Nadia', 'Roxy', 'Selene'], m: ['Kai', 'Jonas', 'Dante', 'Rafa', 'Leo', 'Axel', 'Bruno', 'Milo', 'Theo', 'Marco'] };
@@ -10,7 +10,7 @@ const BIKES = [['#1aa894', '#ffffff', '#222222'], ['#ffd12a', '#222222', '#22222
 
 export function randomLook(g) {
   const body = {}; for (const [k] of SLIDERS[g]) body[k] = +rr(0, 1).toFixed(2); const W = WARDROBE[g];
-  return { g, body, face: Math.floor(rr(0, 3)), skin: Math.floor(rr(0, SKINS.length)), hair: Math.floor(rr(0, HAIR[g].length)), color: Math.floor(rr(0, HAIR_COLORS.length)), top: pick(W.top).id, bottom: pick(W.bottom).id, shoes: pick(W.shoes).id };
+  return { g, body, face: Math.floor(rr(0, FACES[g].length)), skin: -1, hair: Math.floor(rr(0, HAIR[g].length)), color: Math.floor(rr(0, HAIR_COLORS.length)), top: pick(W.top).id, bottom: pick(W.bottom).id, shoes: pick(W.shoes).id };
 }
 const far = (a, b) => [16, 8, 0].reduce((s, k) => s + (((a >> k) & 255) - ((b >> k) & 255)) ** 2, 0);
 /** one of the regulars: the face, skin and hair colour are theirs */

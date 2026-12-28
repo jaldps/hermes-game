@@ -71,7 +71,7 @@ function bodyPanel(b) {
   const top = `<div class="gen">${[['f', 'Woman'], ['m', 'Man']].map(([k, n]) => `<button data-a="gender" data-v="${k}" class="${b.g === k ? 'on' : ''}">${n}</button>`).join('')}${[['shape', 'Shape'], ['hair', 'Hair'], ['face', 'Face']].map(([k, n]) => `<button data-a="part" data-v="${k}" class="pt ${b.part === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
   const dots = (a, list, cur) => strip('s-' + a, list.map((c, i) => `<button class="dot ${cur === i ? 'on' : ''}" data-a="${a}" data-v="${i}" style="background:${Array.isArray(c) ? `linear-gradient(135deg,${hex(c[1])} 45%,${hex(c[2])} 55%)` : hex(c)}" aria-label="${Array.isArray(c) ? c[0] : 'Skin ' + (i + 1)}"></button>`).join(''));
   if (b.part === 'hair') return top + strip('s-hair', b.hairs.map((n, i) => `<button class="opt ${b.hair === i ? 'on' : ''}" data-a="hair" data-v="${i}">${n}</button>`).join('')) + dots('color', b.colors, b.color);
-  if (b.part === 'face') return top + strip('s-face', Array.from({ length: b.faces }, (_, i) => `<button class="opt ${b.face === i ? 'on' : ''}" data-a="face" data-v="${i}">Face ${i + 1}</button>`).join('')) + dots('skin', b.skins, b.skin);
+  if (b.part === 'face') return top + strip('s-face', b.faces.map((n, i) => `<button class="opt ${b.face === i ? 'on' : ''}" data-a="face" data-v="${i}">${n}</button>`).join('')) + dots('skin', b.skins, b.skin);
   return top + `<div class="sl">${b.sliders.map(([k, n, v]) => `<label><span>${n}</span><input type="range" min="0" max="1" step="0.05" value="${v}" data-k="${k}"></label>`).join('')}</div><div class="chips lo">${b.presets.map(([n, v]) => `<button data-a="shape" data-v="${v}">${n}</button>`).join('')}</div>`;
 }
 function wearPanel(w, coins) {

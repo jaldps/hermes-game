@@ -1,7 +1,6 @@
 // The photographic parts of a rider: the skin's texture coordinates and the hair models (both baked by tools/body/Look.java).
-import { bodyOf, scalp } from './base/realbody.js';
+import { scalp } from './base/realbody.js';
 import { tint, mix } from './base/parts.js';
-import { makeBody } from './body.js';
 
 const get = (n) => fetch(new URL('./' + n, import.meta.url)), [sb, hb, META] = await Promise.all([get('skin.bin').then((r) => r.arrayBuffer()), get('hair.bin').then((r) => r.arrayBuffer()), get('hair.json').then((r) => r.json())]);
 const [M, TN] = new Uint32Array(sb, 0, 2), SRC = new Uint16Array(sb, 8, M), UV = new Uint16Array(sb, 8 + M * 2, M * 2), TRI = new Uint16Array(sb, 8 + M * 6, TN * 3);
@@ -13,10 +12,11 @@ export function unfold(d, o) {
   return { d: { ...d, idx, pos: pick(d.pos, 3, Float32Array), nor: pick(d.nor, 3, Float32Array), si: pick(d.si, 4, Uint16Array), sw: pick(d.sw, 4, Float32Array), uv: Float32Array.from(UV, (v) => v / 65535) }, o: { ...o, fx: pick(o.fx, 2, Float32Array), out: pick(o.out, 1, Float32Array) } };
 }
 
-const rest = {}, headOf = (g) => { if (!rest[g]) { const id = 'rider:head-' + g; makeBody(id, g, {}, 0); rest[g] = bodyOf(id).H; } return rest[g]; };
+/** the heads the hair models were fitted to: size and middle of each */
+const HEAD = { f: { top: 2.13103, hw: 0.09734, cy: 1.9844, cz: 0.0416, hd: 0.12244 }, m: { top: 2.2, hw: 0.0949, cy: 2.0675, cz: 0.07443, hd: 0.13179 } };
 /** One of the hair models, fitted to this rider's head. It moves with the head and, further down, with the shoulders. */
 export function cards(ctx, g, name) {
-  const m = META[name], n = m.n, P = new Int16Array(hb, m.off + (g === 'f' ? 0 : n * 6), n * 3), U = new Uint16Array(hb, m.off + n * 12, n * 2), idx = Uint32Array.from(new Uint16Array(hb, m.off + n * 16, m.tris * 3)), A = headOf(g), { H, J } = ctx.real, K = 2.6 / 32000;
+  const m = META[name], n = m.n, P = new Int16Array(hb, m.off + (g === 'f' ? 0 : n * 6), n * 3), U = new Uint16Array(hb, m.off + n * 12, n * 2), idx = Uint32Array.from(new Uint16Array(hb, m.off + n * 16, m.tris * 3)), A = HEAD[g], { H, J } = ctx.real, K = 2.6 / 32000;
   const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), fx = new Float32Array(n * 2), kx = H.hw / A.hw, ky = (H.top - H.cy) / (A.top - A.cy), kz = H.hd / A.hd;
   for (let i = 0; i < n; i++) {
     const x = pos[i * 3] = P[i * 3] * K * kx, y = pos[i * 3 + 1] = H.cy + (P[i * 3 + 1] * K - A.cy) * ky; pos[i * 3 + 2] = H.cz + (P[i * 3 + 2] * K - A.cz) * kz;
