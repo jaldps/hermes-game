@@ -11,7 +11,7 @@ screenshots of the original (`refs/<id>/`). You will keep iterating until the cr
 |---|---|---|---|
 | hole | Sinkhole City | hole.io — a hole roams a city swallowing objects, grows, 2-min round vs bots | portrait |
 | crowd | Mob Rush | Crowd City — recruit neutral pedestrians into your colored crowd, absorb smaller crowds, 2-min round | portrait |
-| archer | Bowbrawl | Bowmasters / "Archers" duel — turn-based 2D-side-view archery duels, drag to aim (power+angle w/ trajectory hint), wind, headshots, ragdoll-ish hits, HP bars, many opponents | landscape |
+| archer | Bowbrawl | Bowmasters / "Archers" duel — turn-based side-view duels between artillery tanks, drag to aim (power+angle w/ trajectory hint), wind, turret hits, HP bars, many opponents | landscape |
 | downhill | Ridgeline | Downhill Masters — 3rd-person downhill mountain-bike racing vs rivals on scenic courses, steer/brake/pump, jumps, power boost | portrait |
 | sled | Frostline Dash | Subway-Surfers-style 3-lane endless runner, but on a sled down a snowy winter village/mountain: swipe left/right/up(jump)/down(duck), obstacles, coins, power-ups | portrait |
 | original | (yours to name) | An ORIGINAL game designed by its builder. Visual bar: Alto's Odyssey / Monument Valley tier art direction | builder decides |
@@ -24,7 +24,7 @@ screenshots of the original (`refs/<id>/`). You will keep iterating until the cr
    `<script type="importmap">{"imports":{"three":"../../lib/three.module.js","three/addons/":"../../lib/addons/"}}</script>`
    three.js r186 vendored; addons in `web/lib/addons/` (postprocessing/EffectComposer, UnrealBloomPass, OutputPass, SMAAPass, GTAOPass, Sky, Water, RoundedBoxGeometry, SimplexNoise, BufferGeometryUtils, GLTFLoader, RoomEnvironment...). Split code into multiple ES modules in your folder. 2D canvas/raw WebGL allowed if better (archer may suit 2.5D three.js or a gorgeous 2D canvas — your call), same visual bar.
 5. Shared helpers (read-only): `../../shared/platform.js` (setOrientation, vibrate, goHome, onBack, onPauseResume, params) and `../../shared/fonts.css` (families: 'Lilita One', 'Fredoka', 'Nunito' 600/800/900, 'Russo One', 'Bungee', 'Inter'). Link fonts.css; wait for `document.fonts.ready` before drawing canvas text.
-6. Assets: procedural first (canvas textures w/ noise, shaders, built geometry, WebAudio synth). You MAY fetch **CC0/MIT/CC-BY** assets from `raw.githubusercontent.com`/GitHub (three.js repo examples, KhronosGroup glTF samples, Kenney/Quaternius CC0 mirrors) or npm (`npm pack`) — other sites are blocked, don't fight it. Record every external asset + license in `web/games/<id>/CREDITS.md`. ≤15 MB (exception, decided by the owner: `fashionlife` and `runway` ≤ 100 MB each) per game folder. Rigged CC0 characters (glTF with animations) are a big quality win for humanoid games — worth looking for on GitHub.
+6. Assets: procedural first (canvas textures w/ noise, shaders, built geometry, WebAudio synth). You MAY fetch **CC0/MIT/CC-BY** assets from `raw.githubusercontent.com`/GitHub (three.js repo examples, KhronosGroup glTF samples, Kenney/Quaternius CC0 mirrors) or npm (`npm pack`) — other sites are blocked, don't fight it. Record every external asset + license in `web/games/<id>/CREDITS.md`. ≤15 MB per game folder. Rigged CC0 characters (glTF with animations) are a big quality win for humanoid games — worth looking for on GitHub.
 7. Audio: WebAudio procedural SFX + music loop; start on first touch; mute toggle persisted.
 
 ## Platform contract
