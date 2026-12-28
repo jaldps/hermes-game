@@ -1,34 +1,45 @@
 [
  {
   "name": "old-high",
-  "seconds": 39,
-  "errors": [],
+  "seconds": 171,
+  "errors": [
+   "[warning] [.WebGL-0x384c00dd8e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels http://127.0.0.1:8081/games/downhill/index.html?autoplay=1&seed=7&course=0&quality=high",
+   "[warning] [.WebGL-0x384c00dd8e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat) http://127.0.0.1:8081/games/downhill/index.html?autoplay=1&seed=7&course=0&quality=high"
+  ],
   "notes": [
-   "{\"calls\":123,\"tris\":649300,\"tex\":35,\"geo\":80,\"simMs\":0.21,\"frameMs\":8}"
+   "{\"v\":21,\"near\":1,\"all\":1662,\"noFx\":1615,\"noRivals\":1430,\"noBikes\":1349,\"noShadow\":1489,\"calls\":107,\"tris\":619090}",
+   "{\"v\":24,\"near\":0,\"all\":3260,\"noFx\":3155,\"noRivals\":1512,\"noBikes\":1469,\"noShadow\":1548,\"calls\":122,\"tris\":663548}",
+   "{\"v\":23,\"near\":1,\"all\":3313,\"noFx\":1684,\"noRivals\":1531,\"noBikes\":1439,\"noShadow\":3374,\"calls\":115,\"tris\":591658}"
   ]
  },
  {
   "name": "new-high",
-  "seconds": 72,
+  "seconds": 227,
   "errors": [],
   "notes": [
-   "{\"calls\":116,\"tris\":674368,\"tex\":32,\"geo\":81,\"simMs\":0.53,\"frameMs\":23}"
+   "{\"v\":45,\"near\":4,\"all\":1820,\"noFx\":1781,\"noRivals\":3265,\"noBikes\":3159,\"noShadow\":2409,\"calls\":111,\"tris\":649118}",
+   "{\"v\":54,\"near\":3,\"all\":3362,\"noFx\":3368,\"noRivals\":1617,\"noBikes\":1465,\"noShadow\":1670,\"calls\":102,\"tris\":586724}",
+   "{\"v\":47,\"near\":2,\"all\":1728,\"noFx\":1730,\"noRivals\":1510,\"noBikes\":1403,\"noShadow\":1579,\"calls\":98,\"tris\":578482}"
   ]
  },
  {
   "name": "new-low",
-  "seconds": 34,
+  "seconds": 69,
   "errors": [],
   "notes": [
-   "{\"calls\":61,\"tris\":215983,\"tex\":29,\"geo\":62,\"simMs\":0.25,\"frameMs\":18}"
+   "{\"v\":45,\"near\":4,\"all\":314,\"noFx\":213,\"noRivals\":172,\"noBikes\":135,\"noShadow\":233,\"calls\":56,\"tris\":202544}",
+   "{\"v\":51,\"near\":3,\"all\":547,\"noFx\":182,\"noRivals\":154,\"noBikes\":104,\"noShadow\":185,\"calls\":57,\"tris\":212730}",
+   "{\"v\":46,\"near\":2,\"all\":185,\"noFx\":182,\"noRivals\":127,\"noBikes\":107,\"noShadow\":213,\"calls\":58,\"tris\":212590}"
   ]
  },
  {
   "name": "old-low",
-  "seconds": 10,
+  "seconds": 24,
   "errors": [],
   "notes": [
-   "{\"calls\":67,\"tris\":203800,\"tex\":28,\"geo\":66,\"simMs\":0.14,\"frameMs\":3}"
+   "{\"v\":21,\"near\":1,\"all\":154,\"noFx\":137,\"noRivals\":108,\"noBikes\":95,\"noShadow\":136,\"calls\":54,\"tris\":196111}",
+   "{\"v\":24,\"near\":0,\"all\":140,\"noFx\":136,\"noRivals\":106,\"noBikes\":94,\"noShadow\":133,\"calls\":64,\"tris\":191927}",
+   "{\"v\":23,\"near\":1,\"all\":128,\"noFx\":128,\"noRivals\":105,\"noBikes\":94,\"noShadow\":126,\"calls\":58,\"tris\":174011}"
   ]
  }
 ]
