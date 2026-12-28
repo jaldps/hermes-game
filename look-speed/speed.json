@@ -1,0 +1,43 @@
+[
+ {
+  "name": "frames-old0",
+  "seconds": 27,
+  "errors": [],
+  "notes": [
+   "frames 22"
+  ]
+ },
+ {
+  "name": "frames-new0",
+  "seconds": 28,
+  "errors": [],
+  "notes": [
+   "frames 20"
+  ]
+ },
+ {
+  "name": "frames-old1",
+  "seconds": 31,
+  "errors": [],
+  "notes": [
+   "frames 21"
+  ]
+ },
+ {
+  "name": "frames-new1",
+  "seconds": 38,
+  "errors": [],
+  "notes": [
+   "frames 15"
+  ]
+ },
+ {
+  "name": "menu",
+  "seconds": 5,
+  "errors": [],
+  "notes": [
+   "ok no Brawl Girls in the menu",
+   "ok no links to them"
+  ]
+ }
+]
