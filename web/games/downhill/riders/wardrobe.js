@@ -88,6 +88,7 @@ const TOP = {
   crew: ['Trail Tee', 260, [C.tee, 0xffffff], (c, p) => { shirt(c, { parts: yoke(p(C.tee), 0xffffff, p(C.tee2), fem(c) ? 0.13 : 0.17) }); sleeves(c, 0.72, p(C.tee2), 0.018); c.limbShell('upperArm', 0.68, 0.75, 0xffffff, 0.026, { rough: 0.6, coverAt: 9 }); }],
   aero: ['Aero Jersey', 380, [0xf4f6fa, 0xe0246a], (c) => { shirt(c, { inf: 0.014, collar: 0.012, parts: (k) => { const d = (i) => k.x(i) * 0.9 + k.Y(i) - k.sh + 0.16, z = zip(k); return [[0xf4f6fa, [not(d), not(z)]], [0xe0246a, [d, not(z)]], [0x1b1e2c, z]]; } }); sleeves(c, 0.6, 0xe0246a, 0.013); c.limbShell('upperArm', 0.56, 0.62, 0x1b1e2c, 0.018, { rough: 0.6, coverAt: 9 }); }],
   summit: ['Summit Zip', 480, [0x7a50e0, 0x5230a8], (c) => { shirt(c, { collar: 0.03, inf: 0.015, parts: (k) => { const s = (i) => k.X(i) - (fem(c) ? 0.115 : 0.14), z = zip(k); return [[0x7a50e0, [not(s), not(z)]], [0xe8ecf4, z], [0x5230a8, s]]; } }); sleeves(c, 1.92, 0x5230a8, 0.018); cuffs(c, 0x7a50e0); }],
+  leather: ['Road Jacket', 520, [0x1c1d22, C.a], (c, p) => { shirt(c, { collar: 0.034, inf: 0.02, mat: { rough: 0.38, relax: 34 }, parts: (k) => { const z = zip(k), d = (i) => 0.026 - Math.abs(k.Y(i) - k.sh + 0.14); return [[0x1c1d22, [not(z), not(d)]], [p(C.a), [d, not(z)]], [0xc9ced6, z]]; } }); sleeves(c, 1.93, 0x1c1d22, 0.019); c.limbShell('upperArm', 0.4, 0.52, p(C.a), 0.028, { rough: 0.4, coverAt: 9 }); cap(c, 'foreArm', [0.05, 0.07, 0.046], 0x2b2d33, 0, -0.024); }],
   shell: ['Rain Shell', 560, [0xf2c230, 0x24404a], (c) => { shirt(c, { collar: 0.035, inf: 0.021, mat: { rough: 0.42, relax: 34 }, parts: (k) => { const l = (i) => k.Y(i) - k.sh + 0.14, z = zip(k); return [[0xf2c230, [not(l), not(z)]], [0x24404a, [l, not(z)]], [0xe8ecf4, z]]; } }); sleeves(c, 1.93, 0xf2c230, 0.019); c.limbShell('upperArm', 0.42, 0.5, 0xe8f4ff, 0.03, { rough: 0.25, metal: 0.3, coverAt: 9 }); c.limbShell('foreArm', 0.84, 0.94, 0x24404a, 0.031, { rough: 0.6, coverAt: 9 }); }],
   armour: ['Body Armour', 640, [0x2a2d34, 0xb8ff3a], (c) => {
     shirt(c, { inf: 0.012, parts: () => [[0x33373f]] }); sleeves(c, 1.92, 0x33373f, 0.013); const k = kit(c), lo = k.sh - 0.27, B = [(i) => k.Y(i) - lo, (i) => k.sh - 0.02 - k.Y(i), (i) => (0.26 - k.arm(i)) * 0.12], hard = { rough: 0.38, relax: 40 };
@@ -106,6 +107,7 @@ const BOTTOM = {
   legging: ['Thermal Tights', 300, [0x3a78a8, 0x2ad0ff], (c) => tights(c, 0.93, { parts: (k) => { const h = k.J.shinL[1] + 0.16, d = (i) => k.Y(i) - h - 0.5 * k.Z(i); return [[0x2c3f58, (i) => d(i) - 0.05], [0x2ad0ff, [d, (i) => 0.05 - d(i)]], [0x3a78a8, (i) => -d(i)]]; } })],
   capri: ['Enduro 3/4', 420, [0x5c6658, 0xb8ff3a], (c) => kneePads(c, legs(c, 0.72, { loose: 0.012, parts: striped(0x5c6658, 0xb8ff3a, 0.012) }), 0x16181a, 0xb8ff3a)],
   pants: ['Race Pants', 460, [0xf0f0f0, C.a], (c, p) => kneePads(c, legs(c, 0.94, { loose: 0.012, parts: (k) => { const s = side(k, 0.03, Math.max(0.1, k.J.shinL[0] + 0.01)); return [[0xf0f0f0, not(s)], [p(C.a), s]]; } }), 0x2a2d34)],
+  leathers: ['Road Leathers', 480, [0x1c1d22, C.a], (c, p) => kneePads(c, legs(c, 0.94, { loose: 0.012, mat: { rough: 0.4 }, parts: striped(0x1c1d22, p(C.a), 0.022) }), 0x2b2d33)],
   dh: ['Downhill Pants', 520, [0x2b2f38, 0xf2c230], (c) => kneePads(c, legs(c, 0.94, { loose: 0.024, mat: { rough: 0.8 }, parts: (k) => { const y = k.J.shinL[1] + 0.13, b = (i) => 0.03 - Math.abs(k.Y(i) - y - 0.25 * k.Z(i)); return [[0x2b2f38, not(b)], [0xf2c230, b]]; } }), 0x16181a, 0xf2c230, 0.014)],
 };
 const sock = (c, to, col) => c.limbShell('shin', Math.max(to, c.longLegs ?? 0), 1.0, col, 0.007, { rough: 0.8 });
@@ -126,4 +128,4 @@ export const CLOSE = new Set(['bra', 'brax', 'croptank', 'croptee', 'croplong', 
 /** tops that leave the midriff bare */
 export const BARE = new Set(['bra', 'brax', 'croptank', 'croptee', 'croplong']);
 /** how far down the shin these trousers reach (0 knee .. 1 ankle): socks start below */
-export const LONG = { legging: 0.84, pants: 0.84, dh: 0.84, capri: 0.4 };
+export const LONG = { legging: 0.84, pants: 0.84, leathers: 0.84, dh: 0.84, capri: 0.4 };

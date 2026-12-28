@@ -1,8 +1,6 @@
-// Procedural bike + rider as two rigidly-skinned meshes (one draw call per material) posed every frame:
-// spinning spoked wheels, steering fork, rotating cranks, 2-bone IK legs to the pedals and arms to the grips,
-// crouch / lean / pump / tricks, and a tumbling ragdoll-ish crash pose.
+// The motorcycle: one rigidly skinned mesh (a draw call per material) posed every frame, with turning wheels, a steering fork,
+// a swinging rear arm and working suspension. An invented machine, no real make.
 import * as THREE from 'three';
-import { canvasTex } from './textures.js';
 
 // ------------------------------------------------------------------ rig builder
 class RigBuilder {
@@ -51,120 +49,82 @@ function tubeBetween(a, b, r0, r1 = r0, seg = 8) {
   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(_up, d.normalize())); g.translate(a.x, a.y, a.z);
   return g;
 }
-/** tapered capsule along +Y from 0 to L (rounded ends), via lathe so it has u/v */
-function taperCapsule(r0, r1, L, seg = 10, sx = 1, sz = 1) {
-  const pts = [];
-  for (let i = 0; i <= 4; i++) { const a = -Math.PI / 2 + (i / 4) * Math.PI / 2; pts.push(new THREE.Vector2(Math.cos(a) * r0 + 1e-4, Math.sin(a) * r0)); }
-  for (let i = 1; i <= 3; i++) { const t = i / 4; pts.push(new THREE.Vector2(r0 + (r1 - r0) * t, L * t)); }
-  for (let i = 0; i <= 4; i++) { const a = (i / 4) * Math.PI / 2; pts.push(new THREE.Vector2(Math.cos(a) * r1 + 1e-4, L + Math.sin(a) * r1)); }
-  const g = new THREE.LatheGeometry(pts, seg); g.scale(sx, 1, sz); return g;
-}
-function lathe(profile, seg = 16) { return new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), seg); }
-
-// ------------------------------------------------------------------ BIKE
+// ------------------------------------------------------------------ MOTORCYCLE
 export const BIKE = {
-  RA: V(0, 0.36, -0.6), FA: V(0, 0.36, 0.673), BB: V(0, 0.37, -0.06), HT: V(0, 1.03, 0.36), HB: V(0, 0.88, 0.43),
-  wheelR: 0.36, crank: 0.165,
+  RA: V(0, 0.34, -0.7), FA: V(0, 0.33, 0.76), HT: V(0, 0.99, 0.42), HB: V(0, 0.79, 0.505), wheelR: 0.335,
+  seat: V(0, 0.83, -0.24), peg: V(0.19, 0.4, -0.2),
 };
 BIKE.axis = BIKE.HT.clone().sub(BIKE.HB).normalize();
-BIKE.grip = [V(-0.36, 1.115, 0.295), V(0.36, 1.115, 0.295)];
+BIKE.grip = [V(-0.37, 1.09, 0.27), V(0.37, 1.09, 0.27)];
 
-function wheelParts(rb, bone, paint, rear, quality = 'high') {
-  const low = quality === 'low';
-  const R = BIKE.wheelR;
-  const tireSeg = low ? 24 : 48;
-  const tire = new THREE.TorusGeometry(R - 0.046, 0.046, 10, tireSeg); tire.rotateY(Math.PI / 2); rb.add(tire, bone, 1, '#1d1d1f');
-  // tread knobs
-  const knobs = [];
-  const knobCount = low ? 16 : 40;
-  for (let i = 0; i < knobCount; i++) for (const side of [-1, 1]) {
-    const a = (i + (side > 0 ? 0.5 : 0)) / 40 * Math.PI * 2; const k = new THREE.BoxGeometry(0.022, 0.018, 0.028);
-    k.translate(side * 0.022, R - 0.006, 0); k.rotateX(a); knobs.push(k);
-  }
-  for (const k of knobs) rb.add(k, bone, 1, '#151516');
-  const wr = low ? 20 : 40;
-  const wall = new THREE.TorusGeometry(R - 0.07, 0.022, 6, wr); wall.rotateY(Math.PI / 2); wall.scale(1.25, 1, 1); rb.add(wall, bone, 1, '#6e5a44');
-  const rim = new THREE.TorusGeometry(R - 0.085, 0.017, 6, wr); rim.rotateY(Math.PI / 2); rb.add(rim, bone, 0, paint.rim);
-  const hub = new THREE.CylinderGeometry(0.032, 0.032, 0.13, 10); hub.rotateZ(Math.PI / 2); rb.add(hub, bone, 2, '#c8ccd2');
-  const spokeCount = low ? 12 : 28;
-  for (let i = 0; i < spokeCount; i++) {
-    const a = i / 28 * Math.PI * 2, side = i % 2 ? 1 : -1;
-    const p0 = V(side * 0.045, Math.cos(a + side * 0.25) * 0.03, Math.sin(a + side * 0.25) * 0.03);
-    const p1 = V(side * 0.008, Math.cos(a) * (R - 0.095), Math.sin(a) * (R - 0.095));
-    rb.add(tubeBetween(p0, p1, 0.0032, 0.0032, 3), bone, 2, '#d9dde2');
-  }
-  const disc = new THREE.RingGeometry(0.06, 0.1, 24, 1); disc.rotateY(Math.PI / 2); disc.translate(-0.055, 0, 0);
-  const disc2 = disc.clone(); disc2.rotateY(Math.PI); disc2.translate(-0.11, 0, 0);
-  rb.add(disc, bone, 2, '#b8bcc4'); rb.add(disc2, bone, 2, '#b8bcc4');
-  if (rear) for (let k = 0; k < 6; k++) { const c = new THREE.CylinderGeometry(0.075 - k * 0.008, 0.075 - k * 0.008, 0.005, 20); c.rotateZ(Math.PI / 2); c.translate(0.035 + k * 0.007, 0, 0); rb.add(c, bone, 2, '#9aa0a8'); }
+/** a side view cut out and given a width, with soft edges. pts: [z, y], front at +z */
+const slab = (pts, w, bevel = 0.03, seg = 3) => { const d = Math.max(0.004, w - bevel * 2); return new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y))), { depth: d, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: seg, steps: 1, curveSegments: 8 }).translate(0, 0, -d / 2).rotateY(-Math.PI / 2); };
+const ball = (rx, ry, rz, x, y, z, tilt = 0, n = 16) => new THREE.SphereGeometry(1, n, Math.round(n * 0.7)).scale(rx, ry, rz).rotateX(tilt).translate(x, y, z);
+const block = (w, h, d, x, y, z, tilt = 0) => new THREE.BoxGeometry(w, h, d).rotateX(tilt).translate(x, y, z);
+const drum = (r, w, x, y, z, n = 18) => new THREE.CylinderGeometry(r, r, w, n).rotateZ(Math.PI / 2).translate(x, y, z);
+const bent = (pts, r, n = 20, seg = 8) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n, r, seg);
+
+function wheel(rb, bone, paint, rear, low) {
+  const R = BIKE.wheelR, t = rear ? 0.088 : 0.062, n = low ? 26 : 44;
+  rb.add(new THREE.TorusGeometry(R - t, t, low ? 8 : 12, n).rotateY(Math.PI / 2).scale(rear ? 1.12 : 1.05, 1, 1), bone, 1, '#161618');
+  for (let i = 0; i < (low ? 14 : 26); i++) for (const s of [-1, 1]) rb.add(new THREE.BoxGeometry(t * 0.5, 0.006, 0.02).rotateY(s * 0.6).translate(s * t * 0.5, R - 0.004 - t * 0.12, 0).rotateX((i + (s > 0 ? 0.5 : 0)) / (low ? 14 : 26) * Math.PI * 2), bone, 1, '#0c0c0d');   // tread
+  rb.add(new THREE.TorusGeometry(R - t * 1.95, 0.02, 6, n).rotateY(Math.PI / 2).scale(rear ? 2.6 : 1.9, 1, 1), bone, 0, paint.rim);
+  for (let i = 0; i < 5; i++) for (const k of [-0.13, 0.13]) rb.add(new THREE.BoxGeometry(0.03, R - t * 1.95 - 0.04, 0.026).translate(0, (R - t * 1.95 + 0.04) / 2, 0).rotateX(i / 5 * Math.PI * 2 + k), bone, 0, paint.rim);
+  rb.add(drum(0.05, rear ? 0.16 : 0.13, 0, 0, 0), bone, 2, '#8d929a');
+  for (const x of rear ? [-0.085] : [-0.07, 0.07]) { rb.add(new THREE.CylinderGeometry(0.135, 0.135, 0.006, low ? 18 : 28, 1).rotateZ(Math.PI / 2).translate(x, 0, 0), bone, 2, '#a9aeb6'); rb.add(drum(0.075, 0.014, x, 0, 0), bone, 1, '#2a2c30'); }
+  if (rear) rb.add(drum(0.105, 0.012, 0.09, 0, 0, 24), bone, 2, '#c9a24a');   // sprocket
 }
 
 export function buildBike(paint, quality = 'high') {
-  const low = quality === 'low';
-  const rb = new RigBuilder(); const B = BIKE;
-  const F = paint.frame, A = paint.acc;
-  // frame (bone 0)
-  const tt0 = V(0, 0.985, 0.375), tt1 = V(0, 0.83, -0.2);
-  rb.add(tubeBetween(tt0, tt1, 0.031, 0.027), 0, 0, F);
-  const dt0 = V(0, 0.92, 0.41), dt1 = V(0, 0.42, -0.03);
-  rb.add(tubeBetween(dt0, dt1, 0.044, 0.04, 10), 0, 0, F);
-  rb.add(tubeBetween(dt0.clone().lerp(dt1, 0.3), dt0.clone().lerp(dt1, 0.62), 0.0455, 0.0415, 10), 0, 0, A); // accent band
-  rb.add(tubeBetween(B.BB, V(0, 0.86, -0.245), 0.032), 0, 0, F);
-  rb.add(tubeBetween(B.HB.clone().addScaledVector(B.axis, -0.03), B.HT.clone().addScaledVector(B.axis, 0.02), 0.042, 0.042, 10), 0, 0, F);
-  for (const x of [-0.065, 0.065]) {
-    rb.add(tubeBetween(V(x * 0.8, 0.38, -0.08), V(x, B.RA.y, B.RA.z), 0.021, 0.016), 8, 0, F);
-    rb.add(tubeBetween(V(x * 0.7, 0.74, -0.2), V(x, B.RA.y + 0.02, B.RA.z), 0.017, 0.014), 8, 0, F);
-  }
-  const bbShell = new THREE.CylinderGeometry(0.03, 0.03, 0.09, 10); bbShell.rotateZ(Math.PI / 2); bbShell.translate(B.BB.x, B.BB.y, B.BB.z); rb.add(bbShell, 0, 1, '#222');
-  // rear shock: body + coil
-  const s0 = V(0, 0.86, 0.06), s1 = V(0, 0.5, -0.15);
-  rb.add(tubeBetween(s0, s1, 0.018), 0, 2, '#222');
-  const coil = []; const dir = s1.clone().sub(s0); const L = dir.length(); dir.normalize();
-  const q = new THREE.Quaternion().setFromUnitVectors(_up, dir);
-  const coilN = low ? 30 : 60;
-  for (let i = 0; i <= coilN; i++) { const t = i / 60; const a = t * Math.PI * 2 * 7; coil.push(V(Math.cos(a) * 0.032, 0.05 + t * (L - 0.14), Math.sin(a) * 0.032).applyQuaternion(q).add(s0)); }
-  rb.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(coil), low ? 60 : 120, 0.006, 4), 0, 0, A);
-  // seatpost + saddle
-  rb.add(tubeBetween(V(0, 0.84, -0.235), V(0, 0.93, -0.27), 0.016), 0, 2, '#2a2a2a');
-  const saddle = new THREE.SphereGeometry(1, 12, 8); saddle.scale(0.072, 0.03, 0.135); saddle.translate(0, 0.955, -0.27); rb.add(saddle, 0, 1, '#1a1a1a');
-  // chain (static) + derailleur + chain guide
-  rb.add(tubeBetween(V(0.07, B.BB.y + 0.09, B.BB.z), V(0.07, B.RA.y + 0.05, B.RA.z), 0.005, 0.005, 4), 0, 2, '#4a4a4e');
-  rb.add(tubeBetween(V(0.07, B.BB.y - 0.09, B.BB.z), V(0.07, B.RA.y - 0.08, B.RA.z + 0.02), 0.005, 0.005, 4), 0, 2, '#4a4a4e');
-  const der = new THREE.BoxGeometry(0.02, 0.09, 0.04); der.translate(0.075, B.RA.y - 0.07, B.RA.z + 0.01); rb.add(der, 0, 1, '#2b2b2e');
-  // steer bone 1: fork, stem, bars (authored relative to pivot HB)
-  const P = B.HB, ax = B.axis;
-  const rel = v => v.clone().sub(P);
-  const ucrown = B.HT.clone().addScaledVector(ax, 0.03), lcrown = B.HB.clone().addScaledVector(ax, -0.035);
-  for (const c of [ucrown, lcrown]) { const g = new THREE.BoxGeometry(0.22, 0.035, 0.06); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(_up, ax)); const r = rel(c); g.translate(r.x, r.y, r.z); rb.add(g, 1, 1, '#1d1d1f'); }
-  const FAr = rel(B.FA);
-  for (const x of [-0.085, 0.085]) {
-    const top = rel(ucrown).add(V(x, 0, 0)), mid = FAr.clone().add(V(x, 0, 0)).addScaledVector(ax, 0.3), bot = FAr.clone().add(V(x, 0, 0)).addScaledVector(ax, 0.02);
-    rb.add(tubeBetween(top, mid.clone().addScaledVector(ax, -0.02), 0.019), 1, 2, '#e8c24a');
-    rb.add(tubeBetween(mid, bot, 0.026, 0.024), 7, 0, paint.fork);
-  }
-  const arch = new THREE.TorusGeometry(0.085, 0.016, 6, 12, Math.PI); arch.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), V(0, -ax.z, ax.y))); const archP = FAr.clone().addScaledVector(ax, 0.28); arch.translate(archP.x, archP.y, archP.z); rb.add(arch, 7, 0, paint.fork);
-  const stemTop = rel(B.HT.clone().addScaledVector(ax, 0.06));
-  rb.add(tubeBetween(rel(B.HT), stemTop, 0.02), 1, 1, '#1d1d1f');
-  const stem = new THREE.BoxGeometry(0.045, 0.035, 0.06); stem.translate(stemTop.x, stemTop.y + 0.005, stemTop.z - 0.02); rb.add(stem, 1, 1, '#1d1d1f');
-  const barPts = [V(-0.39, 1.118, 0.29), V(-0.2, 1.1, 0.31), V(0, 1.092, 0.322), V(0.2, 1.1, 0.31), V(0.39, 1.118, 0.29)].map(rel);
-  rb.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(barPts), 20, 0.012, 6), 1, 1, '#202022');
+  const low = quality === 'low', rb = new RigBuilder(), B = BIKE, F = paint.frame, A = paint.acc, DARK = '#1b1c1f', STEEL = '#b4b9c1', IRON = '#4a4e55';
+  // engine: a leaning twin with fins, side covers and a sump
+  rb.add(slab([[-0.2, 0.3], [0.26, 0.27], [0.33, 0.42], [0.2, 0.52], [-0.2, 0.52]], 0.3, 0.035), 0, 1, '#2b2e33');
+  for (let i = 0; i < 6; i++) rb.add(new THREE.BoxGeometry(0.29 - (i % 2) * 0.05, 0.024, 0.23 - (i % 2) * 0.04).translate(0, 0.52 + i * 0.03, 0).rotateX(0.16).translate(0, 0, 0.03), 0, i % 2 ? 1 : 2, i % 2 ? '#26282c' : IRON);
+  rb.add(block(0.27, 0.06, 0.24, 0, 0.71, 0.14, 0.16), 0, 2, STEEL);
+  for (const s of [-1, 1]) { rb.add(drum(0.1, 0.03, s * 0.165, 0.41, 0.06, 22), 0, 2, STEEL); rb.add(drum(0.066, 0.034, s * 0.168, 0.41, 0.06, 18), 0, 0, A); rb.add(drum(0.075, 0.03, s * 0.158, 0.42, -0.13, 20), 0, 2, '#7d828a'); }
+  // frame tubes, radiator and the arm's pivot
   for (const s of [-1, 1]) {
-    const gp = rel(V(s * 0.33, 1.114, 0.296)), ge = rel(V(s * 0.405, 1.12, 0.288));
-    rb.add(tubeBetween(gp, ge, 0.018), 1, 1, A === '#ffffff' ? '#222' : A);
-    const lever = new THREE.BoxGeometry(0.1, 0.008, 0.02); lever.rotateY(s * 0.3); const lp = rel(V(s * 0.28, 1.1, 0.32)); lever.translate(lp.x, lp.y, lp.z + 0.02); rb.add(lever, 1, 2, '#b0b4ba');
+    rb.add(bent([V(s * 0.05, 0.92, 0.4), V(s * 0.15, 0.78, 0.2), V(s * 0.155, 0.7, -0.08), V(s * 0.13, 0.44, -0.23)], 0.024), 0, 0, F);
+    rb.add(bent([V(s * 0.05, 0.82, 0.45), V(s * 0.13, 0.55, 0.36), V(s * 0.12, 0.29, 0.22)], 0.017, 14), 0, 0, F);
+    rb.add(tubeBetween(V(s * 0.12, 0.7, -0.16), V(s * 0.07, 0.86, -0.66), 0.014), 0, 0, F);
   }
-  // wheels (bones 2 front, 3 rear)
-  wheelParts(rb, 2, paint, false, quality); wheelParts(rb, 3, paint, true, quality);
-  // crank (bone 4): chainring + arms
-  const ring = new THREE.TorusGeometry(0.09, 0.006, 4, 32); ring.rotateY(Math.PI / 2); ring.translate(0.07, 0, 0); rb.add(ring, 4, 2, '#3a3a3e');
-  const ringD = new THREE.CylinderGeometry(0.088, 0.088, 0.004, 24); ringD.rotateZ(Math.PI / 2); ringD.translate(0.068, 0, 0); rb.add(ringD, 4, 1, '#222');
-  for (const s of [-1, 1]) { const arm = new THREE.BoxGeometry(0.018, 0.03, B.crank + 0.03); arm.translate(s * 0.085, 0, s * B.crank / 2); rb.add(arm, 4, 1, '#26262a'); }
-  // pedals (bones 5,6)
-  for (const b of [5, 6]) { const pd = new THREE.BoxGeometry(0.1, 0.02, 0.1); pd.translate(b === 5 ? -0.06 : 0.06, 0, 0); rb.add(pd, b, 1, '#1a1a1c'); const ax2 = new THREE.CylinderGeometry(0.007, 0.007, 0.06, 5); ax2.rotateZ(Math.PI / 2); ax2.translate(b === 5 ? -0.02 : 0.02, 0, 0); rb.add(ax2, b, 2, '#aaa'); }
-
+  rb.add(block(0.27, 0.23, 0.045, 0, 0.62, 0.4, -0.18), 0, 1, '#1f2124'); for (let i = 0; i < 5; i++) rb.add(block(0.25, 0.008, 0.05, 0, 0.54 + i * 0.04, 0.4 + (0.08 - i * 0.04) * 0.18, -0.18), 0, 2, IRON);
+  rb.add(drum(0.03, 0.27, 0, 0.44, -0.22), 0, 2, IRON);
+  // tank, stripe, side panels, seat and tail
+  const TANK = [[0.33, 0.83], [0.36, 0.95], [0.27, 1.02], [0.08, 1.02], [-0.07, 0.93], [-0.12, 0.81], [0.1, 0.78]];
+  rb.add(slab(TANK, 0.27, 0.075, low ? 3 : 5), 0, 0, F); rb.add(slab(TANK.map(([z, y]) => [z * 1.01, y + 0.004]), 0.075, 0.03, 2), 0, 0, A);
+  rb.add(new THREE.CylinderGeometry(0.035, 0.035, 0.02, 14).translate(0, 1.098, 0.19), 0, 2, STEEL);   // filler cap
+  for (const s of [-1, 1]) { rb.add(slab([[0.35, 0.7], [0.46, 0.86], [0.24, 0.84], [0.1, 0.74]], 0.03, 0.012, 2).translate(s * 0.165, 0, 0), 0, 0, A); rb.add(slab([[-0.08, 0.6], [-0.1, 0.77], [-0.42, 0.8], [-0.3, 0.68]], 0.025, 0.01, 2).translate(s * 0.125, 0, 0), 0, 0, F); }
+  rb.add(slab([[-0.04, 0.83], [-0.1, 0.8], [-0.52, 0.83], [-0.6, 0.9], [-0.42, 0.885], [-0.26, 0.85]], 0.23, 0.035, 3), 0, 1, '#141416');
+  rb.add(slab([[-0.5, 0.82], [-0.52, 0.94], [-0.66, 0.985], [-0.9, 0.985], [-0.72, 0.87]], 0.17, 0.04, 3), 0, 0, F); rb.add(slab([[-0.56, 0.95], [-0.68, 0.992], [-0.88, 0.992], [-0.72, 0.945]], 0.05, 0.02, 2), 0, 0, A);
+  rb.add(block(0.11, 0.035, 0.03, 0, 0.965, -0.93), 0, 0, '#ff2418');
+  rb.add(slab([[-0.78, 0.86], [-0.84, 0.86], [-0.98, 0.62], [-0.94, 0.61]], 0.1, 0.008, 1), 0, 1, DARK); rb.add(block(0.15, 0.1, 0.008, 0, 0.67, -0.985, 0.35), 0, 1, '#e9e4d0');
+  // exhaust: two pipes down the front, one fat can on the right
+  for (const s of [-1, 1]) rb.add(bent([V(s * 0.07, 0.66, 0.2), V(s * 0.08, 0.6, 0.36), V(s * 0.08, 0.36, 0.36), V(s * 0.05, 0.25, 0.18), V(-0.08, 0.25, -0.06), V(-0.15, 0.33, -0.26)], 0.021, low ? 14 : 26), 0, 2, '#c39a6a');
+  rb.add(tubeBetween(V(-0.15, 0.33, -0.25), V(-0.195, 0.5, -0.52), 0.026, 0.05, 12), 0, 2, STEEL); rb.add(tubeBetween(V(-0.195, 0.5, -0.52), V(-0.225, 0.66, -0.84), 0.056, 0.056, 14), 0, 2, '#8f949c'); rb.add(tubeBetween(V(-0.225, 0.66, -0.84), V(-0.23, 0.68, -0.88), 0.057, 0.036, 14), 0, 1, DARK);
+  // pegs with their hangers, chain
+  for (const s of [-1, 1]) { rb.add(tubeBetween(V(s * 0.13, 0.5, -0.26), V(s * 0.145, 0.4, -0.2), 0.016), 0, 2, IRON); rb.add(drum(0.017, 0.1, s * 0.19, 0.39, -0.2, 10), 0, 1, DARK); }
+  for (const y of [0.05, -0.06]) rb.add(tubeBetween(V(0.1, 0.42 + y, -0.14), V(0.1, B.RA.y + y * 1.6, B.RA.z), 0.009, 0.009, 5), 8, 2, '#5a5648');
+  // swinging arm (bone 8) with a rear mudguard, and the shock
+  for (const s of [-1, 1]) { const g = tubeBetween(V(s * 0.12, 0.44, -0.22), V(s * 0.115, B.RA.y, B.RA.z - 0.02), 0.034, 0.026, 6); rb.add(g, 8, 0, paint.fork); rb.add(drum(0.032, 0.03, s * 0.125, B.RA.y, B.RA.z, 10), 8, 2, STEEL); }
+  rb.add(new THREE.TorusGeometry(0.36, 0.05, 5, 14, 1.15).scale(1, 1, 1.5).rotateY(Math.PI / 2).rotateX(0.35).translate(0, B.RA.y, B.RA.z), 8, 1, DARK);
+  rb.add(tubeBetween(V(0, 0.74, -0.2), V(0, 0.47, -0.34), 0.022), 0, 2, '#2a2c30'); const q = new THREE.Quaternion().setFromUnitVectors(_up, V(0, -0.27, -0.14).normalize()), coil = []; for (let i = 0; i <= (low ? 24 : 48); i++) { const t = i / (low ? 24 : 48), a = t * Math.PI * 12; coil.push(V(Math.cos(a) * 0.045, t * 0.27, Math.sin(a) * 0.045).applyQuaternion(q).add(V(0, 0.73, -0.205))); } rb.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(coil), low ? 40 : 90, 0.009, 4), 0, 0, A);
+  // steering (bone 1, drawn from HB): fork, clamps, bars, headlight in a small cowl; the lower legs (bone 7) slide
+  const P = B.HB, ax = B.axis, rel = (v) => v.clone().sub(P), on = (g) => g.translate(-P.x, -P.y, -P.z), FAr = rel(B.FA), tilt = new THREE.Quaternion().setFromUnitVectors(_up, ax);
+  for (const k of [B.HT.clone().addScaledVector(ax, 0.02), B.HB]) { const g = new THREE.BoxGeometry(0.25, 0.035, 0.07).applyQuaternion(tilt), r = rel(k); rb.add(g.translate(r.x, r.y, r.z), 1, 1, DARK); }
+  for (const x of [-0.105, 0.105]) { const top = rel(B.HT.clone().addScaledVector(ax, 0.05)).add(V(x, 0, 0)), end = FAr.clone().add(V(x, 0, 0)), mid = end.clone().addScaledVector(ax, 0.34); rb.add(tubeBetween(top, mid.clone().addScaledVector(ax, -0.04), 0.026, 0.026, 12), 1, 2, '#e0b84a'); rb.add(tubeBetween(mid, end.clone().addScaledVector(ax, -0.03), 0.034, 0.03, 12), 7, 0, paint.fork); rb.add(block(0.03, 0.09, 0.05, end.x * 1.0 + Math.sign(x) * -0.02, end.y + 0.1, end.z - 0.09), 7, 1, A === '#ffffff' ? DARK : A); }
+  rb.add(new THREE.TorusGeometry(0.36, 0.046, 6, 18, 1.55).scale(1, 1, 1.5).rotateY(Math.PI / 2).rotateX(0.5).translate(FAr.x, FAr.y, FAr.z), 7, 0, F);   // front mudguard
+  const bar = [V(-0.41, 1.1, 0.24), V(-0.24, 1.085, 0.31), V(-0.09, 1.045, 0.37), V(0.09, 1.045, 0.37), V(0.24, 1.085, 0.31), V(0.41, 1.1, 0.24)].map(rel); rb.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bar), 24, 0.013, 7), 1, 1, '#26272a');
+  for (const s of [-1, 1]) {
+    rb.add(tubeBetween(rel(V(s * 0.3, 1.092, 0.29)), rel(V(s * 0.425, 1.1, 0.235)), 0.02, 0.02, 10), 1, 1, '#101012'); rb.add(tubeBetween(rel(V(s * 0.27, 1.09, 0.33)), rel(V(s * 0.4, 1.09, 0.31)), 0.007, 0.006, 5), 1, 2, STEEL);
+    rb.add(tubeBetween(rel(V(s * 0.25, 1.09, 0.31)), rel(V(s * 0.33, 1.25, 0.33)), 0.007, 0.007, 5), 1, 1, DARK); rb.add(on(ball(0.06, 0.036, 0.014, s * 0.35, 1.265, 0.33)), 1, 1, DARK); rb.add(on(ball(0.05, 0.028, 0.008, s * 0.35, 1.265, 0.32)), 1, 2, '#cfe4f2');
+  }
+  rb.add(on(slab([[0.44, 0.88], [0.5, 0.83], [0.62, 0.86], [0.62, 0.97], [0.5, 1.13], [0.43, 1.06]], 0.2, 0.05, 3)), 1, 0, F); rb.add(on(ball(0.085, 0.075, 0.03, 0, 0.92, 0.655)), 1, 2, '#e6e9ee'); rb.add(on(ball(0.07, 0.06, 0.03, 0, 0.92, 0.668)), 1, 0, '#fff6d8');
+  rb.add(on(slab([[0.5, 1.12], [0.52, 1.13], [0.43, 1.25], [0.415, 1.245]], 0.16, 0.006, 1)), 1, 2, '#6d8794');   // little screen
+  wheel(rb, 2, paint, false, low); wheel(rb, 3, paint, true, low);
   const mats = [
-    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.25, envMapIntensity: 1.2 }),
-    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.0 }),
+    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.24, metalness: 0.25, envMapIntensity: 1.25 }),
+    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.0 }),
     new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.9, envMapIntensity: 1.3 }),
   ];
   const { mesh, bones } = rb.build(mats, 9);
@@ -172,26 +132,19 @@ export function buildBike(paint, quality = 'high') {
 }
 
 const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _v = new THREE.Vector3(), _xAxis = V(1, 0, 0);
-/** where the rear wheel swings around: just above the cranks */
-const PIVOT = V(0, 0.46, -0.07), ARM_L = BIKE.RA.clone().sub(PIVOT);
+/** where the rear wheel swings around */
+const PIVOT = V(0, 0.44, -0.22), ARM_L = BIKE.RA.clone().sub(PIVOT);
 /** front / rear: how far each wheel sits above (+) or below (-) its place in the drawing, in metres. The frame stays put here; the caller moves the whole bike. */
-export function poseBike(bike, steer, spinF, spinR, crankA, front = 0, rear = 0) {
+export function poseBike(bike, steer, spinF, spinR, front = 0, rear = 0) {
   const b = bike.bones, B = BIKE;
   _qa.setFromAxisAngle(B.axis, steer);
   b[1].position.copy(B.HB); b[1].quaternion.copy(_qa);
   b[7].position.copy(B.HB).addScaledVector(B.axis, front); b[7].quaternion.copy(_qa);
   _v.copy(B.FA).sub(B.HB).applyQuaternion(_qa).add(b[7].position); b[2].position.copy(_v);
   _qb.setFromAxisAngle(_xAxis, spinF); b[2].quaternion.copy(_qa).multiply(_qb);
-  b[8].quaternion.setFromAxisAngle(_xAxis, Math.asin(Math.max(-0.6, Math.min(0.6, rear / 0.53)))); b[8].position.copy(PIVOT).applyQuaternion(b[8].quaternion).negate().add(PIVOT);
+  b[8].quaternion.setFromAxisAngle(_xAxis, Math.asin(Math.max(-0.6, Math.min(0.6, rear / 0.49)))); b[8].position.copy(PIVOT).applyQuaternion(b[8].quaternion).negate().add(PIVOT);
   b[3].position.copy(ARM_L).applyQuaternion(b[8].quaternion).add(PIVOT); b[3].quaternion.setFromAxisAngle(_xAxis, spinR);
-  b[4].position.copy(B.BB); b[4].quaternion.setFromAxisAngle(_xAxis, crankA);
-  for (const [k, s] of [[5, -1], [6, 1]]) {
-    const a = crankA + (s > 0 ? 0 : Math.PI);
-    b[k].position.set(s * 0.1, B.BB.y - Math.sin(a) * B.crank, B.BB.z + Math.cos(a) * B.crank);
-    b[k].quaternion.identity();
-  }
 }
-export function pedalPos(crankA, side, out) { const a = crankA + (side > 0 ? 0 : Math.PI); return out.set(side * 0.13, BIKE.BB.y - Math.sin(a) * BIKE.crank + 0.025, BIKE.BB.z + Math.cos(a) * BIKE.crank); }
+/** where a foot rests; the ball of the foot sits on the peg */
+export function pegPos(side, out) { return out.set(side * (BIKE.peg.x + 0.02), BIKE.peg.y + 0.02, BIKE.peg.z); }
 export function gripPos(steer, side, out) { _qa.setFromAxisAngle(BIKE.axis, steer); return out.copy(BIKE.grip[side > 0 ? 1 : 0]).sub(BIKE.HB).applyQuaternion(_qa).add(BIKE.HB); }
-
-// ------------------------------------------------------------------ RIDER

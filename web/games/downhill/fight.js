@@ -9,8 +9,8 @@ export const MOVES = {
   swing: { reach: 2.1, wind: 0.24, slow: 0.52, hit: 0.12, rest: 0.36, dmg: 0, push: 3 },
   grab: { reach: 2, wind: 0.08, slow: 0.4, hit: 0.1, rest: 0.2, dmg: 8, push: 2 },
 };
-export const WEAPONS = { baguette: { name: 'Baguette', dmg: 48, uses: 5 }, pan: { name: 'Frying pan', dmg: 60, uses: 4 }, pump: { name: 'Bike pump', dmg: 44, uses: 6 } };
-const LONG = 1.75, STUN = 0.42, SAFE = 1.05;
+export const WEAPONS = { baguette: { name: 'Baguette', dmg: 48, uses: 5 }, pan: { name: 'Frying pan', dmg: 60, uses: 4 }, plunger: { name: 'Plunger', dmg: 44, uses: 6 } };
+const LONG = 2.1, STUN = 0.42, SAFE = 1.05;
 
 export const fresh = (r) => { r.st = 100; r.calm = 0; r.act = null; r.stun = 0; r.safe = 0; r.shove = 0; r.weapon = null; r.foe = null; r.foeT = 0; r.hitCool = 1.5; r.sideHit = 1; };
 const down = (r) => r.out || r.crashT > 0 || r.finished || r.dnf;
@@ -35,7 +35,7 @@ function land(all, r, race) {
   const a = r.act, m = MOVES[a.kind], o = all.filter((q) => q !== r && !down(q) && q.ghostT <= 0 && Math.abs(q.s - r.s) < LONG && (q.u - r.u) * a.side > 0.05 && (q.u - r.u) * a.side < m.reach + 0.2 && Math.abs(q.y - r.y) < 1.3).sort((x, y) => Math.abs(x.s - r.s) + Math.abs(x.u - r.u) - Math.abs(y.s - r.s) - Math.abs(y.u - r.u))[0];
   if (!o) return; a.done = true;
   if (a.kind === 'grab') { if (!o.weapon) return; r.weapon = o.weapon; o.weapon = null; race.on('grab', { id: r.weapon.id, from: o }, r); }
-  const armed = a.kind === 'swing' && r.weapon ? WEAPONS[r.weapon.id] : null, soft = o.safe > 0 ? 0.7 : 1, level = r.isPlayer ? 1 + (r.up.fist || 0) * 0.15 : 0.9 + race.level * 0.05; let dmg = (armed ? armed.dmg : m.dmg || 15) * soft * level;
+  const armed = a.kind === 'swing' && r.weapon ? WEAPONS[r.weapon.id] : null, soft = o.safe > 0 ? 0.7 : 1, level = r.isPlayer ? 1 + (r.up.fist || 0) * 0.15 : 0.62 + race.level * 0.055; let dmg = (armed ? armed.dmg : m.dmg || 15) * soft * level;
   if (o.act?.phase === 'wind' && soft === 1) { o.act = null; dmg *= 1.25; }   // caught while winding up
   o.st -= dmg; o.calm = 0; o.shove = clamp(o.shove + a.side * m.push * soft, -6, 6); if (soft === 1) { o.stun = STUN; o.safe = STUN + SAFE; o.act = null; }
   race.on('hit', { by: r, kind: a.kind, side: a.side, soft: soft < 1, weapon: armed ? r.weapon.id : '' }, o); angry(o, r, all, race);
@@ -45,7 +45,7 @@ function land(all, r, race) {
 /** who takes offence, and for how long */
 export function angry(o, by, all, race) {
   if (o.isPlayer || o === by || o.cop) return; const t = o.char.temper; if (!by.isPlayer && rand() < 0.6) return; const hold = t === 'racer' ? (rand() < 0.4 ? 3 : 0) : t === 'grudge' ? 22 : 11; if (hold > (o.foe === by ? o.foeT : 0)) { o.foe = by; o.foeT = hold; o.hitCool = Math.min(o.hitCool, 0.45); }
-  if (t === 'gang') for (const q of all) if (q !== o && q.char?.temper === 'gang' && !down(q) && Math.abs(q.s - o.s) < 45) { if (q.foe !== by) race.on('gang', { name: q.name }, q); q.foe = by; q.foeT = 9; }
+  if (t === 'gang') for (const q of all) if (q !== o && q.char?.temper === 'gang' && !down(q) && Math.abs(q.s - o.s) < 60) { if (q.foe !== by) race.on('gang', { name: q.name }, q); q.foe = by; q.foeT = 9; }
 }
 export function stepFight(all, race, dt) {
   race.turn = Math.max(0, (race.turn || 0) - dt);
@@ -58,6 +58,6 @@ export function stepFight(all, race, dt) {
     if (!r.foe && r.char.temper === 'hothead' && rand() < dt * 0.35) { const at = (q, d) => !down(q) && Math.abs(q.s - r.s) < d, p = race.player, o = at(p, 16) ? p : rand() < 0.12 ? all.find((q) => q !== r && !q.cop && at(q, 5)) : null; if (o) { r.foe = o; r.foeT = 7; } }
     if (r.foe && down(r.foe)) { r.foe = null; continue; }
     const o = r.foe; if (!o || r.act || r.stun > 0 || r.hitCool > 0 || r.air || (o.isPlayer && (race.turn > 0 || o.stun > 0))) continue;
-    const ds = Math.abs(o.s - r.s), du = Math.abs(o.u - r.u); if (ds < 1.3 && du > 0.3 && du < (r.weapon ? 1.95 : 1.7)) { strike(all, r, race); r.hitCool = 1.2 + rand() * 1.2 + (10 - race.level) * 0.12; if (o.isPlayer) race.turn = 1.15; }
+    const ds = Math.abs(o.s - r.s), du = Math.abs(o.u - r.u); if (ds < 1.6 && du > 0.3 && du < (r.weapon ? 1.95 : 1.7)) { strike(all, r, race); r.hitCool = 1.2 + rand() * 1.2 + (10 - race.level) * 0.3; if (o.isPlayer) race.turn = 1.15 + (10 - race.level) * 0.12; }
   }
 }

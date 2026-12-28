@@ -1,4 +1,4 @@
-// DOM interface: race HUD and touch controls, menu (race / rider / bike / upgrades), pause and results.
+// DOM interface: race HUD and touch controls, menu (race / rider / motorcycle / tuning), pause and results.
 import { UPGRADES, UP_COST, UP_MAX, POS_NAMES } from './config.js';
 const P = (d, f = 'currentColor', x = '') => `<svg viewBox="0 0 24 24"><path d="${d}" fill="${f}" ${x}/></svg>`;
 export const ICON = {
@@ -25,10 +25,10 @@ export function initUI(handler) {
   <div class="row"><div class="bars"><div class="bar hp">${ICON.heart}<i><u id="hp"></u></i></div><div class="bar pw">${ICON.bolt}<i><u id="pw"></u><s></s></i></div><div class="bar fi">${ICON.fist}<i><u id="fi"></u></i></div></div><div class="rt"><div class="time" id="time">0:00.00</div><div class="mu" id="mult"></div></div></div>
   <canvas id="map" width="200" height="200"></canvas>
   <div class="turn" id="turn">${ICON.turn}</div><div class="pop" id="pop"></div><div class="big" id="count"></div><div class="hint" id="hint"></div><div class="goal" id="goal"></div><div class="line" id="line"></div>
-  <div class="pad rest" id="pad"><i id="knob"></i></div><div class="guide" id="guide"><p class="gs"><b>Left thumb</b>steers</p><p class="gb"><b>Right thumb</b>buttons</p><p class="g1"><b>One hand?</b>Flick up: jump. Pull down: brake. Double tap: hit or boost.</p></div>
+  <div class="pad rest" id="pad"><i id="knob"></i></div><div class="guide" id="guide"><p class="gs"><b>Left thumb</b>steers</p><p class="gb"><b>Right thumb</b>buttons</p><p class="g1"><b>One hand?</b>Flick up: jump. Pull down: brake. Double tap: hit or nitro.</p></div>
   <div class="foe" id="foe"><b id="foeN"></b><i><u id="foeB"></u></i></div><div class="warn" id="warnL">!</div><div class="warn r" id="warnR">!</div><div class="bust" id="bust"><b>Getting busted</b><i><u id="bustB"></u></i></div><div class="pow" id="pow"></div>
-  <button class="cb hit" id="bHit">${ICON.fist}<span id="hl">Punch</span></button><button class="cb brake" id="bBrake">${ICON.brake}<span id="bl">Brake</span></button><button class="cb boost" id="bBoost">${ICON.bolt}<span>Boost</span></button><button class="cb jump" id="bJump">${ICON.jump}<span id="jl">Jump</span></button></div>
-  <div class="scr" id="menu"></div><div class="scr dim" id="pause"></div><div class="scr dim" id="over"></div><div class="scr" id="win"></div><div class="veil" id="veil"><b>Ridgeline</b><small>Building the trail…</small></div>`;
+  <button class="cb hit" id="bHit">${ICON.fist}<span id="hl">Punch</span></button><button class="cb brake" id="bBrake">${ICON.brake}<span id="bl">Brake</span></button><button class="cb boost" id="bBoost">${ICON.bolt}<span>Nitro</span></button><button class="cb jump" id="bJump">${ICON.jump}<span id="jl">Jump</span></button></div>
+  <div class="scr" id="menu"></div><div class="scr dim" id="pause"></div><div class="scr dim" id="over"></div><div class="scr" id="win"></div><div class="veil" id="veil"><b>Ridgeline</b><small>Building the road…</small></div>`;
   root.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b.dataset.v); });
   root.addEventListener('change', (e) => { if (e.target.dataset.k) act('slide', e.target.dataset.k + ':' + e.target.value); });
 }
@@ -82,7 +82,7 @@ export function mapUpdate(race) {
   for (const r of [...race.all].reverse()) { if (r.out) continue; const [x, y] = M(r.s); g.beginPath(); g.arc(x, y, r.isPlayer ? 11 : 8, 0, 7); g.fillStyle = r.isPlayer ? '#ff6a1a' : r.cop ? '#2f6bff' : r.col; g.fill(); g.lineWidth = 3; g.strokeStyle = r.isPlayer ? '#fff' : '#101a2c'; g.stroke(); }
 }
 // ---- screens ----
-const TABS = [['race', 'Race'], ['body', 'Body'], ['wear', 'Wear'], ['bike', 'Bike'], ['up', 'Tune']];
+const TABS = [['race', 'Race'], ['body', 'Body'], ['wear', 'Wear'], ['bike', 'Moto'], ['up', 'Tune']];
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
 const chips = (a, list, cur) => `<div class="chips">${list.map(([k, n]) => `<button data-a="${a}" data-v="${k}" class="${cur === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
 const strip = (id, inner) => `<div class="strip" id="${id}">${inner}</div>`;
@@ -122,8 +122,8 @@ export function pause(s, inRace) {
   $('#pause').innerHTML = `<div class="card"><h1>${inRace ? 'Paused' : 'Settings'}</h1><button class="btn go" data-a="resume">${inRace ? 'Resume' : 'Done'}</button><div class="two"><button class="btn ${s.sound ? '' : 'off'}" data-a="sound">Sound ${s.sound ? 'on' : 'off'}</button><button class="btn ${s.music ? '' : 'off'}" data-a="music">Music ${s.music ? 'on' : 'off'}</button></div><button class="btn" data-a="steer">Steering: ${STEER[s.steer] ?? STEER[1]}</button><button class="btn" data-a="lefty">Buttons: ${s.lefty ? 'left' : 'right'} side</button><button class="btn" data-a="quality">Graphics: ${s.quality === 'low' ? 'light' : 'full'}</button>${inRace ? '<div class="two"><button class="btn" data-a="play">Restart</button><button class="btn red" data-a="menu">Quit</button></div>' : ''}<p class="one">One hand: flick up to jump, pull down to brake, double tap to hit or boost.</p></div>`;
 }
 export function over(s) {
-  const title = s.wrecked ? 'Bike wrecked' : s.out ? 'Knocked out' : s.bust ? 'Busted' : s.show ? fmt(s.score) + ' points' : s.place === 1 ? 'You win!' : POS_NAMES[s.place - 1].toLowerCase() + ' place';
-  $('#over').innerHTML = `<div class="card"><h1>${title}</h1>${s.wrecked ? '<p>Too many crashes. Checkpoints repair the bike.</p>' : s.out ? '<p>You were last through the checkpoint.</p>' : s.bust ? '<p>The patrol got you. Keep moving, or knock them down.</p>' : stars(s.stars, 'lg')}
+  const title = s.wrecked ? 'Moto wrecked' : s.out ? 'Knocked out' : s.bust ? 'Busted' : s.show ? fmt(s.score) + ' points' : s.place === 1 ? 'You win!' : POS_NAMES[s.place - 1].toLowerCase() + ' place';
+  $('#over').innerHTML = `<div class="card"><h1>${title}</h1>${s.wrecked ? '<p>Too many crashes. Checkpoints repair the motorcycle.</p>' : s.out ? '<p>You were last through the checkpoint.</p>' : s.bust ? '<p>The patrol got you. Keep moving, or knock them down.</p>' : stars(s.stars, 'lg')}
   ${s.show && !s.wrecked && s.stars < 3 ? `<p>Next star at ${fmt(s.need[s.stars])}</p>` : ''}${s.record ? '<div class="nb">New best time</div>' : ''}${s.unlocked ? `<div class="nb un">Unlocked: ${s.unlocked}</div>` : ''}
   ${s.wrecked || s.show ? '' : `<ol>${s.table.map((r) => `<li class="${r.me ? 'me' : ''}"><i style="background:${r.col}"></i><b>${r.name}</b><span>${r.t}</span></li>`).join('')}</ol>`}
   <div class="gr ${s.goal.done ? 'ok' : ''}">${ICON.star}<span>${s.goal.name}</span><b>${s.goal.done ? '+' + s.goal.pay : 'Missed'}</b></div>

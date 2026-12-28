@@ -40,26 +40,22 @@ export const BIOMES = {
 };
 
 export const COURSES = [
-  { id: 'road1', biome: 'desert', road: true, name: 'Canyon Highway', sub: 'Open road', seed: 19, len: 1900, skill: 0.92, pace: 1.1, feat: 0.45 },
-  { id: 'pine1', biome: 'pine', name: 'Pine Ridge', sub: 'Alpine singletrack', seed: 11, len: 1450, skill: 0.84, pace: 0.890, feat: 1.0 },
-  { id: 'cliff1', biome: 'village', name: 'Whitecliff Steps', sub: 'Cobbles & stairs', seed: 23, len: 1350, skill: 0.87, pace: 0.925, feat: 1.0 },
-  { id: 'canyon1', biome: 'desert', name: 'Red Canyon', sub: 'Desert slickrock', seed: 37, len: 1550, skill: 0.9, pace: 0.935, feat: 1.1 },
-  { id: 'ember1', biome: 'autumn', name: 'Ember Woods', sub: 'Roots & berms', seed: 41, len: 1550, skill: 0.92, pace: 0.980, feat: 1.1 },
-  { id: 'pine2', biome: 'pine', name: 'Glacier Line', sub: 'Pro · alpine', seed: 53, len: 1750, skill: 0.95, pace: 0.985, feat: 1.25 },
-  { id: 'cliff2', biome: 'village', name: 'Harbor Plunge', sub: 'Pro · cliff village', seed: 67, len: 1600, skill: 0.97, pace: 1.035, feat: 1.25 },
-  { id: 'canyon2', biome: 'desert', name: 'Mesa Drop', sub: 'Pro · canyon', seed: 71, len: 1800, skill: 0.99, pace: 1.060, feat: 1.35 },
-  { id: 'ember2', biome: 'autumn', name: 'Hollow Falls', sub: 'Pro · woods', seed: 83, len: 1800, skill: 1.01, pace: 1.083, feat: 1.35 },
+  { id: 'road1', biome: 'desert', road: true, name: 'Canyon Highway', sub: 'Desert run', seed: 19, len: 3400, skill: 0.92, pace: 0.97, feat: 0.2 },
+  { id: 'pine1', biome: 'pine', road: true, name: 'Pine Pass', sub: 'Alpine road', seed: 11, len: 3500, skill: 0.93, pace: 0.98, feat: 0.2 },
+  { id: 'cliff1', biome: 'village', road: true, name: 'Whitecliff Coast', sub: 'Village by the sea', seed: 23, len: 3500, skill: 0.95, pace: 0.99, feat: 0.18 },
+  { id: 'ember1', biome: 'autumn', road: true, name: 'Ember Road', sub: 'Autumn woods', seed: 41, len: 3700, skill: 0.97, pace: 1.0, feat: 0.22 },
+  { id: 'canyon2', biome: 'desert', road: true, name: 'Mesa Run', sub: 'Pro · long desert', seed: 71, len: 4200, skill: 1.0, pace: 1.02, feat: 0.24 },
 ];
 
 /** the look of a course: its landscape, and for a road the asphalt on top of it */
-const ROAD = { trail: 'road', width: 9.4, grade: [-0.075, -0.115] };
+const ROAD = { trail: 'road', width: 11, grade: [-0.07, 0.02] };
 export const bioOf = (c) => (c.road ? { ...BIOMES[c.biome], ...ROAD } : BIOMES[c.biome]);
 
 export const UPGRADES = [
-  { id: 'speed', name: 'FRAME', desc: 'Top speed', icon: 'speed' },
+  { id: 'speed', name: 'ENGINE', desc: 'Top speed', icon: 'speed' },
   { id: 'grip', name: 'TYRES', desc: 'Cornering grip', icon: 'grip' },
   { id: 'armor', name: 'ARMOR', desc: 'Crash damage', icon: 'armor' },
-  { id: 'boost', name: 'BOOST', desc: 'Power gain', icon: 'boost' },
+  { id: 'boost', name: 'NITRO', desc: 'Power gain', icon: 'boost' },
 ];
 export const UP_COST = [120, 260, 450, 700, 1000];
 export const UP_MAX = 5;
@@ -77,10 +73,10 @@ export const PAINTS = [
 /** att: how readily they try to pass; def: how readily they cover their line; risk: how often it goes wrong; temper: racer (minds its own business), hothead (starts it), grudge (never forgets), gang (hit one and the other comes too); armed: how often they bring something */
 export const RIVALS = [{ name: 'A', skill: 1.0, att: 0.6, def: 0.35, risk: 0.5, temper: 'racer' }, { name: 'B', skill: 0.985, att: 1, def: 0.3, risk: 1.1, temper: 'hothead', armed: 0.7 }, { name: 'C', skill: 0.975, att: 0.5, def: 1, risk: 0.7, temper: 'gang', armed: 0.55 }, { name: 'D', skill: 0.965, att: 0.9, def: 0.6, risk: 1.3, temper: 'gang', armed: 0.35 }, { name: 'E', skill: 0.955, att: 0.7, def: 0.5, risk: 0.9, temper: 'grudge', armed: 0.2 }];
 /** Rival level 1 to 10: set before the start by how the last races went, shown to the player, and never touched during a race. */
-export const LEVEL = { min: 1, max: 10, start: 4, step: 0.02, pace: (l) => 1 + (l - 4) * 0.02, corner: (l) => 1 + (l - 4) * (l < 4 ? 0.05 : 0.01), boost: (l) => Math.min(1.3, 0.1 + l * 0.22), after: (l, r) => Math.max(1, Math.min(10, l + (r.place === 1 ? (r.lead > 40 ? 2 : 1) : r.place >= 4 ? (r.gap > 90 ? -2 : -1) : 0))) };
+export const LEVEL = { min: 1, max: 10, start: 1, step: 0.02, pace: (l) => 0.87 + (l - 1) * 0.02, corner: (l) => 0.97 + l * 0.01, boost: (l) => Math.min(1.3, 0.1 + l * 0.22), after: (l, r) => Math.max(1, Math.min(10, l + (r.place === 1 ? (r.lead > 40 ? 2 : 1) : r.place >= 4 ? (r.gap > 90 ? -2 : -1) : 0))) };
 
 /** what a day on the road costs, in coins */
-export const COSTS = { crash: 12, bust: 120, down: 30 };
+export const COSTS = { crash: 8, bust: 100, down: 30 };
 
 /** one side goal per race, worth extra prize money */
 export const GOALS = [
@@ -116,21 +112,19 @@ export const MODES = [
 export const SHOW = [2500, 6000, 11000];
 
 export const TUNE = {
-  G: 13,                 // a little heavier than real: jumps land sooner and the wheels are back on the trail for the next turn
-  drag: 0.0028,         // aero drag coefficient (per m)
-  roll: 0.3,           // rolling resistance m/s^2
-  pedalV: 15.5,          // rider pedals below this speed
-  pedalA: 4,
-  brakeA: 9.5,
-  boostA: 9, boostT: 2.1, boostV: 1.36,
-  latAcc: 11,          // grip limit (m/s^2) before drifting wide
-  latV0: 3.8, latV: 0.17, // sideways speed at full lean: base + share of the speed
+  G: 13,                 // a little heavier than real: jumps land sooner
+  top: 55, accel: 17,    // motor: top speed (m/s) and pull from a standstill; the pull fades towards the top
+  ease: 1.3,             // how quickly the bike comes back to its top speed after a downhill or the nitro
+  brakeA: 20, roll: 0.3,
+  boostA: 20, boostT: 2.1, boostV: 1.26,
+  latAcc: 20,            // grip limit (m/s^2) before drifting wide
+  latV0: 4.4, latV: 0.115, // sideways speed at full lean: base + share of the speed
   leanK: 16, turnK: 14,  // how fast the bike leans in, and how fast it changes line
-  slide: 4.2,           // outward drift when a corner is taken too fast
-  offTrailA: 2.6,
-  drift: { min: 9, lat: 0.55, slow: 2.4, gain: 0.45, ang: 0.42, kick: 1.8 },   // brake while steering: it holds the inside of the corner, fills the bar and pays back with a push
-  hop: 3.2, earn: 0.42, landSoft: 4.6, landHard: 9.5, pop: 3.6,
-  trickT: 0.62,
+  slide: 4.2,            // outward drift when a corner is taken too fast
+  offRoad: 27,           // on the shoulder the bike falls back to this speed
+  drift: { min: 14, lat: 0.55, slow: 5, gain: 0.45, ang: 0.42, kick: 4 },   // brake while steering: it holds the inside of the corner, fills the bar and pays back with a push
+  hop: 3.4, earn: 0.3, landSoft: 9, landHard: 14, pop: 2.6,
+  start: 18,             // speed after climbing back on
 };
 
 export const POS_NAMES = ['1ST', '2ND', '3RD', '4TH', '5TH', '6TH'];

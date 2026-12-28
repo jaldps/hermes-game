@@ -1,4 +1,4 @@
-// All sound is synthesised: an original driving race loop, freewheel clicks, tyre rumble, wind and effects.
+// All sound is synthesised: an original driving race loop, engines, tyre rumble, wind and effects.
 import { store as S } from './store.js';
 let ctx, master, musicBus, sfxBus, noiseBuf, windGain, windFilter, timer = null, next = 0, beat = 0, playing = false, tempo = 138;
 export function unlock() {
@@ -24,18 +24,30 @@ function noise(t, dur, freq, g, type = 'bandpass', q = 1, to = 0, bus = sfxBus) 
   const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), a = ctx.createGain(); n.buffer = noiseBuf; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(freq, t); if (to) f.frequency.exponentialRampToValueAtTime(to, t + dur);
   a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(0.0001, t + dur); n.connect(f); f.connect(a); a.connect(bus); n.start(t, Math.random() * 0.5); n.stop(t + dur + 0.02);
 }
-// ---- continuous bike sound: wind, tyres on dirt, freewheel ticks, skid ----
-let tyre, skid, tickAcc = 0;
+// ---- continuous sound: two engines (the player's and the nearest rival's), wind, tyres, skid ----
+let tyre, skid, mine, other;
 function layer(type, f, q) { const n = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain(); n.buffer = noiseBuf; n.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; n.connect(b); b.connect(g); g.connect(sfxBus); n.start(); return { b, g }; }
-export function ride(r, dt) {
-  if (!ctx || ctx.state !== 'running') return; if (!tyre) { tyre = layer('lowpass', 300, 0.8); skid = layer('bandpass', 1500, 2.2); }
+/** a twin: a rough low note with its half and a slightly sharp partner, opened up by the throttle */
+function engine() {
+  const g = ctx.createGain(), b = ctx.createBiquadFilter(), o = [['sawtooth', 1, 0.5], ['square', 0.5, 0.42], ['sawtooth', 1.507, 0.2]].map(([type, k, a]) => { const x = ctx.createOscillator(), v = ctx.createGain(); x.type = type; x.frequency.value = 40 * k; v.gain.value = a; x.connect(v); v.connect(b); x.start(); return [x, k]; });
+  b.type = 'lowpass'; b.Q.value = 1.4; b.frequency.value = 400; g.gain.value = 0; b.connect(g); g.connect(sfxBus); return { o, b, g };
+}
+const GEARS = [0, 13, 23, 33, 43, 200];
+/** engine note (Hz) at speed v: it climbs through each gear and drops at the change */
+function note(v, boost) { let i = 0; while (v >= GEARS[i + 1]) i++; const a = GEARS[i], z = i === 4 ? 64 : GEARS[i + 1], k = Math.min(1.1, (v - a) / (z - a)); return (i ? 74 + i * 5 : 38) + k * (i ? 62 : 92) + (boost ? 16 : 0); }
+function drive(e, hz, open, gain, t) { for (const [x, k] of e.o) x.frequency.setTargetAtTime(hz * k, t, 0.045); e.b.frequency.setTargetAtTime(260 + hz * (open ? 9 : 4), t, 0.06); e.g.gain.setTargetAtTime(gain, t, 0.05); }
+export function ride(r, dt, all = []) {
+  if (!ctx || ctx.state !== 'running') return; if (!tyre) { tyre = layer('lowpass', 300, 0.8); skid = layer('bandpass', 1500, 2.2); mine = engine(); other = engine(); }
   const t = ctx.currentTime, v = r ? r.v : 0, g = r && !r.air && r.crashT <= 0;
-  windGain.gain.setTargetAtTime(v ? Math.min(0.1, v * v * 0.0003) : 0, t, 0.1); windFilter.frequency.setTargetAtTime(450 + v * 45, t, 0.1);
-  tyre.g.gain.setTargetAtTime(g ? Math.min(0.24, v * 0.016) * (r.offTrail ? 1.5 : 1) : 0, t, 0.05); tyre.b.frequency.setTargetAtTime(170 + v * 24, t, 0.05);
-  skid.g.gain.setTargetAtTime(g && v > 4 ? (r.braking ? 0.09 : 0) + Math.max(r.skid, r.drifting ? 1 : 0) * 0.12 : 0, t, 0.04);
-  if (r && v > 1 && !r.pedaling && r.crashT <= 0) { tickAcc += dt * Math.min(30, v * 2.1); if (tickAcc > 1) { tickAcc = 0; noise(t, 0.018, 4200, 0.055, 'bandpass', 3); } }
+  windGain.gain.setTargetAtTime(v ? Math.min(0.17, v * v * 0.00006) : 0, t, 0.1); windFilter.frequency.setTargetAtTime(420 + v * 24, t, 0.1);
+  tyre.g.gain.setTargetAtTime(g ? Math.min(0.12, v * 0.0026) * (r.offTrail ? 2.4 : 1) : 0, t, 0.05); tyre.b.frequency.setTargetAtTime(150 + v * 9, t, 0.05);
+  skid.g.gain.setTargetAtTime(g && v > 4 ? (r.braking ? 0.09 : 0) + Math.max(r.skid || 0, r.drifting ? 1 : 0) * 0.12 : 0, t, 0.04);
+  drive(mine, note(v, r?.boostT > 0) * (r?.air ? 1.12 : 1), r && !r.braking, r ? (r.crashT > 0 ? 0.05 : r.boostT > 0 ? 0.2 : 0.15) : 0, t);
+  let o = null, m = 40; if (r) for (const q of all) if (q !== r && !q.out && q.crashT <= 0 && Math.abs(q.s - r.s) < m) { m = Math.abs(q.s - r.s); o = q; }
+  drive(other, o ? note(o.v, o.boostT > 0) * 0.92 * (1 + Math.max(-0.2, Math.min(0.2, (o.s < r.s ? 1 : -1) * (o.v - v) / 90))) : 60, true, o ? 0.11 * (1 - m / 40) ** 2 : 0, t);
 }
 const FX = {
+  whoosh: (t) => { noise(t, 0.42, 2200, 0.34, 'bandpass', 0.8, 260); tone(300, t, 0.4, 'sawtooth', 0.05, sfxBus, 170); },
   swing: (t, k = 1) => noise(t, 0.16, 900, 0.12 * k, 'bandpass', 1.2, 2600), hit: (t, k = 1) => { noise(t, 0.09, 1500, 0.32 * k, 'lowpass', 0.8, 300); tone(170, t, 0.13, 'sine', 0.32 * k, sfxBus, 60); if (k > 0.9) tone(620, t, 0.3, 'triangle', 0.09, sfxBus, 560); },
   siren: (t, k = 1) => { tone(620, t, 0.3, 'triangle', 0.05 * k, sfxBus, 820); tone(820, t + 0.3, 0.3, 'triangle', 0.05 * k, sfxBus, 620); },
   count: (t) => tone(440, t, 0.18, 'square', 0.11), go: (t) => { tone(880, t, 0.5, 'square', 0.12); FX.cheer(t); },

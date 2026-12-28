@@ -15,7 +15,7 @@ mobile games (rebuilt from scratch with original names and art), and one is an o
 | `original` | **Murmur** | *original design* | landscape | 🟢 Playable, looks great (Alto's Odyssey style). Stopped mid-review by the usage limit. |
 | `sled` | **Frostline Dash** | Subway Surfers (on a sled, in snow) | portrait | 🟡 Village world, rider, sled and yeti render. No gameplay loop or HUD yet. |
 | `crowd` | **Mob Rush** | Crowd City | portrait | 🟠 ~2,700 lines written (city, people, AI, HUD); main loop unfinished, page doesn't render yet. |
-| `downhill` | **Ridgeline** | Downhill Masters (MTB) | portrait | 🟢 Playable. Eight courses, riders with natural body sliders and one wardrobe of riding gear for women and men. |
+| `downhill` | **Ridgeline** | Motorcycle road combat | portrait | 🟢 Playable. Five roads with traffic and a patrol, fights on the move, riders with natural body sliders and one wardrobe of riding gear for women and men. |
 | `archer` | **Bowbrawl** | Bowmasters / Gunbound duels | landscape | 🟢 Playable. Six artillery tanks with three kits each, eight shells, five maps, campaign, quick match and two players on one phone. |
 
 ![Sinkhole City gameplay](screenshots/hole/final_play-6000.png)

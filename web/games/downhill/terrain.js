@@ -138,7 +138,7 @@ export function makeTrailMaterial(bio, id, quality = 'high') {
     m.onBeforeCompile = (sh) => {   // the light version of the road still needs its lines
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aT; varying vec3 vT;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvT = aT;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vT;').replace('#include <map_fragment>', `#include <map_fragment>
-        float au = abs(vT.x), onR = step(au, vT.y + 0.1); vec3 rd = diffuseColor.rgb * vec3(2.25, 2.15, 2.1) + 0.03; rd = mix(rd, vec3(0.86, 0.86, 0.83), 1.0 - smoothstep(0.06, 0.1, abs(au - vT.y + 0.42))); rd = mix(rd, vec3(0.93, 0.7, 0.16), (1.0 - smoothstep(0.07, 0.11, au)) * step(fract(vT.z / 7.0), 0.45)); diffuseColor.rgb = mix(vec3(0.62, 0.36, 0.2), rd, onR);`);
+        float au = abs(vT.x), onR = step(au, vT.y + 0.1); vec3 rd = diffuseColor.rgb * vec3(2.25, 2.15, 2.1) + 0.03; rd = mix(rd, vec3(0.86, 0.86, 0.83), 1.0 - smoothstep(0.06, 0.1, abs(au - vT.y + 0.42))); rd = mix(rd, vec3(0.93, 0.7, 0.16), (1.0 - smoothstep(0.07, 0.11, au)) * step(fract(vT.z / 12.0), 0.42)); diffuseColor.rgb = mix(vec3(0.62, 0.36, 0.2), rd, onR);`);
     }; m.customProgramCacheKey = () => 'trail_low_road'; return m;
   }
   const ground = groundTexture(bio, id), rock = rockTexture(bio, id), noise = noiseTexture();
@@ -162,7 +162,8 @@ export function makeTrailMaterial(bio, id, quality = 'high') {
         float rut = exp(-pow((du - 0.45) / 0.15, 2.0));
         float worn = 1.0 - smoothstep(0.0, tw, du);
         vec3 tr = dc.rgb * (0.84 + 0.26 * worn);
-        ${road ? `float au = abs(u), wear = 0.55 + 0.45 * n3; tr = tr * vec3(2.25, 2.15, 2.1) + vec3(0.035, 0.03, 0.028); tr *= 0.94 + 0.12 * n1; tr *= 1.0 - 0.1 * exp(-pow((abs(au - tw * 0.5) - 0.7) / 0.28, 2.0)); float ln = 1.0 - smoothstep(0.06, 0.09, abs(au - tw + 0.42)); tr = mix(tr, vec3(0.86, 0.86, 0.83), ln * wear); float ds = (1.0 - smoothstep(0.07, 0.1, au)) * step(fract(s / 7.0), 0.45); tr = mix(tr, vec3(0.93, 0.7, 0.16), ds * wear);` : cobble ? `tr *= 1.0 - 0.25 * smoothstep(0.82, 1.0, abs(u) / tw); vec3 curb = vec3(0.86, 0.84, 0.8); tr = mix(tr, curb, smoothstep(tw - 0.32, tw - 0.22, abs(u)));` :
+        ${road ? `float au = abs(u), wear = 0.55 + 0.45 * n3; tr = tr * vec3(2.25, 2.15, 2.1) + vec3(0.035, 0.03, 0.028); tr *= 0.94 + 0.12 * n1; tr *= 1.0 - 0.1 * exp(-pow((abs(au - tw * 0.5) - 0.7) / 0.28, 2.0)); float jn = floor(s / 9.0), jo = fract(sin(jn * 12.9898) * 43758.5); tr *= 1.0 - 0.3 * step(jo, 0.6) * (1.0 - smoothstep(0.04, 0.1, abs(fract(s / 9.0) - 0.2 - 0.6 * jo) * 9.0)); tr *= 1.0 - 0.13 * step(0.72, jo) * step(u * (jo - 0.86), 0.0);   // joints and mended patches rush past
+        float ln = 1.0 - smoothstep(0.06, 0.09, abs(au - tw + 0.42)); tr = mix(tr, vec3(0.86, 0.86, 0.83), ln * wear); float ds = (1.0 - smoothstep(0.07, 0.1, au)) * step(fract(s / 12.0), 0.42); tr = mix(tr, vec3(0.93, 0.7, 0.16), ds * wear);` : cobble ? `tr *= 1.0 - 0.25 * smoothstep(0.82, 1.0, abs(u) / tw); vec3 curb = vec3(0.86, 0.84, 0.8); tr = mix(tr, curb, smoothstep(tw - 0.32, tw - 0.22, abs(u)));` :
         `tr *= 1.0 - 0.2 * rut; tr *= 1.0 - 0.22 * smoothstep(0.5, 1.0, abs(u) / max(edge, 0.5)); tr *= 0.92 + 0.16 * n3;`}
         diffuseColor.rgb *= mix(terr, tr, m);
       `);
