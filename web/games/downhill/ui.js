@@ -109,7 +109,7 @@ export function menu(s) {
   else if (s.tab === 'body') body = bodyPanel(s.body); else if (s.tab === 'wear') body = wearPanel(s.wear, s.coins);
   else body = picker(`<b>${s.item.name}</b>${s.item.owned ? '<small>Equipped</small>' : `<button class="btn sm ${s.coins < s.item.cost ? 'off' : ''}" data-a="buy">${ICON.coin}${fmt(s.item.cost)}</button>`}`);
   const dressing = s.tab === 'body' || s.tab === 'wear';
-  $('#menu').innerHTML = `<div class="mbar"><div><button class="ib" data-a="home" aria-label="All games">${ICON.home}</button><button class="ib" data-a="settings" aria-label="Settings">${ICON.gear}</button></div><div><span class="pill stp">${ICON.star}${s.stars}/24</span><span class="pill">${ICON.coin}${fmt(s.coins)}</span></div></div>
+  $('#menu').innerHTML = `<div class="mbar"><div><button class="ib" data-a="home" aria-label="All games">${ICON.home}</button><button class="ib" data-a="settings" aria-label="Settings">${ICON.gear}</button></div><div><span class="pill stp">${ICON.star}${s.stars}/${s.dots.length * 3}</span><span class="pill">${ICON.coin}${fmt(s.coins)}</span></div></div>
   ${dressing ? '' : '<div class="logo">RIDGE<em>LINE</em></div>'}<div class="gap"></div>
   <div class="panel"><div class="tabs">${TABS.map(([k, n]) => `<button data-a="tab" data-v="${k}" class="${s.tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>${body}</div>
   <button class="btn go ${dressing ? 'mini' : ''}" data-a="play" ${c.locked ? 'disabled' : ''}>${c.locked ? ICON.lock + 'Locked' : 'Race'}</button>`;
@@ -128,6 +128,6 @@ export function over(s) {
   ${s.wrecked || s.show ? '' : `<ol>${s.table.map((r) => `<li class="${r.me ? 'me' : ''}"><i style="background:${r.col}"></i><b>${r.name}</b><span>${r.t}</span></li>`).join('')}</ol>`}
   <div class="gr ${s.goal.done ? 'ok' : ''}">${ICON.star}<span>${s.goal.name}</span><b>${s.goal.done ? '+' + s.goal.pay : 'Missed'}</b></div>
   ${s.deal ? `<div class="gr ${s.deal.paid ? 'ok' : ''}">${ICON.star}<span>${s.deal.name}: ${s.deal.goal.toLowerCase()} ${s.deal.have}/${s.deal.n}</span><b>${s.deal.paid ? '+' + s.deal.paid : ''}</b></div>` : ''}
-  ${s.level && s.level[0] !== s.level[1] ? `<p>Rivals ${s.level[1] > s.level[0] ? 'move up' : 'ease off'} to level ${s.level[1]}</p>` : ''}<div class="st"><div><b>${s.hops}</b>Logs hopped</div><div><b>${s.tricks}</b>Tricks</div>${s.show ? '' : `<div><b>${s.downs}</b>Rivals down</div>`}<div><b>${s.crashes}</b>Crashes</div></div><div class="earn">${ICON.coin}+${s.coins}</div>${s.cost ? `<p>${[s.repairs && `Repairs −${s.repairs}`, s.fine && `Fine −${s.fine}`].filter(Boolean).join(' · ')}</p>` : ''}
+  ${s.level && s.level[0] !== s.level[1] ? `<p>Rivals ${s.level[1] > s.level[0] ? 'move up' : 'ease off'} to level ${s.level[1]}</p>` : ''}<div class="st"><div><b>${s.hits}</b>Hits landed</div><div><b>${s.tricks}</b>Tricks</div>${s.show ? '' : `<div><b>${s.downs}</b>Rivals down</div>`}<div><b>${s.crashes}</b>Crashes</div></div><div class="earn">${ICON.coin}+${s.coins}</div>${s.cost ? `<p>${[s.repairs && `Repairs −${s.repairs}`, s.fine && `Fine −${s.fine}`].filter(Boolean).join(' · ')}</p>` : ''}
   ${s.next ? '<button class="btn go" data-a="next">Next race</button>' : ''}<button class="btn ${s.next ? '' : 'go'}" data-a="play">${s.wrecked || s.out ? 'Try again' : 'Race again'}</button><button class="btn off" data-a="menu">Menu</button></div>`;
 }

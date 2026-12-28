@@ -346,7 +346,7 @@ export class Racer {
     const yawRate = dt > 0 ? dphi / dt : 0; this.yawRateS = damp(this.yawRateS, yawRate, 8, dt);
     // the bike tips over quicker than the rider's body, which follows a moment later (see poseRider)
     const P = this.springs, h = Math.min(dt, 0.05), n = h > 0.02 ? 3 : 2, q = h / n, sp = (o, x, v, t, w, z) => { for (let i = 0; i < n; i++) { o[v] += (w * w * (t - o[x]) - 2 * z * w * o[v]) * q; o[x] += o[v] * q; } };
-    const leanT = this.air ? this.steerIn * 0.42 : -Math.atan(clamp(this.v * this.yawRateS / G, -1.1, 1.1)) * 0.92; P.lean = this.lean;
+    const leanT = this.air ? this.steerIn * 0.42 : -Math.atan(clamp(this.v * this.yawRateS / G, -2, 2) * 0.62) * 0.96; P.lean = this.lean;
     sp(P, 'lean', 'lv', leanT, 15, 0.62); this.lean = clamp(P.lean, -0.95, 0.95); this.driftA = damp(this.driftA, this.drifting ? -this.steerIn * TUNE.drift.ang : 0, 9, dt);
     // pitch from wheel contacts or trajectory
     let pitchT;
