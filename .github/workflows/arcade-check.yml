@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [menu, bow1, bow2, ridge1, ridge2]
+        group: [again1, again2]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

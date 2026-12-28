@@ -56,5 +56,17 @@ const J = {
     () => job('ridge-start', Po, D, async ({ page, snap, tap }) => { await ready(page); await page.waitForSelector('#menu.on .panel', { timeout: 150000 }); await wait(1500); await tap('[data-a=play]'); await page.waitForFunction(() => window.__game.mode === 'play', null, { timeout: 200000 }); await wait(1500); await snap('grid1'); await wait(2500); await snap('grid2'); }, { save: { 'downhill.save': { fit: 3, coins: 9999, tutorial: true } } }),
   ],
 };
-const q = [...J[group]]; await Promise.all([0, 1].map(async () => { while (q.length) await q.shift()(); }));
+const shape = async (api, v, n) => { await api.ev((x) => { for (const e of document.querySelectorAll('#menu input[type=range]')) window.__game.act('slide', e.dataset.k + ':' + x); }, v); await wait(4500); await api.snap(n); };
+J.again1 = [
+  J.bow1[2],
+  () => job('thumb-bow', { width: 540, height: 720 }, A + '?seed=5&scene=play&map=sunspire&char=falcon&hud=0', async ({ page, snap, ev }) => { await ready(page); await page.waitForFunction(() => window.__game.phase === 'act', null, { timeout: 120000 }); await wait(1500); await ev(() => { window.__game.match.update = () => {}; }); for (const [n, dx, dy, h] of [['a', 0.4, 0.9, 5.4], ['b', 0.5, 1.4, 6.6], ['c', 1.4, 1.6, 8]]) { await ev(([x, y, k]) => { const a = window.__game.actors[0]; window.__game.look(a.x + x, a.y + y, k); }, [dx, dy, h]); await wait(1500); await snap(n); } }, { dpr: 2 }),
+  () => job('bow-slope', L, A + '?autoplay=1&seed=11&warp=10&char=mammoth', async ({ page, snap }) => { await ready(page); await wait(2500); await snap('a'); }),
+  J.bow1[0], J.bow1[1],
+];
+J.again2 = [
+  J.ridge2[3],
+  () => job('ridge-man', Po, D, async (api) => { const { page, snap, tap, ev } = api; await ready(page); await page.waitForSelector('#menu.on .panel', { timeout: 150000 }); await wait(2000); await ev(() => { document.getElementById('ui').style.opacity = 0; }); await wait(1500); await snap('thumb'); await ev(() => { document.getElementById('ui').style.opacity = 1; }); await tap('[data-a=tab][data-v=body]'); await tap('[data-a=gender][data-v=m]'); await wait(4500); await snap('average'); await shape(api, 1, 'max'); await shape(api, 0, 'min'); }, { save: { 'downhill.save': { fit: 3, coins: 9999, tutorial: true } }, dpr: 2 }),
+  ...['autoplay=1&seed=3', 'scene=play&seed=8'].map((u, i) => () => job('crowd' + i, Po, 'games/crowd/index.html?' + u, async ({ snap }) => { await wait(15000); await snap('play'); }, { dpr: 1 })),
+];
+const q = [...J[group]]; await Promise.all((group === 'again2' ? [0] : [0, 1]).map(async () => { while (q.length) await q.shift()(); }));
 await browser.close(); fs.writeFileSync(`${out}/${group}.json`, JSON.stringify(res, null, 1)); const bad = res.filter((r) => r.errors.length); console.log(bad.length ? 'WITH ERRORS: ' + bad.map((b) => b.name) : 'ALL CLEAN');
