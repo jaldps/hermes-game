@@ -187,7 +187,7 @@ export class Hud {
     if (a && a.alive && m.phase === 'act') {
       project(a.x, a.y + 1.2, 0.8, pt);
       const s = a.grounded ? a.slope(m.terrain) : 0, f = a.facing;
-      const R = 50, base = f > 0 ? -s : Math.PI + s;           // screen angles (y down)
+      const R = 50, base = f > 0 ? -s : Math.PI - s;           // screen angles (y down)
       const from = f > 0 ? base - Math.PI / 2 : base, to = f > 0 ? base : base + Math.PI / 2;
       c.lineCap = 'round';
       c.strokeStyle = 'rgba(10,18,40,0.45)'; c.lineWidth = 9; c.beginPath(); c.arc(pt.x, pt.y, R, from, to); c.stroke();

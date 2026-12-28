@@ -27,7 +27,7 @@ export class Tank {
     this.turret.position.set(T.turret[0], T.turret[1], 0);
     const W = this.wheels = [...T.gear.road, ...T.gear.ends]; this.wheel = new THREE.InstancedMesh(g.wheel, mat, W.length * 2); this.wheel.castShadow = this.wheel.receiveShadow = true; this.wheel.frustumCulled = false; this.body.add(this.wheel);
     if (g.shoe) { this.shoe = new THREE.InstancedMesh(g.shoe, mat, g.belt.count * 2); this.shoe.castShadow = this.shoe.receiveShadow = true; this.shoe.frustumCulled = false; this.body.add(this.shoe); }
-    this.height = T.height * this.S; this.viewH = (T.height + 0.5) * this.S; this.hitShapes = { hx: 0, hy: 0, hr: T.hit.tur[2] * this.S, ax: 0, ay: 0, bx: 0, by: 0, br: T.hit.hull[2] * this.S };
+    this.height = T.height * this.S; this.viewH = Math.max(T.height + 0.5, 2.9) * this.S; this.hitShapes = { hx: 0, hy: 0, hr: T.hit.tur[2] * this.S, ax: 0, ay: 0, bx: 0, by: 0, br: T.hit.hull[2] * this.S };
     this.facing = 1; this.anim = 'idle'; this.animT = 0; this.t = Math.random() * 9; this.slope = 0; this.slopeTo = 0; this.lift = 0; this.elev = 0.35; this.aimAngle = 0.6; this.draw = 0;
     this.roll = 0; this.speed = 0; this.recoil = 0; this.kick = 0; this.shock = 0; this.flash = 0; this.lastX = null; this.coverPose = 0; this.turn = 0; this.drop = 0; this.nod = 0; this.stroll = false;
     this._gear(); this._apply();

@@ -9,7 +9,7 @@ export const PRESETS = [['Slim', 0.15], ['Average', 0.5], ['Strong', 0.9]];
     The waist step narrows, so a wider waist is a negative share. */
 export const STEPS = {
   f: (s) => ({ bust: 0.1 + 0.2 * s.build, waist: -0.4 - 0.9 * s.waist - 0.25 * s.build, hips: 0.02 + 0.26 * s.hips, glutes: 0.1 * s.hips, thighs: 0.45 * s.legs }),
-  m: (s) => ({ muscle: 0.1 + 0.4 * s.build, shoulders: 0.05 + 0.3 * s.shoulders, arms: 0.05 + 0.25 * s.build, waist: 0.4 - 1.1 * s.waist, legs: 0.05 + 0.4 * s.legs }),
+  m: (s) => ({ muscle: 0.7 * s.build - 0.1, shoulders: 0.55 * s.shoulders - 0.12, arms: 0.5 * s.build - 0.1, waist: 0.6 - 1.7 * s.waist, legs: 0.75 * s.legs - 0.1 }),
 };
 /** only known sliders, always numbers within 0..1 */
 export const shapeOf = (g, shape) => Object.fromEntries(SLIDERS[g].map(([k]) => { const v = Number(shape?.[k] ?? 0.5); return [k, Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.5]; }));

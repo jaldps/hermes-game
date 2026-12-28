@@ -133,7 +133,7 @@
 .ochip .perk-ic { width: 34px; height: 34px; border-radius: 10px; }
 .ochip .perk-ic svg { width: 20px; height: 20px; }
 .ochip span { min-width: 0; }
-.ochip b { display: block; font: 400 13px/1.1 'Lilita One', sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ochip b { display: block; font: 400 13px/1.05 'Lilita One', sans-serif; }
 .ochip small { display: flex; align-items: center; gap: 2px; font: 900 10px 'Nunito'; color: #9fd8ff; letter-spacing: .5px; }
 .ochip small svg { width: 13px; height: 13px; }
 .ochip.on { border-color: var(--gold); background: rgba(255, 200, 80, .16); }
