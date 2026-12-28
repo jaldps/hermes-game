@@ -95,7 +95,7 @@ let dealsOpen = false, dressT = 0; function dress(now) { clearTimeout(dressT); c
 function drawMenu() {
   const c = COURSES[sel], st = S.mode === 'race' ? S.stars : S.medals[S.mode] || {}, w = tab === 'wear' ? unpaid() : [], pay = w.reduce((a, [, p]) => a + p.cost, 0), g = look.g;
   const wear = tab !== 'wear' ? null : { slots: SLOTS, slot: part.wear, pay, list: WARDROBE[g][part.wear].map((p) => ({ id: p.id, name: p.name, sw: p.sw, cost: p.cost, owned: owns(part.wear, p), on: look[part.wear] === p.id })) };
-  const body = tab !== 'body' ? null : { g, part: part.body, sliders: SLIDERS[g].map(([k, n]) => [k, n, look.body[k]]), presets: PRESETS, faces: FACES[g].map((f) => PEOPLE[f].name), face: look.face, skins: [skinTone((PEOPLE[FACES[g][look.face]] ?? PEOPLE[FACES[g][0]]).palette.skin), ...SKINS], skin: look.skin + 1, hairs: HAIR[g], hair: look.hair, colors: HAIR_COLORS.map((h) => [h[0], h[1], h[2]]), color: look.color };
+  const body = tab !== 'body' ? null : { g, part: part.body, sliders: SLIDERS[g].map(([k, n]) => [k, n, look.body[k]]), presets: PRESETS[g], faces: FACES[g].map((f) => PEOPLE[f].name), face: look.face, skins: [skinTone((PEOPLE[FACES[g][look.face]] ?? PEOPLE[FACES[g][0]]).palette.skin), ...SKINS], skin: look.skin + 1, hairs: HAIR[g], hair: look.hair, colors: HAIR_COLORS.map((h) => [h[0], h[1], h[2]]), color: look.color };
   UI.menu({ tab, wear, body, deals: { open: dealsOpen, list: SPONSORS.map(deal) }, modes: MODES, mode: S.mode, coins: S.coins, stars: totalStars(), up: S.up, course: { ...c, locked: !open(sel), prev: sel ? COURSES[sel - 1].name : '', stars: st[c.id] | 0, best: S.mode === 'race' ? S.best[c.id] : 0 }, dots: COURSES.map((d, i) => (S.stars[d.id] ? 'done' : open(i) ? 'open' : '') + (i === sel ? ' cur' : '')), item: { ...PAINTS[paint], owned: S.ownedPaints.includes(paint) } });
 }
 function pauseOn() { if (mode !== 'play' || paused || race.over) return; if (intro > 0) { endIntro(); } paused = true; resumeT = 0; release(); UI.pause(S, true); UI.show('pause'); A.ride(null); A.music(false); }
@@ -126,7 +126,7 @@ function act(a, v) {
   else if (a === 'gender') { if (v !== look.g) { S.g = v; save(); revert(); dress(true); } }
   else if (a === 'face' || a === 'skin' || a === 'hair' || a === 'color') { const x = a === 'skin' ? v - 1 : +v; if (look[a] !== x) { look[a] = x;   /* skin -1: the face's own */ keep(); drawMenu(); dress(); } }
   else if (a === 'slide') { const [k, x] = v.split(':'); if (look.body[k] !== +x) { look.body[k] = +x; keep(); dress(); } }
-  else if (a === 'shape') { for (const k in look.body) look.body[k] = +v; keep(); drawMenu(); dress(); }
+  else if (a === 'shape') { for (const k in look.body) look.body[k] = look.g === 'f' && k === 'build' ? 0.5 : look.g === 'f' && k === 'waist' && +v > 0.5 ? 0.4 : +v; keep(); drawMenu(); dress(); }
   else if (a === 'try') { look[part.wear] = v; keep(); drawMenu(); dress(); }
   else if (a === 'pay') { const w = unpaid(), sum = w.reduce((n, [, p]) => n + p.cost, 0); if (S.coins < sum) { A.sfx('no'); return; } S.coins -= sum; for (const [s, p] of w) S.wear.push(key(s, p.id)); keep(); A.sfx('buy'); drawMenu(); }
   else if (a === 'tab') { tab = v; dealsOpen = false; spin = 0; const b = JSON.stringify(look), q = paint; revert(); if (q !== paint || b !== JSON.stringify(look)) newRace(); drawMenu(); }

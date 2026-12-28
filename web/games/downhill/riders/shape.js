@@ -4,7 +4,7 @@ export const SLIDERS = {
   f: [['bust', 'Bust'], ['waist', 'Waist'], ['hips', 'Hips'], ['glutes', 'Glutes'], ['legs', 'Legs'], ['build', 'Muscle']],
   m: [['build', 'Upper body'], ['shoulders', 'Shoulders'], ['waist', 'Waist'], ['legs', 'Legs']],
 };
-export const PRESETS = [['Slim', 0.15], ['Average', 0.5], ['Strong', 0.9]];
+export const PRESETS = { f: [['Slim', 0.1], ['Average', 0.5], ['Curvy', 0.9]], m: [['Slim', 0.15], ['Average', 0.5], ['Strong', 0.9]] };
 /** How far each figure step goes for slider values s: small shares of them, so every figure, slim or curvy, is one you could meet on a trail.
     Women's steps go both ways from their body as baked; their waist step narrows, so a wider waist is a negative share. */
 export const STEPS = {

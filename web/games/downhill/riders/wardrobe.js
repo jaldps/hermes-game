@@ -121,5 +121,7 @@ export const WARDROBE = { f: all('f'), m: all('m') };
 export const pieceOf = (g, slot, id) => WARDROBE[g][slot].find((p) => p.id === id) ?? WARDROBE[g][slot][0];
 /** tops that follow the body closely; under the others the torso is drawn as a shirt hangs */
 export const CLOSE = new Set(['bra', 'brax', 'croptank', 'croptee', 'croplong', 'racetank', 'sleeveless']);
+/** tops that leave the midriff bare */
+export const BARE = new Set(['bra', 'brax', 'croptank', 'croptee', 'croplong']);
 /** how far down the shin these trousers reach (0 knee .. 1 ankle): socks start below */
 export const LONG = { legging: 0.84, pants: 0.84, dh: 0.84, capri: 0.4 };
