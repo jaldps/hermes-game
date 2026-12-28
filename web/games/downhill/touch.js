@@ -39,6 +39,8 @@ export function touch(o) {
     // sideways: how far from where it landed; near the edge of the glass less travel is needed, and the centre follows a finger that goes too far
     const S = o.span(), room = Math.max(44, Math.min(S, f.x < f.x0 ? f.x0 - 8 : innerWidth - 8 - f.x0)); let d = f.x - f.x0; if (Math.abs(d) > room) { if (room === S) f.x0 = f.x - Math.sign(d) * S; d = Math.sign(d) * room; } const v = d / room; I.steer = o.curve(v);
     // up and down
+    // the browser hands over a whole frame's strokes at once: look at each of them, and count a finger that lay still as having been there until just now
+    const part = e.getCoalescedEvents?.() ?? [], first = part[0]?.timeStamp || t, z = f.log[f.log.length - 1]; if (first - z[0] > WINDOW) z[0] = first - 16; for (const c of part.slice(0, -1)) f.log.push([c.timeStamp || t, c.clientX, c.clientY]);
     f.log.push([t, f.x, f.y]); while (f.log.length > 1 && t - f.log[0][0] > WINDOW) f.log.shift();
     let rise = 0, side = 0; for (const [, x, y] of f.log) if (y - f.y > rise) { rise = y - f.y; side = Math.abs(x - f.x); }
     if (f.armed && rise > FLICK && rise > side * 1.3) { f.armed = false; if (f.on) off(f); fire('jump'); flash('jump'); } else if (!f.armed && rise < 6) f.armed = true;
