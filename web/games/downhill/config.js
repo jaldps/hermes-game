@@ -69,7 +69,10 @@ export const PAINTS = [
 ];
 
 /** the four rivals' form; who they are is decided at the start line (riders/lineup.js) */
-export const RIVALS = [{ name: 'A', skill: 1.0 }, { name: 'B', skill: 0.98 }, { name: 'C', skill: 0.96 }, { name: 'D', skill: 0.94 }];
+/** att: how readily they try to pass; def: how readily they cover their line; risk: how often it goes wrong; lean: elbows out */
+export const RIVALS = [{ name: 'A', skill: 1.0, att: 0.6, def: 0.35, risk: 0.5 }, { name: 'B', skill: 0.985, att: 1, def: 0.3, risk: 1.1, lean: true }, { name: 'C', skill: 0.975, att: 0.5, def: 1, risk: 0.7 }, { name: 'D', skill: 0.965, att: 0.9, def: 0.6, risk: 1.5, lean: true }];
+/** Rival level 1 to 10: set before the start by how the last races went, shown to the player, and never touched during a race. */
+export const LEVEL = { min: 1, max: 10, start: 4, step: 0.02, pace: (l) => 1 + (l - 4) * 0.02, corner: (l) => 1 + (l - 4) * (l < 4 ? 0.05 : 0.01), boost: (l) => Math.min(1.3, 0.1 + l * 0.22), after: (l, r) => Math.max(1, Math.min(10, l + (r.place === 1 ? (r.lead > 40 ? 2 : 1) : r.place >= 4 ? (r.gap > 90 ? -2 : -1) : 0))) };
 
 /** one side goal per race, worth extra prize money */
 export const GOALS = [
@@ -102,9 +105,9 @@ export const SHOW = [2500, 6000, 11000];
 
 export const TUNE = {
   G: 13,                 // a little heavier than real: jumps land sooner and the wheels are back on the trail for the next turn
-  drag: 0.0037,         // aero drag coefficient (per m)
+  drag: 0.0028,         // aero drag coefficient (per m)
   roll: 0.3,           // rolling resistance m/s^2
-  pedalV: 14,          // rider pedals below this speed
+  pedalV: 15.5,          // rider pedals below this speed
   pedalA: 4,
   brakeA: 9.5,
   boostA: 9, boostT: 2.1, boostV: 1.36,
@@ -114,7 +117,7 @@ export const TUNE = {
   slide: 4.2,           // outward drift when a corner is taken too fast
   offTrailA: 2.6,
   drift: { min: 9, lat: 0.55, slow: 2.4, gain: 0.45, ang: 0.42, kick: 1.8 },   // brake while steering: it holds the inside of the corner, fills the bar and pays back with a push
-  hop: 3.2, pop: 3.6,
+  hop: 3.2, earn: 0.42, landSoft: 4.6, landHard: 9.5, pop: 3.6,
   trickT: 0.62,
 };
 

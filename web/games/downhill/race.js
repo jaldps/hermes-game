@@ -1,6 +1,6 @@
 // One race: rules, contact between bikes, positions, checkpoints and finish. No drawing in here.
 import { Racer } from './racer.js';
-import { RIVALS, GOALS } from './config.js';
+import { RIVALS, GOALS, LEVEL } from './config.js';
 import { clamp } from './rng.js';
 
 const GRID = [0, -1.5, 1.5, -3, 3];
@@ -11,7 +11,7 @@ export class Race {
   constructor(o) {
     this.T = o.T; this.course = o.course; this.on = o.on || (() => {});
     this.obstacles = o.T.obstacles; this.walls = o.T.biome === 'village';
-    this.rivalSkill = o.course.skill; this.mode = o.mode || 'race'; this.goal = GOALS[o.goal ?? 0]; this.items = o.T.items || []; this.power0 = o.power ?? 1;
+    this.rivalSkill = o.course.skill; this.mode = o.mode || 'race'; this.goal = GOALS[o.goal ?? 0]; this.items = o.T.items || []; this.power0 = o.power ?? 1; this.level = o.level ?? LEVEL.start;
     // fences and tape lines keep riders in; everywhere else the forest is open
     const T = o.T, tape = new Uint8Array(T.N);
     const mark = (a, b) => { for (let i = Math.max(0, Math.floor(a)); i <= Math.min(T.N - 1, b); i++) tape[i] = 1; };
@@ -19,13 +19,13 @@ export class Race {
     this.tapeAt = (s) => tape[clamp(Math.floor(s), 0, T.N - 1)] === 1;
     const mk = (d, i) => new Racer(o.scene, T, { ...d, idx: i, quality: o.quality, s: T.start, u: GRID[i] });
     this.player = mk({ name: 'You', isPlayer: true, rider: o.rider, paint: o.paint, skill: 1, up: o.up }, 0);
-    const list = o.rivals ?? RIVALS; this.racers = [this.player, ...(this.mode === 'show' ? [] : list.map((r, i) => mk({ skill: RIVALS[i].skill, ...r }, i + 1)))];
+    const list = o.rivals ?? RIVALS; this.racers = [this.player, ...(this.mode === 'show' ? [] : list.map((r, i) => mk({ ...RIVALS[i], ...r }, i + 1)))];
     this.reset();
   }
   reset() {
-    this.go = false; this.count = 3; this.time = 0; this.clock = 0; this.over = false; this.overT = 0; this.finished = []; this.cp = 0; this.order = this.racers.slice(); this.stats = { tricks: 0, air: 0, bumps: 0, hops: 0, downs: 0, berms: 0, pops: 0, drifts: 0, boosts: 0 };
+    this.go = false; this.count = 3; this.time = 0; this.clock = 0; this.over = false; this.overT = 0; this.finished = []; this.cp = 0; this.order = this.racers.slice(); this.stats = { tricks: 0, air: 0, bumps: 0, hops: 0, downs: 0, berms: 0, pops: 0, drifts: 0, boosts: 0, close: 0, smooth: 0, passes: 0 };
     this.taken = new Uint8Array(this.items.length); this.itemI = 0; this.score = 0; this.mult = 1; this.multT = 0; this.passed = [0, 0, 0]; this.goalDone = false; this.knocked = false; this.told = false;
-    this.racers.forEach((r, i) => { r.reset(this.T.start, GRID[i]); r.power = r === this.player ? this.power0 : 1; r.pace = 1; r.draft = 0; r.events.length = 0; r.prevPhi = null; r.lean = 0; r.rag = null; });
+    this.racers.forEach((r, i) => { r.reset(this.T.start, GRID[i]); r.power = r === this.player ? this.power0 : 1; r.itemI = 0; r.pace = 1; r.draft = 0; r.events.length = 0; r.prevPhi = null; r.lean = 0; r.rag = null; });
   }
   get place() { return this.order.indexOf(this.player) + 1; }
   tick(dt, input) {
@@ -36,7 +36,7 @@ export class Race {
     } else { this.clock += dt; if (!this.over) this.time = this.clock; }
     const p = this.player;
     for (const r of this.racers) {
-      if (r !== p) this.setPace(r);
+      if (r !== p) this.setPace(r, dt); else r.flow += ((this.mult - 1) / 7 - r.flow) * Math.min(1, dt * 3);   // a running combo makes the bike run lighter; a mistake costs that speed again
       let inp = r === p ? (p.finished || p.dnf ? null : input || r.think(dt, this, p)) : r.think(dt, this, p);
       if (r.finished) { const a = r.think(dt, this, p); inp = { ...NONE, steer: a.steer, brake: r.v > 5 || r.s > this.T.N - 14 }; }
       if (r.dnf || r.out) continue;
@@ -56,15 +56,20 @@ export class Race {
   }
   /** points and counters for what the player does; a combo grows while things keep happening */
   credit(e) {
-    const S = this.stats, t = e.t; if (t === 'boost') S.boosts++; if (t === 'crash') { this.mult = 1; this.multT = 0; return; }
-    const pts = t === 'trick' ? 200 * e.pw : t === 'pop' ? 60 : t === 'berm' ? 80 : t === 'bigair' ? 100 : t === 'takedown' ? 250 : t === 'over' ? 50 : t === 'sling' ? 90 : 0; if (!pts) return;
-    if (t === 'trick') S.tricks++; else if (t === 'pop') S.pops++; else if (t === 'berm') S.berms++; else if (t === 'sling') S.drifts++; else if (t === 'takedown') S.downs++; else if (t === 'over') { S.hops++; this.player.gain(0.3); }
+    const S = this.stats, t = e.t; if (t === 'boost') S.boosts++; if (t === 'crash') { this.mult = 1; this.multT = 0; return; } if (t === 'hard') { this.mult = Math.max(1, this.mult - 1.5); return; }
+    const pts = t === 'trick' ? 200 * e.pw : t === 'pop' ? 60 : t === 'berm' ? 80 : t === 'bigair' ? 100 : t === 'takedown' ? 250 : t === 'over' ? 50 : t === 'sling' ? 90 : t === 'close' ? 70 : t === 'smooth' ? 60 : t === 'pass' ? 120 : 0; if (!pts) return;
+    if (t === 'trick') S.tricks++; else if (t === 'pop') S.pops++; else if (t === 'berm') S.berms++; else if (t === 'sling') S.drifts++; else if (t === 'takedown') S.downs++; else if (t === 'close') S.close++; else if (t === 'smooth') S.smooth++; else if (t === 'pass') S.passes++; else if (t === 'over') { S.hops++; this.player.gain(0.3); }
     this.score += Math.round(pts * this.mult); this.mult = Math.min(8, this.mult + (t === 'trick' || t === 'takedown' ? 1 : 0.5)); this.multT = 7;
   }
   collect(dt) {
     if (this.multT > 0 && (this.multT -= dt) <= 0) this.mult = 1;
-    const p = this.player, it = this.items; if (p.crashT > 0 || p.finished) return; while (this.itemI < it.length && it[this.itemI].s < p.s - 2) this.itemI++;
-    for (let i = this.itemI; i < it.length && it[i].s < p.s + 1.2; i++) { const o = it[i]; if (this.taken[i] || Math.abs(o.s - p.s) > 1.1 || Math.abs(o.u - p.u) > 0.85 || Math.abs(o.y - p.y - 0.85) > 1.35) continue; this.taken[i] = 1; p.gain(1); this.on('bolt'); }
+    const p = this.player, it = this.items;
+    for (const r of this.racers) {   // energy belongs to whoever gets there first
+      if (r === p || r.out || r.finished || r.crashT > 0) continue; while (r.itemI < it.length && it[r.itemI].s < r.s - 1.2) r.itemI++;
+      const i = r.itemI, o = it[i]; if (o && !this.taken[i] && Math.abs(o.s - r.s) < 1.1 && Math.abs(o.u - r.u) < 0.75 && Math.abs(o.y - r.y - 0.85) < 1.35) { this.taken[i] = 1; r.gain(1, true); }
+    }
+    if (p.crashT > 0 || p.finished) return; while (this.itemI < it.length && it[this.itemI].s < p.s - 2) this.itemI++;
+    for (let i = this.itemI; i < it.length && it[i].s < p.s + 1.2; i++) { const o = it[i]; if (this.taken[i] || Math.abs(o.s - p.s) > 1.1 || Math.abs(o.u - p.u) > 0.85 || Math.abs(o.y - p.y - 0.85) > 1.35) continue; this.taken[i] = 1; p.gain(1, true); this.on('bolt'); }
   }
   /** knockout: when everyone still riding but one has passed checkpoint j, the last one is out */
   knock(j) {
@@ -72,19 +77,22 @@ export class Race {
     r.out = true; r.outAt = 100 - left.length; if (r === this.player) { this.knocked = true; this.over = true; this.told = true; this.on('knocked'); } else { this.on('out', { name: r.name }, r); }
   }
   rank() {
-    const val = (r) => (r.finished ? 1e6 - r.finishTime : r.out ? r.outAt - 1e6 : r.s);
-    const old = this.place; this.order.sort((a, b) => val(b) - val(a));
-    if (this.go && !this.over && this.place !== old) this.on('place', { from: old, to: this.place });
+    const val = (r) => (r.finished ? 1e6 - r.finishTime : r.out ? r.outAt - 1e6 : r.s), p = this.player;
+    const old = this.place, was = this.order[old - 2], next = this.order[old]; this.order.sort((a, b) => val(b) - val(a)); const now = this.place; if (!this.go || this.over || now === old) return;
+    const o = now < old ? was : next, close = o && Math.abs(o.s - p.s) < 6 && o.crashT <= 0; this.on('place', { from: old, to: now, name: o?.name, close });
+    if (now < old && close && o !== this.lastPass && this.clock > 4) { this.lastPass = o; p.gain(0.4); this.credit({ t: 'pass' }); }   // passing the same one back and forth pays once
   }
-  /** rivals ride at the pace of the course, easing off slightly when far ahead and pushing when far behind */
-  setPace(r) {
-    const gap = r.s - this.player.s; const rubber = gap > 12 ? -Math.min(0.09, (gap - 12) * 0.0016) : Math.min(0.07, (-gap - 12) * 0.0012) * (gap < -12 ? 1 : 0);
-    r.pace = this.course.pace * (0.5 + 0.5 * r.skill) + rubber;
+  /** Rivals ride by the same rules as the player. Their pace is fixed before the start (course, level, rider); during a race only their effort changes, and it depends on whoever is around them:
+   *  chasing someone they push up to 3.5% harder and make more mistakes, with a clear lead they stop taking risks. */
+  setPace(r, dt = 1 / 60) {
+    let ahead = 1e9, behind = 1e9; for (const o of this.racers) { if (o === r || o.out || o.dnf) continue; const d = o.s - r.s; if (d > 0) ahead = Math.min(ahead, d); else behind = Math.min(behind, -d); }
+    let e = ahead < 1e8 ? clamp((ahead - 10) / 40, 0, 1) : behind > 14 ? -clamp((behind - 14) / 40, 0, 1) : 0; if (r.s > this.T.finish * 0.82 && Math.min(ahead, behind) < 14) e = Math.min(1, e + 0.5);   // last stretch
+    r.effort += (e - r.effort) * Math.min(1, dt * 0.8); r.pace = this.course.pace * LEVEL.pace(this.level) * (0.5 + 0.5 * r.skill) * (1 + 0.035 * r.effort);
   }
   slipstream(r, dt) {
     let d = 0; for (const o of this.racers) { if (o.out) continue; const g = o.s - r.s; if (o !== r && g > 1.4 && g < 9 && Math.abs(o.u - r.u) < 0.8 && r.v > 9 && !r.air) d = 1; }
     r.draft += (d - r.draft) * Math.min(1, dt * 2.5);
-    if (d) { r.power = Math.min(5, r.power + dt * 0.12); }
+    if (d) { r.power = Math.min(5, r.power + dt * 0.08); }
     if (r === this.player) { const on = r.draft > 0.7; if (on && !this.drafting) this.on('draft'); if (on || r.draft < 0.2) this.drafting = on; }
   }
   contact() {
@@ -93,7 +101,7 @@ export class Race {
       const a = R[i], b = R[j]; if (a.out || b.out || a.crashT > 0 || b.crashT > 0 || a.ghostT > 0 || b.ghostT > 0 || Math.abs(a.y - b.y) > 1.2) continue;
       const ds = b.s - a.s, du = b.u - a.u; if (Math.abs(ds) > 1.5 || Math.abs(du) > 0.62) continue;
       const side0 = Math.sign(du) || 1, closing = (a.lat - b.lat) * side0;   // a hard lean into the other bike shakes it; twice in a row, or once at full lean, throws it off
-      if (closing > 2.6 && a.s > 70) { const atk = a.lat * side0 > -b.lat * side0 ? a : b, vic = atk === a ? b : a; vic.wob += (closing - 1.4) * (atk === this.player ? 0.42 : 0.12); if (atk === this.player && vic.wob > 1) { vic.crash('hit'); atk.gain(1); this.credit({ t: 'takedown' }); this.on('takedown', { name: vic.name }, atk); continue; } }
+      if (closing > 2.6 && a.s > 70) { a.ai.grudge = b.ai.grudge = 2.5; const atk = a.lat * side0 > -b.lat * side0 ? a : b, vic = atk === a ? b : a; vic.wob += (closing - 1.4) * (atk === this.player ? 0.42 : 0.12); if (atk === this.player && vic.wob > 1) { vic.crash('hit'); atk.gain(1); this.credit({ t: 'takedown' }); this.on('takedown', { name: vic.name }, atk); continue; } }
       const side = Math.sign(du) || (i % 2 ? 1 : -1), push = (0.62 - Math.abs(du)) * 0.5;
       if (Math.abs(ds) > 1.1) { const back = ds > 0 ? a : b, front = ds > 0 ? b : a; if (back.v > front.v) { const m = (back.v + front.v) / 2; back.v = m - 0.3; front.v = m + 0.3; } }
       a.u -= side * push; b.u += side * push; a.psi += side * 0.04; b.psi -= side * 0.04;

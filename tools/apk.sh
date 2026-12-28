@@ -6,6 +6,14 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOCKDIR="${ARCADE_LOCKDIR:-${TMPDIR:-/tmp}}"; mkdir -p "$LOCKDIR"
 OUT="$ROOT/android/app/build/outputs/apk/release/app-release.apk"
 
+# Sign with the fixed key when this computer has it (see tools/signing-key.sh), so updates install over the old app.
+KEYDIR="$HOME/.clearplay-arcade"
+if [ -z "$ARCADE_KEYSTORE" ] && [ -f "$KEYDIR/release.jks" ]; then
+  export ARCADE_KEYSTORE="$KEYDIR/release.jks" ARCADE_KEYSTORE_PASSWORD="$(cat "$KEYDIR/password.txt")"
+  command -v cygpath >/dev/null && ARCADE_KEYSTORE="$(cygpath -m "$ARCADE_KEYSTORE")"
+fi
+[ -n "$ARCADE_KEYSTORE" ] && echo "apk.sh: signing with the fixed key" || echo "apk.sh: no fixed key here, signing with the debug key"
+
 # Drop any previous artifact: otherwise a failed build leaves the stale one in place and the
 # existence check below would happily ship it as if the build had succeeded.
 rm -f "$OUT"
