@@ -36,7 +36,7 @@ export function planScenery(T, bio, biomeId, seed, quality = 'high') {
   const tw0 = bio.width * 0.5;
 
   // ---- trees / cacti ----
-  const treeStep = (biomeId === 'desert' ? 6 : biomeId === 'village' ? 4.5 : 2.0) * (low ? 2.5 : 1);
+  const treeStep = (biomeId === 'desert' ? 6 : biomeId === 'village' ? 4.5 : 2.0) * (low ? 2.5 : 1) * (T.road && biomeId !== 'desert' ? 1.7 : 1);
   const bands = biomeId === 'desert' ? [[3, 10, 0.18], [10, 40, 0.3], [40, 90, 0.2]] :
     biomeId === 'village' ? [[9, 22, 0.25], [22, 60, 0.35]] :
     [[3.2, 8, 0.42], [8, 20, 0.55], [20, 45, 0.5], [45, 85, biomeId === 'autumn' ? 0.25 : 0.32]];
@@ -91,7 +91,7 @@ export function planScenery(T, bio, biomeId, seed, quality = 'high') {
     for (let k = 0; k < 4; k++) { const q = at(r.s + rr(-3, 3), rr(-tw0 + 0.3, tw0 - 0.3), -tw0 - 1); if (q) { q.v = k % 3; q.sc = rr(0.08, 0.16); q.rot = R() * 6; q.sink = 0.3; P.rocks.push(q); } }
   }
   // ---- grass tufts / bushes ----
-  const gStep = (biomeId === 'desert' ? 1.4 : 0.42) * (low ? 3.5 : 1);
+  const gStep = (biomeId === 'desert' ? 1.4 : 0.42) * (low ? 3.5 : 1) * (T.road ? 2 : 1);
   for (let s = 2; s < T.N; s += gStep) for (const side of [-1, 1]) {
     if (R() > (low ? 0.55 : 0.85)) continue;
     const dd = -0.35 + Math.pow(R(), 1.8) * (biomeId === 'village' ? 3 : 11);
@@ -206,6 +206,18 @@ function buildProps(scene, T, bio, biomeId, P, R, out, seed) {
     }
   }
   out.tapeRuns = tapeRuns;
+  if (T.road && !bio.houses) {   // reflector posts on both sides and power poles further out: what flies past is what makes speed visible
+    const tint = (g, f) => { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const c = f(g.attributes.position.getY(i)); a[i * 3] = c[0]; a[i * 3 + 1] = c[1]; a[i * 3 + 2] = c[2]; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+    for (let s = 24; s < T.N - 24; s += 16) for (const side of [-1, 1]) {
+      const p = fr(s, side * (T.W[s] / 2 + 0.75)), y = heightAt(p.x, p.z), th = thAt(s), at = (g) => { g.rotateY(th); g.translate(p.x, y, p.z); return g; };
+      add(s, 'post', at(tint(new THREE.BoxGeometry(0.13, 1, 0.07).translate(0, 0.45, 0), () => [0.96, 0.96, 0.94]))); add(s, 'post', at(tint(new THREE.BoxGeometry(0.135, 0.2, 0.08).translate(0, 0.78, 0), () => (side > 0 ? [0.95, 0.12, 0.06] : [1, 0.72, 0.1]))));
+    }
+    for (let s = 40, k = 0; s < T.N - 40; s += 46, k++) {
+      if (T.cps.some((c) => Math.abs(c - s) < 14)) continue; const side = Math.floor(k / 9) % 2 ? 1 : -1, p = fr(s, side * (T.W[s] / 2 + 3.4)), y = heightAt(p.x, p.z), th = thAt(s), at = (g) => { g.rotateY(th); g.translate(p.x, y - 0.4, p.z); return g; }, wood = () => [0.42, 0.29, 0.19];
+      add(s, 'post', at(tint(new THREE.CylinderGeometry(0.11, 0.16, 8.4, 7).translate(0, 4.2, 0), wood))); add(s, 'post', at(tint(new THREE.BoxGeometry(2.4, 0.14, 0.14).translate(0, 7.7, 0), wood)));
+      for (const x of [-1, 1]) add(s, 'post', at(tint(new THREE.CylinderGeometry(0.05, 0.07, 0.22, 6).translate(x, 7.88, 0), () => [0.75, 0.9, 0.92])));
+    }
+  }
   const flagItems = [];
   for (const [s0, s1] of tapeRuns) for (const side of [-1, 1]) {
     const pts = []; for (let s = s0; s <= s1; s += 3.5) { const i = Math.round(s); const u = side * (T.W[i] * 0.5 + 1.35); const p = fr(s, u); p.y = heightAt(p.x, p.z); pts.push({ p, s }); }

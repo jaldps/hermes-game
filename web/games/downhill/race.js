@@ -1,6 +1,6 @@
 // One race: rules, contact between bikes, positions, checkpoints and finish. No drawing in here.
 import { Racer } from './racer.js';
-import { RIVALS, GOALS, LEVEL } from './config.js';
+import { RIVALS, GOALS, LEVEL, TUNE } from './config.js';
 import { clamp, rand } from './rng.js';
 import { stepFight, strike, would, nearest, angry, WEAPONS } from './fight.js';
 import { Traffic } from './traffic.js';
@@ -24,21 +24,21 @@ export class Race {
     this.player = mk({ name: 'You', isPlayer: true, rider: o.rider, paint: o.paint, skill: 1, up: o.up }, 0);
     const list = (o.rivals ?? RIVALS).slice(0, 4), v = rand(), last = v < 0.4 ? ['gang', 'gang'] : v < 0.7 ? ['grudge', 'grudge'] : ['grudge', 'racer'];   // two of the four change character from race to race
      this.racers = [this.player, ...(this.mode === 'show' ? [] : list.map((r, i) => mk({ ...RIVALS[i], ...(i > 1 ? { temper: last[i - 2] } : {}), ...r }, i + 1)))];
-    this.traffic = T.road && this.mode !== 'show' ? new Traffic(T, o.course.seed) : null;
+    this.traffic = T.road && this.mode !== 'show' ? new Traffic(T, o.course.seed, this.level) : null;
     this.cop = this.traffic && o.cop ? mk({ ...o.cop, name: 'Patrol', cop: true, skill: 1, temper: 'cop' }, 5) : null;
-    this.reset();
+    for (const r of this.all0 = [...this.racers, ...(this.cop ? [this.cop] : [])]) r.lvl = this.level; this.reset();
   }
   /** everyone who can hit, be hit or get in the way */
   get all() { return this.cop?.on ? [...this.racers, this.cop] : this.racers; }
   reset() {
     this.go = false; this.count = 3; this.time = 0; this.clock = 0; this.over = false; this.overT = 0; this.finished = []; this.cp = 0; this.order = this.racers.slice(); this.stats = { tricks: 0, air: 0, bumps: 0, hops: 0, downs: 0, berms: 0, pops: 0, drifts: 0, boosts: 0, close: 0, smooth: 0, passes: 0, hits: 0, grabs: 0, escapes: 0, copDowns: 0 };
-    this.taken = new Uint8Array(this.items.length); this.itemI = 0; this.score = 0; this.mult = 1; this.multT = 0; this.passed = [0, 0, 0]; this.goalDone = false; this.knocked = false; this.busted = false; this.bust = 0; this.heat = 0; this.turn = 0; this.copT = 0; this.copGone = false; this.spread = false; this.traffic?.reset(); if (this.cop) { this.cop.reset(this.T.start, 0); this.cop.on = false; } this.told = false;
+    this.taken = new Uint8Array(this.items.length); this.itemI = 0; this.score = 0; this.mult = 1; this.multT = 0; this.passed = [0, 0, 0]; this.goalDone = false; this.knocked = false; this.busted = false; this.bust = 0; this.heat = 0; this.turn = 0; this.near = null; this.nearT = 0; this.nearQ = 0; this.copT = 0; this.copGone = false; this.spread = false; this.traffic?.reset(); for (const r of this.racers) r.slamT = 0; if (this.cop) { this.cop.reset(this.T.start, 0); this.cop.on = false; } this.told = false;
     this.racers.forEach((r, i) => { r.reset(this.T.start, GRID[i]); r.power = r === this.player ? this.power0 : 1; r.itemI = 0; if (r !== this.player && this.mode !== 'show' && rand() < r.char.armed * (0.5 + this.level * 0.1)) { const id = Object.keys(WEAPONS)[Math.floor(rand() * 3)]; r.weapon = { id, uses: WEAPONS[id].uses }; } r.pace = 1; r.draft = 0; r.events.length = 0; r.prevPhi = null; r.lean = 0; r.rag = null; });
   }
   get place() { return this.order.indexOf(this.player) + 1; }
   tick(dt, input) {
     if (!this.go) {
-      if (this.traffic && !this.spread) { this.spread = true; [58, 9, 24, 90].forEach((d, i) => { const r = this.racers[i + 1]; if (r) { r.s = this.T.start + d; r.u = i % 2 ? 2.4 : 1; r.y = r.groundAt(r.s, r.u); r.prevPhi = null; } }); }   // on the road the player starts last and works forward
+      if (this.traffic && !this.spread) { this.spread = true; [11, 4, 7.5, 15].forEach((d, i) => { const r = this.racers[i + 1]; if (r) { r.s = this.T.start + d; r.u = [2.6, -2.2, 1.2, -1][i]; r.y = r.groundAt(r.s, r.u); r.prevPhi = null; } }); }   // the player starts last, with the whole pack just in front
       const b = Math.ceil(this.count); this.count -= dt; const n = Math.ceil(this.count);
       if (n !== b && n > 0) this.on('count', n);
       if (this.count <= 0) { this.go = true; this.on('go'); }
@@ -57,7 +57,7 @@ export class Race {
       if (this.mode === 'out' && this.go && !this.over) for (let j = 0; j < this.T.cps.length; j++) if (sp < this.T.cps[j] && r.s >= this.T.cps[j] && r.lastCp !== j) { r.lastCp = j; this.passed[j]++; this.knock(j); }
       if (r === p && this.cp < this.T.cps.length && sp < this.T.cps[this.cp] && r.s >= this.T.cps[this.cp]) { this.cp++; p.hp = Math.min(100, p.hp + 40); this.on('checkpoint', this.cp); }
     }
-    if (this.go) { stepFight(this.all, this, dt); this.contact(); this.collect(dt); }
+    if (this.go) { this.mate(dt); stepFight(this.all, this, dt); this.contact(); this.collect(dt); }
     if (!this.goalDone && this.go && !p.dnf && this.goal.test(this, p)) { this.goalDone = true; this.on('goal', this.goal); }
     this.rank();
     if (this.over && !this.told) { this.told = true; this.on('finish', this.place); }
@@ -76,10 +76,10 @@ export class Race {
     const p = this.player, it = this.items;
     for (const r of this.racers) {   // energy belongs to whoever gets there first
       if (r === p || r.out || r.finished || r.crashT > 0) continue; while (r.itemI < it.length && it[r.itemI].s < r.s - 1.2) r.itemI++;
-      const i = r.itemI, o = it[i]; if (o && !this.taken[i] && Math.abs(o.s - r.s) < 1.1 && Math.abs(o.u - r.u) < 0.75 && Math.abs(o.y - r.y - 0.85) < 1.35) { this.taken[i] = 1; r.gain(1, true); }
+      const i = r.itemI, o = it[i]; if (o && !this.taken[i] && Math.abs(o.s - r.s) < 1.4 && Math.abs(o.u - r.u) < 0.8 && Math.abs(o.y - r.y - 0.85) < 1.35) { this.taken[i] = 1; r.gain(1, true); }
     }
     if (p.crashT > 0 || p.finished) return; while (this.itemI < it.length && it[this.itemI].s < p.s - 2) this.itemI++;
-    for (let i = this.itemI; i < it.length && it[i].s < p.s + 1.2; i++) { const o = it[i]; if (this.taken[i] || Math.abs(o.s - p.s) > 1.1 || Math.abs(o.u - p.u) > 0.85 || Math.abs(o.y - p.y - 0.85) > 1.35) continue; this.taken[i] = 1; p.gain(1, true); this.on('bolt'); }
+    for (let i = this.itemI; i < it.length && it[i].s < p.s + 1.2; i++) { const o = it[i]; if (this.taken[i] || Math.abs(o.s - p.s) > 1.4 || Math.abs(o.u - p.u) > 1.1 || Math.abs(o.y - p.y - 0.85) > 1.35) continue; this.taken[i] = 1; p.gain(1, true); this.on('bolt'); }
   }
   /** knockout: when everyone still riding but one has passed checkpoint j, the last one is out */
   knock(j) {
@@ -89,37 +89,56 @@ export class Race {
   rank() {
     const val = (r) => (r.finished ? 1e6 - r.finishTime : r.out ? r.outAt - 1e6 : r.s), p = this.player;
     const old = this.place, was = this.order[old - 2], next = this.order[old]; this.order.sort((a, b) => val(b) - val(a)); const now = this.place; if (!this.go || this.over || now === old) return;
-    const o = now < old ? was : next, close = o && Math.abs(o.s - p.s) < 6 && o.crashT <= 0; this.on('place', { from: old, to: now, name: o?.name, close });
+    const o = now < old ? was : next, close = o && Math.abs(o.s - p.s) < 8 && o.crashT <= 0; this.on('place', { from: old, to: now, name: o?.name, close });
     if (now < old && close && o !== this.lastPass && this.clock > 4) { this.lastPass = o; p.gain(0.4); this.credit({ t: 'pass' }); }   // passing the same one back and forth pays once
   }
-  /** Rivals ride by the same rules as the player. Their pace is fixed before the start (course, level, rider); during a race only their effort changes, and it depends on whoever is around them:
-   *  chasing someone they push up to 3.5% harder and make more mistakes, with a clear lead they stop taking risks. */
+  /** One rival at a time comes alongside the player for a while, so there is nearly always somebody within reach. The ones with a temper go first. */
+  mate(dt) {
+    const p = this.player; if (this.mode === 'show' || p.finished || p.dnf) { this.near = null; return; } this.nearT -= dt;
+    const n = this.near; if (n && (n.crashT > 0 || n.out || n.finished || p.crashT > 0 || this.nearT <= 0)) { this.near = null; this.nearQ = 0.3 + rand() * 0.5; this.last = n; }
+    if (this.near || (this.nearQ -= dt) > 0 || p.crashT > 0) return;
+    let best = null, m = 1e9; for (const r of this.racers) { if (r === p || r.out || r.crashT > 0 || r.finished || (r.foe && r.foe !== p)) continue; const d = Math.abs(r.s - p.s) + (r === this.last ? 45 : 0) - (r.char.temper === 'racer' ? 0 : 12) - (r.foe === p ? 60 : 0); if (d < m) { m = d; best = r; } }
+    if (best && Math.abs(best.s - p.s) < 90) { this.near = best; this.nearT = 9 + rand() * 5; }
+  }
+  /** Rivals ride by the same rules as the player, but as a pack: each has a place around the player that it drifts back to, a little ahead or a little behind. Getting too far away in front they ease off and wait, too far behind they push.
+   *  How good they are (course, level, rider) decides where in the pack they sit and what they have left for the last stretch, where the waiting stops. */
   setPace(r, dt = 1 / 60) {
-    let ahead = 1e9, behind = 1e9; for (const o of this.racers) { if (o === r || o.out || o.dnf) continue; const d = o.s - r.s; if (d > 0) ahead = Math.min(ahead, d); else behind = Math.min(behind, -d); }
-    let e = ahead < 1e8 ? clamp((ahead - 10) / 40, 0, 1) : behind > 14 ? -clamp((behind - 14) / 40, 0, 1) : 0; if (r.s > this.T.finish * 0.82 && Math.min(ahead, behind) < 14) e = Math.min(1, e + 0.5);   // last stretch
-    r.effort += (e - r.effort) * Math.min(1, dt * 0.8); r.pace = this.course.pace * LEVEL.pace(this.level) * (0.5 + 0.5 * r.skill) * (1 + 0.035 * r.effort + (r.foe && r.foe.s > r.s + 2 ? 0.07 : 0) - (this.traffic && r.char.temper !== 'racer' && r.s - this.player.s > 14 ? 0.06 : 0));   // a feud is worth a sprint
+    const p = this.player, base = this.course.pace * LEVEL.pace(this.level) * (0.4 + 0.6 * r.skill), gap = r.s - p.s, end = this.T.finish - Math.max(p.s, r.s) < 420, i = r.idx, mine = this.near === r || r.foe === p;
+    let f = 1; if (this.mode !== 'show' && !p.finished) {
+      const place = mine ? 0 : [0, 16, 6, -8, 27][i] + (this.level - 4) * 2.7 + 7 * Math.sin(this.clock * (0.17 + i * 0.03) + i * 2.1), e = gap - place;
+      f = e > 0 ? 1 - Math.min(0.55, e * (end ? 0.004 : 0.011)) : 1 + Math.min(0.42, -e * 0.012);
+      if (p.crashT > 0 && gap > -12) f = Math.min(f, gap > 14 ? 0.3 : 0.45);   // they look back and wait
+    }
+    let ahead = 1e9; for (const o of this.racers) if (o !== r && !o.out && !o.dnf && o.s > r.s) ahead = Math.min(ahead, o.s - r.s);
+    r.effort += ((ahead < 60 ? 0.6 : 0) - r.effort) * Math.min(1, dt * 0.8); r.pace = base * f; r.push = Math.max(1, f);
+    if (mine && p.crashT <= 0 && gap < 6 && gap > -60) { r.pace = Math.max(r.pace, (p.v + clamp(-gap * 0.9, -5, 16)) / TUNE.top); r.push = Math.max(r.push, 1.3); }   // the one alongside keeps up
   }
   slipstream(r, dt) {
-    let d = 0; for (const o of this.racers) { if (o.out) continue; const g = o.s - r.s; if (o !== r && g > 1.4 && g < 9 && Math.abs(o.u - r.u) < 0.8 && r.v > 9 && !r.air) d = 1; }
+    let d = 0; for (const o of this.racers) { if (o.out) continue; const g = o.s - r.s; if (o !== r && g > 1.8 && g < 16 && Math.abs(o.u - r.u) < 1 && r.v > 15 && !r.air) d = 1; }
     r.draft += (d - r.draft) * Math.min(1, dt * 2.5);
     if (d) { r.power = Math.min(5, r.power + dt * 0.08); }
     if (r === this.player) { const on = r.draft > 0.7; if (on && !this.drafting) this.on('draft'); if (on || r.draft < 0.2) this.drafting = on; }
   }
   /** cars: hitting one throws you off, brushing past one pays */
   cars(r, dt) {
-    if (r.crashT > 0 || r.finished) return; if (r.ghostT <= 0 && this.traffic.hit(r)) { r.crash('car'); return; }
-    if (r === this.player && r.v > 9 && !r.air) for (const c of this.traffic.cars) if (c.on && !c.passed && Math.abs(c.s - r.s) < 1.6) { const g = Math.abs(c.u - r.u) - c.w / 2 - 0.24; if (g > 0 && g < 0.7) { c.passed = true; r.gain(0.5); this.credit({ t: 'close' }); this.on('close', { car: true }, r); } }
+    if (r.crashT > 0 || r.finished) return; const h = r.ghostT > 0 ? null : this.traffic.hit(r);
+    if (h) {   // a clip on the corner or a slow nudge only shakes the bike; square on is a fall
+      const du = r.u - h.u, side = Math.sign(du) || 1, closing = r.v - h.dir * h.v, over = h.w / 2 + 0.3 - Math.abs(du);
+      if (closing < 9 || over < 0.5 || Math.abs(h.s - r.s) < h.len / 2 - 0.4) { r.u = h.u + side * (h.w / 2 + 0.34); r.v = Math.max(6, r.v * (closing < 9 ? 0.9 : 0.8)); r.shove = side * 2.5; r.wob = Math.max(r.wob, 0.45); r.ghostT = 0.35; h.passed = true; r.events.push({ t: 'scrape' }); } else r.crash('car');
+      return;
+    }
+    if (r === this.player && r.v > 20 && !r.air) for (const c of this.traffic.cars) if (c.on && !c.passed && Math.abs(c.s - r.s) < 2.2) { const g = Math.abs(c.u - r.u) - c.w / 2 - 0.24; if (g > 0 && g < 0.9) { c.passed = true; r.gain(0.5); this.credit({ t: 'close' }); this.on('close', { car: true }, r); } }
   }
   /** the patrol: comes when there has been trouble, sticks to the player, and wins if they stand still or let themselves be held */
   patrol(dt) {
     const c = this.cop, p = this.player; if (this.over || p.finished) { if (c.on && !this.busted) c.on = false; this.bust = 0; return; }
-    if (!c.on) { if (this.copGone || p.crashT > 0 || p.s < 260 || p.s > this.T.finish - 320) return; const f = p.s / this.T.finish; if (this.heat >= 4 || (f > 0.35 && this.heat >= 1.5) || f > 0.62) { c.reset(Math.max(20, p.s - 42), p.u * 0.5); c.on = true; c.v = p.v; c.power = 1; c.foe = p; c.foeT = 1e9; this.copT = 0; this.on('patrol', {}, c); } return; }
-    this.copT += dt; c.foe = p; c.foeT = 9; c.effort = 0; const gap = p.s - c.s; c.pace = this.course.pace * LEVEL.pace(this.level) * (gap > 25 ? 1.22 : gap > 3 ? 1.12 : 1.02) * (p.crashT > 0 ? 0.9 : 1);
+    if (!c.on) { if (this.copGone || p.crashT > 0 || p.s < 600 || p.s > this.T.finish - 700) return; const f = p.s / this.T.finish; if (this.heat >= 4 || (f > 0.35 && this.heat >= 1.5) || f > 0.62) { c.reset(Math.max(20, p.s - 50), p.u * 0.5); c.on = true; c.v = p.v; c.power = 1; c.foe = p; c.foeT = 1e9; this.copT = 0; this.on('patrol', {}, c); } return; }
+    this.copT += dt; c.foe = p; c.foeT = 9; c.effort = 0; const gap = p.s - c.s; c.pace = this.course.pace * (gap > 45 ? 1.04 : gap > 4 ? 1.12 : 0.98) * (p.crashT > 0 ? 0.6 : 1);
     c.step(dt, c.think(dt, this, p), this); c.power = Math.max(c.power, gap > 30 ? 1 : 0); this.cars(c, dt); while (c.events.length) { const e = c.events.shift(); if (e.t !== 'place') this.on(e.t, e, c); }
-    const px = p.crashT > 0 && p.rag ? p.rag.sCrash : p.s, ds = Math.abs(px - c.s), beside = c.crashT <= 0 && c.stun <= 0 && ds < 1.7 && Math.abs(p.u - c.u) < 1.6, still = c.crashT <= 0 && ds < 9 && (p.crashT > 0 || p.v < 4);
-    this.bust = clamp(this.bust + (still ? 0.5 : beside ? 0.37 : -0.5) * dt, 0, 1); c.grabbing = beside && p.crashT <= 0 ? Math.sign(p.u - c.u) || 1 : 0;
+    const px = p.crashT > 0 && p.rag ? p.rag.sCrash : p.s, ds = Math.abs(px - c.s), beside = c.crashT <= 0 && c.stun <= 0 && ds < 2 && Math.abs(p.u - c.u) < 1.75, still = c.crashT <= 0 && ds < 9 && (p.crashT > 0 || p.v < 8);
+    this.bust = clamp(this.bust + (still ? 0.35 : beside ? 0.15 + 0.03 * this.level : -0.5) * dt, 0, 1); c.grabbing = beside && p.crashT <= 0 ? Math.sign(p.u - c.u) || 1 : 0;
     if (this.bust >= 1) { this.busted = true; this.over = true; this.told = true; this.on('busted', {}, c); }
-    else if (gap > 75 || this.copT > 38) { c.on = false; this.copGone = true; this.bust = 0; this.stats.escapes++; this.credit({ t: 'takedown', none: true }); this.on('escape', {}, c); }
+    else if (gap > 110 || this.copT > 24) { c.on = false; this.copGone = true; this.bust = 0; this.stats.escapes++; this.credit({ t: 'takedown', none: true }); this.on('escape', {}, c); }
   }
   /** called by the fight for everything that lands: counts it, and trouble draws the patrol */
   note(t, e, r) {
@@ -133,11 +152,11 @@ export class Race {
     const R = this.all;
     for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) {
       const a = R[i], b = R[j]; if (a.out || b.out || a.crashT > 0 || b.crashT > 0 || a.ghostT > 0 || b.ghostT > 0 || Math.abs(a.y - b.y) > 1.2) continue;
-      const ds = b.s - a.s, du = b.u - a.u; if (Math.abs(ds) > 1.5 || Math.abs(du) > 0.62) continue;
+      const ds = b.s - a.s, du = b.u - a.u; if (Math.abs(ds) > 2.05 || Math.abs(du) > 0.8) continue;
       const side0 = Math.sign(du) || 1, closing = (a.lat - b.lat) * side0;   // a hard lean into the other bike shakes it; twice in a row, or once at full lean, throws it off
-      if (closing > 2.6 && a.s > 70) { const atk = a.lat * side0 > -b.lat * side0 ? a : b, vic = atk === a ? b : a; if (vic.wob < 0.3) angry(vic, atk, R, this); vic.wob += (closing - 1.4) * (atk === this.player ? 0.42 : 0.12); if (atk === this.player && vic.wob > 1) { vic.crash('hit'); atk.gain(1); this.credit({ t: 'takedown' }); this.on('takedown', { name: vic.name }, atk); continue; } }
-      const side = Math.sign(du) || (i % 2 ? 1 : -1), push = (0.62 - Math.abs(du)) * 0.5;
-      if (Math.abs(ds) > 1.1) { const back = ds > 0 ? a : b, front = ds > 0 ? b : a; if (back.v > front.v) { const m = (back.v + front.v) / 2; back.v = m - 0.3; front.v = m + 0.3; } }
+      if (closing > 4.5 && a.s > 150) { const atk = a.lat * side0 > -b.lat * side0 ? a : b, vic = atk === a ? b : a; if (vic.wob < 0.3) angry(vic, atk, R, this); if (this.clock > (vic.slamT ?? 0)) { vic.slamT = this.clock + 0.45; vic.wob += Math.min(0.62, (closing - 2.5) * (atk === this.player ? 0.11 : 0.04)); } if (atk === this.player && vic.wob > 1) { vic.crash('hit'); atk.gain(1); this.credit({ t: 'takedown' }); this.on('takedown', { name: vic.name }, atk); continue; } }
+      const side = Math.sign(du) || (i % 2 ? 1 : -1), push = (0.8 - Math.abs(du)) * 0.5;
+      if (Math.abs(ds) > 1.6) { const back = ds > 0 ? a : b, front = ds > 0 ? b : a; if (back.v > front.v) { const m = (back.v + front.v) / 2; back.v = m - 0.3; front.v = m + 0.3; } }
       a.u -= side * push; b.u += side * push; a.psi += side * 0.04; b.psi -= side * 0.04;
       if ((a === this.player || b === this.player) && this.time - (this.bumpT || -9) > 0.5) { this.bumpT = this.time; this.stats.bumps++; this.on('bump'); }
     }

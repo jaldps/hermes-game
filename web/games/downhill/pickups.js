@@ -14,10 +14,10 @@ export function planHurdles(T, seed) {
   const R = mulberry(seed * 17 + 3), rr = (a, b) => a + (b - a) * R(), out = [], used = new Uint8Array(T.N), kinds = T.road ? ['barrel'] : SOLID[T.biome];
   const block = (a, b) => { for (let j = Math.max(0, Math.floor(a)); j < Math.min(T.N, b); j++) used[j] = 1; };
   for (const f of T.feats) block(f.s0 - 10, f.s1 + (['kicker', 'drop', 'gap'].includes(f.type) ? 24 : 7));
-  T.cps.forEach((c) => block(c - 8, c + 6)); for (let j = 0; j < T.N; j++) if (Math.abs(T.K[j]) > 0.034) block(j - 3, j + 5);
+  T.cps.forEach((c) => block(c - 8, c + 6)); for (let j = 0; j < T.N; j++) if (Math.abs(T.K[j]) > (T.road ? 0.012 : 0.034)) block(j - 3, j + 5);
   const free = (a, b) => { for (let j = Math.floor(a); j <= b; j++) if (used[j]) return false; return true; };
   const put = (s, u, kind) => out.push({ s, u, kind, r: kind === 'log' ? LOG : RADIUS[kind], low: kind === 'log', hurdle: true, rot: rr(-0.12, 0.12), turn: rr(0, 6) });
-  let s = 100, side = R() < 0.5 ? 1 : -1;
+  let s = T.road ? 330 : 100, side = R() < 0.5 ? 1 : -1;
   while (s < T.finish - 60) {
     if (!free(s - 3, s + 3)) { s += 1.5; continue; }
     frameAt(T, s, _f); const tw = _f.w / 2, kind = kinds[Math.floor(R() * kinds.length)], roll = R(); side = -side;
@@ -25,14 +25,14 @@ export function planHurdles(T, seed) {
     else if (roll < 0.45) put(s, side * (tw - LOG - 0.05), 'log');
     else if (roll < 0.75 || !free(s, s + 21)) put(s, side * rr(0.1, 0.55) * tw, kind);
     else { put(s, side * tw * 0.45, kind); put(s + 18, -side * tw * 0.45, kind); s += 18; }   // a small slalom
-    s += T.road ? rr(45, 80) : rr(17, 30) / T.course.feat;
+    s += T.road ? rr(130, 240) : rr(17, 30) / T.course.feat;
   }
   return out;
 }
 /** energy bolts {s, u, y}, sorted by s, never inside an obstacle */
 export function planItems(T, seed) {
   const R = mulberry(seed * 13 + 7), out = [];
-  for (let s = 120, side = 1; s < T.finish - 40; s += 130 + R() * 40, side = -side) { frameAt(T, s, _f); const u = side * (_f.w / 2 - 0.8); if (!T.obstacles.some((o) => Math.abs(o.s - s) < 3 && Math.abs(o.u - u) < o.r + 0.8)) out.push({ s, u, y: groundAt(T, s, u) + 0.95 }); }
+  for (let s = T.road ? 240 : 120, side = 1; s < T.finish - 40; s += (T.road ? 330 : 130) + R() * 40, side = -side) { frameAt(T, s, _f); const u = side * (_f.w / 2 - 0.8); if (!T.obstacles.some((o) => Math.abs(o.s - s) < 3 && Math.abs(o.u - u) < o.r + 0.8)) out.push({ s, u, y: groundAt(T, s, u) + 0.95 }); }
   return out;
 }
 
@@ -63,7 +63,7 @@ export class ItemView {
   update(race, time) {
     let n = 0; const p = race.player, it = this.T.items;
     for (let i = 0; i < it.length && n < 8; i++) {
-      const o = it[i]; if (o.s < p.s - 6 || race.taken[i]) continue; if (o.s > p.s + 70) break;
+      const o = it[i]; if (o.s < p.s - 6 || race.taken[i]) continue; if (o.s > p.s + 150) break;
       frameAt(this.T, o.s, _f); _q.setFromEuler(_e.set(0, time * 2.6 + o.s * 0.35, 0)); _p.set(_f.x - Math.cos(_f.th) * o.u, o.y + Math.sin(time * 3 + o.s) * 0.05, _f.z + Math.sin(_f.th) * o.u); this.bolts.setMatrixAt(n++, _m.compose(_p, _q, _s.setScalar(1.25)));
     }
     this.bolts.count = n; this.bolts.instanceMatrix.needsUpdate = true; this.bolts.visible = n > 0;

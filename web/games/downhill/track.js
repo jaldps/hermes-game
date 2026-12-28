@@ -32,7 +32,7 @@ function tryBuild(course, bio, seed) {
   let i = 0, h = 0, lastSwitch = -9999, lastFlat = 0;
   const [g0, g1] = bio.grade;
   const seg = (len, k, g, w = W0) => { len = Math.round(len); for (let j = 0; j < len && i < N; j++, i++) { kRaw[i] = k; gRaw[i] = g; wRaw[i] = w; h += k; } };
-  const wide = course.road ? 2 : 1, turnTo = (target, radius, g, w) => { radius *= wide; const ang = target - h; const len = Math.max(6, Math.abs(ang) * radius); seg(len, ang / Math.round(len), g, w); };
+  const wide = course.road ? 4.2 : 1, turnTo = (target, radius, g, w) => { radius *= wide; const ang = target - h; const len = Math.max(6, Math.abs(ang) * radius); seg(len, ang / Math.round(len), g, w); };
   const tight = course.biome === 'village';
 
   seg(30, 0, -0.03, W0 + 3.5); // start area
@@ -72,7 +72,7 @@ function tryBuild(course, bio, seed) {
   const rem = N - i; seg(Math.max(0, rem - 60), 0, g0);
   seg(N - i, 0, -0.02, W0 + 4);
 
-  const K = smoothArr(kRaw, 13), G = smoothArr(gRaw, 25), W = smoothArr(wRaw, 9);
+  const K = smoothArr(kRaw, course.road ? 35 : 13), G = smoothArr(gRaw, course.road ? 61 : 25), W = smoothArr(wRaw, 9);
   const X = new Float32Array(N), Z = new Float32Array(N), TH = new Float32Array(N), Y = new Float32Array(N);
   let x = 0, z = 0, hh = 0, y = 0;
   for (let j = 0; j < N; j++) { X[j] = x; Z[j] = z; TH[j] = hh; Y[j] = y; hh += K[j]; x += Math.sin(hh); z += Math.cos(hh); y += G[j]; }
@@ -89,13 +89,13 @@ function tryBuild(course, bio, seed) {
   const reserve = (s0, len, pad = 20) => { for (let j = Math.max(0, s0 - pad); j < Math.min(N, s0 + len + pad); j++) busy[j] = 1; };
   const place = (len, lim, fn, tries = 90) => {
     for (let t = 0; t < tries; t++) {
-      const s0 = Math.floor(rr(80, N - 170 - len));
-      if (straight(s0, len, lim)) { reserve(s0, len); fn(s0); return true; }
+      const s0 = Math.floor(rr(course.road ? 400 : 80, N - (course.road ? 400 : 170) - len));
+      if (straight(s0, len, lim)) { reserve(s0, len, course.road ? 130 : 20); fn(s0); return true; }
     }
     return false;
   };
   const tw = j => W[j] * 0.5;
-  const weights = course.road ? { kicker: 5, rollers: 1 } : {
+  const weights = course.road ? { kicker: 1 } : {
     pine: { table: 3, kicker: 3, rollers: 2, rocks: 2, roots: 2, bridge: 1, drop: 1, gap: 1 },
     village: { stairs: 4, kicker: 3, drop: 2, rollers: 1, table: 1 },
     desert: { table: 3, gap: 2, kicker: 3, drop: 2, rocks: 2, bridge: 1, rollers: 1 },
@@ -139,10 +139,10 @@ function tryBuild(course, bio, seed) {
       for (let u = 0; u < n * P; u++) GOFF[s0 + u] += A * 0.5 * (1 - Math.cos(2 * Math.PI * u / P));
       feats.push({ type: 'rollers', s0, s1: s0 + n * P, n, P, A });
     });
-    else if (f === 'kicker') place(10, 0.02, s0 => {
+    else if (f === 'kicker') place(course.road ? 18 : 10, course.road ? 0.006 : 0.02, s0 => {
       const side = R() < 0.3 && !course.road ? 0 : (R() < 0.5 ? -1 : 1);
-      const half = 1.05, u0 = side * Math.max(0, tw(s0) - half - (course.road ? -0.1 : 0.35));
-      feats.push({ type: 'kicker', s0, s1: s0 + 4, lip: s0 + 4, H: rr(1.0, 1.25), len: 4, u0, half });
+      const rd = course.road, half = rd ? 1.25 : 1.05, u0 = side * Math.max(0, tw(s0) - half - (rd ? -0.1 : 0.35)), len = rd ? 11 : 4;   // a motorcycle needs a long, low ramp
+      feats.push({ type: 'kicker', s0, s1: s0 + len, lip: s0 + len, H: rd ? rr(0.95, 1.2) : rr(1.0, 1.25), len, u0, half });
     });
     else if (f === 'rocks') place(20, 0.03, s0 => {
       // a clear lane about 2.4 m wide always leads through; the rocks sit on either side of it
@@ -184,10 +184,10 @@ function tryBuild(course, bio, seed) {
   // ---------- safe speed + racing line ----------
   const VS = new Float32Array(N), LINE = new Float32Array(N);
   const Kw = smoothArr(K, 15, 2);
-  for (let j = 0; j < N; j++) { const a = Math.abs(Kw[j]) + 1e-4; VS[j] = Math.min(30, Math.sqrt((TUNE.latAcc + Math.abs(BANK[j]) * 14) / a)); }
-  for (let j = N - 2; j >= 0; j--) VS[j] = Math.min(VS[j], Math.sqrt(VS[j + 1] * VS[j + 1] + 2 * 6.5));
+  for (let j = 0; j < N; j++) { const a = Math.abs(Kw[j]) + 1e-4; VS[j] = Math.min(course.road ? 90 : 30, Math.sqrt((TUNE.latAcc + Math.abs(BANK[j]) * 14) / a)); }
+  for (let j = N - 2; j >= 0; j--) VS[j] = Math.min(VS[j], Math.sqrt(VS[j + 1] * VS[j + 1] + 2 * (course.road ? 11 : 6.5)));
   const Kl = smoothArr(K, 31, 2);
-  for (let j = 0; j < N; j++) LINE[j] = -Math.sign(Kl[j]) * Math.min(1, Math.abs(Kl[j]) * 28) * (W[j] * 0.5 - 0.9);
+  for (let j = 0; j < N; j++) LINE[j] = -Math.sign(Kl[j]) * Math.min(1, Math.abs(Kl[j]) * 28) * (W[j] * 0.5 - (course.road ? 2 : 0.9));
 
   const cps = [Math.round(N * 0.25), Math.round(N * 0.5), Math.round(N * 0.75)];
   const finish = N - 40;
