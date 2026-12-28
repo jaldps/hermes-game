@@ -22,27 +22,28 @@ export class Actor {
     this.x = x; this.y = isNaN(g) ? 10 : g; this.grounded = !isNaN(g); this.vx = this.vy = 0;
     this._sync();
   }
-  /** Ground slope under the feet (radians, +x uphill positive). */
+  /** Ground slope under the tracks (radians, +x uphill positive). */
   slope(T) {
-    const a = T.groundBelow(this.x - 0.45, this.y + 0.9, 1.8), b = T.groundBelow(this.x + 0.45, this.y + 0.9, 1.8);
-    if (isNaN(a) || isNaN(b)) return 0;
-    return clamp(Math.atan2(b - a, 0.9), -0.7, 0.7);
+    const a = T.groundBelow(this.x - 0.65, this.y + 1.0, 2.1), b = T.groundBelow(this.x + 0.65, this.y + 1.0, 2.1);
+    if (isNaN(a) || isNaN(b)) { this.rise = 0; return 0; }
+    this.rise = clamp((a + b) / 2 - this.y, -0.05, 0.3);   // the tracks bridge a dip
+    return clamp(Math.atan2(b - a, 1.3), -0.7, 0.7);
   }
   /** World aim angle (radians) from the slope-relative angle and facing. */
   aimWorld(T) {
-    const s = this.grounded ? this.slope(T) : 0, a = this.angle * DEG;
+    const s = this.aimSlope = this.grounded ? this.slope(T) : 0, a = this.angle * DEG;
     return this.facing > 0 ? s + a : Math.PI + s - a;
   }
-  /** Walk one frame. Returns world distance moved (0 if blocked / out of gauge). */
+  /** Drive one frame. Returns world distance moved (0 if blocked / out of gauge). */
   walk(dir, dt, T) {
     if (!this.grounded || this.moveLeft <= 0.01 || !dir) return 0;
     this.facing = dir;
     const step = TURN.walkSpeed * dt, nx = this.x + dir * step;
     if (nx < T.x0 + 1 || nx > T.x1 - 1) return 0;
-    // wall / headroom check: probe a column in front of the body (plus the bow held ahead of it) from just above step
-    // height to the top of the head, so neither body nor bow ever walks into a wall, a crenellation or an overhang
-    const h = this.character.height || 2.6, fx = nx + dir * (ACTOR_RADIUS + 0.28);
-    for (let k = 0; k < 5; k++) { const py = this.y + TURN.stepUp + 0.15 + (h - TURN.stepUp - 0.15) * k / 4; if ((py > this.y + 1.0 && T.solid(fx, py)) || T.solid(nx + dir * ACTOR_RADIUS, py)) return 0; }
+    // wall / headroom check: probe a column at the nose of the hull from just above step height to the top of the turret.
+    // Uphill the column starts higher, by as much as the ground rises along the hull.
+    const h = this.character.height || 1.8, up = Math.max(0, Math.tan(this.slope(T)) * dir) * ACTOR_RADIUS, low = TURN.stepUp + 0.15 + up;
+    for (let k = 0; k < 5; k++) if (T.solid(nx + dir * ACTOR_RADIUS, this.y + low + Math.max(0.1, h - low) * k / 4)) return 0;
     const g = T.groundBelow(nx, this.y + TURN.stepUp, TURN.stepUp + 0.45);
     if (isNaN(g)) {                                 // walked off a ledge
       this.x = nx; this.grounded = false; this.vx = dir * TURN.walkSpeed * 0.8; this.vy = 0.5;
@@ -56,6 +57,7 @@ export class Actor {
   }
   /** Physics + animation bookkeeping. Called every sim step by the match. */
   update(dt, T, killY, fx, match) {
+    this.character.setGround(this.grounded ? this.slope(T) : 0, this.grounded ? this.rise : 0);
     if (!this.alive) { this._sync(); this.character.update(dt); return; }
     this.releaseT += dt; this.hitT += dt;
     if (!this.grounded) {
@@ -102,10 +104,11 @@ export class Actor {
     if (from && from !== this) from.stat.kills++;
     events.emit('actor:death', this, cause, from);
   }
-  /** Arrow spawn point for a world aim angle: shoulder pivot + arm reach. Used by real shots AND the AI solver. */
-  muzzleAt(ang, out) {
-    const B = this.charDef.body, S = this.character.S, r = (B.upperArm + B.foreArm) * S + 0.3;
-    out.x = this.x + Math.cos(ang) * r; out.y = this.y + (B.shoulderY - 0.06) * S + Math.sin(ang) * r;
+  /** Shell spawn point for a world aim angle (from aimWorld): the end of the barrel. Used by real shots, the aim guide AND
+   *  the AI solver. A barrel that reaches into rock fires from the first free point back along it. */
+  muzzleAt(ang, out, T = null) {
+    const c = this.character, s = this.aimSlope ?? 0; c.muzzle(ang, this.x, this.y, s, this.facing, out);
+    for (let back = 0.2; T && back < 1.7 && T.solid(out.x, out.y); back += 0.2) c.muzzle(ang, this.x, this.y, s, this.facing, out, back);
     return out;
   }
 }

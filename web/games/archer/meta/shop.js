@@ -1,19 +1,19 @@
-// Shop (owner: Meta specialist): heroes, outfits (with their perk icon + one-line perk, read from the outfit defs)
-// and arrow unlocks + quiver loadout. Prices live on the registry entries (def.price). Selecting a card previews it on
+// Shop (owner: Meta specialist): tanks, kits (with their perk icon + one-line perk, read from the kit defs)
+// and shell unlocks + ammo rack. Prices live on the registry entries (def.price). Selecting a card previews it on
 // the live 3D turntable via h.preview(charId, outfitId). Purchases go through h.buy() (coins, feedback, persistence).
-import { CHARACTERS, OUTFITS, getCharacter, outfitsFor, PERK_TYPES, computeStats } from '../characters/index.js';
+import { CHARACTERS, getOutfit, getCharacter, outfitsFor, PERK_TYPES, computeStats } from '../tanks/index.js';
 import { ARROWS, trayArrows } from '../arrows/index.js';
 import { profile, owns, blocker, loadout, toggleLoadout, LOADOUT_SLOTS } from './progression.js';
 import { ICONS, portrait, perkBadge, perkIcon, statBars } from './screens.js';
 
-const TABS = [['heroes', 'HEROES'], ['outfits', 'OUTFITS'], ['arrows', 'ARROWS']];
+const TABS = [['heroes', 'TANKS'], ['outfits', 'KITS'], ['arrows', 'SHELLS']];
 
 export function shopScreen(h) {
   let tab = 'heroes', focus = profile.equipped.char, scroll = 0;
   const node = document.createElement('section'); node.className = 'screen shop';
   const priceBtn = (kind, id, price) => {
     const b = blocker(kind, id);
-    if (b === 'hero') return `<span class="need">${ICONS.lock}<small>UNLOCK HERO</small></span>`;
+    if (b === 'hero') return `<span class="need">${ICONS.lock}<small>UNLOCK TANK</small></span>`;
     return `<button class="buy ${b === 'coins' ? 'poor' : ''}">${ICONS.coin}<b>${price}</b></button>`;
   };
   const render = () => {
@@ -23,12 +23,12 @@ export function shopScreen(h) {
       cards.push(`<div class="card-item hero ${eq ? 'eq' : ''} ${focus === c.id ? 'focus' : ''}" data-kind="chars" data-id="${c.id}" data-char="${c.id}">
         ${portrait(c, 52)}
         <div class="ci-body"><b>${c.name}</b><small>${c.title}</small>
-          <div class="statline"><span>HP <i>${s.maxHp}</i></span><span>MOVE <i>${s.moveGauge.toFixed(1)}</i></span><span>WIND <i>${Math.round(s.windResist * 100)}%</i></span><span>DRAW <i>${Math.round(c.stats?.drawSpeed * 100 || 100)}</i></span></div></div>
+          <div class="statline"><span>HP <i>${s.maxHp}</i></span><span>MOVE <i>${s.moveGauge.toFixed(1)}</i></span><span>WIND <i>${Math.round(s.windResist * 100)}%</i></span><span>LOAD <i>${Math.round(c.stats?.drawSpeed * 100 || 100)}</i></span></div></div>
         ${eq ? '<span class="owned on">EQUIPPED</span>' : own ? '<button class="equip">EQUIP</button>' : priceBtn('chars', c.id, c.price)}</div>`);
     }
     if (tab === 'outfits') for (const c of CHARACTERS) {
       const heroOwned = owns('chars', c.id);
-      cards.push(`<div class="group-h">${portrait(c, 22)}${c.name.toUpperCase()}${heroOwned ? '' : `<em>${ICONS.lock} hero locked</em>`}</div>`);
+      cards.push(`<div class="group-h">${portrait(c, 22)}${c.name.toUpperCase()}${heroOwned ? '' : `<em>${ICONS.lock} tank locked</em>`}</div>`);
       for (const o of outfitsFor(c.id)) {
         const own = owns('outfits', o.id), eq = profile.equipped.outfit[c.id] === o.id && heroOwned;
         cards.push(`<div class="card-item outfit ${eq ? 'eq' : ''} ${focus === o.id ? 'focus' : ''}" data-kind="outfits" data-id="${o.id}" data-char="${c.id}">
@@ -39,16 +39,16 @@ export function shopScreen(h) {
     }
     if (tab === 'arrows') {
       const l = loadout();
-      cards.push(`<div class="group-h">QUIVER ${l.length}/${LOADOUT_SLOTS} — specials you bring into every match</div>`);
+      cards.push(`<div class="group-h">AMMO RACK ${l.length}/${LOADOUT_SLOTS}: specials you bring into every match</div>`);
       for (const a of trayArrows()) {
         const own = owns('arrows', a.id), inQ = a.uses === Infinity || l.includes(a.id);
         cards.push(`<div class="card-item arrow ${own && inQ ? 'eq' : ''}" data-kind="arrows" data-id="${a.id}">
           <span class="arrow-ic" style="--ac:${a.color}">${a.icon}</span>
           <div class="ci-body"><b>${a.name}</b><small>${a.uses === Infinity ? 'UNLIMITED' : a.uses + ' PER MATCH'}${a.delay ? ` · +${a.delay} DELAY` : ''}</small><p>${a.desc ?? ''}</p></div>
-          ${!own ? priceBtn('arrows', a.id, a.price) : a.uses === Infinity ? '<span class="owned on">ALWAYS</span>' : `<button class="qtoggle ${inQ ? 'on' : ''}">${inQ ? ICONS.check + 'IN QUIVER' : 'ADD'}</button>`}</div>`);
+          ${!own ? priceBtn('arrows', a.id, a.price) : a.uses === Infinity ? '<span class="owned on">ALWAYS</span>' : `<button class="qtoggle ${inQ ? 'on' : ''}">${inQ ? ICONS.check + 'LOADED' : 'ADD'}</button>`}</div>`);
       }
     }
-    const fc = getCharacter(OUTFITS[focus]?.char ?? focus), fo = OUTFITS[focus] ?? OUTFITS[profile.equipped.outfit[fc.id]];
+    const fc = getCharacter(getOutfit(focus)?.char ?? focus), fo = getOutfit(focus) ?? getOutfit(profile.equipped.outfit[fc.id]);
     node.innerHTML = `
       <header class="topbar">
         <button class="pill-btn back" aria-label="Back">${ICONS.left}</button>
@@ -67,7 +67,7 @@ export function shopScreen(h) {
       const kind = card.dataset.kind, id = card.dataset.id;
       card.onclick = () => {
         if (kind === 'chars') { focus = id; h.preview(id, profile.equipped.outfit[id]); }
-        else if (kind === 'outfits') { focus = id; h.preview(OUTFITS[id].char, id); }
+        else if (kind === 'outfits') { focus = id; h.preview(getOutfit(id).char, id); }
         else return;
         h.click(); render();
       };
@@ -77,7 +77,7 @@ export function shopScreen(h) {
         if (b.classList.contains('qtoggle')) { if (toggleLoadout(id)) h.click(); else h.error(); render(); return; }
         if (b.classList.contains('buy')) { if (!h.buy(kind, id, b)) return; }
         if (kind === 'chars') { focus = id; h.equip(id, profile.equipped.outfit[id]); }
-        if (kind === 'outfits' && owns('chars', OUTFITS[id].char)) { focus = id; h.equip(OUTFITS[id].char, id); }
+        if (kind === 'outfits' && owns('chars', getOutfit(id).char)) { focus = id; h.equip(getOutfit(id).char, id); }
         render();
         if (b.classList.contains('buy')) node.querySelector(`.card-item[data-id="${id}"]`)?.classList.add('bought');
       };

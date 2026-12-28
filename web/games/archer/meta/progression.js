@@ -1,16 +1,16 @@
 // Profile, economy and rewards (owner: Meta specialist). Persisted under archer.profile (see core/store.js).
-// The profile is migrated, never wiped: new registry entries (heroes/outfits/arrows added by other specialists)
+// The profile is migrated, never wiped: new registry entries (tanks, kits, shells)
 // are merged in on load, and missing fields are filled from DEFAULT().
 import { store } from '../core/store.js';
-import { CHARACTERS, OUTFITS, defaultOutfit, getCharacter, getOutfit } from '../characters/index.js';
+import { CHARACTERS, OUTFITS, defaultOutfit, getCharacter, getOutfit } from '../tanks/index.js';
 import { ARROWS, trayArrows } from '../arrows/index.js';
-import { useShapes } from '../characters/shape.js';
+import { migrate } from './migrate.js';
 
 export const START_COINS = 500;
-export const LOADOUT_SLOTS = 4;           // special arrows you can bring into a match (standard is always in)
+export const LOADOUT_SLOTS = 4;           // special shells you can bring into a match (standard is always in)
 
 const DEFAULT = () => ({
-  v: 1, coins: START_COINS, xp: 0, level: 1,
+  v: 2, coins: START_COINS, xp: 0, level: 1,
   owned: {
     chars: CHARACTERS.filter((c) => !c.price).map((c) => c.id),
     outfits: Object.values(OUTFITS).filter((o) => !o.price).map((o) => o.id),
@@ -18,7 +18,6 @@ const DEFAULT = () => ({
   },
   equipped: { char: (CHARACTERS.find((c) => !c.price) ?? CHARACTERS[0]).id, outfit: Object.fromEntries(CHARACTERS.map((c) => [c.id, defaultOutfit(c.id)?.id])) },
   loadout: null,                          // null = every owned special arrow (up to LOADOUT_SLOTS)
-  shape: {},                              // body sliders, per hero (only the changed ones)
   campaign: { stage: 0, stars: {} },
   quick: { mapId: null, foe: null, difficulty: 'normal' },
   hotseat: { p2: null, mapId: null },
@@ -28,23 +27,21 @@ const DEFAULT = () => ({
 
 export const profile = (() => {
   const d = DEFAULT();
-  const p = store.get('profile', null);
-  if (!p || typeof p !== 'object' || p.v !== 1) return d;
+  let p = store.get('profile', null);
+  if (!p || typeof p !== 'object') return d;
+  p = migrate(p); if (p.v !== d.v) return d;
   const out = { ...d, ...p };
-  for (const k of ['owned', 'equipped', 'shape', 'campaign', 'quick', 'hotseat', 'totals', 'settings']) out[k] = { ...d[k], ...(p[k] ?? {}) };
+  for (const k of ['owned', 'equipped', 'campaign', 'quick', 'hotseat', 'totals', 'settings']) out[k] = { ...d[k], ...(p[k] ?? {}) };
   for (const k of ['chars', 'outfits', 'arrows']) {
     out.owned[k] = Array.isArray(out.owned[k]) ? out.owned[k] : [];
     for (const id of d.owned[k]) if (!out.owned[k].includes(id)) out.owned[k].push(id);
   }
   out.equipped.outfit = { ...d.equipped.outfit, ...(p.equipped?.outfit ?? {}) };
+  for (const c of CHARACTERS) { const o = out.equipped.outfit[c.id]; if (getOutfit(o)?.char !== c.id || !out.owned.outfits.includes(o)) out.equipped.outfit[c.id] = d.equipped.outfit[c.id]; }
   if (!out.owned.chars.includes(out.equipped.char)) out.equipped.char = d.equipped.char;
   out.campaign.stars = { ...(p.campaign?.stars ?? {}) };
   return out;
 })();
-
-useShapes(profile.shape);
-/** Body sliders of a hero; null = back to the hero's own figure. */
-export function setShape(charId, shape) { if (shape) profile.shape[charId] = shape; else delete profile.shape[charId]; }
 
 export function save() { store.set('profile', profile); }
 export const xpForLevel = (lv) => 220 + (lv - 1) * 140;
@@ -95,7 +92,7 @@ export function ammoFor() {
 // ---------------------------------------------------------------- rewards
 export const DIFF_MULT = { easy: 0.8, normal: 1, hard: 1.3, expert: 1.6 };
 
-/** Stars: 1 = win, 2 = win with >= 40% HP left, 3 = win with >= 70% HP left or 2+ headshots. */
+/** Stars: 1 = win, 2 = win with >= 40% HP left, 3 = win with >= 70% HP left or 2+ turret hits. */
 export function starsFor(summary) {
   if (!summary.won) return 0;
   const me = summary.actors.find((a) => a.human) ?? summary.actors[0];
@@ -113,7 +110,7 @@ export function rewardLines(summary, extra = {}) {
   const lines = [];
   lines.push([summary.won ? 'Victory' : 'Battle fought', summary.won ? 100 : 30]);
   if (me.damage > 0) lines.push([`Damage dealt (${me.damage})`, Math.round(me.damage * 0.5)]);
-  if (me.headshots > 0) lines.push([`Headshots ×${me.headshots}`, me.headshots * 25]);
+  if (me.headshots > 0) lines.push([`Turret hits ×${me.headshots}`, me.headshots * 25]);
   if (stars > 0) lines.push([`Stars ×${stars}`, stars * 25]);
   if (mult !== 1) { const sub = lines.reduce((s, l) => s + l[1], 0); lines.push([`${(extra.difficulty ?? '').toUpperCase()} difficulty ×${mult}`, Math.round(sub * (mult - 1))]); }
   if (extra.stageBonus) lines.push([extra.firstClear ? 'Stage cleared!' : 'Stage replay', extra.firstClear ? extra.stageBonus : Math.round(extra.stageBonus / 4)]);

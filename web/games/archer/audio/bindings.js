@@ -5,14 +5,14 @@ import { events } from '../core/events.js';
 import { audio } from '../core/audio.js';
 import * as sfxModule from './sfx.js';
 
-const o1 = { minGap: 0.15 }, oCrumble = { r: 1, minGap: 0.12 }, oGrunt = { female: false, n: 20, minGap: 0.08 }, oWind = { s: 0, minGap: 0.5 };
+const o1 = { minGap: 0.15 }, oCrumble = { r: 1, minGap: 0.12 }, oClang = { n: 20, minGap: 0.08 }, oWind = { s: 0, minGap: 0.5 };
 
 events.on('projectile:spawn', (p) => { const id = p?.def?.sfx?.flight; if (id) audio.play(id, o1); });
 events.on('terrain:carve', (x, y, r) => { oCrumble.r = r; audio.play('crumble', oCrumble); });
-events.on('actor:damage', (a, n) => { oGrunt.female = a?.charDef?.gender === 'f'; oGrunt.n = n; audio.play('grunt', oGrunt); });
+events.on('actor:damage', (a, n) => { oClang.n = n; audio.play('clang', oClang); });
 events.on('actor:death', (a, cause) => { audio.play(cause === 'fell' ? 'fall' : 'death'); });
 events.on('wind', (w) => { oWind.s = w?.strength ?? 0; audio.play('wind_change', oWind); });
-// per-arrow stinger when a shot draws blood (shards count as the splitter)
+// per-shell stinger when a shot draws blood (shards count as the splitter)
 const oSting = { minGap: 0.5 };
 events.on('impact', (x, y, o, total) => {
   if (!(total > 0) || !o?.arrow) return;

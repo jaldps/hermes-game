@@ -4,7 +4,7 @@
 //   impact_dirt, impact_body, headshot, explosion, split, splash, death, victory, defeat, coin, buy.
 // Arrow defs reference ids through def.sfx.{launch, impact, body, flight}; hooks call api.sfx(id).
 // Map falls (MapDef.fallSfx): lava_plunge, street_impact, sand_plume.
-// Event-driven sounds the core does not play itself (whoosh in flight, crumble, grunt, death, fall, wind) are wired in
+// Event-driven sounds the core does not play itself (whoosh in flight, crumble, clang, death, fall, wind) are wired in
 // ./bindings.js, which subscribes to core events.
 import './bindings.js';
 
@@ -55,39 +55,29 @@ export const SFX = {
     noise(k, { f: 1600, f2: 700, q: 6, a: 0.25, d: 0.5, gain: 0.02 + s * 0.03, delay: 0.2 });
   },
 
-  // ---- hero
-  step: (k) => { noise(k, { f: 500, q: 0.8, d: 0.05, gain: 0.08 }); },
-  land: (k) => { noise(k, { type: 'lowpass', f: 600, d: 0.14, gain: 0.25 }); tone(k, { f: 120, f2: 60, d: 0.12, gain: 0.2 }); },
-  grunt: (k, o) => { // short vocal "hup" made of two formant-filtered saws
-    const base = (o.female ? 290 : 150) * (0.92 + Math.random() * 0.16), big = Math.min(1, (o.n ?? 20) / 40);
-    const { ac, out } = k, t = k.t + 0.03, dur = 0.16 + big * 0.12;
-    const src = ac.createOscillator(); src.type = 'sawtooth';
-    src.frequency.setValueAtTime(base * 1.25, t); src.frequency.exponentialRampToValueAtTime(base * 0.8, t + dur);
-    const g = ac.createGain(); env(g, t, 0.015, 0.22 + big * 0.12, dur);
-    for (const [ff, q, gg] of [[o.female ? 850 : 650, 6, 1], [o.female ? 1500 : 1100, 8, 0.6]]) {
-      const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = ff; bp.Q.value = q;
-      const fg = ac.createGain(); fg.gain.value = gg; src.connect(bp).connect(fg).connect(g);
-    }
-    g.connect(out); src.start(t); src.stop(t + dur + 0.05);
-    noise(k, { f: 1800, q: 1, d: 0.08, gain: 0.05, delay: 0.03 });
+  // ---- tank
+  step: (k) => { noise(k, { f: 900, q: 1.4, d: 0.05, gain: 0.05 }); tone(k, { f: 170 + Math.random() * 30, f2: 120, type: 'square', d: 0.05, gain: 0.035 }); tone(k, { f: 62, type: 'sawtooth', a: 0.03, d: 0.22, gain: 0.07 }); },   // a track shoe over the wheels + engine
+  land: (k) => { noise(k, { type: 'lowpass', f: 600, d: 0.18, gain: 0.32 }); tone(k, { f: 110, f2: 45, d: 0.18, gain: 0.3 }); tone(k, { f: 340, f2: 290, type: 'triangle', d: 0.12, gain: 0.06, delay: 0.02 }); },
+  clang: (k, o) => { // armour plate: inharmonic ring + thud, longer for harder hits
+    const big = Math.min(1, (o.n ?? 20) / 40), f = 310 + Math.random() * 60;
+    for (const [m, g] of [[1, 0.12], [2.76, 0.07], [5.4, 0.035]]) tone(k, { f: f * m, f2: f * m * 0.985, type: 'triangle', a: 0.002, d: (0.25 + big * 0.35) / Math.sqrt(m), gain: g * (0.7 + big * 0.5), delay: 0.01 });
+    noise(k, { type: 'lowpass', f: 1400, f2: 300, d: 0.12, gain: 0.2 + big * 0.1 });
   },
-  death: (k) => { [392, 330, 262, 196].forEach((f, i) => tone(k, { f, type: 'triangle', d: 0.2, gain: 0.18, delay: i * 0.1 })); noise(k, { type: 'lowpass', f: 500, d: 0.3, gain: 0.2, delay: 0.35 }); },
+  death: (k) => { [392, 330, 262, 196].forEach((f, i) => tone(k, { f, type: 'triangle', d: 0.2, gain: 0.14, delay: 0.15 + i * 0.1 })); tone(k, { f: 90, f2: 28, type: 'sawtooth', a: 0.02, d: 1.1, gain: 0.12 }); noise(k, { type: 'lowpass', f: 500, d: 0.5, gain: 0.25, delay: 0.1 }); },   // engine winds down
   fall: (k) => { // cartoon slide-whistle down
     tone(k, { f: 1400, f2: 180, type: 'sine', a: 0.02, d: 1.0, gain: 0.16, vib: 18, vibF: 7 });
     tone(k, { f: 2100, f2: 270, type: 'triangle', a: 0.02, d: 1.0, gain: 0.04 });
   },
-  draw_start: (k) => { noise(k, { f: 2400, f2: 900, q: 3, a: 0.2, d: 0.35, gain: 0.05 }); tone(k, { f: 180, f2: 260, type: 'sawtooth', a: 0.25, d: 0.4, gain: 0.025 }); patter(k, { n: 4, span: 0.4, f: [180, 260], d: 0.02, gain: 0.03, type: 'triangle' }); },
-  release: (k, o) => {
-    const p = o.power ?? 60;
-    tone(k, { f: 140 + p, f2: 70, type: 'triangle', d: 0.18, gain: 0.3 });
-    noise(k, { type: 'highpass', f: 3000, d: 0.08, gain: 0.12 });
-    noise(k, { f: 1800, f2: 600, q: 2, a: 0.02, d: 0.35, gain: 0.07 + p * 0.0008, delay: 0.02 });
+  draw_start: (k) => { tone(k, { f: 240, type: 'square', d: 0.04, gain: 0.07 }); tone(k, { f: 180, type: 'square', d: 0.05, gain: 0.08, delay: 0.09 }); noise(k, { f: 1500, q: 2, d: 0.06, gain: 0.12, delay: 0.09 }); tone(k, { f: 90, f2: 210, type: 'sawtooth', a: 0.5, d: 0.6, gain: 0.03, delay: 0.12 }); },   // breech closes, then the gun drive
+  release: (k, o) => { // cannon: crack, boom, tail
+    const p = (o.power ?? 60) / 100;
+    noise(k, { type: 'highpass', f: 2200, a: 0.002, d: 0.07, gain: 0.22 }); noise(k, { type: 'lowpass', f: 1500, f2: 160, a: 0.003, d: 0.4 + p * 0.25, gain: 0.45 + p * 0.2 });
+    bassDrop(k, 130, 42, 0.32, 0.5 + p * 0.15); tone(k, { f: 420, f2: 380, type: 'triangle', d: 0.18, gain: 0.03, delay: 0.05 });
   },
   release_heavy: (k, o) => {
-    const p = o.power ?? 60;
-    tone(k, { f: 90 + p * 0.6, f2: 45, type: 'triangle', d: 0.26, gain: 0.38 });
-    noise(k, { type: 'lowpass', f: 900, f2: 200, d: 0.2, gain: 0.2 });
-    noise(k, { f: 1200, f2: 400, q: 2, a: 0.03, d: 0.4, gain: 0.1, delay: 0.02 });
+    const p = (o.power ?? 60) / 100;
+    noise(k, { type: 'highpass', f: 1800, a: 0.002, d: 0.09, gain: 0.24 }); noise(k, { type: 'lowpass', f: 1100, f2: 90, a: 0.004, d: 0.7 + p * 0.3, gain: 0.6 + p * 0.2 });
+    bassDrop(k, 95, 30, 0.55, 0.65 + p * 0.15); patter(k, { n: 5, span: 0.5, f: [160, 420], d: 0.04, gain: 0.03, type: 'triangle', delay: 0.2 });
   },
 
   // ---- flight
@@ -117,10 +107,8 @@ export const SFX = {
 
   // ---- impacts
   impact_dirt: (k) => { noise(k, { type: 'lowpass', f: 900, f2: 200, d: 0.22, gain: 0.4 }); tone(k, { f: 160, f2: 70, d: 0.12, gain: 0.25 }); noise(k, { type: 'highpass', f: 3500, d: 0.03, gain: 0.12 }); },
-  impact_arrow: (k) => { // Broadhead biting into the ground: woody thock + quiver + dirt
-    tone(k, { f: 520, f2: 260, type: 'triangle', d: 0.07, gain: 0.3 });
-    tone(k, { f: 190, f2: 150, type: 'sine', d: 0.22, gain: 0.12, vib: 14, vibF: 32, delay: 0.02 });
-    noise(k, { type: 'lowpass', f: 900, f2: 200, d: 0.18, gain: 0.28 }); noise(k, { type: 'highpass', f: 3500, d: 0.025, gain: 0.12 });
+  impact_arrow: (k) => { // solid shot biting into the ground: thud + dirt
+    bassDrop(k, 150, 48, 0.26, 0.45); noise(k, { type: 'lowpass', f: 1300, f2: 180, d: 0.34, gain: 0.42 }); noise(k, { type: 'highpass', f: 3500, d: 0.025, gain: 0.12 });
   },
   impact_shard: (k) => { noise(k, { type: 'lowpass', f: 1100, f2: 250, d: 0.16, gain: 0.3 }); tone(k, { f: 2400, f2: 1800, type: 'triangle', d: 0.12, gain: 0.06 }); },
   impact_body: (k) => { tone(k, { f: 260, f2: 90, type: 'triangle', d: 0.16, gain: 0.4 }); noise(k, { f: 700, q: 1.5, d: 0.12, gain: 0.25 }); noise(k, { type: 'highpass', f: 3000, d: 0.04, gain: 0.15 }); },
@@ -197,7 +185,7 @@ export const SFX = {
     noise(k, { f: 2500, f2: 1200, q: 0.7, a: 0.1, d: 0.9, gain: 0.08, delay: 0.1 });
   },
 
-  // ---- per-arrow hit stingers (played on a damaging hit; see bindings.js)
+  // ---- per-shell hit stingers (played on a damaging hit; see bindings.js)
   sting_standard: (k) => { [784, 1175].forEach((f, i) => tone(k, { f, type: 'triangle', d: 0.14, gain: 0.12, delay: i * 0.07 })); },
   sting_explosive: (k) => { [392, 523, 784].forEach((f, i) => tone(k, { f, type: 'square', d: 0.12, gain: 0.05, delay: i * 0.06 })); tone(k, { f: 98, type: 'sawtooth', d: 0.35, gain: 0.06, delay: 0.12 }); },
   sting_splitter: (k) => { [1319, 1568, 1976, 2637].forEach((f, i) => tone(k, { f, type: 'sine', d: 0.12, gain: 0.07, delay: i * 0.04 })); },

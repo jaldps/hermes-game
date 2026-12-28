@@ -1,7 +1,7 @@
 // Game modes -> match configs (owner: Meta specialist). A MatchConfig is the ONLY thing the core needs:
 // { mode, mapId, seed, stage?, hotseat?, fastIntro?, players: [{ charId, outfitId, controller, difficulty, name, team, ammo? }] }
-// Everything reads the registries at runtime, so heroes/maps added by other specialists join automatically.
-import { CHARACTERS, outfitsFor, getCharacter } from '../characters/index.js';
+// Everything reads the registries at runtime, so tanks/maps added by other specialists join automatically.
+import { CHARACTERS, outfitsFor, getCharacter } from '../tanks/index.js';
 import { MAPS, getMap } from '../maps/index.js';
 import { profile, equipped, ammoFor, owns } from './progression.js';
 
@@ -29,9 +29,9 @@ export function pickFoe(rng, notChar) {
 }
 const foeOf = (charId, rng) => { const outs = outfitsFor(charId); return { charId, outfitId: outs[Math.floor(rng() * outs.length)]?.id }; };
 
-/** The human player's slot from the profile (equipped hero + outfit + arrow loadout). */
+/** The human player's slot from the profile (equipped tank + kit + shell loadout). */
 export function me(over = {}) {
-  // over.force (the ?char= / ?outfit= test hooks) shows any hero, owned or not
+  // over.force (the ?char= / ?outfit= test hooks) shows any tank, owned or not
   const e = equipped(), c = over.charId && (over.force || owns('chars', over.charId)) ? getCharacter(over.charId).id : e.charId;
   return { charId: c, outfitId: over.outfitId ?? profile.equipped.outfit[c], controller: 'human', team: 0, name: 'You', ammo: ammoFor() };
 }
@@ -50,7 +50,7 @@ export function campaignMatch(stage, seed, over = {}) {
   return { mode: 'campaign', stage: S.n - 1, mapId: S.map, seed, difficulty: S.foe.difficulty,
     players: [me(over), { ...S.foe, controller: 'ai', team: 1, name: getCharacter(S.foe.charId).name }] };
 }
-/** over: { mapId?, p1?, p2? } — both hot-seat heroes come from the owned roster, each with its equipped outfit. */
+/** over: { mapId?, p1?, p2? } — both hot-seat tanks come from the owned ones, each with its equipped kit. */
 export function hotseatMatch(rng, seed, over = {}) {
   const p1c = over.p1 && owns('chars', over.p1) ? over.p1 : equipped().charId;
   const p1 = { ...me({ charId: p1c }), name: 'P1' };
@@ -67,7 +67,7 @@ export function autoplayMatch(rng, seed, over = {}) {
     { ...a, controller: 'ai', difficulty: 'hard', team: 0, name: getCharacter(a.charId).name },
     { ...b, controller: 'ai', difficulty: 'normal', team: 1, name: getCharacter(b.charId).name }] };
 }
-/** Live AI-vs-AI duel behind the title screen, starring the equipped hero. */
+/** Live AI-vs-AI duel behind the title screen, starring the equipped tank. */
 export function menuBackdrop(rng, seed) {
   const e = equipped(), b = pickFoe(rng, e.charId);
   return { mode: 'menubg', fastIntro: true, mapId: randomMap(rng), seed, players: [

@@ -1,5 +1,5 @@
 // Meta layer entry (owner: Meta specialist): screens, flow between them, rewards, campaign, hot-seat handover,
-// the live title backdrop, the hero turntable and AI controllers.
+// the live title backdrop, the tank turntable and AI controllers.
 // The core (main.js) calls ONLY: createMeta(app) -> { showMenu, showShop, showResults, onMatchEnd, showPause, hidePause,
 //   isPauseOpen, isBlocking, back, setMode, mode, createController, autoplayConfig, quickConfig }.
 import { menuScreen, heroScreen, campaignScreen, setupScreen, pauseScreen, resultsScreen, settingsScreen, handoverScreen, ICONS, setThumbSource } from './screens.js';
@@ -7,9 +7,8 @@ export { portrait, setPortraitSource } from './screens.js';
 import { shopScreen } from './shop.js';
 import { createViewer } from './viewer.js';
 import { createAIController } from './ai.js';
-import { profile, save, setShape, grantRewards, equipChar, equipOutfit, buy, blocker, priceOf, starsFor } from './progression.js';
+import { profile, save, grantRewards, equipChar, equipOutfit, buy, blocker, priceOf, starsFor } from './progression.js';
 import { quickMatch, campaignMatch, hotseatMatch, autoplayMatch, CAMPAIGN } from './modes.js';
-import { applyShape, warmShape, growOf } from '../characters/shape.js';
 import { MAPS } from '../maps/index.js';
 import { events } from '../core/events.js';
 
@@ -18,7 +17,7 @@ const MENUISH = new Set(['menu', 'campaign', 'setup', 'settings']);
 export function createMeta(app) {
   const root = document.getElementById('screens');
   let current = null, mode = 'none', pauseNode = null, handNode = null, lastCfg = null, lastOver = null, cur = null;
-  let shaping = 0, pendingHand = null, lastHandTeam = -1, viewer = null, waiting = null;
+  let pendingHand = null, lastHandTeam = -1, viewer = null, waiting = null;
   const sfx = (id) => app.audio.play(id);
   const sfxLevel = () => { const g = app.audio.sfx; if (g) g.gain.value = mode === 'play' ? 0.9 : 0.3; };
   window.addEventListener('pointerdown', () => setTimeout(sfxLevel, 0), { capture: true });
@@ -37,27 +36,21 @@ export function createMeta(app) {
     if (pendingHand) { const a = pendingHand; pendingHand = null; showHandover(handInfo(a)); }
   };
   // ---------------------------------------------------------------- live backdrops
-  // Title backdrop = the equipped hero, large, in the open right-hand area (feet above the hero plate), on a map
+  // Title backdrop = the equipped tank, large, in the open right-hand area (tracks above its name plate), on a map
   // picked once per session.
   const menuMap = MAPS[Math.floor(app.rng() * MAPS.length)].id;
   const MENU_VIEW = { mapId: menuMap, offset: 3.4, zoom: 6.4, feet: 0.66 };
-  // title cover: the three heroines (centre, left, right) with the three men behind
-  const COVER_VIEW = { mapId: menuMap, offset: 1.03, zoom: 3.1, feet: 1.12, cover: [['vela', 'vela_robes'], ['sahra', 'sahra_nomad'], ['nyx', 'nyx_robes'], ['brock'], ['kaito'], ['bjorn']] };
+  // title cover: one tank in front, two behind it
+  const COVER_VIEW = { mapId: menuMap, offset: 1.95, zoom: 6.2, feet: 0.74, cover: [['falcon', 'falcon_woodland'], ['bulwark', 'bulwark_iron'], ['dunefox', 'dunefox_ranger']] };
   const backdrop = (view = MENU_VIEW) => {
     app.showcase(profile.equipped.char, profile.equipped.outfit[profile.equipped.char], view);
     app.hud(false); app.audio.playMusic('menu');
   };
   const showcase = (c, o) => { app.showcase(c, o, { mapId: menuMap }); app.audio.playMusic('menu'); };
   setThumbSource((id) => app.mapThumb?.(id) ?? null);
-  // the live hero of the hero select and the shop: see viewer.js
+  // the live tank of the tank select and the shop: see viewer.js
   const heroView = (bottom = 0.84) => createViewer({ match: () => cur, hero: (m) => (m.cfg.showcase ? m.actors[0]?.character : null), frac: 0.8, top: 0.13, bottom, spin: true, walk: true,
     solo: (on) => current?.classList.toggle('solo', on), click: () => sfx('ui_click') });
-  /** clothes that are cut for the bust: cut them again (while dragging only if that is quick on this device) */
-  let cutTime = Infinity;   // learnt the first time the finger is lifted
-  function fit(limit = Infinity) {
-    const c = cur?.cfg.showcase && cur.actors[0]?.character; if (!c?.outfit?.fits || c.cut === growOf(c.def.id) || cutTime > limit) return;
-    const t = performance.now(); cur.recut(0); cutTime = performance.now() - t;
-  }
   function stopView() { viewer?.stop(); viewer = null; waiting = null; }
   // ---------------------------------------------------------------- the winner's scene: zoom in and turn the champion
   const winner = (m) => (m.over ? m.winner?.character : null);
@@ -80,7 +73,7 @@ export function createMeta(app) {
     const b = document.createElement('button'); b.className = 'mbtn primary go-on'; b.innerHTML = `<span><b>DONE</b></span>`;
     b.onclick = () => { sfx('ui_back'); b.remove(); stopView(); node.classList.remove('peek'); }; node.appendChild(b);
   }
-  // ---------------------------------------------------------------- purchases (shared by shop + hero select)
+  // ---------------------------------------------------------------- purchases (shared by shop + tank select)
   function floatText(anchor, text, cls) {
     const r = anchor.getBoundingClientRect(), f = document.createElement('div');
     f.className = 'float-txt ' + cls; f.innerHTML = text;
@@ -93,7 +86,7 @@ export function createMeta(app) {
       sfx('error');
       const card = btn.closest('.card-item, .hero-act') ?? btn; card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
       if (why === 'coins') floatText(btn, `Need ${price - profile.coins} more`, 'bad');
-      if (why === 'hero') floatText(btn, 'Unlock the hero first', 'bad');
+      if (why === 'hero') floatText(btn, 'Unlock the tank first', 'bad');
       return false;
     }
     buy(kind, id); sfx('buy'); setTimeout(() => sfx('coin'), 120);
@@ -142,7 +135,6 @@ export function createMeta(app) {
         back: () => { sfx('ui_back'); api.showMenu(); },
         preview: (c, o) => app.restyle(c, o), click: () => sfx('ui_click'),
         buy: doBuy, equip,
-        shape: (id, s) => { setShape(id, s); if (!shaping) shaping = requestAnimationFrame(() => { shaping = 0; const c = cur?.actors[0]?.character; if (c?.def.id !== id) return; applyShape(c); fit(120); }); }, saveShape: () => { save(); fit(); }, warm: () => { const c = cur?.actors[0]?.character; if (c) warmShape(c); },
       });
       mount(node, 'heroes'); viewer = v; v.mount(node);
     },

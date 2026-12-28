@@ -63,14 +63,8 @@
 .float-txt.bad { color: #ff9a8a; font-size: 17px; }
 @keyframes floatUp { 0% { opacity: 0; transform: translate(-50%, -60%) scale(.7); } 15% { opacity: 1; transform: translate(-50%, -110%) scale(1.1); } 100% { opacity: 0; transform: translate(-50%, -260%) scale(1); } }
 
-/* portraits (palette-driven CSS avatars) */
+/* portraits: a photo of the tank, or its drawing until the photo is ready */
 .portrait { position: relative; display: inline-block; width: var(--sz); height: var(--sz); border-radius: 50%; flex: none; overflow: hidden; background: radial-gradient(circle at 50% 30%, #5a7ad0, #1c2c5a); border: 2px solid rgba(255,255,255,.55); box-shadow: 0 2px 0 rgba(0,0,0,.35); }
-.portrait .p-hair { position: absolute; left: 12%; right: 12%; top: 6%; height: 74%; border-radius: 50% 50% 38% 38%; background: linear-gradient(180deg, var(--hair2), var(--hair)); }
-.portrait.f .p-hair { height: 92%; left: 8%; right: 8%; border-radius: 50% 50% 30% 30%; }
-.portrait .p-face { position: absolute; left: 25%; right: 25%; top: 27%; height: 56%; border-radius: 44% 44% 50% 50%; background: var(--skin); box-shadow: inset 0 -3px 0 rgba(0,0,0,.08); }
-.portrait .p-eye { position: absolute; top: 47%; width: 9%; height: 12%; border-radius: 50%; background: var(--eye); box-shadow: 0 0 0 1.5px #fff; }
-.portrait .p-eye.l { left: 37%; } .portrait .p-eye.r { right: 37%; }
-.portrait .p-mouth { position: absolute; left: 44%; right: 44%; top: 68%; height: 4%; border-radius: 0 0 4px 4px; background: rgba(120, 40, 40, .7); }
 .portrait.photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .portrait.rnd { display: grid; place-items: center; color: #fff; background: radial-gradient(circle at 50% 30%, #6a5ad0, #2a1c5a); }
 .portrait.rnd svg { width: 55%; height: 55%; }
@@ -376,11 +370,3 @@
 /* ---------- body sliders ---------- */
 .hero-act { gap: 8px; position: sticky; bottom: 0; z-index: 2; } .hero-act .body-b { flex: none; }
 .hero-panel:not(.body) { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; pointer-events: auto; padding-right: 6px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.3) transparent; }
-.hero-panel.body { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr; }
-.bsl { display: grid; gap: 2px; }
-.bsl label { display: flex; align-items: center; gap: 12px; height: 36px; font: 400 16px 'Lilita One', sans-serif; }
-.bsl span { width: 74px; }
-.bsl input { flex: 1; min-width: 0; height: 36px; margin: 0; background: none; -webkit-appearance: none; appearance: none; pointer-events: auto; touch-action: none; }
-.bsl input::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: linear-gradient(90deg, rgba(255,255,255,.2), #ff9a1f); }
-.bsl input::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -9px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.5); }
-.bsl-act { display: flex; gap: 8px; align-self: end; } .bsl-act .mbtn { flex: 1; justify-content: center; min-width: 0; padding-left: 6px; padding-right: 6px; }

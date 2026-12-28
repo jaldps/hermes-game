@@ -1,10 +1,10 @@
-// Hero portraits rendered from the real 3D models (each hero in its starter outfit), once at boot, cached as data URLs.
-// Used by the turn strip, the shop, hero select and the setup screens (meta/screens.js portrait() reads the cache and
-// falls back to its CSS sketch until a portrait exists). Rendering goes through the main renderer so tone mapping and
+// Tank portraits rendered from the real 3D models (each tank with its starter kit), once at boot, cached as data URLs.
+// Used by the turn strip, the shop, tank select and the setup screens (meta/screens.js portrait() reads the cache and
+// falls back to an icon until a portrait exists). Rendering goes through the main renderer so tone mapping and
 // colour space match the game; it happens before the first game frame is drawn.
 import * as THREE from 'three';
 import { R } from './render.js';
-import { CHARACTERS, defaultOutfit, createCharacter } from '../characters/index.js';
+import { CHARACTERS, defaultOutfit, createCharacter } from '../tanks/index.js';
 
 const cache = new Map();
 export const portraitURL = (charId) => cache.get(charId) ?? null;
@@ -26,14 +26,13 @@ export function renderPortraits(size = 160) {
     let ch = null;
     try {
       ch = createCharacter(def, defaultOutfit(def.id));
-      ch.setFacing(1); ch.setAnim('pose');
-      for (let i = 0; i < 40; i++) ch.update(1 / 30);
+      ch.setFacing(1); ch.setAnim('aim'); ch.setAim(0.42, 0);
+      for (let i = 0; i < 30; i++) ch.update(1 / 30); ch.root.rotation.y = -0.45;
       scene.add(ch.root); ch.root.updateMatrixWorld(true);
-      const hs = ch.hitShapes, hr = hs.hr || 0.3;
-      const F = Math.max(hr * 3.3, ch.height * 0.24);          // head + a hint of shoulders
+      const F = 3.15, x = 0.2, y = ch.height * 0.52;            // the whole tank, barrel included
       cam.aspect = cv.width / cv.height;
       const d = F / 2 / Math.tan(cam.fov * Math.PI / 360);
-      cam.position.set(hs.hx + 0.08, hs.hy + 0.1, d); cam.lookAt(hs.hx, hs.hy - F * 0.1, 0); cam.updateProjectionMatrix();
+      cam.position.set(x, y + 1.3, d); cam.lookAt(x, y, 0); cam.updateProjectionMatrix();
       r.setRenderTarget(null); r.render(scene, cam);
       const s = cv.height;
       ctx.drawImage(cv, (cv.width - s) / 2, 0, s, s, 0, 0, size, size);

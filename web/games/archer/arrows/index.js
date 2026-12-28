@@ -1,21 +1,21 @@
-// Arrow-type registry (owner: Arrows/VFX/Audio specialist). The core imports ONLY from this file.
+// Shell registry (owner: Arrows/VFX/Audio specialist). Ids and the word 'arrow' in code are save data from the first version. The core imports ONLY from this file.
 // See MODULES.md section 5 for the full interface. Order of ARROWS = order in the in-game tray.
 //
-// Tray (8): Broadhead (standard), Blast (explosive), Tri-Splitter, Bouncer, Driller, Frost, Storm (lightning), Warp (grapple).
+// Tray (8): Standard, High-Explosive, Cluster, Bouncer, Bunker Drill, Frost, Storm (lightning), Warp (teleport).
 // Hidden children: Shard (splitter fragments).
 // Hooks run at the 1/240 s substep; onUpdate must not allocate. onImpact runs on a discrete event and may.
-import { buildArrow, instance, addBomb, addRune, addBall, addDrill, addCrystal, addBolt, addHook } from './models.js';
+import { buildShell, instance, addStripes, addCluster, addBall, addDrill, addCrystal, addCoil, addBeacon } from './models.js';
 import { events } from '../core/events.js';
 
 const ICON = {
-  standard: '<svg viewBox="0 0 32 32"><path d="M4 28 24 8" stroke="#f3e2c0" stroke-width="3" stroke-linecap="round"/><path d="M28 4l-9 3 6 6z" fill="#dfe6ee"/><path d="M4 28l1-7 3 3zM4 28l7-1-3-3z" fill="#e8423f"/></svg>',
-  explosive: '<svg viewBox="0 0 32 32"><path d="M4 28 18 14" stroke="#f3e2c0" stroke-width="3" stroke-linecap="round"/><circle cx="20" cy="12" r="7" fill="#d23a2a"/><circle cx="18" cy="10" r="2.2" fill="#ff8a7a"/><path d="M24 6l3-3" stroke="#ffd27a" stroke-width="2.4" stroke-linecap="round"/><circle cx="27.5" cy="3.5" r="2" fill="#ffd27a"/></svg>',
-  splitter: '<svg viewBox="0 0 32 32"><g stroke="#9fe6ff" stroke-width="2.6" stroke-linecap="round"><path d="M4 28 16 16"/><path d="M16 16 28 6"/><path d="M16 16 29 16"/><path d="M16 16 22 28"/></g><circle cx="16" cy="16" r="3.4" fill="#4fb6ff"/></svg>',
+  standard: '<svg viewBox="0 0 32 32"><g transform="rotate(-40 16 16)"><path d="M4 10.5h14v11H4z" fill="#7d8752"/><path d="M18 10.5c6 .3 9.5 2.8 11.5 5.5-2 2.7-5.5 5.2-11.5 5.5z" fill="#cfd5de"/><path d="M6.5 9.7h3v12.6h-3z" fill="#d9a441"/></g></svg>',
+  explosive: '<svg viewBox="0 0 32 32"><g transform="rotate(-40 16 16)"><path d="M4 10.5h14v11H4z" fill="#d23a2a"/><path d="M18 10.5c6 .3 9.5 2.8 11.5 5.5-2 2.7-5.5 5.2-11.5 5.5z" fill="#3a3e45"/><path d="M6.5 9.7h3v12.6h-3z" fill="#d9a441"/><path d="M12 10.5h2.4v11H12zM15.6 10.5H18v11h-2.4z" fill="#ffd23a"/></g></svg>',
+  splitter: '<svg viewBox="0 0 32 32"><g fill="#4fb6ff"><path d="M3 24.5 11 18l4 5-8 5z"/></g><g fill="#9fe6ff"><path d="m12 14 9-8 7-2-3 7-9 7.5z"/><path d="m16 19 9-2.5 5 1.5-4 4-8.5 2z"/><path d="m8 13 2-8 4-3.5L16 6l-3 8z"/></g></svg>',
   bouncer: '<svg viewBox="0 0 32 32"><path d="M3 26q5-14 10 0t9-8" fill="none" stroke="#c8ff9a" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="3 3"/><circle cx="24" cy="10" r="6" fill="#7dff4a"/><path d="M18.5 9.5h11" stroke="#fff" stroke-width="2"/><circle cx="22" cy="7.5" r="1.6" fill="#fff"/></svg>',
-  driller: '<svg viewBox="0 0 32 32"><path d="M0 22h32v10H0z" fill="#a0703c"/><path d="M0 22h32v3H0z" fill="#6ccf4a"/><path d="M5 5l12 12" stroke="#f3e2c0" stroke-width="3" stroke-linecap="round"/><path d="M15 13l13 15-4-12z" fill="#ffb02a"/><path d="M18 17l4 1M20 20l4 1M22 23l3 1" stroke="#3a2a22" stroke-width="1.6"/></svg>',
+  driller: '<svg viewBox="0 0 32 32"><path d="M0 23h32v9H0z" fill="#a0703c"/><path d="M0 23h32v3H0z" fill="#6ccf4a"/><path d="m4 5 6-4 7 9-6 5z" fill="#6b7280"/><path d="m11 15 6-5 9 18z" fill="#ffb02a"/><path d="m14 18 5-4M17 21l5-3M20 24l3-2" stroke="#3a2a22" stroke-width="1.6"/></svg>',
   frost: '<svg viewBox="0 0 32 32"><g stroke="#bff4ff" stroke-width="2.4" stroke-linecap="round"><path d="M16 3v26M4.7 9.5l22.6 13M4.7 22.5l22.6-13"/><path d="M12 5l4 3 4-3M12 27l4-3 4 3"/></g><circle cx="16" cy="16" r="3.6" fill="#3ab8ff"/></svg>',
   lightning: '<svg viewBox="0 0 32 32"><path d="M6 10q2-6 9-5 3-3 8-1 6 1 5 7z" fill="#8a7ab8"/><path d="M17 11l-6 10h5l-3 9 9-12h-5l3-7z" fill="#ffe94a" stroke="#b06aff" stroke-width="1"/></svg>',
-  warp: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="11" fill="none" stroke="#ff5ad8" stroke-width="2.4" stroke-dasharray="4 3"/><path d="M16 6v14" stroke="#ff9ae8" stroke-width="2.6" stroke-linecap="round"/><path d="M10 16q0 8 6 8t6-8" fill="none" stroke="#ff5ad8" stroke-width="2.8" stroke-linecap="round"/><circle cx="16" cy="6" r="2.6" fill="#fff"/></svg>',
+  warp: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="11" fill="none" stroke="#ff5ad8" stroke-width="2.4" stroke-dasharray="4 3"/><circle cx="16" cy="16" r="6.5" fill="none" stroke="#ff9ae8" stroke-width="2.2"/><path d="m16 10.5 4 5.5-4 5.5-4-5.5z" fill="#fff"/></svg>',
 };
 
 // ---- shared helpers (event-time; may allocate) ----
@@ -75,7 +75,7 @@ events.on('turn:start', (a) => {
 events.on('match:start', () => { frostApi = null; });
 
 /**
- * Arrow def fields (see MODULES.md 5):
+ * Shell def fields (see MODULES.md 5):
  *  id, name, desc, icon, color, price, uses (per match), delay (extra turn delay), hidden
  *  physics { mass, drag, windFactor, gravityScale } — heavier (mass) = less wind drift
  *  damage { base, radius, crater, knockback } · trail { color, width, length, additive, alpha, puff?, puffEvery? }
@@ -83,7 +83,7 @@ events.on('match:start', () => { frostApi = null; });
  */
 export const ARROWS = [
   {
-    id: 'standard', name: 'Broadhead', desc: 'Reliable steel tip. Bonus on direct hits.', icon: ICON.standard, color: '#f3e2c0',
+    id: 'standard', name: 'Standard Shell', desc: 'Solid shot, never runs out. Bonus on direct hits.', icon: ICON.standard, color: '#f3e2c0',
     price: 0, uses: Infinity, delay: 0,
     physics: { mass: 1, drag: 0.012, windFactor: 1, gravityScale: 1 },
     damage: { base: 32, radius: 1.5, crater: 0.9, knockback: 5 },
@@ -91,11 +91,10 @@ export const ARROWS = [
       puff: { count: 1, shape: 'glow', blend: 'add', life: [0.18, 0.3], speed: [0.1, 0.4], size: [0.1, 0.16], grow: 0.4, color: 0xffd27a, alpha: [0.7, 0], drag: 3, scaleCount: false }, puffEvery: 0.035 },
     sfx: { launch: 'release', impact: 'impact_arrow', body: 'impact_body', flight: 'whoosh' },
     vfx: { impact: 'impact_dirt', body: 'impact_body' },
-    stick: true,
-    createModel: () => instance('standard', () => buildArrow({})),
+    createModel: () => instance('standard', () => buildShell({ body: 0x7d8752 })),
   },
   {
-    id: 'explosive', name: 'Blast Arrow', desc: 'Heavy payload. Huge crater, shrugs off wind.', icon: ICON.explosive, color: '#ff6a4a',
+    id: 'explosive', name: 'High-Explosive Shell', desc: 'Heavy payload. Huge crater, shrugs off wind.', icon: ICON.explosive, color: '#ff6a4a',
     price: 0, uses: 2, delay: 160, ai: { weight: 1.6, minTargetHp: 20 },
     physics: { mass: 1.6, drag: 0.02, windFactor: 1, gravityScale: 1.08 },
     damage: { base: 42, radius: 3.4, crater: 3.1, knockback: 13 },
@@ -103,7 +102,7 @@ export const ARROWS = [
       puff: { count: 2, shape: 'puff', blend: 'alpha', life: [0.5, 0.9], speed: [0.2, 0.6], size: [0.12, 0.2], grow: 2.4, color: 0x8a7a72, color2: 0xe8ded5, alpha: [0.75, 0], drag: 2, lift: 0.8, scaleCount: false }, puffEvery: 0.03 },
     sfx: { launch: 'release_heavy', impact: 'explosion', body: 'explosion', flight: 'fuse' },
     vfx: { impact: 'explosion', body: 'explosion' },
-    createModel: () => instance('explosive', () => addBomb(buildArrow({ shaft: 0x3a2a24, fletch: 0xff8a2a, fletch2: 0x2a2a32 }))),
+    createModel: () => instance('explosive', () => addStripes(buildShell({ body: 0xd23a2a, nose: 0x3a3e45, r: 0.13, len: 0.72 }))),
     onImpact(p, hit, api) {
       if (hit.kind === 'void') return lostInVoid(p, hit, api);
       boom(p, hit, api, this.damage, 'explosion', 'explosion');
@@ -112,7 +111,7 @@ export const ARROWS = [
     },
   },
   {
-    id: 'splitter', name: 'Tri-Splitter', desc: 'Splits into three at the top of its arc.', icon: ICON.splitter, color: '#7fd8ff',
+    id: 'splitter', name: 'Cluster Shell', desc: 'Splits into three at the top of its arc.', icon: ICON.splitter, color: '#7fd8ff',
     price: 0, uses: 2, delay: 120, ai: { weight: 1 },
     physics: { mass: 0.9, drag: 0.012, windFactor: 1.1, gravityScale: 1 },
     damage: { base: 24, radius: 1.4, crater: 1.0, knockback: 4 },
@@ -120,7 +119,7 @@ export const ARROWS = [
       puff: { count: 1, shape: 'star', blend: 'alpha', life: [0.25, 0.45], speed: [0.3, 1], size: [0.1, 0.17], color: 0x7fe0ff, color2: 0x4fb6ff, alpha: [1, 0], drag: 3, spin: 6, scaleCount: false }, puffEvery: 0.04 },
     sfx: { launch: 'release', impact: 'impact_shard', body: 'impact_body', flight: 'whoosh_split' },
     vfx: { impact: 'impact_dirt', body: 'impact_body' },
-    createModel: () => instance('splitter', () => addRune(buildArrow({ shaft: 0x2a3a5a, head: 0x9fe6ff, fletch: 0x4fb6ff, fletch2: 0xe8f8ff, headShape: 'tri', glow: 0x2a8acc }), 0x7fd8ff)),
+    createModel: () => instance('splitter', () => addCluster(buildShell({ body: 0x2a4a7a, band: 0x7fd8ff, flat: true, fins: 0x4fb6ff }), 0x9fe6ff)),
     onUpdate(p, dt, api) {
       if (!p.data.split && p.age > 0.25 && p.vy <= 0) {
         p.data.split = true;
@@ -134,17 +133,17 @@ export const ARROWS = [
     },
   },
   {
-    id: 'shard', name: 'Shard', hidden: true, icon: ICON.splitter, color: '#7fd8ff', price: 0, uses: Infinity, delay: 0,
+    id: 'shard', name: 'Bomblet', hidden: true, icon: ICON.splitter, color: '#7fd8ff', price: 0, uses: Infinity, delay: 0,
     physics: { mass: 0.9, drag: 0.012, windFactor: 1.1, gravityScale: 1 },
     damage: { base: 22, radius: 1.5, crater: 1.1, knockback: 4 },
     trail: { color: 0x2ab8ff, width: 0.1, length: 18, additive: true, alpha: 0.9,
       puff: { count: 1, shape: 'glow', blend: 'alpha', life: [0.2, 0.35], speed: [0.1, 0.5], size: [0.08, 0.14], color: 0x5ad0ff, color2: 0x2a8acc, alpha: [0.9, 0], drag: 3, scaleCount: false }, puffEvery: 0.05 },
     sfx: { launch: null, impact: 'impact_shard', body: 'impact_body' },
     vfx: { impact: 'impact_shard', body: 'impact_body' },
-    createModel: () => instance('shard', () => buildArrow({ shaft: 0x2a3a5a, head: 0x9fe6ff, fletch: 0x4fb6ff, fletch2: 0xe8f8ff, headShape: 'tri', glow: 0x2a8acc })),
+    createModel: () => instance('shard', () => buildShell({ body: 0x2a4a7a, nose: 0x9fe6ff, band: 0x7fd8ff, glow: 0x2a8acc, r: 0.07, len: 0.42, fins: 0x4fb6ff })),
   },
   {
-    id: 'bouncer', name: 'Bouncer', desc: 'Bounces off terrain up to 3 times, then pops.', icon: ICON.bouncer, color: '#9dff6a',
+    id: 'bouncer', name: 'Bouncer Shell', desc: 'Bounces off terrain up to 3 times, then pops.', icon: ICON.bouncer, color: '#9dff6a',
     price: 0, uses: 2, delay: 120, ai: { weight: 0.6 },
     physics: { mass: 1.1, drag: 0.01, windFactor: 1, gravityScale: 1.05 },
     damage: { base: 30, radius: 2.1, crater: 1.6, knockback: 7 },
@@ -152,7 +151,7 @@ export const ARROWS = [
       puff: { count: 1, shape: 'ring', blend: 'add', life: [0.3, 0.45], speed: 0, size: 0.1, grow: 2.2, color: 0xd8ffb0, color2: 0x5ad82a, alpha: [0.8, 0], drag: 0, scaleCount: false }, puffEvery: 0.06 },
     sfx: { launch: 'release', impact: 'explosion_small', body: 'explosion_small', flight: 'whoosh_bounce' },
     vfx: { impact: 'explosion_small', body: 'explosion_small' },
-    createModel: () => instance('bouncer', () => addBall(buildArrow({ shaft: 0x2a5a2a, fletch: 0x7dff4a, fletch2: 0xffffff }))),
+    createModel: () => instance('bouncer', () => addBall(buildShell({ body: 0x2a5a2a, flat: true, len: 0.5, r: 0.09, fins: 0x7dff4a }))),
     onImpact(p, hit, api) {
       if (hit.kind === 'void') return lostInVoid(p, hit, api);
       const d = p.vx * hit.nx + p.vy * hit.ny; // < 0 = moving into the surface
@@ -178,7 +177,7 @@ export const ARROWS = [
     },
   },
   {
-    id: 'driller', name: 'Driller', desc: 'Tunnels through rock and detonates underground. Digs foes out of cover.', icon: ICON.driller, color: '#ffb02a',
+    id: 'driller', name: 'Bunker Drill', desc: 'Tunnels through rock and detonates underground. Digs foes out of cover.', icon: ICON.driller, color: '#ffb02a',
     price: 0, uses: 2, delay: 150, ai: { weight: 0.8 },
     physics: { mass: 1.35, drag: 0.016, windFactor: 0.9, gravityScale: 1.04 },
     damage: { base: 36, radius: 2.6, crater: 2.4, knockback: 10 },
@@ -186,7 +185,7 @@ export const ARROWS = [
       puff: { count: 1, shape: 'streak', blend: 'add', life: [0.15, 0.28], speed: [2, 5], spread: 6.28, size: 0.04, color: 0xffe0a0, color2: 0xff7a1a, alpha: [1, 0], gravity: 8, drag: 2, scaleCount: false }, puffEvery: 0.025 },
     sfx: { launch: 'release_heavy', impact: 'explosion_deep', body: 'explosion', flight: 'whoosh_heavy' },
     vfx: { impact: 'drill_blast', body: 'explosion' },
-    createModel: () => instance('driller', () => addDrill(buildArrow({ shaft: 0x4a3a2a, fletch: 0xffb02a, fletch2: 0x2a2a32 }))),
+    createModel: () => instance('driller', () => addDrill(buildShell({ body: 0x5b626c, flat: true, len: 0.74, r: 0.115 }))),
     onUpdate(p, dt, api) {
       const d = p.data;
       if (!d.drill) return true;
@@ -234,7 +233,7 @@ export const ARROWS = [
     },
   },
   {
-    id: 'frost', name: 'Frost Arrow', desc: 'Icy burst. Victims lose most of their next move and act later.', icon: ICON.frost, color: '#8fe8ff',
+    id: 'frost', name: 'Frost Shell', desc: 'Icy burst. Victims lose most of their next move and act later.', icon: ICON.frost, color: '#8fe8ff',
     price: 0, uses: 2, delay: 100, ai: { weight: 0.9 },
     physics: { mass: 1, drag: 0.014, windFactor: 1, gravityScale: 1 },
     damage: { base: 24, radius: 2.4, crater: 0.7, knockback: 3 },
@@ -242,7 +241,7 @@ export const ARROWS = [
       puff: { count: 1, shape: 'star', blend: 'alpha', life: [0.5, 0.9], speed: [0.2, 0.7], size: [0.12, 0.2], color: 0x8fe8ff, color2: 0x2a7aff, alpha: [1, 0], gravity: 1.5, drag: 2, spin: 3, z: [0, 0.6], scaleCount: false }, puffEvery: 0.03 },
     sfx: { launch: 'release', impact: 'frost', body: 'frost', flight: 'whoosh_frost' },
     vfx: { impact: 'frost_burst', body: 'frost_burst' },
-    createModel: () => instance('frost', () => addCrystal(buildArrow({ shaft: 0xe8f4ff, fletch: 0x7fd8ff, fletch2: 0xffffff, nock: 0x3a6aa0 }))),
+    createModel: () => instance('frost', () => addCrystal(buildShell({ body: 0xe8f4ff, band: 0x3a8ad0, flat: true, fins: 0x7fd8ff }))),
     onImpact(p, hit, api) {
       if (hit.kind === 'void') return lostInVoid(p, hit, api);
       boom(p, hit, api, this.damage, 'frost_burst', 'frost');
@@ -260,7 +259,7 @@ export const ARROWS = [
     },
   },
   {
-    id: 'lightning', name: 'Storm Arrow', desc: 'Calls a lightning bolt from the sky onto the nearest foe near impact.', icon: ICON.lightning, color: '#ffe94a',
+    id: 'lightning', name: 'Storm Shell', desc: 'Calls a lightning bolt from the sky onto the nearest foe near impact.', icon: ICON.lightning, color: '#ffe94a',
     price: 0, uses: 1, delay: 180, ai: { weight: 1.2 },
     physics: { mass: 0.85, drag: 0.012, windFactor: 1.2, gravityScale: 0.97 },
     damage: { base: 16, radius: 1.4, crater: 0.6, knockback: 3 },
@@ -269,7 +268,7 @@ export const ARROWS = [
       puff: { count: 1, shape: 'streak', blend: 'add', life: [0.08, 0.16], speed: [3, 7], spread: 6.28, size: 0.05, color: 0xffffff, color2: 0xffe94a, alpha: [1, 0], drag: 4, scaleCount: false }, puffEvery: 0.02 },
     sfx: { launch: 'release', impact: 'zap', body: 'zap', flight: 'crackle' },
     vfx: { impact: 'zap', body: 'zap' },
-    createModel: () => instance('lightning', () => addBolt(buildArrow({ shaft: 0x3a2a5a, fletch: 0xffe94a, fletch2: 0xb06aff, nock: 0xffe94a }))),
+    createModel: () => instance('lightning', () => addCoil(buildShell({ body: 0x3a2a5a, band: 0xffe94a, flat: true, fins: 0xb06aff }))),
     onImpact(p, hit, api) {
       if (hit.kind === 'void') return lostInVoid(p, hit, api);
       boom(p, hit, api, this.damage, 'zap', 'zap');
@@ -285,14 +284,14 @@ export const ARROWS = [
       const topY = by + 18;
       drawBolt(api, bx + (Math.random() - 0.5) * 3, topY, bx, by);
       drawBolt(api, bx + (Math.random() - 0.5) * 3, topY, bx, by);
-      if (tgt) drawBolt(api, hit.x, hit.y, bx, by); // arc from the arrow to the struck foe
+      if (tgt) drawBolt(api, hit.x, hit.y, bx, by); // arc from the shell to the struck foe
       api.explode(bx, by, { base: B.base * p.damageScale, radius: B.radius, crater: B.crater, knockback: B.knockback, owner: p.owner, arrow: p.def.id, vfx: 'lightning_strike', sfx: 'thunder', nx: 0, ny: 1 });
       if (tgt) api.callout('THUNDERSTRUCK!', 'info');
       return 'remove';
     },
   },
   {
-    id: 'warp', name: 'Warp Hook', desc: 'Teleports you to where it lands. Light damage.', icon: ICON.warp, color: '#ff5ad8',
+    id: 'warp', name: 'Warp Shell', desc: 'Teleports you to where it lands. Light damage.', icon: ICON.warp, color: '#ff5ad8',
     price: 0, uses: 1, delay: 220, ai: { weight: 0 },
     physics: { mass: 0.9, drag: 0.012, windFactor: 1.05, gravityScale: 1 },
     damage: { base: 12, radius: 1.3, crater: 0.5, knockback: 3 },
@@ -300,7 +299,7 @@ export const ARROWS = [
       puff: { count: 1, shape: 'ring', blend: 'add', life: [0.35, 0.5], speed: 0, size: 0.14, grow: 0.2, color: 0xffc0f4, color2: 0xff2ab8, alpha: [0.9, 0], drag: 0, spin: 4, scaleCount: false }, puffEvery: 0.05 },
     sfx: { launch: 'release', impact: 'warp', body: 'impact_body', flight: 'whoosh_warp' },
     vfx: { impact: 'warp_in', body: 'impact_body' },
-    createModel: () => instance('warp', () => addHook(buildArrow({ shaft: 0x3a1a3a, fletch: 0xff5ad8, fletch2: 0xffffff }))),
+    createModel: () => instance('warp', () => addBeacon(buildShell({ body: 0x4a1a4a, band: 0xff5ad8, flat: true, len: 0.6 }))),
     onImpact(p, hit, api) {
       if (hit.kind === 'void') { api.fx('warp_out', hit.x, hit.y); api.sfx('error'); return lostInVoid(p, hit, api); }
       if (hit.kind === 'actor') { boom(p, hit, api, this.damage, 'impact_body', 'impact_body'); return 'remove'; }

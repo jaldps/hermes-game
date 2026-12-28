@@ -1,6 +1,6 @@
 // Clothes are cut on the body they were drawn for and then carried over to the rider's body, point by point:
 // every cloth vertex keeps its place above the same spot of skin, so cut, edges and smoothness are the same on any figure.
-import { scalp } from '../../archer/characters/realbody.js';
+import { scalp } from './base/realbody.js';
 import { cupOf } from './body.js';
 
 const N = scalp.N;

@@ -1,13 +1,11 @@
-// Menu, hero select, campaign ladder, match setup, pause, settings, hot-seat handover and results screens
+// Menu, tank select, campaign ladder, match setup, pause, settings, hot-seat handover and results screens
 // (owner: Meta specialist). Pure DOM over the live 3D scene; flow/wiring lives in index.js.
-import { CHARACTERS, getCharacter, getOutfit, outfitsFor, PERK_TYPES, computeStats } from '../characters/index.js';
-import { SLIDERS, SLIDER_MAX, minOf, shapeOf, ownShape } from '../characters/shape.js';
+import { CHARACTERS, getCharacter, getOutfit, outfitsFor, PERK_TYPES, computeStats } from '../tanks/index.js';
 import { MAPS, getMap } from '../maps/index.js';
 import { profile, xpForLevel, owns, priceOf, blocker, rewardLines } from './progression.js';
 import { CAMPAIGN, DIFFS } from './modes.js';
 
 export const ICONS = {
-  body: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.6"/><circle cx="9" cy="17" r="2.6"/></svg>',
   eye: '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/></svg>',
   coin: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#e8a21a"/><circle cx="12" cy="11.3" r="9.6" fill="#ffc83a"/><circle cx="12" cy="11.3" r="6.8" fill="#ffdf6a" stroke="#e8a21a" stroke-width="1.4"/><path d="M12 7v8.6M9.6 9h3.9a1.5 1.5 0 0 1 0 3h-2.9a1.5 1.5 0 0 0 0 3h3.9" stroke="#c07a10" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>',
   star: '<svg viewBox="0 0 24 24"><path d="m12 2 3 6.6 7.2.8-5.4 4.9 1.5 7.1L12 17.8 5.7 21.4l1.5-7.1L1.8 9.4 9 8.6z"/></svg>',
@@ -20,7 +18,7 @@ export const ICONS = {
   flag: '<svg viewBox="0 0 24 24"><path d="M5 21V4h11l-2 4 2 4H7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>',
   duo: '<svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3.4" fill="currentColor"/><circle cx="16.5" cy="9" r="3" fill="currentColor"/><path d="M2 20c.6-4 3-6 6-6s5.4 2 6 6zm12.5 0c-.3-2.2-1-3.7-2-4.8 1-.8 2.4-1.2 4-1.2 2.7 0 4.6 1.8 5.1 6z" fill="currentColor"/></svg>',
   lock: '<svg viewBox="0 0 24 24"><path d="M7 10V7a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="2.6"/><rect x="4.5" y="10" width="15" height="11" rx="2.5" fill="currentColor"/></svg>',
-  bow: '<svg viewBox="0 0 24 24"><path d="M6 3c7 3 10 8 9 15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M6 3 15 18" stroke="currentColor" stroke-width="1.2"/><path d="M3 20 20 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M20 5l-4.5 1 3.5 3.5z" fill="currentColor"/></svg>',
+tank: '<svg viewBox="0 0 24 24"><path d="M2.5 14.5h19l-2 4.6a2 2 0 0 1-1.8 1.1H6.3a2 2 0 0 1-1.8-1.1z" fill="currentColor"/><path d="M4.5 13 6 10h2l1.2-3h5.2l1 2 6.8-3 .8 1.7L16 11.5l3 .5.8 1z" fill="currentColor"/><g fill="#1a1030"><circle cx="8" cy="17" r="1.2"/><circle cx="12" cy="17" r="1.2"/><circle cx="16" cy="17" r="1.2"/></g></svg>',
   wind: '<svg viewBox="0 0 24 24"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h8" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>',
   phone: '<svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="18" r="1.3" fill="currentColor"/></svg>',
   check: '<svg viewBox="0 0 24 24"><path d="m4 12.5 5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -30,15 +28,14 @@ export const ICONS = {
 export const hex = (n) => '#' + ((n ?? 0x888888) >>> 0).toString(16).padStart(6, '0').slice(-6);
 export const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 
-/** Portraits rendered from the 3D hero models come from the core (core/portraits.js); until then a CSS sketch. */
+/** Portraits rendered from the 3D tanks come from the core (core/portraits.js); until then an icon. */
 let portraitSrc = null;
 export function setPortraitSource(fn) { portraitSrc = fn; }
-/** Hero portrait: the rendered 3D bust when available, else a stylized CSS sketch from the palette. */
+/** Tank portrait: the rendered 3D picture when available, else an icon in its main colour. */
 export function portrait(def, size = 46, cls = '') {
   const url = portraitSrc?.(def.id);
   if (url) return `<span class="portrait photo ${cls}" style="--sz:${size}px"><img src="${url}" alt="${def.name}"></span>`;
-  const P = def.palette;
-  return `<span class="portrait ${def.gender === 'f' ? 'f' : 'm'} ${cls}" style="--sz:${size}px;--skin:${hex(P.skin)};--hair:${hex(P.hair)};--hair2:${hex(P.hair2 ?? P.hair)};--eye:${hex(P.eyes)}"><i class="p-hair"></i><i class="p-face"></i><i class="p-eye l"></i><i class="p-eye r"></i><i class="p-mouth"></i></span>`;
+  return `<span class="portrait sketch ${cls}" style="--sz:${size}px;color:${hex(def.palette.skin)}">${ICONS.tank}</span>`;
 }
 export function perkBadge(outfit, short = false) {
   const T = PERK_TYPES[outfit.type] ?? {};
@@ -66,7 +63,7 @@ const STAT_RANGES = { hp: [80, 140], move: [5.5, 12.5], wind: [0, 0.6], draw: [0
 export function statBars(def, outfit) {
   const s = computeStats(def, outfit), draw = 1.5 / s.drawTime;
   const bar = (label, v, [a, b], txt) => `<div class="sbar"><small>${label}</small><span><i style="--k:${Math.max(0.06, Math.min(1, (v - a) / (b - a))).toFixed(3)}"></i></span><b>${txt}</b></div>`;
-  return `<div class="sbars">${bar('HP', s.maxHp, STAT_RANGES.hp, s.maxHp)}${bar('MOVE', s.moveGauge, STAT_RANGES.move, s.moveGauge.toFixed(1))}${bar('WIND RES', s.windResist, STAT_RANGES.wind, Math.round(s.windResist * 100) + '%')}${bar('DRAW', draw, STAT_RANGES.draw, Math.round(draw * 100))}</div>`;
+  return `<div class="sbars">${bar('HP', s.maxHp, STAT_RANGES.hp, s.maxHp)}${bar('MOVE', s.moveGauge, STAT_RANGES.move, s.moveGauge.toFixed(1))}${bar('WIND RES', s.windResist, STAT_RANGES.wind, Math.round(s.windResist * 100) + '%')}${bar('LOAD', draw, STAT_RANGES.draw, Math.round(draw * 100))}</div>`;
 }
 const diffPill = (d) => `<span class="diff d-${d}">${d.toUpperCase()}</span>`;
 const campaignStars = () => CAMPAIGN.reduce((s, S) => s + (profile.campaign.stars[S.id] ?? 0), 0);
@@ -93,7 +90,7 @@ export function menuScreen(h) {
           <button class="mbtn hotseat">${ICONS.duo}<span><b>2 PLAYERS</b><small>One phone</small></span></button>
         </div>
         <div class="row2">
-          <button class="mbtn small heroes-b">${ICONS.bow}<span><b>HEROES</b></span></button>
+          <button class="mbtn small heroes-b">${ICONS.tank}<span><b>TANKS</b></span></button>
           <button class="mbtn small shop gold">${ICONS.bag}<span><b>SHOP</b></span></button>
         </div>
       </div>
@@ -110,35 +107,22 @@ export function menuScreen(h) {
   return node;
 }
 
-// ------------------------------------------------------------------ hero select (3D turntable on the right)
+// ------------------------------------------------------------------ tank select (3D turntable on the right)
 export function heroScreen(h) {
-  let sel = profile.equipped.char, outSel = profile.equipped.outfit[sel], body = false;
+  let sel = profile.equipped.char, outSel = profile.equipped.outfit[sel];
   const node = el('<section class="screen heroes"></section>'); node.appendChild(h.bar);
-  // body sliders: they take the place of the hero list while open
-  const bodyPanel = (def) => {
-    const list = SLIDERS[def.gender], now = shapeOf(sel), panel = node.querySelector('.hero-panel');
-    panel.classList.add('body'); panel.innerHTML = `<div class="hi-head"><small>Body</small><b>${def.name}</b></div>
-      <div class="bsl">${list.map(([k, n]) => `<label><span>${n}</span><input type="range" min="${minOf(sel, k)}" max="${SLIDER_MAX}" step="0.05" value="${now[k]}" data-k="${k}" aria-label="${n}"></label>`).join('')}</div>
-      <div class="bsl-act"><button class="mbtn small b-min"><span><b>MINIMUM</b></span></button><button class="mbtn small b-own"><span><b>ORIGINAL</b></span></button><button class="mbtn small b-max"><span><b>MAXIMUM</b></span></button><button class="mbtn small primary b-done">${ICONS.check}<span><b>DONE</b></span></button></div>`;
-    const inputs = [...panel.querySelectorAll('input')], set = (s) => { inputs.forEach((i) => (i.value = s[i.dataset.k])); h.click(); };
-    const all = (v) => Object.fromEntries(list.map(([k]) => [k, v]));
-    inputs.forEach((i) => { i.oninput = () => { now[i.dataset.k] = +i.value; h.shape(sel, { ...now }); }; i.onchange = () => h.saveShape(); });
-    const go = (s, own) => { Object.assign(now, s); set(s); h.shape(sel, own ? null : { ...now }); h.saveShape(); };
-    panel.querySelector('.b-min').onclick = () => go(Object.fromEntries(list.map(([k]) => [k, minOf(sel, k)]))); panel.querySelector('.b-max').onclick = () => go(all(SLIDER_MAX)); panel.querySelector('.b-own').onclick = () => go(ownShape(sel), true);
-    panel.querySelector('.b-done').onclick = () => { body = false; h.click(); render(); };
-  };
   const render = () => {
     const def = getCharacter(sel), outs = outfitsFor(sel), out = getOutfit(outSel) ?? outs[0];
     const ownHero = owns('chars', sel), ownOut = owns('outfits', out.id);
     const isEq = profile.equipped.char === sel && profile.equipped.outfit[sel] === out.id;
     const at = node.querySelector('.hero-panel')?.scrollTop ?? 0; let action;
     if (!ownHero) action = `<button class="mbtn primary act-buy ${blocker('chars', sel) === 'coins' ? 'poor' : ''}">${ICONS.coin}<span><b>UNLOCK ${priceOf('chars', sel)}</b></span></button>`;
-    else if (!ownOut) action = `<button class="mbtn primary act-buy ${blocker('outfits', out.id) === 'coins' ? 'poor' : ''}">${ICONS.coin}<span><b>BUY OUTFIT ${priceOf('outfits', out.id)}</b></span></button>`;
+    else if (!ownOut) action = `<button class="mbtn primary act-buy ${blocker('outfits', out.id) === 'coins' ? 'poor' : ''}">${ICONS.coin}<span><b>BUY KIT ${priceOf('outfits', out.id)}</b></span></button>`;
     else action = isEq ? `<button class="mbtn primary act-ok">${ICONS.check}<span><b>READY</b></span></button>` : `<button class="mbtn primary act-eq">${ICONS.check}<span><b>SELECT</b></span></button>`;
     node.innerHTML = `
       <header class="topbar">
         <button class="pill-btn back" aria-label="Back">${ICONS.left}</button>
-        <h2>HEROES</h2><div class="spacer"></div>
+        <h2>TANKS</h2><div class="spacer"></div>
         <div class="pill coins">${ICONS.coin}<b>${profile.coins}</b></div>
       </header>
       <div class="hero-panel">
@@ -149,11 +133,10 @@ export function heroScreen(h) {
         </div>
         <div class="outfit-row">${outs.map((o) => `<button class="ochip ${o.id === out.id ? 'on' : ''} ${owns('outfits', o.id) ? '' : 'locked'}" data-id="${o.id}">${perkIcon(o)}<span><b>${o.name}</b><small>${owns('outfits', o.id) ? (PERK_TYPES[o.type]?.label ?? '') : `${ICONS.coin}${o.price}`}</small></span></button>`).join('')}</div>
         <div class="perk-line">${perkBadge(out)}</div>
-        <div class="hero-act">${action}<button class="mbtn small body-b">${ICONS.body}<span><b>BODY</b></span></button></div>
+        <div class="hero-act">${action}</div>
       </div>
-      <p class="turn-hint">${ICONS.left} drag to turn · pinch to zoom ${ICONS.right}</p>`; node.appendChild(h.bar); if (!body) node.querySelector('.hero-panel').scrollTop = at;
-    node.querySelector('.back').onclick = () => { if (!body) return h.back(); body = false; h.click(); render(); };
-    if (body) return bodyPanel(def); node.querySelector('.body-b').onclick = () => { body = true; h.click(); render(); setTimeout(h.warm, 60); };
+      <p class="turn-hint">${ICONS.left} drag to turn · pinch to zoom ${ICONS.right}</p>`; node.appendChild(h.bar); node.querySelector('.hero-panel').scrollTop = at;
+    node.querySelector('.back').onclick = h.back;
     node.querySelectorAll('.htile').forEach((b) => (b.onclick = () => { sel = b.dataset.id; outSel = profile.equipped.outfit[sel]; h.click(); h.preview(sel, outSel); render(); }));
     node.querySelectorAll('.ochip').forEach((b) => (b.onclick = () => { outSel = b.dataset.id; h.click(); h.preview(sel, outSel); render(); }));
     const q = (s) => node.querySelector(s);
@@ -282,7 +265,7 @@ export function pauseScreen(h, quality) {
       <button class="mbtn small quit">${ICONS.left}<span><b>QUIT TO MENU</b></span></button>
       <button class="mbtn small home">${ICONS.home}<span><b>ARCADE</b></span></button>
     </div>
-    <p class="hint">Drag near your archer to aim · hold FIRE to draw, release to shoot. The marker on the power bar is your last shot — adjust for the wind!</p>
+    <p class="hint">Drag near your tank to aim · hold FIRE to load, release to shoot. The marker on the power bar is your last shot. Adjust for the wind!</p>
   </div></section>`);
   node.querySelector('.resume').onclick = h.resume;
   node.querySelector('.quit').onclick = h.quit;
@@ -300,7 +283,7 @@ export function settingsScreen(h, quality) {
       <button class="mbtn small quality"><span><b>GRAPHICS: ${quality.toUpperCase()}</b></span></button>
       <button class="mbtn small sound"><span><b>SOUND: ${h.muted() ? 'OFF' : 'ON'}</b></span></button>
     </div>
-    <div class="stats"><div><small>MATCHES</small><b>${t.matches}</b></div><div><small>WINS</small><b>${t.wins}</b></div><div><small>HEADSHOTS</small><b>${t.headshots}</b></div><div><small>DAMAGE</small><b>${t.damage ?? 0}</b></div></div>
+    <div class="stats"><div><small>MATCHES</small><b>${t.matches}</b></div><div><small>WINS</small><b>${t.wins}</b></div><div><small>TURRET HITS</small><b>${t.headshots}</b></div><div><small>DAMAGE</small><b>${t.damage ?? 0}</b></div></div>
     <button class="mbtn primary back"><span><b>DONE</b></span></button>
   </div></section>`);
   node.querySelector('.back').onclick = h.back;
@@ -357,7 +340,7 @@ export function resultsScreen(summary, reward, h) {
         <div class="duel">${portrait(getCharacter(meA.charId), 40, meA.alive ? '' : 'ko')}<b>${meA.name}</b><span class="hpk">${meA.hp} HP</span><em>VS</em><span class="hpk">${foeA.hp} HP</span><b>${foeA.name}</b>${portrait(getCharacter(foeA.charId), 40, foeA.alive ? '' : 'ko')}</div>
         <div class="stats">
           <div><small>DAMAGE</small><b data-n="${meA.damage}">0</b></div>
-          <div><small>HEADSHOTS</small><b data-n="${meA.headshots}">0</b></div>
+          <div><small>TURRET HITS</small><b data-n="${meA.headshots}">0</b></div>
           <div><small>ACCURACY</small><b data-n="${acc}" data-s="%">0%</b></div>
           <div><small>SHOTS</small><b data-n="${meA.shots}">0</b></div>
         </div>

@@ -1,7 +1,7 @@
 // Women's hair for the riders: a fitted hairline plus continuous, softly ridged surfaces (loose hair, combed-back hair, tails, braids).
 import * as THREE from 'three';
-import { scalp } from '../../archer/characters/realbody.js';
-import { tint, mix } from '../../archer/characters/parts.js';
+import { scalp } from './base/realbody.js';
+import { tint, mix } from './base/parts.js';
 
 const cl = (v) => Math.min(1, Math.max(0, v)), sm = (a, b, x) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2 * t); }, lerp = (a, b, t) => a + (b - a) * t;
 const hash = (n) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); }, noise = (x) => { const i = Math.floor(x), f = x - i; return lerp(hash(i), hash(i + 1), f * f * (3 - 2 * f)); };

@@ -1,26 +1,26 @@
-// Hero viewer: close full-body look at a hero with finger controls, shared by hero select, shop, and the winner's scene.
-// Drag turns the hero (and moves the view up / down once zoomed in), pinch / wheel / buttons zoom, STAND / WALK switches the animation.
-// It only fills `match.view` (read by Match._viewCam every frame) and turns the hero's root.
+// Tank viewer: close look at a tank with finger controls, shared by tank select, shop, and the winner's scene.
+// Drag turns the tank (and moves the view up / down once zoomed in), pinch / wheel / buttons zoom, PARKED / DRIVE switches the animation.
+// It only fills `match.view` (read by Match._viewCam every frame) and turns the tank's root.
 import { clamp, damp } from '../core/util.js';
 
 const MAX = 5;
 const I = {
-  stand: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="4" r="2.6"/><path d="M8.6 8h6.8l1.2 7h-2l-.7 7h-3.8l-.7-7h-2z"/></svg>',
-  walk: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="3.8" r="1.7" fill="currentColor"/><path d="M12.5 8.5l-.8 6M12.5 8.5L9 11.5M12.5 8.5l4 3.2M11.7 14.5l3.6 3 .9 4M11.7 14.5l-1.6 3.8-3.1 2.8"/></svg>',
+  stand: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M9.5 17V7.5h3.4a2.9 2.9 0 0 1 0 5.8H9.5" stroke-linejoin="round"/></svg>',
+  walk: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="12" width="19" height="7" rx="3.5"/><path d="M6 12V8h8v4M14 9l7-2.5"/><circle cx="7" cy="15.5" r=".6"/><circle cx="12" cy="15.5" r=".6"/><circle cx="17" cy="15.5" r=".6"/></svg>',
   full: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
 };
 
-/** o: { match(), hero(match) -> Character, frac (hero's place across the screen, 0..1), top, bottom (screen fractions kept for head and feet),
+/** o: { match(), hero(match) -> Character, frac (its place across the screen, 0..1), top, bottom (screen fractions kept above and below),
  *       base: { H, feet } | null (start from this framing), yaw, spin (slow turn until the first touch), walk, solo(on) | null, click } */
 export function createViewer(o) {
   const v = { zoom: 1, pan: 0, frac: o.frac ?? 0.5, top: o.top ?? 0.07, bottom: o.bottom ?? 0.86, base: o.base ?? null, anim: 'pose', rate: 5 };
   const p = new Map(); let node = null, raf = 0, last = 0, yaw = o.yaw ?? -0.42, vel = 0, touched = false, gap = 0, solo = false;
   const touch = () => { if (!touched) { touched = true; node?.classList.add('used'); } v.rate = 14; };
   /** zoom about a height on the screen (0 top .. 1 bottom): what is there stays there */
-  const zoomTo = (z, f = 0.34) => { if (v.base) f = Math.min(f, 0.36);   // from the wide winner shot: towards the hero's head, not the ground
+  const zoomTo = (z, f = 0.34) => { if (v.base) f = Math.min(f, 0.36);   // from the wide winner shot: towards the turret, not the ground
     z = clamp(z, 1, MAX); const H = v.H ?? 3; v.pan += (f - 0.5) * (H / z - H / v.zoom); v.zoom = z; if (z === 1) v.pan = 0; };
   const bar = document.createElement('div'); bar.className = 'viewbar';
-  bar.innerHTML = `${o.walk ? `<span class="seg"><button data-v="pose" class="on">${I.stand}STAND</button><button data-v="walk">${I.walk}WALK</button></span>` : ''}<span class="seg"><button data-v="out" aria-label="Zoom out">−</button><button data-v="in" aria-label="Zoom in">+</button></span>${o.solo ? `<span class="seg"><button data-v="solo" aria-label="Full view">${I.full}</button></span>` : ''}`;
+  bar.innerHTML = `${o.walk ? `<span class="seg"><button data-v="pose" class="on">${I.stand}PARKED</button><button data-v="walk">${I.walk}DRIVE</button></span>` : ''}<span class="seg"><button data-v="out" aria-label="Zoom out">−</button><button data-v="in" aria-label="Zoom in">+</button></span>${o.solo ? `<span class="seg"><button data-v="solo" aria-label="Full view">${I.full}</button></span>` : ''}`;
   bar.addEventListener('click', (e) => {
     const b = e.target.closest('[data-v]'); if (!b) return; const k = b.dataset.v; touch(); o.click?.();
     if (k === 'in' || k === 'out') zoomTo(v.zoom * (k === 'in' ? 1.45 : 1 / 1.45));

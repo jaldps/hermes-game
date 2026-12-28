@@ -52,23 +52,7 @@ function spikes(ctx, n, len, lift, w = 0.022, seed = 3) {
     const p = [sx * H.hw, H.cy + 0.02 + cy * (H.top - H.cy - 0.02), H.cz + cz * H.hd], l = len * (0.7 + 0.6 * r()), d = [sx * 0.7, cy * lift + 0.12, cz * 0.5 - 0.45 + (cz > 0.3 ? 0.9 : 0)];
     lock(ctx, [p, [p[0] + d[0] * l * 0.4, p[1] + d[1] * l * 0.6, p[2] + d[2] * l * 0.4], [p[0] + d[0] * l, p[1] + d[1] * l * 0.8, p[2] + d[2] * l]], w, w * 0.45, tint(mix(C.hair, C.hair2, r() * 0.7), 0.9 + 0.2 * r()), 0.08, { bind: 'head', n: 3, m: 3, up: true }); }
 }
-/** High ponytail: hair combed back into a gold ring, long tail down the back. */
-function pony(ctx, o) {
-  const { H } = ctx.real, { C } = ctx, r = rnd(o.seed), hh = H.top - H.cy; cap(ctx, mix(C.hair, C.hair2, 0.45), o.hl, 0.013);
-  const rt = [0, H.top + 0.005, H.cz - H.hd * 0.62];
-  for (let i = 0; i < 26; i++) { const a = i / 26 * 6.28; const p = [Math.sin(a) * H.hw * 1.02, H.cy + hh * (0.3 + 0.32 * Math.max(0, Math.cos(a))), H.cz + Math.cos(a) * H.hd * (Math.cos(a) > 0 ? 0.93 : 1)]; lock(ctx, [p, [p[0] * 0.8, (p[1] + H.top) / 2 + hh * 0.22, p[2] * 0.6 + rt[2] * 0.4], rt], 0.026, 0.007, tint(mix(C.hair, C.hair2, r() * 0.7), 0.9 + 0.2 * r()), 0.6, { bind: 'head', n: 9 }); }
-  for (let i = 0; i < 60; i++) { const a = r() * 6.28, q = Math.sqrt(r()), dx = Math.sin(a) * q * 0.13, dz = Math.cos(a) * q * 0.075, l = o.len * (0.76 + 0.24 * r()), ph = r() * 6; lock(ctx, [rt, [dx * 0.5, rt[1] + 0.07 + 0.03 * r(), rt[2] - 0.08 + dz * 0.4], [dx * 1.1, H.cy, rt[2] - 0.17 + dz], [dx * 1.2 + o.wave * Math.sin(ph), H.cy - l * 0.45, rt[2] - 0.17 + dz], [dx * 0.9 + o.wave * Math.sin(ph + 3), H.cy - l * 0.8, rt[2] - 0.14 + dz], [dx * 0.6, H.cy - l, rt[2] - 0.17 + dz]], 0.031, 0.007, tint(mix(C.hair, C.hair2, r()), 0.88 + 0.25 * r()), o.tail, { n: 14, c: [0, rt[2] - 0.1] }); }
-  if (o.wisps) for (const s of [1, -1]) lock(ctx, [[s * 0.05, H.top - hh * 0.12, H.cz + H.hd * 0.8], [s * H.hw * 0.86, H.cy + hh * 0.4, H.cz + H.hd * 0.86], [s * H.hw * 1.12, H.cy - 0.05, H.cz + H.hd * 0.55], [s * H.hw * 1.0, H.cy - 0.17, H.cz + H.hd * 0.62]], 0.011, 0.005, C.hair2, 0.1, { bind: 'head' });
-  const g = new THREE.TorusGeometry(0.036, 0.014, 8, 18).rotateX(0.9).translate(rt[0], rt[1] + 0.03, rt[2] - 0.03); ctx.rig.add('head', g, C.gold, { metal: 0.9, rough: 0.25 });
-}
 const STYLE = {
-  vela(ctx) { cap(ctx, ctx.C.hair, 0.66, 0.02); mane(ctx, { n: 56, len: 0.82, vol: 0.085, wave: 0.028, open: 62, part: 1, fringe: 12, seed: 5 }); },
-  straight(ctx) { cap(ctx, ctx.C.hair, 0.62, 0.016); mane(ctx, { n: 64, len: 1.12, vol: 0.05, wave: 0.0025, open: 56, part: 0.6, fringe: 0, seed: 17, tail: 0.55 }); },
-  highpony(ctx) { pony(ctx, { len: 1.25, wave: 0.004, seed: 23, hl: 0.55, tail: 0.45 }); },
-  nyx(ctx) { cap(ctx, ctx.C.hair, 0.66, 0.02); mane(ctx, { n: 56, len: 1.05, vol: 0.06, wave: 0.008, open: 66, part: -1, fringe: 14, seed: 11, tail: 0.4 }); },
-  gothpony(ctx) { pony(ctx, { len: 1.05, wave: 0.016, seed: 29, hl: 0.5, tail: 0.35, wisps: true }); },
-  winepony(ctx) { pony(ctx, { len: 0.74, wave: 0.016, seed: 29, hl: 0.5, tail: 0.35, wisps: true }); },   // same high ponytail, waist length
-  sahra(ctx) { pony(ctx, { len: 0.97, wave: 0.03, seed: 21, hl: 0.5, tail: 0.2, wisps: true }); },
   brock(ctx) { cap(ctx, ctx.C.hair, 0.64, 0.006, 0.12); if (!ctx.C.hatOn) spikes(ctx, 420, 0.05, 0.7, 0.008, 4); },
   kaito(ctx) { cap(ctx, ctx.C.hair, 0.55, 0.01, 0.02); if (!ctx.C.hatOn) spikes(ctx, 420, 0.11, 0.5, 0.0095, 9); },
   bjorn(ctx) {
@@ -78,5 +62,5 @@ const STYLE = {
     for (const s of [1, -1]) for (let k = 0; k < 3; k++) lock(ctx, [[s * 0.004, H.cy - 0.072 - k * 0.003, H.zf + 0.012], [s * 0.035, H.cy - 0.078 - k * 0.004, H.zf + 0.012], [s * 0.066, H.cy - 0.11 - k * 0.006, H.zf - 0.018], [s * 0.075, H.cy - 0.17, H.zf - 0.03]], 0.012, 0.009, k % 2 ? C.hair : C.hair2, 0.1, { bind: 'head', n: 6, rough: 0.6 });
   },
 };
-export { lock, cap, mane, spikes, pony };
-export function buildHair(ctx, style) { STYLE[style ?? ctx.def.id]?.(ctx); }
+export { lock, cap, mane };
+export function buildHair(ctx, style) { STYLE[style]?.(ctx); }

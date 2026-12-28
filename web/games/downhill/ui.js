@@ -72,10 +72,10 @@ function bodyPanel(b) {
   const dots = (a, list, cur) => strip('s-' + a, list.map((c, i) => `<button class="dot ${cur === i ? 'on' : ''}" data-a="${a}" data-v="${i}" style="background:${Array.isArray(c) ? `linear-gradient(135deg,${hex(c[1])} 45%,${hex(c[2])} 55%)` : hex(c)}" aria-label="${Array.isArray(c) ? c[0] : 'Skin ' + (i + 1)}"></button>`).join(''));
   if (b.part === 'hair') return top + strip('s-hair', b.hairs.map((n, i) => `<button class="opt ${b.hair === i ? 'on' : ''}" data-a="hair" data-v="${i}">${n}</button>`).join('')) + dots('color', b.colors, b.color);
   if (b.part === 'face') return top + strip('s-face', Array.from({ length: b.faces }, (_, i) => `<button class="opt ${b.face === i ? 'on' : ''}" data-a="face" data-v="${i}">Face ${i + 1}</button>`).join('')) + dots('skin', b.skins, b.skin);
-  return top + `<div class="sl">${b.sliders.map(([k, n, v]) => `<label><span>${n}</span><input type="range" min="0" max="1.4" step="0.05" value="${v}" data-k="${k}"></label>`).join('')}</div><div class="chips lo"><button data-a="shape" data-v="0">Natural</button><button data-a="shape" data-v="1">Default</button><button data-a="shape" data-v="1.4">Maximum</button></div>`;
+  return top + `<div class="sl">${b.sliders.map(([k, n, v]) => `<label><span>${n}</span><input type="range" min="0" max="1" step="0.05" value="${v}" data-k="${k}"></label>`).join('')}</div><div class="chips lo">${b.presets.map(([n, v]) => `<button data-a="shape" data-v="${v}">${n}</button>`).join('')}</div>`;
 }
 function wearPanel(w, coins) {
-  return chips('part', w.slots, w.slot) + strip('s-' + w.slot, w.list.map((p) => `<button class="it ${p.on ? 'on' : ''}" data-a="try" data-v="${p.id}"><i style="background:linear-gradient(135deg,${hex(p.sw[0])} 50%,${hex(p.sw[1])} 50%)"></i><b>${p.name}</b><small class="${p.kind}">${p.tag}</small><em>${p.owned ? (p.on ? 'Wearing' : 'Owned') : ICON.coin + fmt(p.cost)}</em></button>`).join(''))
+  return chips('part', w.slots, w.slot) + strip('s-' + w.slot, w.list.map((p) => `<button class="it ${p.on ? 'on' : ''}" data-a="try" data-v="${p.id}"><i style="background:linear-gradient(135deg,${hex(p.sw[0])} 50%,${hex(p.sw[1])} 50%)"></i><b>${p.name}</b><em>${p.owned ? (p.on ? 'Wearing' : 'Owned') : ICON.coin + fmt(p.cost)}</em></button>`).join(''))
     + (w.pay ? `<button class="btn sm buy ${coins < w.pay ? 'off' : ''}" data-a="pay">${coins < w.pay ? 'You need ' : 'Buy what you try on '}${ICON.coin}${fmt(w.pay)}</button>` : '<p class="tip">Tap to try on. Drag the rider to turn.</p>');
 }
 export function menu(s) {

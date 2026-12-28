@@ -46,7 +46,7 @@ export const VFX = {
     flash: { color: 0xfff0a0, intensity: 50, radius: 10, life: 0.2 },
     shake: 0.5,
   },
-  // played by core/match.js on top of the arrow's own impact whenever someone takes damage (at the victim's body)
+  // played by core/match.js on top of the shell's own impact whenever someone takes damage (at the victim's body)
   impact_hit: {
     emitters: [
       { count: 1, shape: 'glow', blend: 'add', life: 0.3, speed: 0, size: 2.2, grow: 1.5, color: 0xffe6b0, alpha: [0.75, 0], zBias: -1.6, scaleCount: false },
@@ -108,11 +108,25 @@ export const VFX = {
       { count: 2, shape: 'puff', blend: 'alpha', life: [0.3, 0.5], speed: [0.3, 1], dir: UP, spread: 2.0, size: [0.08, 0.14], grow: 2.0, color: 'terrain', color2: 0xf2ebe0, colorJitter: 0.5, alpha: [0.8, 0], drag: 3 },
     ],
   },
-  muzzle: {
+  muzzle: { // cannon flash: a tongue of fire along the barrel and smoke rolling off it
     emitters: [
-      { count: 6, shape: 'streak', blend: 'add', life: [0.12, 0.22], speed: [3, 6], dir: 'input', spread: 0.6, size: 0.06, color: 0xffffff, alpha: [1, 0], drag: 6 },
-      { count: 4, shape: 'puff', blend: 'alpha', life: [0.25, 0.45], speed: [0.6, 1.6], dir: 'input', spread: 1.4, size: [0.08, 0.14], grow: 2.2, color: 0xffffff, alpha: [0.7, 0], drag: 4 },
+      { count: 7, shape: 'puff', blend: 'alpha', life: [0.5, 1.0], speed: [1.5, 5], dir: 'input', spread: 0.7, size: [0.16, 0.28], grow: 2.6, color: 0xf4efe6, color2: 0xa8a29a, colorJitter: 0.4, alpha: [0.85, 0], drag: 4.5, lift: 0.8 },
+      { count: 6, shape: 'puff', blend: 'alpha', life: [0.09, 0.18], speed: [6, 13], dir: 'input', spread: 0.35, size: [0.15, 0.26], grow: 0.6, color: 0xffd23a, color2: 0xff5a18, colorJitter: 0.6, alpha: [1, 0.8], drag: 6 },
+      { count: 9, shape: 'streak', blend: 'add', life: [0.12, 0.25], speed: [7, 14], dir: 'input', spread: 0.6, size: 0.06, color: 0xffe9a8, color2: 0xff8a2a, alpha: [1, 0], drag: 4 },
+      { count: 1, shape: 'glow', blend: 'add', life: 0.12, speed: 0, size: 1.0, grow: 1.4, color: 0xffd890, alpha: [0.8, 0], scaleCount: false },
     ],
+    flash: { color: 0xffb060, intensity: 60, radius: 9, life: 0.14 },
+  },
+  wreck: { // a tank blows up: fire, black smoke, plates
+    emitters: [
+      { count: 14, shape: 'puff', blend: 'alpha', life: [1.2, 2.2], speed: [1.5, 4.5], size: [0.3, 0.5], grow: 2.8, color: 0x2a2623, color2: 0x7a736c, colorJitter: 0.4, alpha: [0.95, 0], drag: 2, lift: 2.6, gravity: -1.2, zBias: -0.8 },
+      { count: 12, shape: 'puff', blend: 'alpha', life: [0.3, 0.6], speed: [3, 7.5], size: [0.3, 0.46], grow: 0.7, color: 0xffd23a, color2: 0xff3a10, colorJitter: 0.6, alpha: [1, 1], drag: 6, lift: 1.5 },
+      { count: 20, shape: 'streak', blend: 'add', life: [0.3, 0.6], speed: [9, 17], size: 0.08, color: 0xffe9a8, color2: 0xff7a2a, alpha: [1, 0], gravity: 14, drag: 1.5 },
+    ],
+    debris: { count: 14, speed: [6, 13], size: [0.1, 0.24], life: [1.2, 2.0], color: 0x4a4f58, spread: 2.6 },
+    ring: { radius: 3.4, color: 0xffc080, life: 0.36 },
+    flash: { color: 0xff8a3a, intensity: 120, radius: 16, life: 0.35 },
+    shake: 0.9,
   },
   death_poof: {
     emitters: [
@@ -122,7 +136,7 @@ export const VFX = {
     shake: 0.5,
   },
 
-  // ---------------------------------------------------------------- arrow impacts
+  // ---------------------------------------------------------------- shell impacts
   impact_shard: {
     emitters: [
       { count: 8, shape: 'star', blend: 'add', life: [0.2, 0.4], speed: [3, 6], dir: 'input', spread: 2.4, size: [0.1, 0.18], color: 0xd8f8ff, color2: 0x4fb6ff, alpha: [1, 0], drag: 4, spin: 6 },
@@ -188,7 +202,7 @@ export const VFX = {
     flash: { color: 0x4ab8ff, intensity: 80, radius: 13, life: 0.3 },
     shake: 0.45,
   },
-  frost_chill: { // clings to a frozen hero
+  frost_chill: { // clings to a frozen tank
     emitters: [
       { count: 10, shape: 'star', blend: 'alpha', life: [0.6, 1.0], speed: [0.5, 1.8], size: [0.12, 0.22], offset: [0.2, 0.6], color: 0x7fe0ff, color2: 0x2a7aff, alpha: [1, 0], gravity: -0.6, drag: 2, spin: 4, z: [0, 0.6] },
       { count: 6, shape: 'puff', blend: 'alpha', life: [0.6, 1.0], speed: [0.4, 1.2], size: [0.18, 0.3], grow: 1.8, color: 0xbfeeff, color2: 0x5ab0ff, alpha: [0.85, 0], drag: 2, lift: 0.5 },

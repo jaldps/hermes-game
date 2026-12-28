@@ -14,11 +14,12 @@ import { events } from './events.js';
 import { audio } from './audio.js';
 import { applyLighting, R } from './render.js';
 import { getMap, terrainMaterialFor, PROP_TYPES, createPropMaterial } from '../maps/index.js';
-import { getCharacter, getOutfit, defaultOutfit, createCharacter, computeStats } from '../characters/index.js';
+import { getCharacter, getOutfit, defaultOutfit, createCharacter, computeStats } from '../tanks/index.js';
 import { getArrow, trayArrows } from '../arrows/index.js';
 
+const WRECK_SMOKE = { count: 1, shape: 'puff', blend: 'alpha', life: [1.2, 2.0], speed: [0.6, 1.4], dir: Math.PI / 2, spread: 0.7, size: [0.2, 0.32], grow: 2.6, color: 0x2a2724, color2: 0x8a837c, alpha: [0.8, 0], drag: 1, lift: 1.2, z: [-0.3, 0.3], scaleCount: false };
 const TEAM_COLORS = ['#3fa8ff', '#ff5a4a', '#5ee07a', '#ffcf3a'];
-/** Visible height needed to show an archer and a point at x side by side (inside 72% of the width). */
+/** Visible height needed to show a tank and a point at x side by side (inside 72% of the width). */
 const _need = (a, x, asp) => (Math.abs(a.x - x) + 2.4) / (0.72 * asp);
 const _pt = { x: 0, y: 0 }, _sim = { x: 0, y: 0, vx: 0, vy: 0 }, _res = {};
 
@@ -104,22 +105,14 @@ export class Match {
     a.root.visible = true; a.character.root.visible = !this.cover; a.hitShapes = a.character.hitShapes; a.root = a.character.root; this.root.add(a.root); a._sync();
   }
 
-  /** Same hero, same clothes, cut again for the chosen figure: takes over in the same pose. */
-  recut(slot) {
-    const a = this.actors[slot], old = a.character, c = createCharacter(a.charDef, a.outfitDef); c.setFacing(old.facing);
-    for (const k of ['anim', 'animT', 't', 'walkPhase', 'walkSpeed', 'strutBlend', 'stroll', 'yaw', 'hipsDX', 'hipsDY', 'tiltZ', 'tiltY', 'readyBlend', 'aimBlend', 'aimAngle', 'draw']) c[k] = old[k];
-    c.cur.set(old.cur); c.root.position.copy(old.root.position); c.root.rotation.copy(old.root.rotation); c.root.visible = old.root.visible;
-    this.root.remove(old.root); a.character = c; a.hitShapes = c.hitShapes; a.root = c.root; this.root.add(c.root); a._sync(); setTimeout(() => old.dispose(), 200);   // later, so the shaders stay loaded
-  }
-
-  /** Title cover: a smiling group instead of the single hero. list: [[charId, outfitId], ...] = centre, left, right, then the back row; null removes it. */
+  /** Title cover: a group of tanks instead of the single one. list: [[charId, outfitId], ...] = front, then left and right behind it; null removes it. */
   setCover(list) {
     if (list && this.cover) return;
     for (const c of this.cover ?? []) { this.root.remove(c.root); c.dispose(); }
     const a = this.actors[0]; this.cover = null; a.character.root.visible = !list; if (!list) return;
     this.cover = list.map(([id, o], i) => {
-      const c = createCharacter(getCharacter(id), getOutfit(o)), x = a.x + [0, -0.95, 0.95, -0.5, 0.5, 1.5][i], g = this.terrain.groundBelow(x, a.y + 0.6);
-      c.root.position.set(x, Math.abs(g - a.y) < 0.3 ? g : a.y, [0.25, -0.3, -0.3, -1.2, -1.2, -1.3][i]); c.coverPose = i; c.setSmile(i < 3 ? 1 : 0.6); c.setAnim('cover'); this.root.add(c.root); return c;
+      const c = createCharacter(getCharacter(id), getOutfit(o)), x = a.x + [0.1, -1.55, 1.75][i], g = this.terrain.groundBelow(x, a.y + 0.6);
+      c.root.position.set(x, Math.abs(g - a.y) < 0.3 ? g : a.y, [1.0, -0.75, -0.75][i]); c.coverPose = i; c.setFacing(i === 1 ? -1 : 1); c.setAnim('cover'); for (let k = 0; k < 30; k++) c.update(1 / 30); this.root.add(c.root); return c;
     });
     this._showcaseCam(true);
   }
@@ -170,7 +163,7 @@ export class Match {
       if (info.head) dmg *= COMBAT.headshotBonus * (o.owner?.stats.headshotMult ?? 1);
       // The bonuses compound (a perked direct headshot with a Blast reaches ~140), so cap a single hit.
       dmg = Math.min(dmg, a.stats.maxHp * COMBAT.maxHitFrac);
-      const n = a.damage(dmg, o.owner, info);
+      const n = a.damage(dmg, o.owner, info); if (!a.alive) { this.fx.burst('wreck', a.hitShapes.hx, a.hitShapes.hy - 0.2, { terrainColor: tc }); audio.play('explosion'); }
       if (o.owner && o.owner !== a) { o.owner.stat.damage += n; if (n > 0) o.owner.stat.hits++; if (info.head) o.owner.stat.headshots++; }
       total += n; if (n > best) { best = n; bestActor = a; }
       // knockback
@@ -178,7 +171,7 @@ export class Match {
       let dx = cx - x, dy = cy - y; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
       const imp = (o.knockback ?? 4) * f * a.stats.knockbackMult;
       if (imp > 1.2) { a.vx += dx * imp; a.vy += Math.max(0.35, dy) * imp * 0.9; a.grounded = false; }
-      if (info.head) { this.hitStop = 0.45; addPunch(0.18); events.emit('callout', 'HEADSHOT!', 'headshot'); this.fx.burst('headshot', a.hitShapes.hx, a.hitShapes.hy); audio.play('headshot'); }
+      if (info.head) { this.hitStop = 0.45; addPunch(0.18); events.emit('callout', 'TURRET HIT!', 'headshot'); this.fx.burst('headshot', a.hitShapes.hx, a.hitShapes.hy); audio.play('headshot'); }
       else if (info.direct) { this.hitStop = Math.max(this.hitStop, 0.3); addPunch(0.12); events.emit('callout', 'DIRECT HIT!', 'direct'); }
       if (n > 0) {
         // every damaging hit gets the same unmissable beat: a ~0.3 s freeze, punch-in, shockwave + flash behind the victim
@@ -269,15 +262,15 @@ export class Match {
     const ang0 = actor.angle, f0 = actor.facing;
     actor.angle = angleRelDeg; actor.facing = facing;
     const ang = actor.aimWorld(this.terrain);
+    actor.muzzleAt(ang, _pt, this.terrain);
     actor.angle = ang0; actor.facing = f0;
-    actor.muzzleAt(ang, _pt);
     return simulateShot({ terrain: this.terrain, x: _pt.x, y: _pt.y, angle: ang, power, phys: getArrow(arrowId).physics, wind: this.wind, windResist: actor.stats.windResist,
       actors: this.actors, owner: actor, killY: this.killY, target }, _res);
   }
 
   // ------------------------------------------------------------------ update
   update(dtReal) {
-    if (this.hitStop > 0) { this.hitStop -= dtReal; this._visualOnly(dtReal * 0.6); return; }   // world frozen; heroes keep reacting so the hit flash fades instead of a white victim
+    if (this.hitStop > 0) { this.hitStop -= dtReal; this._visualOnly(dtReal * 0.6); return; }   // world frozen; tanks keep reacting so the hit flash fades instead of a white victim
     this.slowHold = Math.max(0, (this.slowHold ?? 0) - dtReal);
     this.timeScale = damp(this.timeScale, this.slowHold > 0 ? this.slowTarget : 1, 10, dtReal);
     const dt = dtReal * this.timeScale;
@@ -349,11 +342,11 @@ export class Match {
     for (const a of this.actors) a.hpShown = damp(a.hpShown, a.hp, 4, dt);
   }
   _updateActors(dt) {
-    const T = this.terrain;
+    const T = this.terrain; this.puffT = (this.puffT ?? 0) + dt; const puff = this.puffT > 0.13; if (puff) this.puffT = 0;
     if (this.cover) for (const c of this.cover) c.update(dt);
     for (const a of this.actors) {
       const ch = a.character;
-      if (this.phase === 'showcase') { ch.stroll = true; ch.setAnim(this.view?.anim === 'walk' ? (a.charDef.gender === 'f' ? 'strut' : 'walk') : 'pose'); a.update(dt, T, this.killY, this.fx, this); continue; }
+      if (this.phase === 'showcase') { ch.stroll = true; ch.setAnim(this.view?.anim === 'walk' ? 'walk' : 'pose'); a.update(dt, T, this.killY, this.fx, this); continue; }
       if (a.alive && !this.over) {
         const isActive = a === this.active && this.phase === 'act';
         if (!a.grounded && a.airT > 0.12) ch.setAnim('fall');
@@ -363,23 +356,17 @@ export class Match {
         else ch.setAnim('idle');
         if (!isActive && a.grounded && a.releaseT > 0.6) { const f = this.nearestFoe(a); if (f && this.phase !== 'flight') a.facing = f.x > a.x ? 1 : -1; }
         ch.setAim(a.aimWorld(T), isActive ? (a.charging ? 0.15 + 0.85 * a.power / 100 : 0.12) : 0);
-        const wantArrow = isActive && !a.walking;
-        if (wantArrow) { const m = this._nockModel(a); ch.setNockedArrow(m); } else ch.setNockedArrow(null);
       }
       a.update(dt, T, this.killY, this.fx, this);
+      if (puff && !a.alive && a.root.visible) this.fx.emit(WRECK_SMOKE, a.hitShapes.hx - a.facing * 0.1, a.hitShapes.hy);
     }
-  }
-  _nockModel(a) {
-    a._nock = a._nock ?? {};
-    return a._nock[a.arrowId] ?? (a._nock[a.arrowId] = getArrow(a.arrowId).createModel());
   }
   _fire(a) {
     a.charging = false;
     const T = this.terrain, ang = a.aimWorld(T);
-    a.muzzleAt(ang, _pt);
-    // never spawn inside terrain: walk the spawn point back toward the body if needed
+    a.muzzleAt(ang, _pt, T);
     let mx = _pt.x, my = _pt.y;
-    if (T.solid(mx, my)) { mx = a.x; my = a.y + 1.3; }
+    if (T.solid(mx, my)) { mx = a.x; my = a.y + 1.3; }   // buried: fire from above the hull
     const id = a.arrowId;
     if (a.ammo[id] !== Infinity) a.ammo[id] = Math.max(0, a.ammo[id] - 1);
     this.shotArrow = id;
@@ -389,7 +376,7 @@ export class Match {
     const def = getArrow(id);
     if (def.sfx?.launch) audio.play(def.sfx.launch, { power: a.power });
     this.fx.burst('muzzle', mx, my, { dirX: Math.cos(ang), dirY: Math.sin(ang) });
-    addShake(0.08);
+    addShake(0.22);
     this.firedThisTurn = true; this.phase = 'flight'; this.phaseT = 0;
     if (!(a.ammo[a.arrowId] > 0)) a.arrowId = 'standard';
     events.emit('shot', a, id, a.power, ang);
@@ -423,13 +410,13 @@ export class Match {
     lookAt(a.x + f * W * 0.13, cyFor(a.y, 0.66, AIM_H), AIM_H, 3.6);
     if (foe) this._insetOn(foe); else setInset(false);
   }
-  /** Largest visible height (world units) at which an archer still fills >= 15% of the screen. */
+  /** Largest visible height (world units) at which a tank still fills >= 15% of the screen. */
   _capH() {
     let h = 1e9; for (const a of this.actors) if (a.alive) h = Math.min(h, this._height(a));
     return clamp((h > 1e8 ? 2.6 : h) / 0.15, 14, 21);
   }
   /**
-   * Flight camera. Rule (critic r2): every frame of a shot shows an archer (shooter early, target late), the arrow, and
+   * Flight camera. Rule (critic r2): every frame of a shot shows a tank (shooter early, target late), the arrow, and
    * terrain filling the lower part of the view; the target, while it is not the anchor, sits in the inset on the
    * trailing side (away from where the arrow is heading). Altitude never wins over terrain: a very high arrow leaves the top of the
    * view (HUD chevron) instead of the camera panning up into empty sky.
@@ -482,7 +469,7 @@ export class Match {
     if (near && p.age > 0.3) { this.slowTarget = 0.28; this.slowHold = 0.14; }
     else if (landing && p.age > 0.5 && this.slowHold <= 0) { this.slowTarget = 0.55; this.slowHold = 0.08; }   // brief beat before any impact
   }
-  /** After the shot: frame where it ended together with the archer nearest to it (feet inside the HUD-safe band). */
+  /** After the shot: frame where it ended together with the tank nearest to it (feet inside the HUD-safe band). */
   _settleCam(L) {
     const capH = this._capH(), y = Math.max(L.y, this.killY + 1);
     let a = null, bd = 1e9;
@@ -502,11 +489,11 @@ export class Match {
     for (const a of this.actors) if (a.alive && (!p.owner || a.team !== p.owner.team)) { const d = Math.abs(a.x - ax); if (d < bd) { bd = d; best = a; } }
     return best;
   }
-  /** Hero viewer (meta/viewer.js): the whole hero between view.top and view.bottom, then zoomed and moved by the player. */
+  /** Tank viewer (meta/viewer.js): the whole tank between view.top and view.bottom, then zoomed and moved by the player. */
   _viewCam(a) {
-    const v = this.view, h = a.character.height + (a.character.B.lift ?? 0) * a.character.S + (this.winner ? 0.45 : 0.12); setInset(false); cam.close = 0.4; cam.panX = cam.panY = 0;
+    const v = this.view, h = a.character.viewH + (this.winner ? 0.45 : 0.12); setInset(false); cam.close = 0.4; cam.panX = cam.panY = 0;
     const H0 = v.base?.H ?? h / (v.bottom - v.top), H = H0 / v.zoom, c0 = v.base ? cyFor(a.y, v.base.feet, H0) : cyFor(a.y, v.bottom, H0); v.H = H0;
-    const p = a.y + h - H * 0.45, q = a.y + H * 0.36;   // while the hero fits, all of it stays in view; closer in, from the feet to the head
+    const p = a.y + h - H * 0.45, q = a.y + H * 0.36;   // while the tank fits, all of it stays in view; closer in, from the tracks to the turret
     v.pan = v.zoom > 1 ? clamp(v.pan, Math.min(p, q) - c0, Math.max(p, q) - c0) : 0;
     cam.zoomRate = v.rate; lookAt(a.x - (v.frac - 0.5) * H * R.camera.aspect, c0 + v.pan, H, v.rate);
   }
@@ -527,7 +514,7 @@ export class Match {
     if (this.phase !== 'act' || !a || !a.human || a.walking) { P.count = 0; return; }
     const T = this.terrain, ang = a.aimWorld(T);
     const pw = a.charging ? Math.max(a.power, 8) : (a.lastPower > 0 ? a.lastPower : 55);
-    a.muzzleAt(ang, _pt);
+    a.muzzleAt(ang, _pt, T);
     _sim.x = _pt.x; _sim.y = _pt.y; const sp = launchSpeed(pw); _sim.vx = Math.cos(ang) * sp; _sim.vy = Math.sin(ang) * sp;
     const ph = getArrow(a.arrowId).physics, len = a.stats.previewLen; let dist = 0, next = 0.5, n = 0;
     const noWind = { x: 0, y: 0 };

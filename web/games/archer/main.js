@@ -12,7 +12,7 @@ import { store } from './core/store.js';
 import { makeRng } from './core/util.js';
 import { trayArrows } from './arrows/index.js';
 import { MAPS, getMap } from './maps/index.js';
-import { getCharacter, CHARACTERS } from './characters/index.js';
+import { getCharacter, CHARACTERS } from './tanks/index.js';
 import { createMeta, setPortraitSource } from './meta/index.js';
 import { renderPortraits, portraitURL } from './core/portraits.js';
 
@@ -21,7 +21,7 @@ const canvas = document.getElementById('c');
 let quality = P.quality || store.get('quality', 'high');
 initRender(canvas, quality);
 const fx = new FX(R.scene); fx.onShake = (a) => addShake(a);
-// hero busts for the turn strip / shop / setup, rendered once from the real models before any screen is built
+// tank pictures for the turn strip / shop / setup, rendered once from the real models before any screen is built
 renderPortraits(); setPortraitSource(portraitURL);
 
 let seedCounter = P.seed ?? ((Date.now() / 1000) | 0) % 1000000;
@@ -35,7 +35,7 @@ const app = {
   seed: () => seedCounter,
   newSeed: () => (seedCounter = (seedCounter * 1103515245 + 12345) % 2147483647),
   startMatch, endMatch,
-  /** Live 3D hero on the menu backdrop. view: { mapId?, offset?, zoom?, feet? (screen fraction of the feet) }. */
+  /** Live 3D tank on the menu backdrop. view: { mapId?, offset?, zoom?, feet? (screen fraction of the feet) }. */
   showcase(charId, outfitId, view = {}) {
     const apply = (cfg) => { cfg.showcaseOffset = view.offset; cfg.showcaseZoom = view.zoom; cfg.showcaseFeet = view.feet; };
     if (match?.cfg.showcase) { apply(match.cfg); match.restyle(0, charId, outfitId); match.setCover(view.cover ?? null); return; }
@@ -135,7 +135,7 @@ function boot() {
   else if (P.scene === 'play') { startMatch(meta.quickConfig(P.seed ?? app.newSeed(), over)); meta.setMode('play'); }
   else if (P.scene === 'shop') meta.showShop();
   else if (P.scene === 'over') {
-    startMatch(meta.autoplayConfig(P.seed ?? 11, { mapId: P.map || 'sunspire', charId: P.char || 'vela' }));
+    startMatch(meta.autoplayConfig(P.seed ?? 11, { mapId: P.map || 'sunspire', charId: P.char || 'falcon' }));
     for (let t = 0; t < 6; t += 1 / 60) { match.update(1 / 60); updateCamera(1 / 60); }
     match.actors[1].damage(999, match.actors[0], {}); match.over = true; match.winnerTeam = 0; match.phase = 'end'; match._celebrate?.();
     const s = match.summary(); s.won = true; s.mode = 'quick';

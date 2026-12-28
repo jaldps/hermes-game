@@ -20,7 +20,7 @@ const SVG = {
   pause: '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.5" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1.5" fill="currentColor"/></svg>',
   sound: '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
   mute: '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="m16 9 5 6m0-6-5 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
-  bow: '<svg viewBox="0 0 24 24"><path d="M6 3c7 3 7 15 0 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M6 3v18M3 12h18m-4-3 4 3-4 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  shell: '<svg viewBox="0 0 24 24"><path d="M3 8.5h10c4.5 0 7 1.8 8.5 3.5-1.5 1.7-4 3.5-8.5 3.5H3z" fill="currentColor"/><path d="M6.5 8.5v7M10 8.5v7" stroke="rgba(0,0,0,.35)" stroke-width="1.6"/></svg>',
 };
 
 export class Hud {
@@ -42,14 +42,14 @@ export class Hud {
         <button class="hbtn pause" aria-label="Pause">${SVG.pause}</button>
       </div>
       <div class="strip">
-        <div class="moves"><button class="sbtn mv-l" aria-label="Walk left">${SVG.left}</button><button class="sbtn mv-r" aria-label="Walk right">${SVG.right}</button></div>
+        <div class="moves"><button class="sbtn mv-l" aria-label="Drive left">${SVG.left}</button><button class="sbtn mv-r" aria-label="Drive right">${SVG.right}</button></div>
         <div class="angle"><button class="sbtn ang-up" aria-label="Raise angle">${SVG.up}</button><div class="ang-read"><small>ANGLE</small><b>45°</b></div><button class="sbtn ang-dn" aria-label="Lower angle">${SVG.down}</button></div>
         <div class="gauges">
           <div class="power"><div class="fill"></div><div class="ticks"></div><div class="last"><i></i></div></div><span class="pv">0</span>
           <div class="move"><div class="fill"></div><small>MOVE</small></div>
         </div>
         <div class="tray"></div>
-        <button class="fire" aria-label="Hold to draw, release to shoot">${SVG.bow}<span>HOLD</span></button>
+        <button class="fire" aria-label="Hold to load, release to fire">${SVG.shell}<span>HOLD</span></button>
       </div>
       <div class="banner"><span></span></div>
       <div class="callouts"></div>`;
@@ -116,7 +116,7 @@ export class Hud {
     const d = document.createElement('div'); d.className = 'callout ' + kind; d.textContent = text;
     this.el.callouts.appendChild(d); setTimeout(() => d.remove(), 1500);
   }
-  /** World-anchored damage number over an actor's head. Wall-clock lifetime (FLOAT_LIFE) so it never lingers. */
+  /** World-anchored damage number over a tank. Wall-clock lifetime (FLOAT_LIFE) so it never lingers. */
   float(a, text, color, big) {
     let f = this.floaters[0]; for (const g of this.floaters) if (g.t0 < f.t0) f = g;
     // stack on a number that is still fresh over the same actor instead of overlapping it
@@ -182,10 +182,10 @@ export class Hud {
     const m = this.match, c = this.ctx, d = this.dpr, W = innerWidth, H = innerHeight, pt = this.pt;
     c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, W, H);
     const strip = H - 70;
-    // angle gauge around the active archer
+    // angle gauge around the active tank
     const a = m.active;
     if (a && a.alive && m.phase === 'act') {
-      project(a.x, a.y + 1.45, 0.8, pt);
+      project(a.x, a.y + 1.2, 0.8, pt);
       const s = a.grounded ? a.slope(m.terrain) : 0, f = a.facing;
       const R = 50, base = f > 0 ? -s : Math.PI + s;           // screen angles (y down)
       const from = f > 0 ? base - Math.PI / 2 : base, to = f > 0 ? base : base + Math.PI / 2;
@@ -199,8 +199,8 @@ export class Hud {
       c.strokeStyle = a.color; c.lineWidth = 5; c.beginPath(); c.moveTo(pt.x + Math.cos(t) * 16, pt.y + Math.sin(t) * 16); c.lineTo(pt.x + Math.cos(t) * (R + 12), pt.y + Math.sin(t) * (R + 12)); c.stroke();
       c.fillStyle = '#fff'; c.beginPath(); c.arc(pt.x + Math.cos(t) * (R + 12), pt.y + Math.sin(t) * (R + 12), 4, 0, 7); c.fill();
     }
-    // HP bars + names (the active archer's label sits above its angle gauge)
-    const gaugeTop = a && a.alive && m.phase === 'act' ? (project(a.x, a.y + 1.45, 0.8, pt), pt.y - 50 - 16) : 1e9;
+    // HP bars + names (the active tank's label sits above its angle gauge)
+    const gaugeTop = a && a.alive && m.phase === 'act' ? (project(a.x, a.y + 1.2, 0.8, pt), pt.y - 50 - 16) : 1e9;
     c.textAlign = 'center'; c.textBaseline = 'alphabetic';
     const I = R.inset, insetActor = I.on && I.ready ? I.actor : null;
     for (const b of m.actors) {
@@ -255,7 +255,7 @@ export class Hud {
     c.fillStyle = 'rgba(8,14,32,0.72)'; rr(c, r.x + 12, r.y + 7, bw, 6, 3); c.fill();
     c.fillStyle = b.color; rr(c, r.x + 12, r.y + 7, bw * k, 6, 3); c.fill();
   }
-  /** Chevron on the top edge when the arrow climbs above the view. */
+  /** Chevron on the top edge when the shell climbs above the view. */
   _arrowMarker() {
     const m = this.match, p = m.projectiles.leader(); if (!p || m.phase !== 'flight') return;
     const pt = this.pt; project(p.x, p.y, 0, pt);

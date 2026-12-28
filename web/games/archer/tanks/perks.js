@@ -1,26 +1,22 @@
-// Outfit perk types + stat computation (owner: Characters specialist).
-// The core consumes ONLY the object returned by computeStats(); never read raw mods elsewhere.
+// Kit perks + stat computation. The core consumes ONLY the object returned by computeStats(); never read raw mods elsewhere.
 import { TURN } from '../core/config.js';
 
 const ICON = {
   shield: '<svg viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z" fill="currentColor"/></svg>',
-  wind: '<svg viewBox="0 0 24 24"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h8" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>',
-  wave: '<svg viewBox="0 0 24 24"><path d="M2 15c2.5 0 2.5-3 5-3s2.5 3 5 3 2.5-3 5-3 2.5 3 5 3M2 9c2.5 0 2.5-3 5-3s2.5 3 5 3 2.5-3 5-3 2.5 3 5 3" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>',
+  scope: '<svg viewBox="0 0 24 24"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h8" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>',
+  engine: '<svg viewBox="0 0 24 24"><path d="M13 2 4 14h6l-2 8 11-13h-7z" fill="currentColor"/></svg>',
   target: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.4" fill="none"/><circle cx="12" cy="12" r="4.5" stroke="currentColor" stroke-width="2.4" fill="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg>',
 };
-
-/** Perk archetypes from the brief. mods are fractional unless noted. */
 export const PERK_TYPES = {
-  armor:    { icon: ICON.shield, label: 'Armor',    color: '#9fb6d4' },
-  robes:    { icon: ICON.wind,   label: 'Robes',    color: '#c69cff' },
-  swimwear: { icon: ICON.wave,   label: 'Beachwear', color: '#62d6ff' },
-  leathers: { icon: ICON.target, label: 'Leathers', color: '#ffb35c' },
+  armor:   { icon: ICON.shield, label: 'Armor',   color: '#9fb6d4' },
+  optics:  { icon: ICON.scope,  label: 'Optics',  color: '#c69cff' },
+  engine:  { icon: ICON.engine, label: 'Engine',  color: '#62d6ff' },
+  gunnery: { icon: ICON.target, label: 'Gunnery', color: '#ffb35c' },
 };
 
 /**
  * Mods (all optional): hp (+flat), move (+frac), knockback (+frac), windResist (+abs 0..1), preview (+frac),
- * delay (+frac turn delay), headshot (+frac bonus), direct (+frac bonus), drawSpeed (+frac).
- * Returns the stats object the core uses.
+ * delay (+frac turn delay), headshot (+frac bonus for turret hits), direct (+frac bonus), drawSpeed (+frac loading speed).
  */
 export function computeStats(charDef, outfitDef) {
   const s = charDef.stats ?? {}, m = outfitDef?.mods ?? {};

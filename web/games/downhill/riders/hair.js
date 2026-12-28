@@ -1,6 +1,6 @@
 // Ten hairstyles for women (strands.js) and five for men, built with the lock / cap tools of Bowbrawl.
-import { lock, cap, mane, buildHair } from '../../archer/characters/hair.js';
-import { tint, mix } from '../../archer/characters/parts.js';
+import { lock, cap, mane, buildHair } from './base/hair.js';
+import { tint, mix } from './base/parts.js';
 import { cards } from './cards.js';
 import { hairline, loose, swept, combed, tail as fall, braid, tie } from './strands.js';
 

@@ -1,6 +1,6 @@
 // The photographic parts of a rider: the skin's texture coordinates and the hair models (both baked by tools/body/Look.java).
-import { bodyOf, scalp } from '../../archer/characters/realbody.js';
-import { tint, mix } from '../../archer/characters/parts.js';
+import { bodyOf, scalp } from './base/realbody.js';
+import { tint, mix } from './base/parts.js';
 import { makeBody } from './body.js';
 
 const get = (n) => fetch(new URL('./' + n, import.meta.url)), [sb, hb, META] = await Promise.all([get('skin.bin').then((r) => r.arrayBuffer()), get('hair.bin').then((r) => r.arrayBuffer()), get('hair.json').then((r) => r.json())]);

@@ -75,7 +75,7 @@ function situation(a, m, target) {
   for (let h = 2.2; h <= 6 && !roof; h += 0.8) for (const dx of [-0.8, 0, 0.8]) if (T.solid(tx + dx, ty + h)) { roof = true; break; }
   const gl = T.topAt(tx - 2.2), gr = T.topAt(tx + 2.2);
   if (gl > ty + 1.3 && gr > ty + 1.3) pit = true;
-  // line of sight from our bow to the target's chest
+  // line of sight from our gun to the target's hull
   let blocked = false; const x0 = a.x, y0 = a.y + 1.4, x1 = tx, y1 = ty + 1.2, n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.5);
   for (let i = 2; i < n - 1 && !blocked; i++) { const k = i / n; if (T.solid(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k)) blocked = true; }
   return { dugIn: roof || pit, blocked, range: Math.abs(tx - a.x) };

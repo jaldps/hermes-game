@@ -1,14 +1,14 @@
 # Bowbrawl — module contracts (binding for specialists)
 
-Bowbrawl is a Gunbound-style, turn-based artillery game with archers, rendered in stylized 3D (three.js r186).
+Bowbrawl is a Gunbound-style, turn-based artillery game with tanks, rendered in stylized 3D (three.js r186).
 The **core** owns the engine: turn loop, terrain field + mesher, physics, camera, input, HUD, FX/audio engines.
-Four specialists extend the game **only through registries** in their own folders. Adding a character,
-outfit, arrow, map, VFX preset, sound, screen or mode must never require editing a core file. If you believe
+Four specialists extend the game **only through registries** in their own folders. Adding a tank,
+kit, shell, map, VFX preset, sound, screen or mode must never require editing a core file. If you believe
 you need a core change, write it up in your report instead of making it.
 
 Coordinate system: x = horizontal (left/right), y = up, z = depth (toward the camera is +z). All combatants and
 projectiles live on the plane **z = 0**. Terrain is extruded from z = -2.6 (back) to z = +2.6 (front cap).
-World field bounds: x ∈ [-60, 60], y ∈ [-14, 32] (`core/config.js` FIELD). 1 world unit ≈ 1/2.6 of a hero's height.
+World field bounds: x ∈ [-60, 60], y ∈ [-14, 32] (`core/config.js` FIELD). A tank is about 2.6 long and 1.8 high.
 
 ---
 
@@ -17,7 +17,7 @@ World field bounds: x ∈ [-60, 60], y ∈ [-14, 32] (`core/config.js` FIELD). 1
 | Role | Owns (create/edit freely) | Must not edit |
 |---|---|---|
 | **Core** (lead) | `main.js`, `index.html`, `style.css`, `core/**`, `MODULES.md` | — |
-| **1. Characters & outfits** | `characters/**`, `dev/chars.html` | everything else |
+| **1. Tanks & kits** | `tanks/**` | everything else |
 | **2. Maps & terrain art** | `maps/**` | everything else |
 | **3. Arrows, VFX & audio** | `arrows/**`, `vfx/**`, `audio/**` | everything else |
 | **4. Meta** (shop, progression, modes, AI, menus/results) | `meta/**` (incl. `meta/meta.css`) | everything else |
@@ -37,7 +37,7 @@ stay inside your folder**. Cross-module imports are allowed only through each mo
 1. **No per-frame allocations** in anything called every frame (`update`, hooks, shaders' JS side): no `new`,
    no array/object literals, no closures, no `.map/.filter` in hot paths. Allocate at build time and reuse.
    Hooks that run on discrete events (impact, spawn, purchase) may allocate.
-2. **Draw-call budget**: whole frame < 150. A character is 1 skinned mesh + bow (≈ 6 meshes). Props are instanced
+2. **Draw-call budget**: whole frame < 150. A tank is about 7 meshes. Props are instanced
    per type. Prefer merged geometry with vertex colours over many meshes. Max one extra material per new prop type.
 3. **Determinism**: anything that affects gameplay uses the seeded `rng` you are given (never `Math.random()`).
    Pure visuals may use `Math.random()`.
@@ -46,95 +46,51 @@ stay inside your folder**. Cross-module imports are allowed only through each mo
    (or its `onBeforeCompile` patches) so ACES tone mapping, shadows and fog stay consistent. Set
    `customProgramCacheKey` when you patch shaders.
 6. **Art direction**: bright, saturated, chunky, soft-shadowed toon 3D (see `screenshots/hole/final_play-6000.png`).
-   No flat untextured surfaces, no placeholder grey. Characters are clearly adult; female heroes are glamorous
-   stylized hourglass pin-up figures, never explicit (12+/Teen store level; no sexualized poses or camera framing).
+   No flat untextured surfaces, no placeholder grey. The combatants are
+   vehicles: no people, no gore.
 7. **Persistence** only via `core/store.js` (`archer.` prefix). Only Meta writes the profile.
 8. **Testing** (from repo root): `tools/shot.sh "games/archer/index.html?autoplay=1&warp=20&seed=3" shots/archer/<you>/x --landscape --times 3000`
    then LOOK at the PNG and read the console file. Hooks: `?autoplay=1 ?scene=menu|play|over|shop ?seed=N ?warp=N
    ?fixedstep=1 ?map=<id> ?char=<id> ?outfit=<id> ?quality=low|high ?hud=0`. `window.__game` exposes state.
-   Characters can be previewed in isolation: `dev/chars.html?anim=idle|pose|walk|aim|victory|defeat|dead|fall&angle=40&draw=1`.
 
 ---
 
-## 3. Characters & outfits (`characters/`)
+## 3. Tanks & kits (`tanks/`)
 
-Core imports only from `characters/index.js`:
+Every combatant is an artillery tank. In code a tank is still a "character" and a kit an "outfit" (save data and match
+configs use those words). Core imports only from `tanks/index.js`:
 
 ```js
-CHARACTERS: CharacterDef[]          // order = menu/shop order
-getCharacter(id) -> CharacterDef    // falls back to the first
-OUTFITS: { [id]: OutfitDef }
-getOutfit(id), outfitsFor(charId), defaultOutfit(charId)
-PERK_TYPES: { [type]: { icon: svgString, label, color } }
-computeStats(charDef, outfitDef) -> Stats          // the ONLY stats the core reads
-createCharacter(charDef, outfitDef|null) -> Character
+CHARACTERS: TankDef[]               // order = menu/shop order
+getCharacter(id) -> TankDef         // falls back to the first
+OUTFITS: KitDef[], getOutfit(id), outfitsFor(charId), defaultOutfit(charId)
+PERK_TYPES: { armor | optics | engine | gunnery: { icon: svgString, label, color } }
+computeStats(tankDef, kitDef) -> Stats             // the ONLY stats the core reads
+createCharacter(tankDef, kitDef|null) -> Tank
 ```
+- `roster.js`: names, stats, prices, and per kit the perk (`mods`, see `perks.js`) and paint
+  (`look: { a, b, c, pattern: plain|blotch|splinter|tiger|digital|racing, trim, seed }`). Ids are save data: never rename one.
+- `models.js`: one entry per tank: running gear (wheels, track or tyres), pivots of turret and gun, barrel length, hit areas, and
+  functions that place the plates. `addModules()` bolts on what a kit adds (armour bricks, range finder and radar, engine
+  drums, muzzle brake and machine gun), so the perk can be seen on the tank.
+- `kit.js`: geometry helpers, the parts collector (one mesh per moving node) and the paint shader.
+- `tank.js`: runtime.
 
-### CharacterDef
+Axes at rest: +x forward, +y up, +z towards the camera, ground at y = 0. Stats: `{ maxHp, moveGauge, windResist (0..0.8),
+drawTime (s for 0→100 power), knockbackMult, previewLen, delayMult, headshotMult (turret hits), directMult }`.
+
+### Runtime API (`Tank`): what the core calls
 ```js
-{ id, name, title, gender: 'm'|'f', price /*coins, 0 = starter*/, blurb,
-  stats: { hp: 100, move: 1.0, windResist: 0..0.3, drawSpeed: 1.0 },   // small differences, never pay-to-win
-  palette: { skin, hair, hair2, eyes, lips?, brow, ... },               // any extra keys are free for your builders
-  outfits: [outfitId, ...],
-  bow: { wood, trim, grip, gem?, length?, string? },                    // buildBow() options
-  scale?: 1.2,                                                          // world scale of the rig
-  body: { legLen, hipW, thighLen, shinLen, thighR:[top,bot], shinR, calf?, footL, footW, footH,
-          waistY, shoulderY, shoulderW, neckY, neckLen, neckR, upperArm, foreArm, upperArmR, foreArmR, deltR?, bicep?, handR,
-          headR, bodyR /*hit capsule radius*/, torso: [[y, rx, rz, zOffset], ...] /*loft rings bottom->top*/,
-          extras?: [[bone|'torso', [x,y,z], [rx,ry,rz], colourKey], ...] },
-  face: { eyeSize, eyeTall, eyeSpread, eyeY, lashes?, browThick, browY, browTilt, chin?, jawX, jawY, jawZ, mouthW?, smirk?, lips? },
-  build(ctx) { /* hair, faces, character-specific extras */ } }
+t.root, t.S, t.height, t.viewH      // Object3D (position = ground point), scale, height, height to frame in the viewer
+t.update(dt)
+t.setFacing(±1)                     // a mirror
+t.setAnim(name)                     // 'idle'|'pose'|'walk'|'aim'|'release'|'fall'|'victory'|'defeat'|'dead'|'cover'
+t.setAim(worldAngleRad, load0to1)   t.setGround(slopeRad, lift)   t.hit(strength)
+t.muzzle(angle, x, y, slope, facing, out, back?)   // end of the barrel; Actor.muzzleAt uses it for shots, aim guide and AI
+t.hitShapes                         // { hx,hy,hr (turret = "head"), ax,ay,bx,by,br (hull capsule) } in WORLD
+t.dispose()
 ```
-
-### OutfitDef (outfits.js)
-```js
-{ id, char, name, type: 'armor'|'robes'|'swimwear'|'leathers'|<new PERK_TYPES key>, price,
-  perkText: 'one line shown in the shop with the perk icon',
-  mods: { hp?, move?, knockback?, windResist?, preview?, delay?, headshot?, direct?, drawSpeed? },  // see perks.js
-  colors: { top, bottom, boots, ... },     // merged over the character palette for this outfit
-  bow?: { ...buildBow options },
-  build(ctx) { /* clothing shells, armour plates, accessories */ } }
-```
-Perk archetypes from the brief: **armor** = +HP, −knockback, −move · **robes** = +wind resistance, longer aim guide ·
-**swimwear** = +move, faster turn-delay recovery · **leathers** = +headshot/direct-hit damage. Perks must be visible
-(icon + one line, rendered by Meta from `PERK_TYPES[type].icon` + `perkText`) and actually applied (via `mods`).
-
-### Stats (returned by `computeStats`, consumed by the core)
-`{ maxHp, moveGauge, windResist (0..0.8), drawTime (s for 0→100 power), knockbackMult, previewLen (world units of
-aim guide), delayMult (turn delay), headshotMult, directMult }`.
-
-### Builder context (`ctx`, from body.js `makeCtx`)
-Everything is built in **rig space** = bind pose: standing at origin, facing +Z, character's LEFT on +X, arms down.
-- `ctx.add(bone, geometry, colour | (x,y,z)=>colour, { rough, metal, emissive, bind })` — add a part bound to a bone.
-  `bind: (x,y,z)=>[boneA, boneB, weightB]` for soft skinning (e.g. `ctx.torsoBind`).
-- `ctx.addLocal(bone, geo, colour, opts)` — geometry relative to the bone joint.
-- `ctx.torsoShell(y0, y1, colour, inflate, opts)` — clothing band around the torso (auto-skinned hips→spine→chest→neck).
-- `ctx.limbShell(seg /*upperArm|foreArm|thigh|shin*/, from, to, colour, inflate, { side, flare, ... })`.
-- `ctx.pair(boneBase, geoBuiltForLeft, colour)` — mirrored pair. `ctx.headPos()` → head centre `[x,y,z]`.
-- `ctx.B` body proportions, `ctx.J` joint positions, `ctx.C` merged palette.
-- Geometry helpers in `parts.js`: `limb, lathe, ball, box, cyl, cone, torus, tube, blade, xf, mirrorX`; `loft` in body.js.
-- Bones: `root hips spine chest neck head upperArmL/R foreArmL/R handL/R thighL/R shinL/R footL/R`.
-  Long hair should bind to `chest`, not `head`, so it follows the torso when the head turns to aim.
-
-### Character runtime API (rig.js `Character`) — what the core calls
-```js
-ch.root                     // Object3D; core sets root.position (feet) each frame
-ch.S, ch.height             // world scale, world height
-ch.update(dt)               // animate (core calls once per sim step)
-ch.setFacing(±1)            // +1 = facing +x; implemented as a mirror
-ch.setAnim(name)            // 'idle'|'pose'|'walk'|'aim'|'release'|'hit'|'fall'|'victory'|'defeat'|'dead'
-ch.setAim(worldAngleRad, draw0to1)
-ch.setWalkSpeed(k)
-ch.hit(strength)            // hit reaction + flash
-ch.setNockedArrow(object3D|null)    // model from the arrows registry; tip at origin, shaft along -X
-ch.hitShapes                // { hx,hy,hr (head circle), ax,ay,bx,by,br (body capsule) } in WORLD, updated in update()
-ch.getMuzzle(out)           // visual bow position (the core uses Actor.muzzleAt for the real launch point)
-ch.dispose()
-```
-New animations: add a branch in `Character._pose()`; new anim names must also be added to `ANIMS`.
-**Example — new character:** create `characters/roster/kaito.js` exporting a CharacterDef, add two OutfitDefs with
-`char: 'kaito'` to `outfits.js`, then `import kaito from './roster/kaito.js'` and append it to `CHARACTERS` in
-`index.js`. Shop, menu cycling, AI opponents and `?char=kaito` pick it up automatically.
+**A new tank:** one entry in `roster.js` with its kits and one model in `models.js`. Shop, menus, AI and `?char=` pick it up.
 
 ---
 
@@ -182,7 +138,7 @@ those attributes. Keep it one material (one draw call per chunk).
 `PROP_TYPES[id] = () => ({ geo /*BufferGeometry with color + aSway attributes, origin at the base*/, emissive?, shadow? })`.
 Build with `build([[geometry, colour | fn, sway | fn(y)], ...])` from `maps/props.js`. Place in `decorate` with
 `ctx.props.add(typeId, x, y, { z, scale, rotY })`; keep z ≤ -0.6 for anything taller than ~1 unit (behind the
-archers) and small tufts/flowers in front. The core instances each type, sways foliage with the wind and drops/flings
+tanks) and small tufts/flowers in front. The core instances each type, sways foliage with the wind and drops/flings
 props when their ground is blasted.
 
 ### Backdrop kit (`maps/sky.js`, `maps/weather.js`)
@@ -194,7 +150,7 @@ props via `decorate`, backdrop via `buildBackdrop` with `createWeather({kind:'em
 
 ---
 
-## 5. Arrows, VFX & audio (`arrows/`, `vfx/`, `audio/`)
+## 5. Shells (`ARROWS` in code), VFX & audio (`arrows/`, `vfx/`, `audio/`)
 
 Core imports `ARROWS`, `getArrow(id)`, `trayArrows()` from `arrows/index.js`; `VFX` from `vfx/presets.js`;
 `SFX` from `audio/sfx.js`; `createMusic` from `audio/music.js`.
@@ -209,7 +165,7 @@ Core imports `ARROWS`, `getArrow(id)`, `trayArrows()` from `arrows/index.js`; `V
   trail:   { color, width, length (≤32), additive, alpha, puff?: Emitter, puffEvery? },
   sfx: { launch, impact, body }, vfx: { impact, body }, // ids in SFX / VFX
   stick?: true,                                          // leave the model stuck in terrain
-  createModel() -> Object3D,                             // tip at origin, shaft along -X; use models.js instance() caching
+  createModel() -> Object3D,                             // tip at origin, body along -X; use models.js instance() caching
   onLaunch?(p, api), onUpdate?(p, dt, api) -> false to skip default integration this substep,
   onImpact?(p, hit, api) -> 'remove' | 'keep' }          // default: api.explode(...) with def.damage, then remove
 ```
@@ -227,7 +183,7 @@ api.callout(text, kind)       api.emit(eventName, a, b)
 api.terrain  api.wind {x,y,strength,angle}  api.actors  api.rng  api.match
 ```
 Damage model (core): falloff `(1 - d/radius)^1.15` from the capsule surface; direct hit ×1.25 × owner.directMult;
-head ×1.6 × owner.headshotMult; knockback scaled by the victim's knockbackMult. Headshot/direct trigger freeze-frame
+turret ×1.6 × owner.headshotMult; knockback scaled by the victim's knockbackMult. Headshot/direct trigger freeze-frame
 callouts automatically.
 
 ### VFX preset schema (`vfx/presets.js`, pure data)
@@ -235,7 +191,7 @@ callouts automatically.
 flash?: { color, intensity, radius, life }, shake? }`. Emitter fields: `count, shape ('glow'|'puff'|'streak'|'star'|'ring'),
 blend ('add'|'alpha'), life, speed, dir (rad | 'input' | null = radial), spread, offset, size, grow, color (hex|'terrain'),
 color2 (hex|'terrain'|'dark'), colorJitter, alpha:[a0,a1], gravity, drag, lift, spin, z, inherit, tintable, scaleCount`.
-Ids the core plays: `impact_dirt impact_body headshot explosion splash land_dust step_dust muzzle`, plus
+Ids the core plays: `impact_dirt impact_body headshot explosion splash land_dust step_dust muzzle wreck`, plus
 `accent_<mapId>` (if registered) layered on every explosion on that map (embers on lava, snow powder, sand...).
 Debris may set `top: 0..1` = fraction of chunks in the map's surface colour (grass/snow) instead of the rock colour. Pool: 900 particles,
 140 debris — keep presets modest.
@@ -269,7 +225,7 @@ meta.setMode(m), meta.mode        // 'menu'|'play'|'shop'|'settings'|'results'
 meta.createController(playerCfg, slot) -> Controller      // for controller === 'ai'
 meta.autoplayConfig(seed, over), meta.quickConfig(seed, over) -> MatchConfig
 ```
-`app` (provided by main.js): `startMatch(cfg)`, `endMatch()`, `showcase(charId, outfitId, view?)` (live 3D hero on the menu
+`app` (provided by main.js): `startMatch(cfg)`, `endMatch()`, `showcase(charId, outfitId, view?)` (live 3D tank on the menu
 backdrop; `view = { mapId, offset, zoom, feet }`), `mapThumb(id)` / `requestMapThumbs(cb)` (rendered 240×120 map frames), `restyle(charId, outfitId)`, `hud(visible)`, `setPaused(bool)`, `goHome()`, `quality()`, `toggleQuality()`,
 `audio`, `rng`, `seed()`, `newSeed()`.
 
@@ -320,7 +276,7 @@ Subscribe with `const off = events.on(name, fn)`; call `off()` when your screen/
 
 ## 8. Turn & physics constants (core/config.js, read-only)
 
-Turn time 20 s · walk 3 u/s · move gauge 9 u (slopes cost +1.6 per unit climbed) · power 0→100 in 1.5 s (÷ drawSpeed) ·
+Turn time 20 s · drive 3 u/s · move gauge 9 u (slopes cost +1.6 per unit climbed) · power 0→100 in 1.5 s (÷ drawSpeed) ·
 gravity 24 · max launch speed 44 · wind 0–12 per turn (any direction, vertical component halved), acceleration
 0.34 × wind / mass × windFactor × (1 − windResist) · Gunbound delay ordering: after a turn `delay += (600 + arrow.delay +
-22 × walked + 250 if timed out) × delayMult`; lowest delay acts next.
+22 × driven + 250 if timed out) × delayMult`; lowest delay acts next.
