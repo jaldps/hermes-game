@@ -1,11 +1,9 @@
 [
  {
   "name": "touch-new",
-  "seconds": 30,
+  "seconds": 40,
   "errors": [
-   "[check failed] steering finger up",
-   "[check failed] one hand: flick up jumps",
-   "[check failed] a cancelled touch lets go"
+   "[check failed] steering finger up"
   ],
   "notes": [
    "{\"steer\":0.61,\"brake\":false,\"log\":\"jump\"}",
@@ -13,19 +11,24 @@
    "ok steering survives the other finger lifting",
    "ok steer and boost",
    "ok steer and brake",
+   "down3p@cv down4@svg",
+   "{\"steer\":0.61,\"brake\":true,\"log\":\"\"}",
    "ok slide from brake to hit",
    "ok slide on to jump",
    "ok brake let go after sliding off",
    "ok three fingers",
+   "{\"steer\":0.61,\"brake\":false,\"log\":\"\"}down5@path",
    "ok full left by the edge: -0.98",
    "ok pause lets go of everything",
-   "flick {\"steer\":0.32,\"brake\":false,\"log\":\"\"}",
-   "ok one hand: pull down brakes"
+   "flick {\"steer\":0.32,\"brake\":false,\"log\":\"jump\"}",
+   "ok one hand: flick up jumps",
+   "ok one hand: pull down brakes",
+   "ok a cancelled touch lets go"
   ]
  },
  {
   "name": "touch-old",
-  "seconds": 8,
+  "seconds": 11,
   "errors": [
    "[check failed] steer and boost",
    "[check failed] steer and brake"
@@ -34,12 +37,14 @@
    "{\"steer\":0.61,\"brake\":false,\"log\":\"jump\"}",
    "ok steer and jump together",
    "ok steering survives the other finger lifting",
+   "down3p@cv down4@svg",
+   "{\"steer\":0.61,\"brake\":false,\"log\":\"\"}",
    "old controls"
   ]
  },
  {
   "name": "layout",
-  "seconds": 38,
+  "seconds": 40,
   "errors": [],
   "notes": [
    "ok 320x568 ",
