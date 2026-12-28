@@ -1,0 +1,24 @@
+[
+ {
+  "name": "ridge-menu",
+  "seconds": 360,
+  "errors": [],
+  "notes": [
+   "sliders: Upper body 0..1, Waist 0..1, Hips 0..1, Legs 0..1",
+   "ok sliders ran"
+  ]
+ },
+ {
+  "name": "ridge-wear",
+  "seconds": 725,
+  "errors": [],
+  "notes": [
+   "f top: jersey,crew,aero,summit,shell,armour",
+   "f bottom: cycle,track,legging,capri,pants,dh",
+   "f shoes: runner,hightop,race,guard,shin",
+   "m top: jersey,crew,aero,summit,shell,armour",
+   "m bottom: cycle,track,legging,capri,pants,dh",
+   "m shoes: runner,hightop,race,guard,shin"
+  ]
+ }
+]

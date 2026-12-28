@@ -1,0 +1,38 @@
+[
+ {
+  "name": "bow-shop",
+  "seconds": 188,
+  "errors": [],
+  "notes": []
+ },
+ {
+  "name": "bow-menu",
+  "seconds": 338,
+  "errors": [],
+  "notes": [
+   "ok tanks in the title",
+   "ok 6 tanks: falcon,bulwark,tempest,viper,dunefox,mammoth",
+   "ok 3 kits: mammoth_fjord,mammoth_frost,mammoth_longhaul"
+  ]
+ },
+ {
+  "name": "bow-oldsave",
+  "seconds": 184,
+  "errors": [
+   "[script] page.goto: Timeout 120000ms exceeded.\nCall log:\n  - navigating to \"http://127.0.0.1:8080/games/archer/index.html?seed=5\", waiting until \"load\"\n"
+  ],
+  "notes": []
+ },
+ {
+  "name": "bow-over",
+  "seconds": 77,
+  "errors": [],
+  "notes": []
+ },
+ {
+  "name": "bow-campaign",
+  "seconds": 123,
+  "errors": [],
+  "notes": []
+ }
+]

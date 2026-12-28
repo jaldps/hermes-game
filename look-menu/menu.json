@@ -1,0 +1,35 @@
+[
+ {
+  "name": "menu",
+  "seconds": 16,
+  "errors": [],
+  "notes": [
+   "ok no Brawl Girls in the menu",
+   "ok no links to them"
+  ]
+ },
+ {
+  "name": "game-hole",
+  "seconds": 23,
+  "errors": [],
+  "notes": []
+ },
+ {
+  "name": "game-sled",
+  "seconds": 22,
+  "errors": [],
+  "notes": []
+ },
+ {
+  "name": "game-crowd",
+  "seconds": 31,
+  "errors": [],
+  "notes": []
+ },
+ {
+  "name": "game-original",
+  "seconds": 18,
+  "errors": [],
+  "notes": []
+ }
+]

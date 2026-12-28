@@ -1,0 +1,43 @@
+[
+ {
+  "name": "ridge-race0",
+  "seconds": 113,
+  "errors": [],
+  "notes": []
+ },
+ {
+  "name": "ridge-race1",
+  "seconds": 143,
+  "errors": [],
+  "notes": []
+ },
+ {
+  "name": "ridge-race2",
+  "seconds": 115,
+  "errors": [],
+  "notes": []
+ },
+ {
+  "name": "ridge-race3",
+  "seconds": 187,
+  "errors": [
+   "[script] page.screenshot: Timeout 120000ms exceeded.\nCall log:\n  - taking page screenshot\n  - waiting for fonts to load...\n  - fonts loaded\n"
+  ],
+  "notes": []
+ },
+ {
+  "name": "ridge-oldsave",
+  "seconds": 127,
+  "errors": [],
+  "notes": [
+   "[1090,[\"f:bottom:capri\"],{\"f\":{\"g\":\"f\",\"body\":{\"build\":1,\"waist\":0.29,\"hips\":1,\"legs\":0.5},\"face\":2,\"skin\":3,\"hair\":1,\"color\":2,\"top\":\"jersey\",\"bottom\":\"capri\",\"shoes\":\"runner\"},\"m\":{\"g\":\"m\",\"body\":{\"build\":0.71,\"shoulders\":0.71,\"waist\":0.29,\"legs\":0.71},\"face\":1,\"skin\":1,\"hair\":1,\"color\":1,\"top\":\"jersey\",\"bottom\":\"track\",\"shoes\":\"runner\"}}]",
+   "ok old save converted"
+  ]
+ },
+ {
+  "name": "ridge-start",
+  "seconds": 164,
+  "errors": [],
+  "notes": []
+ }
+]
