@@ -1,0 +1,34 @@
+[
+ {
+  "name": "old-high",
+  "seconds": 39,
+  "errors": [],
+  "notes": [
+   "{\"calls\":123,\"tris\":649300,\"tex\":35,\"geo\":80,\"simMs\":0.21,\"frameMs\":8}"
+  ]
+ },
+ {
+  "name": "new-high",
+  "seconds": 72,
+  "errors": [],
+  "notes": [
+   "{\"calls\":116,\"tris\":674368,\"tex\":32,\"geo\":81,\"simMs\":0.53,\"frameMs\":23}"
+  ]
+ },
+ {
+  "name": "new-low",
+  "seconds": 34,
+  "errors": [],
+  "notes": [
+   "{\"calls\":61,\"tris\":215983,\"tex\":29,\"geo\":62,\"simMs\":0.25,\"frameMs\":18}"
+  ]
+ },
+ {
+  "name": "old-low",
+  "seconds": 10,
+  "errors": [],
+  "notes": [
+   "{\"calls\":67,\"tris\":203800,\"tex\":28,\"geo\":66,\"simMs\":0.14,\"frameMs\":3}"
+  ]
+ }
+]

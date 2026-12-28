@@ -1,16 +1,16 @@
 [
  {
   "name": "slow",
-  "seconds": 57,
+  "seconds": 70,
   "errors": [],
   "notes": [
-   "{\"real\":12.003099999999977,\"game\":1.1334000000000017,\"fps\":0.749806300039158}",
+   "{\"real\":12.005599999999976,\"game\":0.7500000000000011,\"fps\":0.33317785033651026}",
    "ok a slow device does not slow the race"
   ]
  },
  {
   "name": "mfight",
-  "seconds": 241,
+  "seconds": 319,
   "errors": [],
   "notes": [
    "start 0",
@@ -21,10 +21,10 @@
  },
  {
   "name": "results",
-  "seconds": 249,
-  "errors": [],
-  "notes": [
-   "over"
-  ]
+  "seconds": 254,
+  "errors": [
+   "[script] page.waitForFunction: Timeout 200000ms exceeded."
+  ],
+  "notes": []
  }
 ]
