@@ -133,7 +133,14 @@ export function makeTerrainMaterial(bio, id, quality = 'high') {
 }
 export function makeTrailMaterial(bio, id, quality = 'high') {
   const trail = trailTexture(bio, id);
-  if (quality === 'low') return new THREE.MeshLambertMaterial({ map: trail, vertexColors: true });
+  if (quality === 'low') {
+    const m = new THREE.MeshLambertMaterial({ map: trail, vertexColors: true }); if (bio.trail !== 'road') return m;
+    m.onBeforeCompile = (sh) => {   // the light version of the road still needs its lines
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aT; varying vec3 vT;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvT = aT;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vT;').replace('#include <map_fragment>', `#include <map_fragment>
+        float au = abs(vT.x), onR = step(au, vT.y + 0.1); vec3 rd = diffuseColor.rgb * vec3(2.25, 2.15, 2.1) + 0.03; rd = mix(rd, vec3(0.86, 0.86, 0.83), 1.0 - smoothstep(0.06, 0.1, abs(au - vT.y + 0.42))); rd = mix(rd, vec3(0.93, 0.7, 0.16), (1.0 - smoothstep(0.07, 0.11, au)) * step(fract(vT.z / 7.0), 0.45)); diffuseColor.rgb = mix(vec3(0.62, 0.36, 0.2), rd, onR);`);
+    }; m.customProgramCacheKey = () => 'trail_low_road'; return m;
+  }
   const ground = groundTexture(bio, id), rock = rockTexture(bio, id), noise = noiseTexture();
   const m = new THREE.MeshLambertMaterial({ map: trail, bumpMap: trail, bumpScale: bio.trail === 'cobble' ? 2 : 0.9, vertexColors: true });
   const road = bio.trail === 'road', cobble = bio.trail === 'cobble';
