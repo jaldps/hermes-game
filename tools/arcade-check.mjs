@@ -73,5 +73,27 @@ J.solo = [J.bow1[2], J.bow1[1]];
 const frames = (n, url) => () => job('frames-' + n, L, url, async ({ page, note, ev }) => { await ready(page); await wait(6000); note('frames ' + await ev(() => new Promise((r) => { let k = 0; const t = performance.now(), f = () => { k++; performance.now() - t > 12000 ? r(k) : requestAnimationFrame(f); }; f(); }))); }, { dpr: 1 });
 J.speed = ['?autoplay=1&seed=11&warp=3', '?scene=menu&seed=5'].flatMap((u, i) => [frames('old' + i, 'http://127.0.0.1:8081/' + A + u), frames('new' + i, A + u)]);
 J.speed.push(J.menu[0]);
-const q = [...J[group]]; await Promise.all((['again2', 'solo', 'speed'].includes(group) ? [0] : [0, 1]).map(async () => { while (q.length) await q.shift()(); }));
+// Ridgeline riders: close-ups on the bench, then the real menu, races and speed
+const B = 'games/downhill/dev/riders.html', wide = { width: 1400, height: 800 }, F7 = [0, 1, 2, 3, 4, 5, 6], F6 = [0, 1, 2, 3, 4, 5];
+const hairF = [0, 2, 4, 1, 5, 0, 7], colF = [3, 2, 1, 1, 3, 1, 1], colM = [3, 1, 1, 1, 2, 3], hairM = [0, 4, 1, 0, 2, 0];
+const women = F7.map((f) => ({ g: 'f', face: f, hair: hairF[f], color: colF[f] })), men = F6.map((f) => ({ g: 'm', face: f, hair: hairM[f], color: colM[f] }));
+const ext = (g, v, o = {}) => ({ g, body: Object.fromEntries((g === 'f' ? ['build', 'waist', 'hips', 'legs'] : ['build', 'shoulders', 'waist', 'legs']).map((k) => [k, v])), ...o });
+const bench = (name, list) => () => job(name, wide, B, async ({ page, snap, ev, note }) => { await page.waitForFunction(() => window.__ready, null, { timeout: 120000 }); for (const [n, looks, o] of list) { note(n + ' ' + await ev(async ([l, q]) => await window.__photo(l, q), [looks, { w: 1400, h: 800, ...o }])); await snap(n); } }, { dpr: 1 });
+J.riders1 = [
+  bench('faces', [['women-a', women.slice(0, 4), { H: 0.62, cy: 1.93, gap: 0.3, yaw: 0.3 }], ['women-b', women.slice(4), { H: 0.62, cy: 1.93, gap: 0.34, yaw: 0.3 }], ['women-front', women.slice(0, 4), { H: 0.62, cy: 1.93, gap: 0.3 }], ['women-side', women.slice(3), { H: 0.62, cy: 1.93, gap: 0.3, yaw: 1.2 }], ['men-a', men.slice(0, 3), { H: 0.62, cy: 2.02, gap: 0.36, yaw: 0.3 }], ['men-b', men.slice(3), { H: 0.62, cy: 2.02, gap: 0.36, yaw: 0.3 }], ['men-front', men.slice(0, 3), { H: 0.62, cy: 2.02, gap: 0.36 }]]),
+  bench('bodies', [['women', women.slice(0, 4), { H: 2.4, cy: 1.1, gap: 1, turn: 0.5 }], ['men', men.slice(0, 4), { H: 2.4, cy: 1.1, gap: 1, turn: 0.5 }], ['women-sliders', [ext('f', 0), ext('f', 0.5), ext('f', 1), ext('f', 1, { top: 'aero', bottom: 'legging' })], { H: 2.4, cy: 1.1, gap: 1, yaw: 0.4 }], ['men-sliders', [ext('m', 0), ext('m', 0.5), ext('m', 1), ext('m', 1, { top: 'aero', bottom: 'legging' })], { H: 2.4, cy: 1.1, gap: 1, yaw: 0.4 }]]),
+];
+J.riders2 = [
+  bench('bike', [['women-front', [women[0], women[2], women[4]], { bike: 1, H: 2.2, cy: 1, gap: 1.3, yaw: 0.6 }], ['women-side', [women[1], women[6]], { bike: 1, H: 2.2, cy: 1, gap: 2, yaw: 1.57 }], ['men-front', [men[0], men[1], men[4]], { bike: 1, H: 2.2, cy: 1, gap: 1.3, yaw: 0.6 }], ['men-side', [men[2], men[5]], { bike: 1, H: 2.2, cy: 1, gap: 2, yaw: 1.57 }], ['back', [women[3], men[3], women[5]], { bike: 1, H: 2.2, cy: 1, gap: 1.3, yaw: 2.7 }],
+    ['extreme', [ext('f', 0), ext('f', 1), ext('m', 0), ext('m', 1)], { bike: 1, H: 2.6, cy: 1, gap: 1.15, yaw: 0.8 }], ['armour', [{ g: 'f', top: 'armour', bottom: 'dh', shoes: 'shin' }, { g: 'm', top: 'armour', bottom: 'dh', shoes: 'shin' }, { g: 'f', top: 'shell', bottom: 'pants', shoes: 'guard' }], { bike: 1, H: 2.2, cy: 1, gap: 1.3, yaw: 0.8 }], ['closeup-woman', [women[4]], { bike: 1, H: 0.9, cy: 1.55, yaw: 0.45 }], ['closeup-man', [men[0]], { bike: 1, H: 0.9, cy: 1.6, yaw: 0.45 }]]),
+];
+const RS = { 'downhill.save': { fit: 3, coins: 9999, tutorial: true } };
+J.riders3 = [
+  () => job('menu', Po, D, async (api) => { const { page, snap, tap, ev, ok, note } = api; const t0 = Date.now(); await ready(page); await page.waitForSelector('#menu.on .panel', { timeout: 150000 }); note('menu after ' + (Date.now() - t0) + ' ms'); await wait(4000); await snap('race'); await ev(() => { document.getElementById('ui').style.opacity = 0; }); await wait(1500); await snap('thumb'); await ev(() => { document.getElementById('ui').style.opacity = 1; }); await tap('[data-a=tab][data-v=body]'); await wait(4000); await snap('woman-average');
+    for (const g of ['f', 'm']) { if (g === 'm') { await tap('[data-a=part][data-v=shape]').catch(() => {}); await tap('[data-a=gender][data-v=m]'); await wait(4500); await snap('man-average'); } await shape(api, 1, g + '-max'); await shape(api, 0, g + '-min'); await shape(api, 0.5, g + '-mid'); await tap('[data-a=part][data-v=face]'); await wait(2500); const n = await ev(() => [...document.querySelectorAll('[data-a=face]')].map((b) => b.innerText)); note(n.join()); ok(n.length === (g === 'f' ? 7 : 6), g + ' faces'); for (let i = 0; i < n.length; i++) { await tap(`[data-a=face][data-v="${i}"]`); await wait(4500); await snap(`${g}-face${i}`); } } }, { save: RS, dpr: 2 }),
+  J.ridge2[4],
+];
+J.riders4 = [...J.ridge2.slice(0, 4), J.ridge2[5]];
+J.riders5 = ['?autoplay=1&seed=3&warp=8', '?seed=5'].flatMap((u, i) => [frames('old' + i, 'http://127.0.0.1:8081/' + D + u), frames('new' + i, D + u)]);
+const q = [...J[group]]; await Promise.all((/again2|solo|speed|riders/.test(group) ? [0] : [0, 1]).map(async () => { while (q.length) await q.shift()(); }));
 await browser.close(); fs.writeFileSync(`${out}/${group}.json`, JSON.stringify(res, null, 1)); const bad = res.filter((r) => r.errors.length); console.log(bad.length ? 'WITH ERRORS: ' + bad.map((b) => b.name) : 'ALL CLEAN');
