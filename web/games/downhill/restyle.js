@@ -1,6 +1,6 @@
 // Saves from before the riding wardrobe (fit 0 to 2): sliders become the new four, clothes that are no longer made go back
 // to the starter kit, and every coin paid for them is returned. Changes the save in place.
-import { SLIDERS } from './riders/shape.js';
+import { shapeOf } from './riders/shape.js';
 
 const PAID = {
   'f:top': { halter: 420, split: 560, corset: 700, keyhole: 640, coast: 420, racerback: 460, sunset: 540, moto: 640, vneck: 440, scoop: 480, halfzip: 620, biker: 560, plate: 760 },
@@ -24,7 +24,7 @@ export function restyle(o, fit) {
   for (const k of wear) o.coins += refundOf(k); o.wear = wear.filter((k) => { const [, slot, id] = k.split(':'); return !refundOf(k) && KEPT[slot]?.includes(id); });
   for (const g of ['f', 'm']) {
     const L = o.looks[g], b = L.body ?? {}, top = fit === 1 ? 1 : 1.4, v = (k) => Math.min(1, Math.max(0, (Number(b[k]) || 0) / top)), was = 'build' in b ? b : Object.keys(b).length ? { build: v(g === 'f' ? 'bust' : 'muscle'), shoulders: v('shoulders'), waist: 1 - v('waist'), hips: v('hips'), legs: v(g === 'f' ? 'thighs' : 'legs') } : {};
-    L.body = Object.fromEntries(SLIDERS[g].map(([k]) => [k, +(was[k] ?? 0.5).toFixed(2)])); delete L.set;
+    L.body = shapeOf(g, was); delete L.set;
     for (const s in START) if (!KEPT[s].includes(L[s])) L[s] = START[s][g === 'f' ? 0 : 1];
   }
   o.fit = 3; return o;

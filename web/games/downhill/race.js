@@ -11,7 +11,7 @@ export class Race {
   constructor(o) {
     this.T = o.T; this.course = o.course; this.on = o.on || (() => {});
     this.obstacles = o.T.obstacles; this.walls = o.T.biome === 'village';
-    this.rivalSkill = o.course.skill; this.mode = o.mode || 'race'; this.goal = GOALS[o.goal ?? 0]; this.items = o.T.items || [];
+    this.rivalSkill = o.course.skill; this.mode = o.mode || 'race'; this.goal = GOALS[o.goal ?? 0]; this.items = o.T.items || []; this.power0 = o.power ?? 1;
     // fences and tape lines keep riders in; everywhere else the forest is open
     const T = o.T, tape = new Uint8Array(T.N);
     const mark = (a, b) => { for (let i = Math.max(0, Math.floor(a)); i <= Math.min(T.N - 1, b); i++) tape[i] = 1; };
@@ -23,9 +23,9 @@ export class Race {
     this.reset();
   }
   reset() {
-    this.go = false; this.count = 3; this.time = 0; this.clock = 0; this.over = false; this.overT = 0; this.finished = []; this.cp = 0; this.order = this.racers.slice(); this.stats = { tricks: 0, air: 0, bumps: 0, hops: 0, downs: 0, berms: 0, pops: 0 };
+    this.go = false; this.count = 3; this.time = 0; this.clock = 0; this.over = false; this.overT = 0; this.finished = []; this.cp = 0; this.order = this.racers.slice(); this.stats = { tricks: 0, air: 0, bumps: 0, hops: 0, downs: 0, berms: 0, pops: 0, drifts: 0, boosts: 0 };
     this.taken = new Uint8Array(this.items.length); this.itemI = 0; this.score = 0; this.mult = 1; this.multT = 0; this.passed = [0, 0, 0]; this.goalDone = false; this.knocked = false; this.told = false;
-    this.racers.forEach((r, i) => { r.reset(this.T.start, GRID[i]); r.power = 1; r.pace = 1; r.draft = 0; r.events.length = 0; r.prevPhi = null; r.lean = 0; r.rag = null; });
+    this.racers.forEach((r, i) => { r.reset(this.T.start, GRID[i]); r.power = r === this.player ? this.power0 : 1; r.pace = 1; r.draft = 0; r.events.length = 0; r.prevPhi = null; r.lean = 0; r.rag = null; });
   }
   get place() { return this.order.indexOf(this.player) + 1; }
   tick(dt, input) {
@@ -56,9 +56,9 @@ export class Race {
   }
   /** points and counters for what the player does; a combo grows while things keep happening */
   credit(e) {
-    const S = this.stats, t = e.t; if (t === 'crash') { this.mult = 1; this.multT = 0; return; }
-    const pts = t === 'trick' ? 200 * e.pw : t === 'pop' ? 60 : t === 'berm' ? 80 : t === 'bigair' ? 100 : t === 'takedown' ? 250 : t === 'over' ? 50 : 0; if (!pts) return;
-    if (t === 'trick') S.tricks++; else if (t === 'pop') S.pops++; else if (t === 'berm') S.berms++; else if (t === 'takedown') S.downs++; else if (t === 'over') { S.hops++; this.player.gain(0.3); }
+    const S = this.stats, t = e.t; if (t === 'boost') S.boosts++; if (t === 'crash') { this.mult = 1; this.multT = 0; return; }
+    const pts = t === 'trick' ? 200 * e.pw : t === 'pop' ? 60 : t === 'berm' ? 80 : t === 'bigair' ? 100 : t === 'takedown' ? 250 : t === 'over' ? 50 : t === 'sling' ? 90 : 0; if (!pts) return;
+    if (t === 'trick') S.tricks++; else if (t === 'pop') S.pops++; else if (t === 'berm') S.berms++; else if (t === 'sling') S.drifts++; else if (t === 'takedown') S.downs++; else if (t === 'over') { S.hops++; this.player.gain(0.3); }
     this.score += Math.round(pts * this.mult); this.mult = Math.min(8, this.mult + (t === 'trick' || t === 'takedown' ? 1 : 0.5)); this.multT = 7;
   }
   collect(dt) {
@@ -93,7 +93,7 @@ export class Race {
       const a = R[i], b = R[j]; if (a.out || b.out || a.crashT > 0 || b.crashT > 0 || a.ghostT > 0 || b.ghostT > 0 || Math.abs(a.y - b.y) > 1.2) continue;
       const ds = b.s - a.s, du = b.u - a.u; if (Math.abs(ds) > 1.5 || Math.abs(du) > 0.62) continue;
       const side0 = Math.sign(du) || 1, closing = (a.lat - b.lat) * side0;   // a hard lean into the other bike shakes it; twice in a row, or once at full lean, throws it off
-      if (closing > 1.3 && a.s > 70) { const atk = a.lat * side0 > -b.lat * side0 ? a : b, vic = atk === a ? b : a; vic.wob += (closing - 0.4) * (atk === this.player ? 0.42 : 0.12); if (atk === this.player && vic.wob > 1) { vic.crash('hit'); atk.gain(1); this.credit({ t: 'takedown' }); this.on('takedown', { name: vic.name }, atk); continue; } }
+      if (closing > 2.6 && a.s > 70) { const atk = a.lat * side0 > -b.lat * side0 ? a : b, vic = atk === a ? b : a; vic.wob += (closing - 1.4) * (atk === this.player ? 0.42 : 0.12); if (atk === this.player && vic.wob > 1) { vic.crash('hit'); atk.gain(1); this.credit({ t: 'takedown' }); this.on('takedown', { name: vic.name }, atk); continue; } }
       const side = Math.sign(du) || (i % 2 ? 1 : -1), push = (0.62 - Math.abs(du)) * 0.5;
       if (Math.abs(ds) > 1.1) { const back = ds > 0 ? a : b, front = ds > 0 ? b : a; if (back.v > front.v) { const m = (back.v + front.v) / 2; back.v = m - 0.3; front.v = m + 0.3; } }
       a.u -= side * push; b.u += side * push; a.psi += side * 0.04; b.psi -= side * 0.04;

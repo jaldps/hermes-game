@@ -9,12 +9,12 @@ import { buildBike, poseBike, pedalPos, gripPos, BIKE } from './rig.js';
 
 const G = TUNE.G;
 const TRICKS = [
-  { name: 'SUPERMAN', dur: 0.62, pw: 0.7 },
-  { name: 'NO-HANDER', dur: 0.5, pw: 0.5 },
-  { name: 'TABLETOP', dur: 0.55, pw: 0.6 },
-  { name: 'CAN-CAN', dur: 0.5, pw: 0.5 },
-  { name: '360', dur: 0.78, pw: 1.0 },
-  { name: 'BACKFLIP', dur: 0.95, pw: 1.4 },
+  { name: 'SUPERMAN', dur: 0.55, pw: 0.7 },
+  { name: 'NO-HANDER', dur: 0.44, pw: 0.5 },
+  { name: 'TABLETOP', dur: 0.48, pw: 0.6 },
+  { name: 'CAN-CAN', dur: 0.44, pw: 0.5 },
+  { name: '360', dur: 0.68, pw: 1.0 },
+  { name: 'BACKFLIP', dur: 0.82, pw: 1.4 },
 ];
 export { TRICKS };
 const _nq = { i: 0, s: 0, u: 0, d: 0 };
@@ -43,12 +43,12 @@ export class Racer {
     this.s = s; this.u = u; this.v = 0; this.psi = 0; this.y = trackY(this.T, s); this.vy = 0; this.air = false; this.airT = 0;
     this.crashT = 0; this.ghostT = 0; this.hp = 100; this.power = 0; this.boostT = 0; this.finished = false; this.finishTime = 0; this.dnf = false;
     this.cp = 0; this.trick = null; this.trickQueue = 0; this.tricks = 0; this.totalAir = 0; this.topSpeed = 0; this.crashes = 0; this.place = 1;
-    this.steerIn = 0; this.bar = 0; this.slide = 0; this.wob = 0; this.bermT = 0; this.out = false; this.lastCp = -1; this.braking = false; this.pedaling = false; this.jumpBuf = 0; this.lastTape = 0; this.offTrail = false; this.surfaceKind = 0; this.combo = 0; this.hopped = null;
+    this.steerIn = 0; this.bar = 0; this.slide = 0; this.wob = 0; this.bermT = 0; this.out = false; this.lastCp = -1; this.braking = false; this.pedaling = false; this.jumpBuf = 0; this.lastTape = 0; this.offTrail = false; this.surfaceKind = 0; this.drifting = false; this.driftT = 0; this.driftA = 0; this.combo = 0; this.hopped = null;
     this.started = false; this.raceTime = 0; this.splits = [];
   }
   /** sideways speed (m/s, + = right) and the most the rider can ask for */
   get lat() { return -this.v * Math.sin(this.psi); }
-  latMax() { return (TUNE.latV0 + TUNE.latV * this.v) * (1 + this.up.grip * 0.03) * (this.air ? 0.45 : this.braking ? 1.15 : 1); }
+  latMax() { return (TUNE.latV0 + TUNE.latV * this.v) * (1 + this.up.grip * 0.03) * (this.air ? (this.airT < 0.25 ? 1 : 0.7) : this.drifting ? TUNE.drift.lat : this.braking ? 1.15 : 1); }
   get speedKmh() { return this.v * 3.6 * 1.01; }
 
   // ------------------------------------------------------------------ ground
@@ -64,7 +64,7 @@ export class Racer {
   step(dt, input, race) {
     const T = this.T;
     if (this.finished && !this.isPlayer) input = { steer: 0, brake: this.v > 6, jump: false, boost: false };
-    if (this.crashT > 0) { if (input.jump && this.rag.t > 0.7) this.crashT = Math.min(this.crashT, dt); this.updateCrash(dt); return; }
+    if (this.crashT > 0) { if (input.jump && this.rag.t > 0.5) this.crashT = Math.min(this.crashT, dt); this.updateCrash(dt); return; }
     if (!race.go) { this.steerIn = 0; this.y = this.groundAt(this.s, this.u); return; }
     if (this.ghostT > 0) this.ghostT -= dt;
     frameAt(T, this.s, _f);
@@ -73,18 +73,22 @@ export class Racer {
     // ---- steering ----
     const st = clamp(input.steer, -1, 1);
     this.steerIn = st; this.braking = !!input.brake && race.go;
+    // ---- drift: the player's brake held in a turn lets the rear wheel out; letting go after a good one pushes the bike forward ----
+    const D = TUNE.drift, was = this.drifting; this.drifting = this.isPlayer && this.braking && !this.air && this.v > D.min && Math.abs(st) > (was ? 0.15 : 0.35);
+    if (this.drifting) { this.driftT += dt; this.gain(D.gain * dt); this.driftSum = (this.driftSum || 0) + dt; if (this.driftT > 0.4 && this.driftT - dt <= 0.4) this.events.push({ t: 'drift' }); }
+    else if (!this.air && this.driftT > 0) { if (this.driftT > 0.5) { this.v += D.kick * Math.min(2.2, 0.8 + this.driftT); this.events.push({ t: 'sling' }); } this.driftT = 0; }
     const vs = Math.sqrt((TUNE.latAcc * grip + Math.abs(bank) * 14) / (Math.abs(k) + 1e-4));
     const over = this.v / vs;
     // the rider leans in, the bike settles on a line across the trail: input asks for a sideways speed, not for a spin
     const sdot = this.v * Math.cos(this.psi) / (1 + k * this.u);
     this.bar = damp(this.bar, st, TUNE.leanK, dt); this.wob = Math.max(0, this.wob - dt * 0.5);
-    this.slide = damp(this.slide, this.air ? 0 : Math.sign(k) * clamp(over - 1, 0, 0.7) * TUNE.slide, 4, dt);   // too fast for the corner: pushed to the outside
+    this.slide = damp(this.slide, this.air ? 0 : Math.sign(k) * clamp(over - 1, 0, 0.7) * TUNE.slide * (this.drifting ? 0.3 : 1), 4, dt);   // too fast for the corner: pushed to the outside
     const latT = this.bar * this.latMax() + this.slide + (this.wob > 0.15 ? Math.sin(this.raceTime * 17) * this.wob * 1.6 : 0); this.raceTime += dt;
-    this.psi = damp(this.psi, -Math.asin(clamp(latT / Math.max(this.v, 4), -0.7, 0.7)), this.air ? 1.6 : TUNE.turnK, dt);
+    this.psi = damp(this.psi, -Math.asin(clamp(latT / Math.max(this.v, 4), -0.7, 0.7)), this.air && this.airT > 0.25 ? 6 : TUNE.turnK, dt);
     // riding the banked outside of a corner without sliding carries speed and fills the boost bar
     const berm = !this.air && Math.abs(k) > 0.016 && this.v > 8 && over < 1.15 && Math.sign(k) * this.u > tw * 0.2 && Math.abs(this.u) < tw + 0.1;
     this.bermT = berm ? this.bermT + dt : 0; if (berm) { this.gain(0.22 * dt); if (this.bermT > 0.5 && this.bermT - dt <= 0.5) this.events.push({ t: 'berm' }); }
-    this.skid = over > 1.05 && !this.air ? clamp((over - 1) * 3, 0, 1) : 0;
+    this.skid = over > 1.05 && !this.air && !this.drifting ? clamp((over - 1) * 3, 0, 1) : 0;
     // ---- speed ----
     const gy0 = this.groundAt(this.s + 0.6, this.u), gy1 = this.groundAt(this.s - 0.6, this.u);
     const slope = (gy0 - gy1) / 1.2;
@@ -94,22 +98,22 @@ export class Racer {
     this.offTrail = Math.abs(this.u) > tw + 0.35;
     this.pedaling = false;
     if (!this.air) {
-      a += -G * slope * 0.93 - TUNE.roll;
+      a += -9.1 * slope - TUNE.roll;
       if (this.offTrail) a -= TUNE.offTrailA * clamp(this.v / 4, 0.2, 1);
       if (this.skid > 0) a -= this.skid * 5.5;
       if (berm) a += 1.3;
-      if (race.go && !this.braking && this.v < TUNE.pedalV + (this.isPlayer ? 0 : 0.5)) { a += TUNE.pedalA * (1 - this.v / (TUNE.pedalV + 2)); this.pedaling = true; }
-      if (this.braking) a -= TUNE.brakeA * clamp(this.v / 3, 0.3, 1);
+      if (race.go && (!this.braking || this.drifting) && this.v < TUNE.pedalV + (this.isPlayer ? 0 : 0.5)) { a += TUNE.pedalA * (1 - this.v / (TUNE.pedalV + 2)); this.pedaling = true; }
+      if (this.drifting) a -= D.slow; else if (this.braking) a -= TUNE.brakeA * clamp(this.v / 3, 0.3, 1);
     }
     if (this.boostT > 0) { a += TUNE.boostA; this.boostT -= dt; }
     if (!race.go) { a = 0; this.v = 0; }
-    this.v = clamp(this.v + a * dt, 0, 36);
+    this.v = clamp(this.v + a * dt, 0, 40);
     // ---- integrate planar motion ----
     this.s += sdot * dt; this.u += -this.v * Math.sin(this.psi) * dt;
     // ---- boundaries ----
     const tapeU = tw + 1.25;
     if (race.tapeAt && race.tapeAt(this.s) && Math.abs(this.u) > tapeU) this.bounce(Math.sign(this.u) * tapeU, 0.8, 'tape');
-    if (race.walls && Math.abs(this.u) > tw + 0.02) { const hard = Math.abs(this.lat) > 5.4 && this.v > 13 && this.ghostT <= 0; if (hard) { this.crash('wall'); return; } this.bounce(Math.sign(this.u) * (tw + 0.02), 0.82, 'wall'); }
+    if (race.walls && Math.abs(this.u) > tw + 0.02) { const hard = Math.abs(this.lat) > 9 && this.v > 16 && this.ghostT <= 0; if (hard) { this.crash('wall'); return; } this.bounce(Math.sign(this.u) * (tw + 0.02), 0.82, 'wall'); }
     propOffset(T, this.s, this.u, _po);
     if (_po.wall > 0 && Math.abs(this.u) > _po.wall) this.bounce(Math.sign(this.u) * _po.wall, 0.9, 'rail');
     if (Math.abs(this.u) > tw + 6.5) this.bounce(Math.sign(this.u) * (tw + 6.5), 0.6, 'edge');
@@ -182,7 +186,7 @@ export class Racer {
   }
   startTrick(st, brake) {
     // only tricks that fit in the remaining flight, the biggest ones first
-    const air = this.predictAir(), fit = air < 0.6 ? [] : TRICKS.filter(t => t.dur < air + 0.02).sort((a, b) => b.pw - a.pw);
+    const air = this.predictAir(), fit = air < 0.5 ? [] : TRICKS.filter(t => t.dur < air + 0.02).sort((a, b) => b.pw - a.pw);
     if (!fit.length) return;
     // leaning picks the trick: right = 360, left = tabletop, brake = backflip; otherwise one of the biggest that fit
     const want = this.isPlayer ? (brake ? 'BACKFLIP' : st > 0.35 ? '360' : st < -0.35 ? 'TABLETOP' : '') : '', list = fit.slice(0, 3);
@@ -202,7 +206,7 @@ export class Racer {
     return t;
   }
   crash(kind) {
-    this.crashT = 1.8; this.crashes++; this.trick = null; this.combo = 0; this.boostT = 0;
+    this.crashT = 1.2; this.crashes++; this.drifting = false; this.driftT = 0; this.trick = null; this.combo = 0; this.boostT = 0;
     const dmg = kind === 'trick' ? 28 : 34; this.hp = Math.max(0, this.hp - dmg * (1 - this.up.armor * 0.12));
     this.events.push({ t: 'crash', kind });
     // tumble state: rider & bike get world velocities + spins
@@ -234,7 +238,7 @@ export class Racer {
       const T = this.T; frameAt(T, r.sCrash, _f);
       this.s = Math.max(T.start, r.sCrash - 1.5); this.u = clamp(this.u, -_f.w * 0.5 + 0.6, _f.w * 0.5 - 0.6);
       if (Math.abs(this.u) > 1.2) this.u *= 0.5;
-      this.psi = 0; this.bar = this.slide = this.wob = 0; this.v = 6; this.y = this.groundAt(this.s, this.u); this.vy = 0; this.ghostT = 1.8; this.rag = null; this.crashT = 0; this.prevPhi = null;
+      this.psi = 0; this.bar = this.slide = this.wob = 0; this.v = 12; this.y = this.groundAt(this.s, this.u); this.vy = 0; this.ghostT = 1.8; this.rag = null; this.crashT = 0; this.prevPhi = null;
       this.events.push({ t: 'respawn' });
     }
   }
@@ -300,7 +304,7 @@ export class Racer {
     const yawRate = dt > 0 ? dphi / dt : 0; this.yawRateS = damp(this.yawRateS, yawRate, 8, dt);
     let leanT = this.air ? 0 : -Math.atan(clamp(this.v * this.yawRateS / G, -1.2, 1.2)) * 0.85;
     leanT += -_f.bank * 0.5 * Math.sign(this.yawRateS || 0) * 0;
-    this.lean = damp(this.lean, leanT, 7, dt);
+    this.lean = damp(this.lean, leanT, 10, dt); this.driftA = damp(this.driftA, this.drifting ? -this.steerIn * TUNE.drift.ang : 0, 9, dt);
     // pitch from wheel contacts or trajectory
     let pitchT;
     if (!this.air) { const yr = this.groundAt(this.s - 0.62, this.u), yf = this.groundAt(this.s + 0.66, this.u); pitchT = Math.atan2(yr - yf, 1.28); }
@@ -308,7 +312,7 @@ export class Racer {
     this.pitch = damp(this.pitch, pitchT, this.air ? 4 : 14, dt);
     // root transform
     const root = this.bikeRoot; root.position.set(x, this.y, z);
-    root.rotation.set(0, 0, 0); root.quaternion.setFromEuler(_e.set(this.pitch, phi, this.lean, 'YXZ'));
+    root.rotation.set(0, 0, 0); root.quaternion.setFromEuler(_e.set(this.pitch, phi + this.driftA, this.lean, 'YXZ'));
     // tricks: extra rotations
     let tw = 0, trick = this.trick;
     if (trick) {
@@ -326,7 +330,7 @@ export class Racer {
     this.spinF += this.v / R * dt * (this.braking && !this.air ? 0.97 : 1); this.spinR += this.v / R * dt * (this.braking && !this.air ? 0.6 : 1);
     if (this.pedaling) this.crank += dt * (5 + this.v * 0.9);
     else { const target = Math.round((this.crank) / Math.PI) * Math.PI; this.crank = damp(this.crank, target, 6, dt); }
-    this.vsteer = damp(this.vsteer, clamp(-this.steerIn * 0.22 + this.yawRateS * 0.08, -0.45, 0.45) * (this.air ? 0.3 : 1) + (trick && trick.name === 'TABLETOP' ? 0.5 * tw : 0), 10, dt);
+    this.vsteer = damp(this.vsteer, clamp(-this.steerIn * 0.22 + this.yawRateS * 0.08 - this.driftA * 0.9, -0.5, 0.5) * (this.air ? 0.3 : 1) + (trick && trick.name === 'TABLETOP' ? 0.5 * tw : 0), 10, dt);
     poseBike(this.bike, this.vsteer, -this.spinF, -this.spinR, this.crank);
     // crouch / pump
     this.landT = Math.max(0, this.landT - dt * 2.2); this.pumpT = Math.max(0, this.pumpT - dt);

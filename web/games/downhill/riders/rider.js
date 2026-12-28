@@ -9,7 +9,7 @@ import { unfold } from './cards.js';
 import { transfer } from './transfer.js';
 import { gesture } from './victory.js';
 import { buildStyle, HAIR_COLORS, SKINS } from './hair.js';
-import { pieceOf, LONG } from './wardrobe.js';
+import { pieceOf, LONG, CLOSE } from './wardrobe.js';
 
 const BI = Object.fromEntries(BONES.map((b, i) => [b, i])), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Qn = () => new THREE.Quaternion();
 /** the shared material darkens colours; the new clothes should look like their swatch */
@@ -98,7 +98,7 @@ function riderMaterial(look) {
 
 /** look: { g, body, face, skin, hair, color, top, bottom, shoes }. An unknown skin number means the face's own skin. */
 export function buildRider(look, slot = 'p', o = {}) {
-  const g = look.g, part = (s) => pieceOf(g, s, look[s]), top = part('top'), bottom = part('bottom'), shoes = part('shoes'), id = 'rider:' + slot; makeBody(id, g, look.body, look.face);
+  const g = look.g, part = (s) => pieceOf(g, s, look[s]), top = part('top'), bottom = part('bottom'), shoes = part('shoes'), id = 'rider:' + slot; makeBody(id, g, look.body, look.face, CLOSE.has(top.id));
   const real = bodyOf(id), src = PEOPLE[FACES[g][0]], who = PEOPLE[FACES[g][look.face]] ?? src, face = who.palette, hc = HAIR_COLORS[look.color] ?? HAIR_COLORS[0];
   const colors = { skin: skinTone(SKINS[look.skin] ?? face.skin), eyes: face.eyes, lips: face.lips ?? 0xc04050, shadow: face.shadow ?? face.lips ?? 0x8a3a4a, hair: hc[1], hair2: hc[2], streak: 0, brow: hc[3], gold: 0xf2c14e, stubble: g === 'm' ? face.stubble : 0, platform: 0.024 };
   const def = { ...src, id }, rig = new RideRig(realProps(def)), ctx = makeRealCtx(rig, def, colors);

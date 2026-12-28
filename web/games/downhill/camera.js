@@ -15,23 +15,23 @@ export function shake(k) { C.shake = Math.min(1, Math.max(C.shake, k)); }
 
 export function chase(cam, T, p, dt, time) {
   const portrait = cam.aspect < 1, back = (portrait ? 5.1 : 4.6) + clamp(p.v * 0.045, 0, 1.1) + (p.boostT > 0 ? 0.5 : 0);
-  const tw = lerpArr(T.W, p.s) * 0.5, wantS = clamp(p.s - back, 0.5, T.N - 3), wantU = clamp(p.u * 0.82, -tw - 0.9, tw + 0.9);
+  const tw = lerpArr(T.W, p.s) * 0.5, wantS = clamp(p.s - back, 0.5, T.N - 3), wantU = clamp(p.u * 0.88, -tw - 0.9, tw + 0.9);
   if (!C.init) { C.s = wantS; C.u = wantU; C.lu = p.u; }
-  C.s = damp(C.s, wantS, 14, dt); C.s = clamp(C.s, wantS - 2.2, wantS + 1.5); C.u = damp(C.u, wantU, 5, dt); C.lu = damp(C.lu, p.u, 7, dt);
+  C.s = damp(C.s, wantS, 14, dt); C.s = clamp(C.s, wantS - 2.2, wantS + 1.5); C.u = damp(C.u, wantU, 9, dt); C.lu = damp(C.lu, p.u + clamp(p.lat * 0.1, -0.8, 0.8), 12, dt);
   point(T, C.s, C.u, pos);
   // height: above the ground under the lens and above the rider, whichever is higher
   const crash = p.crashT > 0, py = crash ? trackY(T, p.s) : p.y;
   const wantY = Math.max(heightAt(pos.x, pos.z) + 1.35, trackY(T, C.s) + 1.55, py + (portrait ? 2.35 : 1.95));
   C.y = C.init ? damp(C.y, wantY, 10, dt) : wantY; C.y = Math.max(C.y, wantY - 0.7); pos.y = C.y;
   // aim between the rider and the trail ahead, so corners open up before you reach them
-  const ahead = clamp(5 + p.v * 0.42, 5, 13); point(T, p.s + ahead, C.lu * 0.5, tgt);
+  const ahead = clamp(5 + p.v * 0.42, 5, 15); point(T, p.s + ahead, C.lu * 0.5, tgt);
   const w = crash ? p.world : null; const bx = w ? w.x : 0;
   point(T, p.s, C.lu, look); if (w) { look.x = look.x * 0.4 + bx * 0.6; look.z = look.z * 0.4 + w.z * 0.6; }
   look.y = py + 0.95; tgt.y = Math.min(tgt.y, py) + 0.7; look.lerp(tgt, crash ? 0.12 : 0.42);
   if (C.shake > 0) { const a = C.shake * C.shake * 0.16; pos.x += Math.sin(time * 61) * a; pos.y += Math.sin(time * 73 + 1) * a; pos.z += Math.sin(time * 53 + 2) * a; C.shake = Math.max(0, C.shake - dt * 2.2); }
   cam.position.copy(pos); cam.up.set(0, 1, 0); cam.lookAt(look);
   C.roll = damp(C.roll, clamp(-p.lean * 0.16, -0.09, 0.09), 5, dt); cam.rotateZ(C.roll);
-  const fov = (portrait ? 63 : 52) + clamp((p.v - 9) * 0.7, 0, 8) + (p.boostT > 0 ? 7 : 0); C.fov = damp(C.fov, fov, 5, dt);
+  const fov = (portrait ? 63 : 52) + clamp((p.v - 9) * 0.75, 0, 12) + (p.boostT > 0 ? 7 : 0); C.fov = damp(C.fov, fov, 5, dt);
   if (Math.abs(cam.fov - C.fov) > 0.02) { cam.fov = C.fov; cam.updateProjectionMatrix(); }
   C.init = true;
 }

@@ -10,7 +10,7 @@ export function initRender(canvas, quality) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
   // Keep low-quality rendering GPU-bound work proportional to a small device
   // framebuffer. A quarter-pixel-count target is a large gain on mobile GPUs.
-  R.basePR = Math.min(window.devicePixelRatio || 1, quality === 'low' ? 0.8 : 2);
+  R.basePR = Math.min(window.devicePixelRatio || 1, quality === 'low' ? 0.8 : 1.75);
   renderer.setPixelRatio(R.basePR);
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -27,6 +27,7 @@ export function initRender(canvas, quality) {
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.035; sun.shadow.radius = 2.5;
   const sc = sun.shadow.camera; sc.near = 1; sc.far = 260; sc.left = -26; sc.right = 26; sc.top = 26; sc.bottom = -26;
   R.scene.add(sun); R.scene.add(sun.target); R.sun = sun;
+  renderer.shadowMap.autoUpdate = false;   // drawn every other frame, see renderFrame
   setupPost();
   return R;
 }
@@ -223,8 +224,9 @@ function setupPost() {
   R.post = { rt, mat, scene, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1) };
 }
 const _sz = new THREE.Vector2();
+let frameN = 0;
 export function renderFrame(t) {
-  const r = R.renderer, P = R.post;
+  const r = R.renderer, P = R.post; if (++frameN % 2 || R.quality !== 'low' && R.prScale === 1) r.shadowMap.needsUpdate = true;
   if (R.quality === 'low') { r.setRenderTarget(null); r.render(R.scene, R.camera); return; }
   r.getDrawingBufferSize(_sz);
   if (P.rt.width !== _sz.x || P.rt.height !== _sz.y) P.rt.setSize(_sz.x, _sz.y);
@@ -238,14 +240,14 @@ export function resize() {
   R.renderer.setSize(w, h, false); R.camera.aspect = w / h; R.camera.updateProjectionMatrix();
 }
 // adaptive resolution
-let ftAcc = 0, ftN = 0;
+let ftAcc = 0, ftN = 0, calm = 0;
 export function adaptResolution(dt, headless) {
   if (headless) return;
   ftAcc += dt; ftN++;
-  if (ftN >= 45) {
+  if (ftN >= 24) {
     const ft = ftAcc / ftN; ftAcc = 0; ftN = 0;
     let s = R.prScale;
-    if (ft > 1 / 42 && s > 0.6) s = Math.max(0.6, s - 0.1); else if (ft < 1 / 57 && s < 1) s = Math.min(1, s + 0.05);
+    if (ft > 1 / 50 && s > 0.55) s = Math.max(0.55, s - (ft > 1 / 32 ? 0.2 : 0.08)); else if (ft < 1 / 58 && s < 1 && ++calm > 12) { calm = 0; s = Math.min(1, s + 0.05); }
     if (s !== R.prScale) { R.prScale = s; resize(); }
   }
 }

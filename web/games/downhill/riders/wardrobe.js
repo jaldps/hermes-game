@@ -1,8 +1,8 @@
-// Clothes for the riders: one catalogue of riding gear, the same for women and men. Every piece is cut from the rider's own
+// Clothes for the riders: one catalogue of riding and fitness gear; a few tops exist only in a women's cut. Every piece is cut from the rider's own
 // body, so it fits whatever the sliders say.
 import * as THREE from 'three';
 import { buildFootwear, scalp } from './base/realbody.js';
-import { reference } from './body.js';
+import { reference, tipsOf } from './body.js';
 import { ball, box, xf } from './base/parts.js';
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -53,6 +53,17 @@ const legs = (c, to, o) => { const k = kit(c), th = k.J.thighL[1], y0 = th - (th
 /** close-fitting riding tights from the waist to `to` (1 = ankle) */
 const tights = (c, to, o) => legs(c, to, { inf: 0.009, ...o, mat: { rough: 0.5, relax: 10, ...o.mat } });
 const sleeves = (c, to, col, inf = 0.017) => { c.limbShell('upperArm', -0.05, Math.min(1.03, to), col, inf, { rough: 0.6 }); if (to > 1) c.limbShell('foreArm', -0.03, to - 1, col, inf, { rough: 0.6 }); };
+/** a sleeveless cut for fitness tops. lo: hem, neck / back: how deep the neckline goes in front and behind, strap: where the shoulder strap ends (outside) */
+const tank = (c, o) => {
+  const k = kit(c), f = fem(c), mid = f ? k.P[tipsOf()[0] * 3 + 1] : k.sh - 0.13, lo = o.crop !== undefined ? mid - o.crop : k.hip + (o.low ?? 0), nk = k.J.neck[1] + 0.02, w = (o.wide ?? 0.082) * (f ? 1 : 1.15), sx = (o.strap ?? 0.128) * (f ? 1 : 1.16);
+  const hole = (i) => { const front = clamp01((k.Z(i) + 0.03) / 0.05), d = (o.back ?? 0.1) + ((o.neck ?? 0.13) - (o.back ?? 0.1)) * front; return (Math.hypot(k.X(i) / w, Math.min(0, k.Y(i) - nk) / d) - 1) * 0.07; };
+  const arm = (i) => { const up = clamp01((k.Y(i) - mid - 0.02) / 0.1); return Math.min((0.3 - k.arm(i)) * 0.12, sx + (1 - up) * 0.09 - k.X(i)); };
+  panels(c, [(i) => k.Y(i) - lo + (o.drop ?? 0) * clamp01((0.01 - k.Z(i)) / 0.09), (i) => k.J.neck[1] + (o.collar ?? 0.005) - k.Y(i), hole, arm], (i) => (o.inf ?? 0.009) + (o.flare ?? 0) * clamp01((k.hip + 0.07 - k.Y(i)) / 0.05), o.parts({ ...k, lo, mid }), { rough: 0.55, relax: f ? 34 : 6, ...o.mat }); return { ...k, lo, mid };
+};
+/** a cropped tee or jersey: ends above the waist */
+const crop = (c, o) => { const k = kit(c), mid = fem(c) ? k.P[tipsOf()[0] * 3 + 1] : k.sh - 0.13; return manTop(c, { low: mid - o.crop - k.hip, collar: -0.02, arm: 0.6, inf: 0.011, flare: 0, ...o, mat: { rough: 0.6, relax: 34, ...o.mat } }); };
+/** a contrasting band along the hem */
+const band = (a, b, h) => (k) => [[a, (i) => k.Y(i) - k.lo - h], [b, (i) => k.lo + h - k.Y(i)]];
 const cuffs = (c, col) => c.limbShell('foreArm', 0.84, 0.93, col, 0.025, { rough: 0.6, coverAt: 9 });
 /** a chest band: body, stripe, yoke */
 const yoke = (a, b, d, y) => (k) => { const l = k.sh - y, h = l + 0.042; return [[a, (i) => l - k.Y(i)], [b, [(i) => k.Y(i) - l, (i) => h - k.Y(i)]], [d, (i) => k.Y(i) - h]]; };
@@ -67,6 +78,13 @@ const cap = (c, bone, r, col, dx = 0, dz = 0) => { const J = c.real.J; for (cons
 const C = { a: [0xff5a2a, 0x3a8cf0], b: [0x2a2d3c, 0x1f5cc0], tee: [0x4ac0ea, 0xff6a34], tee2: [0x2a8cc0, 0xc2431a] };
 const TOP = {
   jersey: ['Race Jersey', 0, [C.a, 0xffffff], (c, p) => { shirt(c, { parts: yoke(p(C.a), 0xffffff, p(C.b), fem(c) ? 0.13 : 0.17) }); sleeves(c, 1.92, p(C.b)); cuffs(c, p(C.a)); }],
+  bra: ['Sports Bra', 180, [C.b, C.a], (c, p) => tank(c, { crop: 0.122, neck: 0.15, back: 0.13, strap: 0.116, parts: band(p(C.b), p(C.a), 0.028) }), 'f'],
+  brax: ['Racerback Bra', 240, [0x18b8a4, 0x12303a], (c) => tank(c, { crop: 0.14, neck: 0.12, back: 0.2, strap: 0.108, wide: 0.076, parts: band(0x18b8a4, 0x12303a, 0.03) }), 'f'],
+  croptank: ['Crop Tank', 260, [0xf4f6fa, 0xe0246a], (c) => tank(c, { crop: 0.17, neck: 0.11, back: 0.08, strap: 0.132, inf: 0.011, parts: band(0xf4f6fa, 0xe0246a, 0.016) }), 'f'],
+  croptee: ['Crop Tee', 280, [0xffc83a, 0x2a2d3c], (c) => { crop(c, { crop: 0.17, parts: (k) => { const l = k.sh - 0.1; return [[0xffc83a, (i) => l - k.Y(i)], [0x2a2d3c, (i) => k.Y(i) - l]]; } }); sleeves(c, 0.42, 0x2a2d3c, 0.014); }, 'f'],
+  croplong: ['Crop Long Sleeve', 320, [0x7a50e0, 0xe8ecf4], (c) => { crop(c, { crop: 0.17, collar: 0.012, parts: (k) => { const z = zip(k); return [[0x7a50e0, not(z)], [0xe8ecf4, z]]; } }); sleeves(c, 1.92, 0x7a50e0, 0.012); c.limbShell('foreArm', 0.86, 0.93, 0xe8ecf4, 0.018, { rough: 0.6, coverAt: 9 }); }, 'f'],
+  racetank: ['Race Tank', 220, [C.a, 0xffffff], (c, p) => tank(c, { low: 0.01, drop: 0.05, neck: 0.1, back: 0.06, strap: 0.138, inf: 0.01, flare: 0.012, parts: (k) => { const s = side(k, 0.03, 0.05); return [[p(C.a), not(s)], [0xffffff, s]]; } })],
+  sleeveless: ['Sleeveless Jersey', 300, [0x1b1e2c, 0x2ad0ff], (c) => tank(c, { low: 0, drop: 0.06, neck: 0.03, back: 0.02, wide: 0.07, collar: 0.018, strap: 0.158, inf: 0.012, flare: 0.012, parts: (k) => { const z = zip(k), d = (i) => 0.022 - Math.abs(k.Y(i) - k.sh + 0.15 - 0.5 * k.X(i)); return [[0x1b1e2c, [not(z), not(d)]], [0x2ad0ff, [d, not(z)]], [0xe8ecf4, z]]; } })],
   crew: ['Trail Tee', 260, [C.tee, 0xffffff], (c, p) => { shirt(c, { parts: yoke(p(C.tee), 0xffffff, p(C.tee2), fem(c) ? 0.13 : 0.17) }); sleeves(c, 0.72, p(C.tee2), 0.018); c.limbShell('upperArm', 0.68, 0.75, 0xffffff, 0.026, { rough: 0.6, coverAt: 9 }); }],
   aero: ['Aero Jersey', 380, [0xf4f6fa, 0xe0246a], (c) => { shirt(c, { inf: 0.014, collar: 0.012, parts: (k) => { const d = (i) => k.x(i) * 0.9 + k.Y(i) - k.sh + 0.16, z = zip(k); return [[0xf4f6fa, [not(d), not(z)]], [0xe0246a, [d, not(z)]], [0x1b1e2c, z]]; } }); sleeves(c, 0.6, 0xe0246a, 0.013); c.limbShell('upperArm', 0.56, 0.62, 0x1b1e2c, 0.018, { rough: 0.6, coverAt: 9 }); }],
   summit: ['Summit Zip', 480, [0x7a50e0, 0x5230a8], (c) => { shirt(c, { collar: 0.03, inf: 0.015, parts: (k) => { const s = (i) => k.X(i) - (fem(c) ? 0.115 : 0.14), z = zip(k); return [[0x7a50e0, [not(s), not(z)]], [0xe8ecf4, z], [0x5230a8, s]]; } }); sleeves(c, 1.92, 0x5230a8, 0.018); cuffs(c, 0x7a50e0); }],
@@ -79,6 +97,9 @@ const TOP = {
 };
 const BOTTOM = {
   cycle: ['Bike Shorts', 0, [0x1b1e2c, C.a], (c, p) => tights(c, 0.44, { parts: striped(0x1b1e2c, p(C.a), 0.02) })],
+  sprint: ['Micro Sprint Shorts', 160, [0x1b1e2c, C.a], (c, p) => tights(c, 0.15, { rise: 0.06, parts: (k) => { const b = (i) => k.Y(i) - k.hip - 0.028; return [[0x1b1e2c, not(b)], [p(C.a), b]]; } })],
+  fitness: ['Fitness Shorts', 180, [0x18b8a4, 0x12303a], (c) => tights(c, 0.235, { rise: 0.075, parts: (k) => { const b = (i) => k.Y(i) - k.hip - 0.035, s = side(k, 0.022); return [[0x18b8a4, [not(b), not(s)]], [0x12303a, [s, not(b)]], [0x12303a, b]]; } })],
+  runshort: ['Running Shorts', 200, [C.b, 0xffffff], (c, p) => legs(c, 0.2, { rise: 0.05, loose: 0.03, parts: striped(p(C.b), 0xffffff, 0.016) })],
   track: ['Trail Shorts', 0, [0x4a5268, C.a], (c, p) => legs(c, 0.5, { loose: 0.026, parts: striped(0x4a5268, p(C.a), 0.026) })],
   legging: ['Thermal Tights', 300, [0x3a78a8, 0x2ad0ff], (c) => tights(c, 0.93, { parts: (k) => { const h = k.J.shinL[1] + 0.16, d = (i) => k.Y(i) - h - 0.5 * k.Z(i); return [[0x2c3f58, (i) => d(i) - 0.05], [0x2ad0ff, [d, (i) => 0.05 - d(i)]], [0x3a78a8, (i) => -d(i)]]; } })],
   capri: ['Enduro 3/4', 420, [0x5c6658, 0xb8ff3a], (c) => kneePads(c, legs(c, 0.72, { loose: 0.012, parts: striped(0x5c6658, 0xb8ff3a, 0.012) }), 0x16181a, 0xb8ff3a)],
@@ -94,9 +115,11 @@ const SHOES = {
   shin: ['Shin Guards', 480, [0x3a4250, 0xff6a34], (c) => { sneaker(c, 0x3a4250, { sole: 0x16181c, trim: 0xff6a34 }); sock(c, 0.1, 0x23262c); c.limbShell('shin', 0.08, 0.88, 0x3a4250, 0.022, { rough: 0.4 }); for (const y of [0.16, 0.74]) c.limbShell('shin', y, y + 0.06, 0xff6a34, 0.031, { rough: 0.5, coverAt: 9 }); }],
 };
 const paint = (g) => (v) => (Array.isArray(v) ? v[g === 'f' ? 0 : 1] : v);
-const list = (o, g) => Object.entries(o).map(([id, [name, cost, sw, build]]) => ({ id, name, cost, sw: sw.map(paint(g)), build: (c) => build(c, paint(g)) }));
+const list = (o, g) => Object.entries(o).filter(([, p]) => !p[4] || p[4] === g).map(([id, [name, cost, sw, build]]) => ({ id, name, cost, sw: sw.map(paint(g)), build: (c) => build(c, paint(g)) }));
 const all = (g) => ({ top: list(TOP, g), bottom: list(BOTTOM, g), shoes: list(SHOES, g) });
 export const WARDROBE = { f: all('f'), m: all('m') };
 export const pieceOf = (g, slot, id) => WARDROBE[g][slot].find((p) => p.id === id) ?? WARDROBE[g][slot][0];
+/** tops that follow the body closely; under the others the torso is drawn as a shirt hangs */
+export const CLOSE = new Set(['bra', 'brax', 'croptank', 'croptee', 'croplong', 'racetank', 'sleeveless']);
 /** how far down the shin these trousers reach (0 knee .. 1 ankle): socks start below */
 export const LONG = { legging: 0.84, pants: 0.84, dh: 0.84, capri: 0.4 };
