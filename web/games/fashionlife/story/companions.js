@@ -3,7 +3,19 @@ import { familyScenes, motherIntro, trioScenes } from './familyBookings.js';
 // Only the stage directions, dialogue and personal progress follow the actor.
 export const guests = { dot:'Dot', mum:'Mum' };
 function castBeat(value, who) {
-  if (Array.isArray(value)) return value.map(v => castBeat(v,who));
+  if (Array.isArray(value)) {
+    const beat = value.map(v => castBeat(v,who));
+    if (beat[0] === 'say' && typeof beat[2] === 'string') {
+      if (beat[2] === 'YESSSSS, SISTER!!!!') {
+        beat[2] = who === 'mum'
+          ? (beat[1] === 'mum' ? 'YESSSSS, BABY!!!!' : 'YESSSSS, MOMMY!!!!')
+          : 'YESSSSS!!!!';
+      }
+      const address = who === 'mum' ? (beat[1] === 'mum' ? 'sweetheart' : 'Mom') : '';
+      beat[2] = beat[2].replace(/, sis\b/g,address ? ', '+address : '');
+    }
+    return beat;
+  }
   if (value && typeof value === 'object') {
     return Object.fromEntries(Object.entries(value).map(([k,v]) => [
       ({friend_paz:'friend_'+who,paz_skill:who+'_skill',sis_pact:who+'_pact'})[k] ?? k,

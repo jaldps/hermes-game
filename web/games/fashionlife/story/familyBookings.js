@@ -29,7 +29,7 @@ export const familyScenes = {
   family_paz_only:oneSide('mum','paz'),
   family_mum_only:oneSide('paz','mum'),
   family_open:home(
-    paz('Mum, you said you were sewing. You came home in your good heels.'),
+    paz('Mom, you said you were sewing. You came home in your good heels.'),
     mum('And the night you were doing receipts, you left your calculator here.'),
     me('We’ve each stayed with clients. I asked both of you to keep the other one from finding out. I’m tired of making up stories.'),
     paz('I kept thinking you’d look at me differently.'),
@@ -88,7 +88,7 @@ export function trioScenes(id,guest,set) {
     ]},
     ['family_suite_'+id]: {set:'suite',time:'night',beats:[...positions,
       mum('So, who gets the pleasure of my daughter’s company? And who gets mine?'),
-      paz('You’ve got some nerve, Mum. I remember when you could barely say hello.'),
+      paz('You’ve got some nerve, Mom. I remember when you could barely say hello.'),
       say(id,'I was hoping for a dance. May I?'),
       ['choice',[{t:'Take the first dance.',beats:[['do','me','slow_dance',id]]},
         {t:'Let Mum open the dance.',beats:[['do','mum','slow_dance',id]]}]],
