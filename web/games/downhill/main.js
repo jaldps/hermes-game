@@ -62,7 +62,7 @@ const sponsor = () => SPONSORS.find((s) => s.id === S.sponsor), deal = (s) => { 
 function payDeal() { const s = sponsor(); if (!s) return null; const d = (S.deals[s.id] ??= { lvl: 0, n: 0 }), q = dealOf(s, d.lvl); d.n += s.get(race); const o = { name: s.name, goal: s.goal, n: q.n, have: Math.min(d.n, q.n), paid: d.n >= q.n ? q.pay : 0 }; if (o.paid) { d.n = 0; d.lvl = Math.min(DEAL_MAX - 1, d.lvl + 1); } return o; }
 /** the patrol's rider: made up uniform, on a white and blue bike with a lamp */
 let copMe = null; const COP = { frame: '#f4f6fa', acc: '#2456d8', fork: '#2456d8', rim: '#20242c' };
-function copRider() { return (copMe ??= buildRider({ ...structuredClone(LOOKS.m), face: 1, hair: 0, color: 1, top: 'summit', bottom: 'track', body: { ...structuredClone(LOOKS.m).body, build: 0.7, shoulders: 0.7 } }, 'cop', { low })); }
+function copRider() { return (copMe ??= buildRider({ ...structuredClone(LOOKS.m), face: 1, hair: 0, color: 1, top: 'patrol', bottom: 'track', body: { ...structuredClone(LOOKS.m).body, build: 0.7, shoulders: 0.7 } }, 'cop', { low })); }
 let cars = null, lamp = null;
 function newRace(full = false) {
   podium = null; if (race) race.dispose(R.scene); cars?.dispose(); cars = null; if (full && S.mode !== 'show') while (rivals.length < 4) addRival();

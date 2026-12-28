@@ -26,7 +26,7 @@ export function initUI(handler) {
   <canvas id="map" width="200" height="200"></canvas>
   <div class="turn" id="turn">${ICON.turn}</div><div class="pop" id="pop"></div><div class="big" id="count"></div><div class="hint" id="hint"></div><div class="goal" id="goal"></div><div class="line" id="line"></div>
   <div class="pad rest" id="pad"><i id="knob"></i></div><div class="guide" id="guide"><p class="gs"><b>Left thumb</b>steers</p><p class="gb"><b>Right thumb</b>buttons</p><p class="g1"><b>One hand?</b>Flick up: jump. Pull down: brake. Double tap: hit or boost.</p></div>
-  <div class="foe" id="foe"><b id="foeN"></b><i><u id="foeB"></u></i></div><div class="warn" id="warnL">!</div><div class="warn r" id="warnR">!</div><div class="bust" id="bust"><b>Patrol</b><i><u id="bustB"></u></i></div><div class="pow" id="pow"></div>
+  <div class="foe" id="foe"><b id="foeN"></b><i><u id="foeB"></u></i></div><div class="warn" id="warnL">!</div><div class="warn r" id="warnR">!</div><div class="bust" id="bust"><b>Getting busted</b><i><u id="bustB"></u></i></div><div class="pow" id="pow"></div>
   <button class="cb hit" id="bHit">${ICON.fist}<span id="hl">Punch</span></button><button class="cb brake" id="bBrake">${ICON.brake}<span id="bl">Brake</span></button><button class="cb boost" id="bBoost">${ICON.bolt}<span>Boost</span></button><button class="cb jump" id="bJump">${ICON.jump}<span id="jl">Jump</span></button></div>
   <div class="scr" id="menu"></div><div class="scr dim" id="pause"></div><div class="scr dim" id="over"></div><div class="scr" id="win"></div><div class="veil" id="veil"><b>Ridgeline</b><small>Building the trail…</small></div>`;
   root.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b.dataset.v); });
@@ -36,7 +36,7 @@ const HIT = { punch: 'Punch', kick: 'Kick', grab: 'Grab!' };
 /** everything about the fight: own strength, who is in reach, what the hit button does, the patrol */
 export function fight(race, W) {
   const p = race.player, a = race.aim, w = p.weapon, foe = a.at ?? [...race.all].filter((r) => r !== p && !r.out && r.crashT <= 0 && Math.abs(r.s - p.s) < 13).sort((x, y) => Math.abs(x.s - p.s) - Math.abs(y.s - p.s))[0];
-  css('fi', 'transform', `scaleX(${Math.max(0, p.st / 100).toFixed(2)})`); set('hl', a.kind === 'swing' && w ? `${W[w.id].name.split(' ').pop()} ${w.uses}` : HIT[a.kind] ?? 'Punch');
+  css('fi', 'transform', `scaleX(${Math.max(0, p.st / 100).toFixed(2)})`); set('hl', a.kind === 'swing' && w ? `${W[w.id].name.split(' ').pop().replace(/^./, (x) => x.toUpperCase())} ${w.uses}` : HIT[a.kind] ?? 'Punch');
   const b = $('#bHit').classList; b.toggle('ready', !!a.at); b.toggle('grab', a.kind === 'grab');
   const f = $('#foe').classList, on = !!foe && race.go && !race.over; f.toggle('on', on); if (on) { set('foeN', foe.name + (foe.weapon ? ' · ' + W[foe.weapon.id].name : '')); css('foeB', 'transform', `scaleX(${Math.max(0, foe.st / 100).toFixed(2)})`); f.toggle('mad', foe.foe === p); }
   const c = race.cop?.on && !race.over; $('#bust').classList.toggle('on', !!c); if (c) css('bustB', 'transform', `scaleX(${race.bust.toFixed(2)})`);

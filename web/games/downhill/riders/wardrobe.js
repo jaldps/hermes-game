@@ -95,6 +95,8 @@ const TOP = {
     cap(c, 'upperArm', [0.075, 0.07, 0.078], 0x1d1f24, 0.03); cap(c, 'foreArm', [0.05, 0.075, 0.046], 0x1d1f24, 0, -0.024); c.limbShell('foreArm', 0.2, 0.75, 0x1d1f24, 0.02, { rough: 0.4 }); cuffs(c, 0xb8ff3a);
   }],
 };
+/** worn by the patrol only, never in the shop: navy, a bright chest and a pale stripe round the middle */
+const PATROL = { patrol: ['Patrol', 0, [0x16244e, 0xe4f03a], (c) => { shirt(c, { collar: 0.03, inf: 0.018, parts: (k) => { const y = (i) => k.Y(i) - k.sh, up = (i) => y(i) + 0.17, lo = (i) => -0.215 - y(i); return [[0xe4f03a, up], [0xf4f6fa, [not(up), not(lo)]], [0x16244e, lo]]; } }); sleeves(c, 1.92, 0x16244e, 0.018); c.limbShell('upperArm', 0.5, 0.62, 0xe4f03a, 0.027, { rough: 0.5, coverAt: 9 }); }] };
 const BOTTOM = {
   cycle: ['Bike Shorts', 0, [0x1b1e2c, C.a], (c, p) => tights(c, 0.44, { parts: striped(0x1b1e2c, p(C.a), 0.02) })],
   sprint: ['Micro Sprint Shorts', 160, [0x1b1e2c, C.a], (c, p) => tights(c, 0.15, { rise: 0.06, parts: (k) => { const b = (i) => k.Y(i) - k.hip - 0.028; return [[0x1b1e2c, not(b)], [p(C.a), b]]; } })],
@@ -118,7 +120,7 @@ const paint = (g) => (v) => (Array.isArray(v) ? v[g === 'f' ? 0 : 1] : v);
 const list = (o, g) => Object.entries(o).filter(([, p]) => !p[4] || p[4] === g).map(([id, [name, cost, sw, build]]) => ({ id, name, cost, sw: sw.map(paint(g)), build: (c) => build(c, paint(g)) }));
 const all = (g) => ({ top: list(TOP, g), bottom: list(BOTTOM, g), shoes: list(SHOES, g) });
 export const WARDROBE = { f: all('f'), m: all('m') };
-export const pieceOf = (g, slot, id) => WARDROBE[g][slot].find((p) => p.id === id) ?? WARDROBE[g][slot][0];
+export const pieceOf = (g, slot, id) => WARDROBE[g][slot].find((p) => p.id === id) ?? list(PATROL, g).find((p) => p.id === id) ?? WARDROBE[g][slot][0];
 /** tops that follow the body closely; under the others the torso is drawn as a shirt hangs */
 export const CLOSE = new Set(['bra', 'brax', 'croptank', 'croptee', 'croplong', 'racetank', 'sleeveless']);
 /** tops that leave the midriff bare */
