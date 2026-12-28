@@ -1,7 +1,7 @@
 [
  {
   "name": "ridge-oldsave",
-  "seconds": 37,
+  "seconds": 41,
   "errors": [],
   "notes": [
    "[1090,[\"f:bottom:capri\"],{\"f\":{\"g\":\"f\",\"body\":{\"bust\":1,\"waist\":0.2857142857142857,\"hips\":1,\"glutes\":1,\"legs\":0.5,\"build\":1},\"face\":2,\"skin\":3,\"hair\":1,\"color\":2,\"top\":\"jersey\",\"bottom\":\"capri\",\"shoes\":\"runner\"},\"m\":{\"g\":\"m\",\"body\":{\"build\":0.7142857142857143,\"shoulders\":0.7142857142857143,\"waist\":0.2857142857142857,\"legs\":0.7142857142857143},\"face\":1,\"skin\":1,\"hair\":1,\"color\":1,\"top\":\"jersey\",\"bottom\":\"track\",\"shoes\":\"runner\"}}]",
@@ -10,19 +10,19 @@
  },
  {
   "name": "ridge-race1",
-  "seconds": 80,
+  "seconds": 84,
   "errors": [],
   "notes": []
  },
  {
   "name": "ridge-race2",
-  "seconds": 82,
+  "seconds": 95,
   "errors": [],
   "notes": []
  },
  {
   "name": "ridge-race3",
-  "seconds": 108,
+  "seconds": 132,
   "errors": [],
   "notes": []
  }

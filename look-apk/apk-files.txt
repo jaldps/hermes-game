@@ -88,20 +88,20 @@ Archive:  dist/ClearplayArcade.apk
     19345  1981-01-01 01:01   assets/games/crowd/world.js
      3135  1981-01-01 01:01   assets/games/downhill/CREDITS.md
      8309  1981-01-01 01:01   assets/games/downhill/audio.js
-     6034  1981-01-01 01:01   assets/games/downhill/camera.js
-     8556  1981-01-01 01:01   assets/games/downhill/config.js
+     6146  1981-01-01 01:01   assets/games/downhill/camera.js
+     9336  1981-01-01 01:01   assets/games/downhill/config.js
      3416  1981-01-01 01:01   assets/games/downhill/dev/riders.html
      1870  1981-01-01 01:01   assets/games/downhill/dev/shots.js
      1226  1981-01-01 01:01   assets/games/downhill/dev/win.js
     17787  1981-01-01 01:01   assets/games/downhill/foliage.js
      5212  1981-01-01 01:01   assets/games/downhill/fx.js
       578  1981-01-01 01:01   assets/games/downhill/index.html
-    31659  1981-01-01 01:01   assets/games/downhill/main.js
+    32826  1981-01-01 01:01   assets/games/downhill/main.js
       110  1981-01-01 01:01   assets/games/downhill/meta.json
      6744  1981-01-01 01:01   assets/games/downhill/pickups.js
      1270  1981-01-01 01:01   assets/games/downhill/podium.js
-     8760  1981-01-01 01:01   assets/games/downhill/race.js
-    27953  1981-01-01 01:01   assets/games/downhill/racer.js
+    10654  1981-01-01 01:01   assets/games/downhill/race.js
+    34965  1981-01-01 01:01   assets/games/downhill/racer.js
     15900  1981-01-01 01:01   assets/games/downhill/render.js
      2788  1981-01-01 01:01   assets/games/downhill/restyle.js
    302164  1981-01-01 01:01   assets/games/downhill/riders/base/bodies/bodies.bin
@@ -129,7 +129,7 @@ Archive:  dist/ClearplayArcade.apk
    244526  1981-01-01 01:01   assets/games/downhill/riders/hair_short04.jpg
      2337  1981-01-01 01:01   assets/games/downhill/riders/lineup.js
     20728  1981-01-01 01:01   assets/games/downhill/riders/look.js
-    22053  1981-01-01 01:01   assets/games/downhill/riders/rider.js
+    25016  1981-01-01 01:01   assets/games/downhill/riders/rider.js
    912608  1981-01-01 01:01   assets/games/downhill/riders/riders.bin
      4229  1981-01-01 01:01   assets/games/downhill/riders/riders.json
      1675  1981-01-01 01:01   assets/games/downhill/riders/shape.js
@@ -147,16 +147,16 @@ Archive:  dist/ClearplayArcade.apk
      7753  1981-01-01 01:01   assets/games/downhill/riders/transfer.js
      3893  1981-01-01 01:01   assets/games/downhill/riders/victory.js
     17778  1981-01-01 01:01   assets/games/downhill/riders/wardrobe.js
-    13786  1981-01-01 01:01   assets/games/downhill/rig.js
+    14424  1981-01-01 01:01   assets/games/downhill/rig.js
      2645  1981-01-01 01:01   assets/games/downhill/rng.js
     31661  1981-01-01 01:01   assets/games/downhill/scenery.js
-     2092  1981-01-01 01:01   assets/games/downhill/store.js
+     2102  1981-01-01 01:01   assets/games/downhill/store.js
     15677  1981-01-01 01:01   assets/games/downhill/style.css
     18500  1981-01-01 01:01   assets/games/downhill/terrain.js
     24487  1981-01-01 01:01   assets/games/downhill/textures.js
    130037  1981-01-01 01:01   assets/games/downhill/thumb.jpg
     14833  1981-01-01 01:01   assets/games/downhill/track.js
-    18047  1981-01-01 01:01   assets/games/downhill/ui.js
+    18244  1981-01-01 01:01   assets/games/downhill/ui.js
       245  1981-01-01 01:01   assets/games/hole/CREDITS.md
      6175  1981-01-01 01:01   assets/games/hole/audio.js
      3284  1981-01-01 01:01   assets/games/hole/bots.js
@@ -1240,4 +1240,4 @@ Archive:  dist/ClearplayArcade.apk
       420  1981-01-01 01:01   res/rZ.xml
      1136  1981-01-01 01:01   resources.arsc
 ---------                     -------
- 32329737                     1238 files
+ 32344510                     1238 files
