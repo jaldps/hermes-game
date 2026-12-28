@@ -1,0 +1,23 @@
+[
+ {
+  "name": "menu",
+  "seconds": 100,
+  "errors": [],
+  "notes": [
+   "ok sponsor signed",
+   "ok six sliders",
+   "jersey,bra,brax,croptank,croptee,croplong,racetank,sleeveless,crew,aero,summit,shell,armour",
+   "ok bought and worn"
+  ]
+ },
+ {
+  "name": "drive",
+  "seconds": 129,
+  "errors": [],
+  "notes": [
+   "[[false,0.7,-3.7],[false,0,-3.7]]",
+   "{\"tricks\":0,\"air\":0,\"bumps\":2,\"hops\":0,\"downs\":0,\"berms\":0,\"pops\":0,\"drifts\":0,\"boosts\":0}",
+   "play {\"kurvanti\":{\"lvl\":0,\"n\":5}} res 1"
+  ]
+ }
+]

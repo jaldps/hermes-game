@@ -1,22 +1,28 @@
 [
  {
   "name": "ridge-oldsave",
-  "seconds": 33,
+  "seconds": 41,
   "errors": [],
   "notes": [
-   "[1090,[\"f:bottom:capri\"],{\"f\":{\"g\":\"f\",\"body\":{\"build\":1,\"waist\":0.29,\"hips\":1,\"legs\":0.5},\"face\":2,\"skin\":3,\"hair\":1,\"color\":2,\"top\":\"jersey\",\"bottom\":\"capri\",\"shoes\":\"runner\"},\"m\":{\"g\":\"m\",\"body\":{\"build\":0.71,\"shoulders\":0.71,\"waist\":0.29,\"legs\":0.71},\"face\":1,\"skin\":1,\"hair\":1,\"color\":1,\"top\":\"jersey\",\"bottom\":\"track\",\"shoes\":\"runner\"}}]",
+   "[1090,[\"f:bottom:capri\"],{\"f\":{\"g\":\"f\",\"body\":{\"bust\":1,\"waist\":0.2857142857142857,\"hips\":1,\"glutes\":1,\"legs\":0.5,\"build\":1},\"face\":2,\"skin\":3,\"hair\":1,\"color\":2,\"top\":\"jersey\",\"bottom\":\"capri\",\"shoes\":\"runner\"},\"m\":{\"g\":\"m\",\"body\":{\"build\":0.7142857142857143,\"shoulders\":0.7142857142857143,\"waist\":0.2857142857142857,\"legs\":0.7142857142857143},\"face\":1,\"skin\":1,\"hair\":1,\"color\":1,\"top\":\"jersey\",\"bottom\":\"track\",\"shoes\":\"runner\"}}]",
    "ok old save converted"
   ]
  },
  {
-  "name": "ridge-race0",
-  "seconds": 80,
+  "name": "ridge-race1",
+  "seconds": 73,
   "errors": [],
   "notes": []
  },
  {
-  "name": "ridge-start",
-  "seconds": 76,
+  "name": "ridge-race2",
+  "seconds": 85,
+  "errors": [],
+  "notes": []
+ },
+ {
+  "name": "ridge-race3",
+  "seconds": 100,
   "errors": [],
   "notes": []
  }
