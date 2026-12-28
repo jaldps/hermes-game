@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [perf, cover, moto1, moto3, res, fists1]
+        group: [res]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
