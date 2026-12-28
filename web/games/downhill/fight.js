@@ -35,7 +35,7 @@ function land(all, r, race) {
   const a = r.act, m = MOVES[a.kind], o = all.filter((q) => q !== r && !down(q) && q.ghostT <= 0 && Math.abs(q.s - r.s) < LONG && (q.u - r.u) * a.side > 0.05 && (q.u - r.u) * a.side < m.reach + 0.2 && Math.abs(q.y - r.y) < 1.3).sort((x, y) => Math.abs(x.s - r.s) + Math.abs(x.u - r.u) - Math.abs(y.s - r.s) - Math.abs(y.u - r.u))[0];
   if (!o) return; a.done = true;
   if (a.kind === 'grab') { if (!o.weapon) return; r.weapon = o.weapon; o.weapon = null; race.on('grab', { id: r.weapon.id, from: o }, r); }
-  const armed = a.kind === 'swing' && r.weapon ? WEAPONS[r.weapon.id] : null, soft = o.safe > 0 ? 0.7 : 1, level = r.isPlayer ? 1 + (r.up.fist || 0) * 0.15 : 0.55 + race.level * 0.04; let dmg = (armed ? armed.dmg : m.dmg || 15) * soft * level;
+  const armed = a.kind === 'swing' && r.weapon ? WEAPONS[r.weapon.id] : null, soft = o.safe > 0 ? 0.7 : 1, level = r.isPlayer ? 1 + (r.up.fist || 0) * 0.15 : 0.9 + race.level * 0.05; let dmg = (armed ? armed.dmg : m.dmg || 15) * soft * level;
   if (o.act?.phase === 'wind' && soft === 1) { o.act = null; dmg *= 1.25; }   // caught while winding up
   o.st -= dmg; o.calm = 0; o.shove = clamp(o.shove + a.side * m.push * soft, -6, 6); if (soft === 1) { o.stun = STUN; o.safe = STUN + SAFE; o.act = null; }
   race.on('hit', { by: r, kind: a.kind, side: a.side, soft: soft < 1, weapon: armed ? r.weapon.id : '' }, o); angry(o, r, all, race);
