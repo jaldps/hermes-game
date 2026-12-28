@@ -22,7 +22,7 @@ export function chase(cam, T, p, dt, time) {
   // height: above the ground under the lens and above the rider, whichever is higher
   const crash = p.crashT > 0, py = crash ? trackY(T, p.s) : p.y;
   const wantY = Math.max(heightAt(pos.x, pos.z) + 1.35, trackY(T, C.s) + 1.55, py + (portrait ? 2.35 : 1.95));
-  C.y = C.init ? damp(C.y, wantY, 10, dt) : wantY; C.y = Math.max(C.y, wantY - 0.7); pos.y = C.y;
+  C.y = C.init ? damp(C.y, wantY, 10, dt) : wantY; C.y = Math.max(C.y, wantY - 0.7); pos.y = C.y - clamp((p.springs.f + p.springs.r) / 2 - 0.22, -0.3, 0.7) * 0.16;   // the lens rides along with the suspension
   // aim between the rider and the trail ahead, so corners open up before you reach them
   const ahead = clamp(5 + p.v * 0.42, 5, 15); point(T, p.s + ahead, C.lu * 0.5, tgt);
   const w = crash ? p.world : null; const bx = w ? w.x : 0;

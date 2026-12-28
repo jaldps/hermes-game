@@ -2,9 +2,12 @@ plugins { id 'com.android.application' }
 android {
   namespace 'com.clearplay.arcade'
   compileSdk 35
-  defaultConfig { applicationId 'com.clearplay.arcade'; minSdk 26; targetSdk 35; versionCode 1; versionName '1.0' }
+  defaultConfig { applicationId 'com.clearplay.arcade'; minSdk 26; targetSdk 35; versionCode 2; versionName "1.1" }
   sourceSets { main { assets.srcDirs = ['../../web'] } }
   aaptOptions { noCompress 'js','html','css','json','png','jpg','webp','ogg','mp3','glb','bin' }
-  buildTypes { release { minifyEnabled false; signingConfig signingConfigs.debug } }
+  // The fixed key comes from outside the repository (tools/signing-key.sh); without it the build falls back to this machine's debug key.
+  def keyFile = System.getenv('ARCADE_KEYSTORE')
+  if (keyFile) signingConfigs { arcade { storeFile file(keyFile); storePassword System.getenv('ARCADE_KEYSTORE_PASSWORD'); keyAlias 'arcade'; keyPassword System.getenv('ARCADE_KEYSTORE_PASSWORD') } }
+  buildTypes { release { minifyEnabled false; signingConfig keyFile ? signingConfigs.arcade : signingConfigs.debug } }
   compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }

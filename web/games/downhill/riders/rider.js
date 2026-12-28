@@ -96,6 +96,25 @@ function riderMaterial(look) {
   m.customProgramCacheKey = () => 'ridge-rider-v5'; return m;
 }
 
+/** Two extra joints per hand (fingers, thumb), so that a hand can close around the handlebar. The points of the hand are told apart by where they lie. */
+function knuckles({ mesh, bones }, J) {
+  const G = mesh.geometry, p = G.attributes.position.array, si = G.attributes.skinIndex.array, sw = G.attributes.skinWeight.array;
+  for (const n of ['L', 'R']) {
+    const h = BI['hand' + n], sd = n === 'L' ? 1 : -1, [x0, y0, z0] = J['hand' + n], at = []; let low = 0;
+    for (let i = 0; i < si.length; i += 4) { let w = 0; for (let j = 0; j < 4; j++) if (si[i + j] === h) w += sw[i + j]; if (w > 0.97) { at.push(i); low = Math.min(low, p[i / 4 * 3 + 1] - y0); } }
+    const L = -low, k = bones.length, X = (i) => (p[i / 4 * 3] - x0) * sd / L, up = new Map(at.filter((i) => X(i) < -0.32).map((i) => [i, i])), top = (i) => { while (up.get(i) !== i) i = up.get(i); return i; }, ix = G.index.array;
+    for (let t = 0; t < ix.length; t += 3) for (const [a, b] of [[0, 1], [1, 2]]) { const i = ix[t + a] * 4, j = ix[t + b] * 4; if (up.has(i) && up.has(j)) up.set(top(i), top(j)); }   // past the palm every finger is a piece of its own; the thumb is the one that reaches nearest to the wrist
+    const seen = new Map(), same = new Map(); for (const i of up.keys()) { const q = i / 4 * 3, key = p[q] + ',' + p[q + 1] + ',' + p[q + 2]; if (same.has(key)) up.set(top(i), top(same.get(key))); else same.set(key, i); }
+    for (const i of up.keys()) { const r = top(i), m = seen.get(r) ?? [0, -9]; m[0]++; m[1] = Math.max(m[1], p[i / 4 * 3 + 1]); seen.set(r, m); } let front = -1, fz = -9; for (const [r, [c, z]] of seen) if (c > 12 && z > fz) { fz = z; front = r; }
+    for (const [x, y] of [[-0.02, -0.76], [-0.14, -0.42]]) { const b = new THREE.Bone(); b.position.set(x * L * sd, y * L, 0); bones[h].add(b); bones.push(b); mesh.skeleton.bones.push(b); mesh.skeleton.boneInverses.push(new THREE.Matrix4().makeTranslation(-(x0 + x * L * sd), -(y0 + y * L), -z0)); }
+    for (const i of at) {
+      const x = X(i), y = (p[i / 4 * 3 + 1] - y0) / L, thumb = up.has(i) ? top(i) === front : x < -0.2 && y > -0.56, w = thumb ? ease((-0.2 - x) / 0.2) : ease((0.02 - x) / 0.12) * ease((-0.6 - y) / 0.1); if (w < 0.01) continue;
+      si[i] = k + (thumb ? 1 : 0); sw[i] = w; si[i + 1] = h; sw[i + 1] = 1 - w; sw[i + 2] = sw[i + 3] = 0;
+    }
+  }
+  mesh.skeleton.init();
+}
+
 /** look: { g, body, face, skin, hair, color, top, bottom, shoes }. An unknown skin number means the face's own skin. */
 export function buildRider(look, slot = 'p', o = {}) {
   const g = look.g, part = (s) => pieceOf(g, s, look[s]), top = part('top'), bottom = part('bottom'), shoes = part('shoes'), id = 'rider:' + slot; makeBody(id, g, look.body, look.face, CLOSE.has(top.id));
@@ -109,10 +128,11 @@ export function buildRider(look, slot = 'p', o = {}) {
   rig.hems = []; rig.eyeY = real.J.eyeL[1]; rig.parts.push(...transfer(cr.parts, cx.real, real, g === 'f', rig.hems)); ctx.covered.set(cx.covered);
   buildStyle(ctx, g, look.hair); buildSkin(ctx);
   const mat = riderMaterial({ eye: real.J.eyeL, mouth: mouthOf(id), iris: colors.eyes, lip: colors.lips, brow: colors.brow ?? colors.hair, shadow: colors.shadow, fem: g === 'f', J: real.J, stubble: colors.stubble ? 0.4 : 0, photo: who.photo ? who.id : null, brows: who.photo === 2, dark: lum(colors.skin) < 0.32, style: ctx.style });
-  return new Rider(rig.build(mat), real, colors.platform, g, o);
+  const parts = rig.build(mat); knuckles(parts, real.J); return new Rider(parts, real, colors.platform, g, o);
 }
 
 const _a = V(), _b = V(), _c = V(), _d = V(), _x = V(), _y = V(), _z = V(), _m = new THREE.Matrix4(), _q = Qn(), _e = new THREE.Euler();
+const CURL = [0.95, 0.4];   // how far fingers and thumb turn when the hand closes (radians)
 const PAR = { spine: 'hips', chest: 'spine', neck: 'chest', head: 'neck' };
 export class Rider {
   constructor(parts, real, lift, g, o) {
@@ -148,18 +168,20 @@ export class Rider {
   }
   /** r: { pel, ta (torso angle), lean, look, grip[2], pedal[2], hand[2] / foot[2] optional overrides 0..1 toward a free target } in bike space, index 0 = rider's right (-x) */
   ride(r) {
-    const s = 1 / this.s, ta = r.ta, L = r.lean ?? 0; this._spine(_d.copy(r.pel).multiplyScalar(s), { hips: [ta * 0.62, 0, 0], spine: [ta * 0.92, 0, L * 0.25], chest: [ta * 1.06, 0, L * 0.4], neck: [ta * 0.5, (r.look ?? 0) * 0.5, L * 0.2], head: [ta * 0.16 + (r.nod ?? 0), r.look ?? 0, -L * 0.15] });
+    const s = 1 / this.s, ta = r.ta, L = r.lean ?? 0; this._spine(_d.copy(r.pel).multiplyScalar(s), { hips: [ta * 0.62, 0, L * 0.5], spine: [ta * 0.92, 0, L * 0.75], chest: [ta * 1.06, (r.look ?? 0) * 0.25, L * 0.95], neck: [ta * 0.5, (r.look ?? 0) * 0.6, L * 1.2], head: [ta * 0.16 + (r.nod ?? 0), r.look ?? 0, L * 1.5] });
     for (let k = 0; k < 2; k++) {
       const n = k ? 'L' : 'R', sd = k ? 1 : -1;
       const w = _T.copy(r.grip[k]).multiplyScalar(s); w.y += 0.045; w.z -= 0.075; w.x -= sd * 0.01; if (r.hand) w.lerp(_U.copy(r.hand[k]).multiplyScalar(s), r.handK);
-      this._limb('upperArm' + n, 'foreArm' + n, 'hand' + n, 'chest', w, _pole.set(sd * 0.95, -0.35, -0.45), this.L.ua, this.L.fa, _f1.set(-sd * 0.35, 0.2, 1), _f2.set(-sd * 0.8, 0.5, 0.5));
+      this._limb('upperArm' + n, 'foreArm' + n, 'hand' + n, 'chest', w, _pole.set(sd * 0.95, (r.elbow ?? 0) - 0.35, -0.45), this.L.ua, this.L.fa, _f1.set(-sd * 0.35, 0.2, 1), _f2.set(-sd * 0.8, 0.5, 0.5)); this.close(k, 1 - Math.min(1, (r.hand ? r.handK : 0) * 3));
       if (r.hand && r.handK > 0.5) this._aim('hand' + n, _c.set(sd, 0.4, 0), _f1.set(0, 0, 1)); else this._aim('hand' + n, _c.set(-sd * 0.05, -0.42, 1), _f1.set(-sd, 0.1, 0));
       const a = _T.copy(r.pedal[k]).multiplyScalar(s); a.y += this.ankle + 0.005; a.z -= this.ball; if (r.foot) a.lerp(_U.copy(r.foot[k]).multiplyScalar(s), r.footK[k]);
-      this._limb('thigh' + n, 'shin' + n, 'foot' + n, 'hips', a, _pole.set(sd * 0.3, 0.12, 1), this.L.th, this.L.sh, _f1.set(sd * 0.12, 0.3, 1), _f2.set(sd * 0.1, 0, 1));
+      this._limb('thigh' + n, 'shin' + n, 'foot' + n, 'hips', a, _pole.set(sd * (0.3 + (r.knee?.[k] ?? 0)), 0.12, 1), this.L.th, this.L.sh, _f1.set(sd * 0.12, 0.3, 1), _f2.set(sd * 0.1, 0, 1));
       const fk = r.foot ? r.footK[k] : 0; this.Q[BI['foot' + n]].setFromEuler(_e.set(0.06 + fk * 1.1, sd * 0.1, 0));
     }
     this._write();
   }
+  /** hand k (0 = right) closes around the bar: 0 open .. 1 closed */
+  close(k, v) { const i = BONES.length + (k ? 0 : 2), sd = k ? 1 : -1; if (!this.bones[i]) return; this.bones[i].rotation.z = -sd * CURL[0] * v; this.bones[i + 1].rotation.z = sd * CURL[1] * v; }
   /** next to the bike after a win. kind: f / m = the winner, f2 / m2 = the others on the podium; grip = the near end of the handlebar as seen by the rider; mirror: the bike is on the left */
   win(kind, t, grip, mirror) {
     const p = gesture(kind, t), s = 1 / this.s, x = mirror ? -1 : 1, n = ['L', 'R'], rot = (i) => [p[i], p[i + 1] * x, p[i + 2] * x], br = Math.sin(t * 2.1) * 0.006, ankle = this.ankle;
@@ -168,12 +190,12 @@ export class Rider {
       const sd = k ? -x : x, b = sd > 0 ? 'L' : 'R', i = 11 + k * 3, hold = k ? p[22] : 0, rest = k ? 0 : p[21];
       const w = _T.set(p[i] * x, p[i + 1], p[i + 2]); if (hold) w.lerp(_U.copy(grip).add(_c.set(-x * 0.02, 0.03, -0.085)), hold); w.multiplyScalar(s);
       this._limb('upperArm' + b, 'foreArm' + b, 'hand' + b, 'chest', w, _pole.set(sd * 0.95, -0.3 - 0.2 * hold, -0.45 - 0.25 * rest), this.L.ua, this.L.fa, _f1.set(-sd * 0.2, 0.2, 1), _f2.set(-sd * 0.5, 0.3, 0.8));
-      const e = this.P[BI['hand' + b]], f = this.P[BI['foreArm' + b]], d = _d.copy(e).sub(f).normalize(); if (hold) d.lerp(_c.set(0, -0.35, 1).normalize(), hold); if (rest) d.lerp(_c.set(-sd * 0.12, -0.75, 0.62).normalize(), rest); this._aim('hand' + b, d, hold > 0.5 ? _f1.set(-sd, 0.1, 0) : _f1.set(-sd * 0.4, 0.2, 1));
+      this.close(sd > 0 ? 1 : 0, hold * 0.8); const e = this.P[BI['hand' + b]], f = this.P[BI['foreArm' + b]], d = _d.copy(e).sub(f).normalize(); if (hold) d.lerp(_c.set(0, -0.35, 1).normalize(), hold); if (rest) d.lerp(_c.set(-sd * 0.12, -0.75, 0.62).normalize(), rest); this._aim('hand' + b, d, hold > 0.5 ? _f1.set(-sd, 0.1, 0) : _f1.set(-sd * 0.4, 0.2, 1));
       const fx = p[17 + k * 2] * x * s, fz = p[18 + k * 2] * s; this._limb('thigh' + b, 'shin' + b, 'foot' + b, 'hips', _T.set(fx, ankle, fz), _pole.set(sd * 0.18, 0, 1), this.L.th, this.L.sh, _f1.set(sd * 0.12, 0.2, 1), _f2.set(sd * 0.12, 0, 1)); this.Q[BI['foot' + b]].setFromEuler(_e.set(0, sd * (this.g === 'f' ? 0.12 : 0.24), 0));
     }
     this._write();
   }
-  _euler(e) { for (const b of BONES) { const v = e[b] ?? ZERO; this.bones[BI[b]].rotation.set(v[0], v[1], v[2], 'YXZ'); } }
+  _euler(e) { this.close(0, 0.12); this.close(1, 0.12); for (const b of BONES) { const v = e[b] ?? ZERO; this.bones[BI[b]].rotation.set(v[0], v[1], v[2], 'YXZ'); } }
   /** menu: standing, weight on one leg, hand on the hip */
   stand(t) {
     const br = Math.sin(t * 2.1), f = this.g === 'f', aw = f ? 0.16 : 0.1, sw = Math.sin(t * 0.8);

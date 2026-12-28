@@ -112,8 +112,8 @@ export function buildBike(paint, quality = 'high') {
   rb.add(tubeBetween(B.BB, V(0, 0.86, -0.245), 0.032), 0, 0, F);
   rb.add(tubeBetween(B.HB.clone().addScaledVector(B.axis, -0.03), B.HT.clone().addScaledVector(B.axis, 0.02), 0.042, 0.042, 10), 0, 0, F);
   for (const x of [-0.065, 0.065]) {
-    rb.add(tubeBetween(V(x * 0.8, 0.38, -0.08), V(x, B.RA.y, B.RA.z), 0.021, 0.016), 0, 0, F);
-    rb.add(tubeBetween(V(x * 0.7, 0.74, -0.2), V(x, B.RA.y + 0.02, B.RA.z), 0.017, 0.014), 0, 0, F);
+    rb.add(tubeBetween(V(x * 0.8, 0.38, -0.08), V(x, B.RA.y, B.RA.z), 0.021, 0.016), 8, 0, F);
+    rb.add(tubeBetween(V(x * 0.7, 0.74, -0.2), V(x, B.RA.y + 0.02, B.RA.z), 0.017, 0.014), 8, 0, F);
   }
   const bbShell = new THREE.CylinderGeometry(0.03, 0.03, 0.09, 10); bbShell.rotateZ(Math.PI / 2); bbShell.translate(B.BB.x, B.BB.y, B.BB.z); rb.add(bbShell, 0, 1, '#222');
   // rear shock: body + coil
@@ -140,9 +140,9 @@ export function buildBike(paint, quality = 'high') {
   for (const x of [-0.085, 0.085]) {
     const top = rel(ucrown).add(V(x, 0, 0)), mid = FAr.clone().add(V(x, 0, 0)).addScaledVector(ax, 0.3), bot = FAr.clone().add(V(x, 0, 0)).addScaledVector(ax, 0.02);
     rb.add(tubeBetween(top, mid.clone().addScaledVector(ax, -0.02), 0.019), 1, 2, '#e8c24a');
-    rb.add(tubeBetween(mid, bot, 0.026, 0.024), 1, 0, paint.fork);
+    rb.add(tubeBetween(mid, bot, 0.026, 0.024), 7, 0, paint.fork);
   }
-  const arch = new THREE.TorusGeometry(0.085, 0.016, 6, 12, Math.PI); arch.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), V(0, -ax.z, ax.y))); const archP = FAr.clone().addScaledVector(ax, 0.28); arch.translate(archP.x, archP.y, archP.z); rb.add(arch, 1, 0, paint.fork);
+  const arch = new THREE.TorusGeometry(0.085, 0.016, 6, 12, Math.PI); arch.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), V(0, -ax.z, ax.y))); const archP = FAr.clone().addScaledVector(ax, 0.28); arch.translate(archP.x, archP.y, archP.z); rb.add(arch, 7, 0, paint.fork);
   const stemTop = rel(B.HT.clone().addScaledVector(ax, 0.06));
   rb.add(tubeBetween(rel(B.HT), stemTop, 0.02), 1, 1, '#1d1d1f');
   const stem = new THREE.BoxGeometry(0.045, 0.035, 0.06); stem.translate(stemTop.x, stemTop.y + 0.005, stemTop.z - 0.02); rb.add(stem, 1, 1, '#1d1d1f');
@@ -167,18 +167,23 @@ export function buildBike(paint, quality = 'high') {
     new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.0 }),
     new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.9, envMapIntensity: 1.3 }),
   ];
-  const { mesh, bones } = rb.build(mats, 7);
+  const { mesh, bones } = rb.build(mats, 9);
   return { mesh, bones, mats };
 }
 
 const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _v = new THREE.Vector3(), _xAxis = V(1, 0, 0);
-export function poseBike(bike, steer, spinF, spinR, crankA) {
+/** where the rear wheel swings around: just above the cranks */
+const PIVOT = V(0, 0.46, -0.07), ARM_L = BIKE.RA.clone().sub(PIVOT);
+/** front / rear: how far each wheel sits above (+) or below (-) its place in the drawing, in metres. The frame stays put here; the caller moves the whole bike. */
+export function poseBike(bike, steer, spinF, spinR, crankA, front = 0, rear = 0) {
   const b = bike.bones, B = BIKE;
   _qa.setFromAxisAngle(B.axis, steer);
   b[1].position.copy(B.HB); b[1].quaternion.copy(_qa);
-  _v.copy(B.FA).sub(B.HB).applyQuaternion(_qa).add(B.HB); b[2].position.copy(_v);
+  b[7].position.copy(B.HB).addScaledVector(B.axis, front); b[7].quaternion.copy(_qa);
+  _v.copy(B.FA).sub(B.HB).applyQuaternion(_qa).add(b[7].position); b[2].position.copy(_v);
   _qb.setFromAxisAngle(_xAxis, spinF); b[2].quaternion.copy(_qa).multiply(_qb);
-  b[3].position.copy(B.RA); b[3].quaternion.setFromAxisAngle(_xAxis, spinR);
+  b[8].quaternion.setFromAxisAngle(_xAxis, Math.asin(Math.max(-0.6, Math.min(0.6, rear / 0.53)))); b[8].position.copy(PIVOT).applyQuaternion(b[8].quaternion).negate().add(PIVOT);
+  b[3].position.copy(ARM_L).applyQuaternion(b[8].quaternion).add(PIVOT); b[3].quaternion.setFromAxisAngle(_xAxis, spinR);
   b[4].position.copy(B.BB); b[4].quaternion.setFromAxisAngle(_xAxis, crankA);
   for (const [k, s] of [[5, -1], [6, 1]]) {
     const a = crankA + (s > 0 ? 0 : Math.PI);
