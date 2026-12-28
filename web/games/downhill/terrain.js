@@ -155,7 +155,7 @@ export function makeTrailMaterial(bio, id, quality = 'high') {
         float rut = exp(-pow((du - 0.45) / 0.15, 2.0));
         float worn = 1.0 - smoothstep(0.0, tw, du);
         vec3 tr = dc.rgb * (0.84 + 0.26 * worn);
-        ${road ? `float au = abs(u), wear = 0.55 + 0.45 * n3; tr *= 0.94 + 0.12 * n1; tr *= 1.0 - 0.1 * exp(-pow((abs(au - tw * 0.5) - 0.7) / 0.28, 2.0)); float ln = 1.0 - smoothstep(0.06, 0.09, abs(au - tw + 0.42)); tr = mix(tr, vec3(0.86, 0.86, 0.83), ln * wear); float ds = (1.0 - smoothstep(0.07, 0.1, au)) * step(fract(s / 7.0), 0.45); tr = mix(tr, vec3(0.93, 0.7, 0.16), ds * wear);` : cobble ? `tr *= 1.0 - 0.25 * smoothstep(0.82, 1.0, abs(u) / tw); vec3 curb = vec3(0.86, 0.84, 0.8); tr = mix(tr, curb, smoothstep(tw - 0.32, tw - 0.22, abs(u)));` :
+        ${road ? `float au = abs(u), wear = 0.55 + 0.45 * n3; tr = tr * vec3(2.25, 2.15, 2.1) + vec3(0.035, 0.03, 0.028); tr *= 0.94 + 0.12 * n1; tr *= 1.0 - 0.1 * exp(-pow((abs(au - tw * 0.5) - 0.7) / 0.28, 2.0)); float ln = 1.0 - smoothstep(0.06, 0.09, abs(au - tw + 0.42)); tr = mix(tr, vec3(0.86, 0.86, 0.83), ln * wear); float ds = (1.0 - smoothstep(0.07, 0.1, au)) * step(fract(s / 7.0), 0.45); tr = mix(tr, vec3(0.93, 0.7, 0.16), ds * wear);` : cobble ? `tr *= 1.0 - 0.25 * smoothstep(0.82, 1.0, abs(u) / tw); vec3 curb = vec3(0.86, 0.84, 0.8); tr = mix(tr, curb, smoothstep(tw - 0.32, tw - 0.22, abs(u)));` :
         `tr *= 1.0 - 0.2 * rut; tr *= 1.0 - 0.22 * smoothstep(0.5, 1.0, abs(u) / max(edge, 0.5)); tr *= 0.92 + 0.16 * n3;`}
         diffuseColor.rgb *= mix(terr, tr, m);
       `);
