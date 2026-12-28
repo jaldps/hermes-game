@@ -1,0 +1,62 @@
+# Temporary check for the branch ci/arcade-check: opens every game in a browser, takes pictures and builds the APK.
+name: Arcade check
+on:
+  push:
+    branches: [ci/arcade-check]
+permissions:
+  contents: write
+concurrency:
+  group: arcade-check
+  cancel-in-progress: true
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [menu, bow1, bow2, ridge1, ridge2]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: '22', cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          node tools/serve.mjs 8080 & sleep 1
+          node tools/arcade-check.mjs ${{ matrix.group }} out
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: 'look-${{ matrix.group }}', path: out/, retention-days: 3 }
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: '17' }
+      - uses: android-actions/setup-android@v4
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v6
+        with: { gradle-version: '8.9' }
+      - run: |
+          rm dist/ClearplayArcade.apk
+          bash tools/apk.sh
+          mkdir out && cp dist/ClearplayArcade.apk out/ && unzip -l dist/ClearplayArcade.apk > out/apk-files.txt
+      - uses: actions/upload-artifact@v7
+        with: { name: look-apk, path: out/, retention-days: 3 }
+  collect:
+    needs: [look, apk]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with: { path: /tmp/in, pattern: 'look-*' }
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin ci/arcade-shots && git checkout ci/arcade-shots || { git checkout --orphan ci/arcade-shots; }
+          git rm -rfq . || true
+          cp -r /tmp/in/. . && echo "$GITHUB_SHA" > source.txt
+          git add -A && git commit -qm "Pictures and APK of $GITHUB_SHA" && git push origin HEAD:ci/arcade-shots
