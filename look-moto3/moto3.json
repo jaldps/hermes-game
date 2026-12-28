@@ -1,0 +1,30 @@
+[
+ {
+  "name": "slow",
+  "seconds": 57,
+  "errors": [],
+  "notes": [
+   "{\"real\":12.003099999999977,\"game\":1.1334000000000017,\"fps\":0.749806300039158}",
+   "ok a slow device does not slow the race"
+  ]
+ },
+ {
+  "name": "mfight",
+  "seconds": 241,
+  "errors": [],
+  "notes": [
+   "start 0",
+   "punch 1.100000000000001",
+   "ko 5.433333333333319",
+   "0,29,41,-27,35"
+  ]
+ },
+ {
+  "name": "results",
+  "seconds": 249,
+  "errors": [],
+  "notes": [
+   "over"
+  ]
+ }
+]
