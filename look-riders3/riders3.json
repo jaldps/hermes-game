@@ -1,7 +1,7 @@
 [
  {
   "name": "menu",
-  "seconds": 100,
+  "seconds": 138,
   "errors": [],
   "notes": [
    "ok sponsor signed",
@@ -12,12 +12,14 @@
  },
  {
   "name": "drive",
-  "seconds": 129,
+  "seconds": 203,
   "errors": [],
   "notes": [
-   "[[false,0.7,-3.7],[false,0,-3.7]]",
-   "{\"tricks\":0,\"air\":0,\"bumps\":2,\"hops\":0,\"downs\":0,\"berms\":0,\"pops\":0,\"drifts\":0,\"boosts\":0}",
-   "play {\"kurvanti\":{\"lvl\":0,\"n\":5}} res 1"
+   "[[true,13.3,1.2],[true,12.7,2.7]]",
+   "{\"tricks\":0,\"air\":0,\"bumps\":2,\"hops\":0,\"downs\":0,\"berms\":0,\"pops\":0,\"drifts\":1,\"boosts\":0}",
+   "ok results shown",
+   "ok sponsor paid",
+   "over {\"kurvanti\":{\"lvl\":1,\"n\":0}} res 1"
   ]
  }
 ]
