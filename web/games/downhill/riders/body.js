@@ -43,7 +43,7 @@ function sporty(P, J) {
   const F = [], W = []; for (let k = 0; k <= n; k++) { const y = y0 + k * h; let f = 0.02, w = 0.05; for (const i of own) if (Math.abs(P[i * 3 + 1] - y) < 0.016) { if (Math.abs(P[i * 3]) < 0.13) f = Math.max(f, P[i * 3 + 2]); if (scalp.armW[i] < 0.05) w = Math.max(w, Math.abs(P[i * 3])); } F.push(f); W.push(w); }
   const lo = Math.round(n * 0.25); let pk = lo; for (let k = lo; k <= n * 0.9; k++) if (F[k] > F[pk]) pk = k; const up = Math.min(n, pk + Math.round(0.17 / h)), wa = W.indexOf(Math.min(...W.slice(4, pk))), rib = pk, hip = 2;
   const L = F.map((f, k) => (k > up ? f : F[wa] + (F[up] - F[wa]) * Math.max(0, (k - wa) / (up - wa)))), G = F.map((f, k) => (k > wa ? Math.min(f, L[k]) + Math.max(0, f - L[k]) * 0.9 : f)), top = G[pk], end = Math.max(F[hip], F[wa]) + 0.004;
-  const H = G.map((g, k) => (k < pk ? Math.max(g, end + (top - end) * Math.max(0, (k - hip) / (pk - hip)) * 0.8) : g)), V = W.map((w, k) => (k < rib && k > hip ? w + 0.32 * Math.max(0, W[hip] + (W[rib] - W[hip]) * (k - hip) / (rib - hip) - w) : w));
+  const H = G.map((g, k) => (k < pk ? Math.max(g, end + (top - end) * Math.max(0, (k - hip) / (pk - hip)) * 0.5) : g)), V = W.map((w, k) => (k < rib && k > hip ? w + 0.15 * Math.max(0, W[hip] + (W[rib] - W[hip]) * (k - hip) / (rib - hip) - w) : w));
   for (const i of own) {
     const q = i * 3, y = P[q + 1], e = Math.min(1, Math.max(0, (y - y0) / 0.05)) * Math.min(1, Math.max(0, (y1 - y) / 0.05)) * (1 - scalp.armW[i] / 0.3); if (e <= 0) continue;
     const w = at(W, y), x = P[q], z = P[q + 2], c = Math.sqrt(Math.max(0, 1 - (x / (w * 1.02)) ** 2)), l = at(L, y) * c; P[q] += x * (at(V, y) / w - 1) * e;
@@ -69,11 +69,11 @@ function seat(P, J) {
   for (let it = 0; it < 40; it++) { const nx = soft.map(([i, w]) => { let t = 0; for (let j = NO[i]; j < NO[i + 1]; j++) t += P[NL[j] * 3 + 2]; return (t / (NO[i + 1] - NO[i]) - P[i * 3 + 2]) * w; }); soft.forEach(([i], k) => { P[i * 3 + 2] += nx[k]; }); }
 }
 
-/** Build the body for a look and register it under `id`. */
-export function makeBody(id, g, shape, face) {
+/** Build the body for a look and register it under `id`. close: she wears a top that fits closely or leaves the midriff bare, so the torso keeps its own line. */
+export function makeBody(id, g, shape, face, close = false) {
   const S = meta[g], P = base(g).slice(), J = {}, w = STEPS[g](shapeOf(g, shape)), F = S.faces[FACES[g][face]] ?? S.faces[FACES[g][0]]; for (const k in S.J) J[k] = S.J[k].slice();
   for (const k in w) { const e = S.steps[k] ?? S.steps[k + (w[k] < 0 ? '-' : '+')]; add(P, e, S.steps[k] ? w[k] : Math.abs(w[k])); for (const j in e.J) for (let c = 0; c < 3; c++) J[j][c] += e.J[j][c] * w[k]; }
   add(P, F, 1); for (let c = 0; c < 3; c++) { J.eyeL[c] += F.eye[c]; J.eyeR[c] += F.eye[c] * (c ? 1 : -1); }
-  if (g === 'f') { sporty(P, J); seat(P, J); }
+  if (g === 'f') { if (!close) sporty(P, J); seat(P, J); }
   const r = registerBody(id, P, J, 0, g === 'f' ? 70 : 24); return g === 'f' ? evenCloth(r) : r;
 }

@@ -13,6 +13,9 @@ const CH = 100;
 const _q = { i: 0, s: 0, u: 0, d: 0 };
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _qq = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Color();
 
+let fenceMat = null, fenceText = ['RIDGELINE', '#14213a', '#ffd21a'];
+/** the boards along the start, the checkpoints and the finish carry the name of the player's sponsor */
+export function setBoards(text = 'RIDGELINE', bg = '#14213a', fg = '#ffd21a') { if (text === fenceText[0]) return; fenceText = [text, bg, fg]; if (fenceMat) { fenceMat.map?.dispose(); fenceMat.map = bannerTexture(...fenceText, 1024, 128); fenceMat.needsUpdate = true; } }
 export function planScenery(T, bio, biomeId, seed, quality = 'high') {
   const low = quality === 'low';
   const R = mulberry(seed * 31 + 5), rr = (a, b) => a + (b - a) * R();
@@ -303,7 +306,7 @@ function buildProps(scene, T, bio, biomeId, P, R, out, seed) {
     const p = fr(s, 0); p.y = trackY(T, s) + 0.035;
     box(T.W[Math.round(s)] + 0.4, 0.025, 0.12, p, thAt(s), key, s);
   }
-  const bannerMat = new THREE.MeshStandardMaterial({ map: bannerTexture('RIDGELINE', '#14213a', '#ffd21a', 1024, 128), roughness: 0.7, side: THREE.DoubleSide });
+  const bannerMat = fenceMat = new THREE.MeshStandardMaterial({ map: bannerTexture(...fenceText, 1024, 128), roughness: 0.7, side: THREE.DoubleSide });
   const banners = [];
   const fence = (s0, s1, side) => {
     for (let s = s0; s < s1; s += 3) {

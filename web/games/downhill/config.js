@@ -42,9 +42,9 @@ export const BIOMES = {
 export const COURSES = [
   { id: 'pine1', biome: 'pine', name: 'Pine Ridge', sub: 'Alpine singletrack', seed: 11, len: 1450, skill: 0.84, pace: 0.890, feat: 1.0 },
   { id: 'cliff1', biome: 'village', name: 'Whitecliff Steps', sub: 'Cobbles & stairs', seed: 23, len: 1350, skill: 0.87, pace: 0.925, feat: 1.0 },
-  { id: 'canyon1', biome: 'desert', name: 'Red Canyon', sub: 'Desert slickrock', seed: 37, len: 1550, skill: 0.9, pace: 0.955, feat: 1.1 },
+  { id: 'canyon1', biome: 'desert', name: 'Red Canyon', sub: 'Desert slickrock', seed: 37, len: 1550, skill: 0.9, pace: 0.935, feat: 1.1 },
   { id: 'ember1', biome: 'autumn', name: 'Ember Woods', sub: 'Roots & berms', seed: 41, len: 1550, skill: 0.92, pace: 0.980, feat: 1.1 },
-  { id: 'pine2', biome: 'pine', name: 'Glacier Line', sub: 'Pro · alpine', seed: 53, len: 1750, skill: 0.95, pace: 1.010, feat: 1.25 },
+  { id: 'pine2', biome: 'pine', name: 'Glacier Line', sub: 'Pro · alpine', seed: 53, len: 1750, skill: 0.95, pace: 0.985, feat: 1.25 },
   { id: 'cliff2', biome: 'village', name: 'Harbor Plunge', sub: 'Pro · cliff village', seed: 67, len: 1600, skill: 0.97, pace: 1.035, feat: 1.25 },
   { id: 'canyon2', biome: 'desert', name: 'Mesa Drop', sub: 'Pro · canyon', seed: 71, len: 1800, skill: 0.99, pace: 1.060, feat: 1.35 },
   { id: 'ember2', biome: 'autumn', name: 'Hollow Falls', sub: 'Pro · woods', seed: 83, len: 1800, skill: 1.01, pace: 1.083, feat: 1.35 },
@@ -78,9 +78,20 @@ export const GOALS = [
   { name: 'Knock 1 rival off', pay: 90, n: 1, get: (r) => r.stats.downs, race: true },
   { name: 'Ride 3 berms', pay: 70, n: 3, get: (r) => r.stats.berms },
   { name: '3 perfect jumps', pay: 80, n: 3, get: (r) => r.stats.pops },
+  { name: 'Drift out of 3 corners', pay: 80, n: 3, get: (r) => r.stats.drifts },
   { name: 'Finish without crashing', pay: 90, n: 1, get: (r) => (r.player.finished && !r.player.crashes ? 1 : 0) },
 ];
 GOALS.forEach((g) => { g.test = (r) => g.get(r) >= g.n; });
+/** Sponsors (invented brands): one at a time. The perk works while they sponsor you; their goal counts over several races and grows after each deal. */
+export const SPONSORS = [
+  { id: 'kurvanti', name: 'Kurvanti Tyres', col: ['#e0246a', '#ffffff'], perk: 'More grip in corners', up: { grip: 1 }, goal: 'Drift out of corners', n: 6, pay: 260, get: (r) => r.stats.drifts },
+  { id: 'brumbix', name: 'Brumbix Energy', col: ['#1fa857', '#fff27a'], perk: 'Start with 2 boosts', power: 2, goal: 'Use boosts', n: 10, pay: 240, get: (r) => r.stats.boosts },
+  { id: 'pikkaro', name: 'Pikkaro Helmets', col: ['#1f6fe0', '#ffffff'], perk: 'Crashes do less damage', up: { armor: 2 }, goal: 'Finish races without a crash', n: 2, pay: 280, get: (r) => (r.player.finished && !r.player.crashes ? 1 : 0) },
+  { id: 'valdrisk', name: 'Valdrisk Gear', col: ['#ff7a1a', '#14203a'], perk: '20% more prize money', prize: 1.2, goal: 'Finish in the top 3', n: 3, pay: 320, get: (r) => (r.mode !== 'show' && r.player.finished && r.place <= 3 ? 1 : 0) },
+];
+export const DEAL_MAX = 5;
+/** what sponsor s asks and pays at level l (0 = the first deal) */
+export const dealOf = (s, l) => { const k = 1 + 0.5 * Math.min(l, DEAL_MAX - 1); return { n: Math.round(s.n * k), pay: Math.round((s.pay * k) / 10) * 10 }; };
 export const MODES = [
   { id: 'race', name: 'Race', sub: 'First to the finish' },
   { id: 'out', name: 'Knockout', sub: 'Last at each checkpoint is out' },
@@ -90,19 +101,20 @@ export const MODES = [
 export const SHOW = [2500, 6000, 11000];
 
 export const TUNE = {
-  G: 9.81,
-  drag: 0.0042,         // aero drag coefficient (per m)
-  roll: 0.35,           // rolling resistance m/s^2
-  pedalV: 9.5,          // rider pedals below this speed
-  pedalA: 2.2,
-  brakeA: 8.5,
-  boostA: 6.5, boostT: 2.3, boostV: 1.32,
-  latAcc: 8.2,          // grip limit (m/s^2) before drifting wide
-  latV0: 2.2, latV: 0.11, // sideways speed at full lean: base + share of the speed
-  leanK: 6.5, turnK: 6,  // how fast the bike leans in, and how fast it changes line
-  slide: 6.5,           // outward drift when a corner is taken too fast
-  offTrailA: 3.2,
-  hop: 2.7, pop: 3.1,
+  G: 13,                 // a little heavier than real: jumps land sooner and the wheels are back on the trail for the next turn
+  drag: 0.0037,         // aero drag coefficient (per m)
+  roll: 0.3,           // rolling resistance m/s^2
+  pedalV: 14,          // rider pedals below this speed
+  pedalA: 4,
+  brakeA: 9.5,
+  boostA: 9, boostT: 2.1, boostV: 1.36,
+  latAcc: 11,          // grip limit (m/s^2) before drifting wide
+  latV0: 3.8, latV: 0.17, // sideways speed at full lean: base + share of the speed
+  leanK: 16, turnK: 14,  // how fast the bike leans in, and how fast it changes line
+  slide: 4.2,           // outward drift when a corner is taken too fast
+  offTrailA: 2.6,
+  drift: { min: 9, lat: 1.4, slow: 2.4, gain: 0.45, ang: 0.42, kick: 1.8 },   // brake while steering: slower than riding, but it turns harder and pays back with a push
+  hop: 3.2, pop: 3.6,
   trickT: 0.62,
 };
 

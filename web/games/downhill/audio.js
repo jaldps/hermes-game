@@ -32,7 +32,7 @@ export function ride(r, dt) {
   const t = ctx.currentTime, v = r ? r.v : 0, g = r && !r.air && r.crashT <= 0;
   windGain.gain.setTargetAtTime(v ? Math.min(0.1, v * v * 0.0003) : 0, t, 0.1); windFilter.frequency.setTargetAtTime(450 + v * 45, t, 0.1);
   tyre.g.gain.setTargetAtTime(g ? Math.min(0.24, v * 0.016) * (r.offTrail ? 1.5 : 1) : 0, t, 0.05); tyre.b.frequency.setTargetAtTime(170 + v * 24, t, 0.05);
-  skid.g.gain.setTargetAtTime(g && v > 4 ? (r.braking ? 0.09 : 0) + r.skid * 0.12 : 0, t, 0.04);
+  skid.g.gain.setTargetAtTime(g && v > 4 ? (r.braking ? 0.09 : 0) + Math.max(r.skid, r.drifting ? 1 : 0) * 0.12 : 0, t, 0.04);
   if (r && v > 1 && !r.pedaling && r.crashT <= 0) { tickAcc += dt * Math.min(30, v * 2.1); if (tickAcc > 1) { tickAcc = 0; noise(t, 0.018, 4200, 0.055, 'bandpass', 3); } }
 }
 const FX = {
