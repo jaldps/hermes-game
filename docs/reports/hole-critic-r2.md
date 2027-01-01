@@ -159,8 +159,54 @@ Revisado en el código, no escuchado. El tono cambia con el tamaño y hay sonido
 
 ## 6. Estado
 
-**Ninguno de los arreglos de este plan está aplicado.** Fecha: 1 de enero de 2027 (UTC). Versión revisada: `829fd89`.
+**Fases 1 y 2 aplicadas salvo el punto 14, más la idea 1 («La marea sube») y el punto 19.** Fecha: 1 de enero de 2027 (UTC). Rama `work/hole`. Falta una nueva revisión independiente.
 
-- La rama `claude/vigilant-hypatia-czqdp1` (`1a88f1d`) ya añade plataformas de velocidad a este juego. Solo leí el código; no las probé. Tras unirlas habrá que repetir las mediciones.
-- **No se pudo comprobar:** comparación ciega (faltan las imágenes de referencia), fluidez en un teléfono, sonido al oído, modo horizontal ni una ronda completa jugada por una persona.
-- Los porcentajes vienen de jugadores automáticos del propio juego, con 10 a 16 rondas por caso: son orientativos.
+Todas las cifras de partidas vienen de jugadores automáticos, no de personas, con 8 a 24 rondas por caso: son orientativas. «Medio» y «flojo» son perfiles con reflejos más lentos que el experto de la primera revisión.
+
+### Punto por punto
+
+| # | Estado | Antes | Después |
+|---|---|---|---|
+| 1 | Aplicado | Rivales quietos en torno al 5 % del tiempo (hasta 8,6 % con el jugador experto) | 0,0 % en todos los casos |
+| 2 | Aplicado | La base salía hasta 2,7–3,6 radios del centro, de 35 a 67 fotogramas por caída | 1,08–1,14 radios, dentro del aro (1,27), en las 5 torres medidas de principio a fin. El rascacielos mayor asoma un fotograma, justo antes de deslizarse |
+| 3 | Aplicado | Siempre acababa por tiempo | Con el último bocado: 12 de 12 a 180 s y a 120 s, 10 de 12 a 90 s, 6 de 12 a 60 s |
+| 4 | Aplicado | Los carteles tapaban el agujero en las orillas | Ningún cartel lo tapa en las cuatro orillas ni en una esquina, a 360×640 y 390×844 |
+| 5 | Aplicado | Modo, combo y avisos compartían sitio | Cada uno tiene su línea; los puntos flotantes no suben hasta ellas. Revisado a 360 y 390 de ancho, no a 412 |
+| 6 | Aplicado | De 1 a 3 objetos pequeños a menos de 8 m | 12 o 13. Con toque real, primer bocado antes de 2 s |
+| 7 | Aplicado | — | El agujero con su aro ocupa un 24 % del ancho al empezar; solo la parte negra, un 17 % |
+| 8 | Aplicado | — | Peatones mayores y preparación de gráficos, reescritos a partir de `3de5014` |
+| 9 | Aplicado | Último minuto vacío | Noria, estadio y gran aguja con haz de luz, flecha, tamaño necesario y cámara lenta. Alguien traga al menos una en el 69–94 % de las rondas; el jugador medio, en el 25–56 % según la liga |
+| 10 | Aplicado casi del todo | — | Solares con tierra, grúas, excavadoras, hormigoneras y tuberías. A 20 s del final, a 120 s no hubo ninguna pantalla sin comida (77 vistas); a 180 s quedó 1 de 44 |
+| 11 | Aplicado | Siempre por tiempo, con 5 o 6 supervivientes | Un solo superviviente en 40 de 40 rondas. Al ser eliminado salen los resultados y el premio en menos de dos segundos |
+| 12 | Aplicado | — | Cinco ligas. El jugador medio gana un 58–69 % en la 1, 21–50 % en la 3 y 13 % en la 5 (objetivo: 60 % y 20 %) |
+| 13 | Aplicado | Todos los aspectos en unas 4 rondas | Unas 34 rondas para el medio, contando encargos y niveles; el flojo ronda las 50 |
+| 14 | **No aplicado** | — | Dos mapas nuevos: fuera del encargo |
+| 15–18 | **No aplicados** | — | Fase 3. Los peatones sí huyen de la marea, no del agujero |
+| 19 | Aplicado | Dos texturas más por ronda sin liberar | Texturas y geometrías estables tras cinco rondas en el navegador. No medido en un teléfono |
+
+### La marea
+
+- **Aviso.** Sirena, cartel, cuenta atrás y flecha «DRY LAND» 12 s antes (8 s en rondas de 60 s, 10 s en las de 90). Las manzanas condenadas se pintan con franjas azules y una valla a rayas marca el límite. Una ficha roja avisa solo a quien está en peligro.
+- **Ritmo.** En Classic de 120 s la sirena suena a los 30 y a los 72 s. Con una tercera crecida quedaba poco sitio para la pelea final.
+- **Castigo.** El agujero mojado dispone de 1,5 s para salir y luego pierde una talla cada 1,5 s; nunca pierde puntos ni muere. Duele en el momento, se entiende en pantalla y permite recuperarse, que es lo justo para un jugador flojo. En «Last Hole Standing», donde la marea es la zona segura, a los 6 s el agua se lo lleva.
+- **Marea real.** Solo en ese modo: si al final quedan varios, el mar cubre todo y se lleva primero al más pequeño. Así siempre hay un ganador.
+- **Last Bite.** Tiene su propio ritmo de mareas y deja seca solo la manzana de la gran aguja, que suele ser el último bocado. Lo que se hunde deja de contar: cero descuadres en unos 8.900 pasos comprobados.
+- **Objetos.** Los edificios se hunden como barcos, lo pequeño flota mar adentro y los peatones sacan flotador.
+- **Plataformas de velocidad.** Siguen en todos los modos. Ninguna quedó bajo el agua en unos 33.700 pasos, y al sonar la sirena algunas se colocan cerca de quien tiene que huir. Sin ellas, el jugador medio baja del 50 al 25 % de victorias en la liga 3 (16 rondas).
+
+### Coste de dibujo (misma semilla, 390×844)
+
+| Momento | Antes: llamadas / triángulos | Después |
+|---|---|---|
+| Inicio | 76 / 105.520 | 65 / 44.217 |
+| Mitad | 84 / 123.696 | 64 / 59.038 |
+| Final | 75 / 88.443 | 79 / 74.053 |
+
+La simulación sin dibujo pasa de 0,43 a 0,58 ms de media por paso en este ordenador.
+
+### Sin comprobar
+
+- Fluidez y calor en un teléfono real; sonido al oído (sirena, olas y avisos nuevos).
+- Una ronda completa jugada por una persona. El control se probó con toques reales simulados, no jugando.
+- Comparación a ciegas: siguen faltando las imágenes de referencia.
+- El modo horizontal solo se miró en una captura.
