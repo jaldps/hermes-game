@@ -265,7 +265,7 @@ export function pauseScreen(h, quality) {
       <button class="mbtn small quit">${ICONS.left}<span><b>QUIT TO MENU</b></span></button>
       <button class="mbtn small home">${ICONS.home}<span><b>ARCADE</b></span></button>
     </div>
-    <p class="hint">Drag near your tank to aim · hold FIRE to load, release to shoot. The marker on the power bar is your last shot. Adjust for the wind!</p>
+    <p class="hint">Drag near your tank to aim · hold FIRE to load, release to shoot. The dotted line shows how the shell leaves the barrel; the rest is up to you. The wind stays the same for several turns, so correct your last shot!</p>
   </div></section>`);
   node.querySelector('.resume').onclick = h.resume;
   node.querySelector('.quit').onclick = h.quit;

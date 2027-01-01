@@ -7,7 +7,8 @@ import { TerrainMesh } from './terrainMesh.js';
 import { PropLayer } from './props.js';
 import { Actor } from './actors.js';
 import { Projectiles } from './projectiles.js';
-import { simulateShot, stepBody, distToShapes, launchSpeed } from './physics.js';
+import { AimGuide } from './guide.js';
+import { simulateShot, stepBody, distToShapes } from './physics.js';
 import { cam, lookAt, frameBox, boxHeight, cyFor, setInset, addShake, addPunch, setBounds, snap } from './camera.js';
 import { makeRng, clamp, damp, DEG } from './util.js';
 import { events } from './events.js';
@@ -61,14 +62,11 @@ export class Match {
     // actors
     this.actors = [];
     cfg.players.forEach((pc, i) => this._addActor(pc, i));
-    // preview dots (aim guide)
-    this.preview = new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false }), 24);
-    this.preview.frustumCulled = false; this.preview.count = 0; this.preview.renderOrder = 7; this.root.add(this.preview);
-    this._pm = new THREE.Matrix4(); this._pv = new THREE.Vector3(); this._ps = new THREE.Vector3(); this._pq = new THREE.Quaternion();
+    this.guide = new AimGuide(this.root, this);
     // state
     this.time = 0; this.turnNo = 0; this.phase = cfg.showcase ? 'showcase' : 'intro'; this.phaseT = 0; this.timer = TURN.time;
     this.active = null; this.timeScale = 1; this.slowTarget = 1; this.slowHold = 0; this.hitStop = 0; this.settleT = 0; this.lastImpact = null;
-    this.wind = { x: 0, y: 0, strength: 0, angle: 0 }; this.windTarget = 0;
+    this.wind = { x: 0, y: 0, strength: 0, angle: 0 }; this.windLeft = 0;   // windLeft: turns this wind still lasts, the current one included
     this.over = false; this.winnerTeam = -1; this.endT = 0; this.movedThisTurn = 0; this.firedThisTurn = false; this.shotArrow = 'standard';
     this.intent = { move: 0, aimDelta: 0, aimTo: null, facing: 0, charge: false, arrow: null, skip: false };
     this._wasCharging = false; this.startT = 0;
@@ -211,7 +209,14 @@ export class Match {
     this.wind.strength = strength; this.wind.angle = ang;
     this.wind.x = Math.cos(ang) * strength; this.wind.y = Math.sin(ang) * strength * 0.5;
     this.props.setWind(this.wind.x / TURN.windMax);
+    this.windLeft = Math.min(TURN.windTurnsMax, TURN.windRounds * this._alive().length);
     events.emit('wind', this.wind);
+  }
+  /** The wind holds for several turns, so a miss can be corrected with the next shot. */
+  _nextWind() {
+    if (--this.windLeft > 0) return;
+    const first = this.turnNo <= 1; this._rollWind();
+    if (!first) events.emit('callout', 'WIND CHANGE!', 'info');
   }
   _beginTurn(a) {
     if (!a) return;
@@ -219,7 +224,7 @@ export class Match {
     a.moveLeft = a.stats.moveGauge; a.power = 0; a.charging = false; this.movedThisTurn = 0; this.firedThisTurn = false; this.firedHit = false;
     if (!(a.ammo[a.arrowId] > 0)) a.arrowId = 'standard';
     cam.panX = 0; cam.panY = 0; cam.zoomRate = 2.2;
-    this._rollWind();
+    this._nextWind();
     a.controller?.beginTurn?.(a, this);
     const foe = this.nearestFoe(a);
     if (foe) a.facing = foe.x > a.x ? 1 : -1;
@@ -299,7 +304,8 @@ export class Match {
       // charging
       if (it.charge && !a.charging && a.grounded) { a.charging = true; a.power = 0; audio.play('draw_start'); }
       if (a.charging) {
-        a.power = Math.min(100, a.power + dt * 100 / a.stats.drawTime);
+        // (the release frame adds nothing: the shell flies with the power the bar was showing)
+        if (it.charge) a.power = Math.min(100, a.power + dt * 100 / a.stats.drawTime);
         if (!it.charge || a.power >= 100 || this.timer <= 0) this._fire(a);
       } else if (this.timer <= 0 || it.skip) { a.charging = false; this._endTurn(true); }
       this._updateActors(dt);
@@ -338,7 +344,7 @@ export class Match {
     this.terrainMesh.update();
     this.props.update(dt, this.terrain, this.killY, this.time);
     this.backdrop?.update(dt, this.time, cam, this.wind.x / TURN.windMax);
-    this._updatePreview();
+    this.guide.update();
     for (const a of this.actors) a.hpShown = damp(a.hpShown, a.hp, 4, dt);
   }
   _updateActors(dt) {
@@ -361,12 +367,16 @@ export class Match {
       if (puff && !a.alive && a.root.visible) this.fx.emit(WRECK_SMOKE, a.hitShapes.hx - a.facing * 0.1, a.hitShapes.hy);
     }
   }
+  /** Where a shell of `a` starts for world angle `ang` (shared point; copy what you need). */
+  muzzle(a, ang) {
+    a.muzzleAt(ang, _pt, this.terrain);
+    if (this.terrain.solid(_pt.x, _pt.y)) { _pt.x = a.x; _pt.y = a.y + 1.3; }   // buried: fire from above the hull
+    return _pt;
+  }
   _fire(a) {
     a.charging = false;
     const T = this.terrain, ang = a.aimWorld(T);
-    a.muzzleAt(ang, _pt, T);
-    let mx = _pt.x, my = _pt.y;
-    if (T.solid(mx, my)) { mx = a.x; my = a.y + 1.3; }   // buried: fire from above the hull
+    const { x: mx, y: my } = this.muzzle(a, ang);
     const id = a.arrowId;
     if (a.ammo[id] !== Infinity) a.ammo[id] = Math.max(0, a.ammo[id] - 1);
     this.shotArrow = id;
@@ -399,7 +409,8 @@ export class Match {
     setInset(true, foe.x, foe.y + h * 0.62, 6.4); R.inset.side = side || (foe.x > cam.x ? 1 : -1); R.inset.actor = foe;
   }
   _actCam(a) {
-    const AIM_H = 9.4, PAIR_MAX = 14.5, f = a.facing, foe = this.nearestFoe(a), h = this._height(a);
+    // a human's aiming shot pulls back a little more than the AI's, so the whole aim guide is in view
+    const AIM_H = a.human ? 12 : 9.4, PAIR_MAX = a.human ? 16 : 14.5, f = a.facing, foe = this.nearestFoe(a), h = this._height(a);
     if (foe) {
       const fh = this._height(foe);
       const x0 = Math.min(a.x - 1.6, foe.x - 1.6), x1 = Math.max(a.x + 1.6, foe.x + 1.6);
@@ -407,7 +418,7 @@ export class Match {
       if (boxHeight(x0, y0, x1, y1) <= PAIR_MAX) { frameBox(x0, y0, x1, y1, 3.6, AIM_H, PAIR_MAX); setInset(false); return; }
     }
     const W = AIM_H * R.camera.aspect;
-    lookAt(a.x + f * W * 0.13, cyFor(a.y, 0.66, AIM_H), AIM_H, 3.6);
+    lookAt(a.x + f * W * (a.human ? 0.2 : 0.13), cyFor(a.y, 0.66, AIM_H), AIM_H, 3.6);
     if (foe) this._insetOn(foe); else setInset(false);
   }
   /** Largest visible height (world units) at which a tank still fills >= 15% of the screen. */
@@ -509,26 +520,6 @@ export class Match {
     if (snapNow) snap();
   }
 
-  _updatePreview() {
-    const a = this.active, P = this.preview;
-    if (this.phase !== 'act' || !a || !a.human || a.walking) { P.count = 0; return; }
-    const T = this.terrain, ang = a.aimWorld(T);
-    const pw = a.charging ? Math.max(a.power, 8) : (a.lastPower > 0 ? a.lastPower : 55);
-    a.muzzleAt(ang, _pt, T);
-    _sim.x = _pt.x; _sim.y = _pt.y; const sp = launchSpeed(pw); _sim.vx = Math.cos(ang) * sp; _sim.vy = Math.sin(ang) * sp;
-    const ph = getArrow(a.arrowId).physics, len = a.stats.previewLen; let dist = 0, next = 0.5, n = 0;
-    const noWind = { x: 0, y: 0 };
-    for (let k = 0; k < 400 && n < 24 && dist < len; k++) {
-      const ox = _sim.x, oy = _sim.y; stepBody(_sim, 1 / 240, noWind, ph); dist += Math.hypot(_sim.x - ox, _sim.y - oy);
-      if (T.solid(_sim.x, _sim.y)) break;
-      if (dist >= next) {
-        next += 0.42; const s = 1 - dist / len * 0.55;
-        this._pv.set(_sim.x, _sim.y, 0); this._ps.set(s, s, s); this._pm.compose(this._pv, this._pq, this._ps); P.setMatrixAt(n++, this._pm);
-      }
-    }
-    P.count = n; P.instanceMatrix.needsUpdate = true;
-  }
-
   summary() {
     const human = this.actors.find((a) => a.human);
     const youTeam = human ? human.team : 0;
@@ -541,7 +532,7 @@ export class Match {
   dispose() {
     cam.close = false;
     setInset(false);
-    this.projectiles.clear(); if (!this.cfg.thumb) this.fx.clear(); this.props.dispose();
+    this.guide.dispose(); this.projectiles.clear(); if (!this.cfg.thumb) this.fx.clear(); this.props.dispose();
     for (const c of this.cover ?? []) { this.root.remove(c.root); c.dispose(); }
     for (const a of this.actors) { this.root.remove(a.character.root); a.character.dispose(); }
     for (const m of this.terrainMesh.meshes) m.geometry.dispose();

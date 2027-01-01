@@ -97,7 +97,7 @@ export function createHumanController(trayIds) {
         unproject(P.x, P.y, wp);
         if (P.mode === null) {
           unproject(P.sx, P.sy, wp);
-          const near = Math.hypot(wp.x - a.x, wp.y - (a.y + 1.2)) < 3.2;
+          const near = Math.hypot(wp.x - a.x, wp.y - (a.y + 1.2)) < Math.max(3.2, 95 * cam.h / window.innerHeight);   // at least 95 px around the tank
           P.mode = near ? 'aim' : (Math.hypot(P.x - P.sx, P.y - P.sy) > 8 ? 'pan' : null);
           unproject(P.x, P.y, wp);
         }

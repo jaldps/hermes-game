@@ -53,6 +53,8 @@ svg { display: block; }
 .compass .needle span { position: absolute; left: 0; top: -4px; width: 22px; height: 8px; background: linear-gradient(90deg, rgba(95,212,255,0), var(--cyan)); clip-path: polygon(0 35%, 70% 35%, 70% 0, 100% 50%, 70% 100%, 70% 65%, 0 65%); }
 .compass b { position: absolute; inset: 0; display: grid; place-items: center; font: 400 17px 'Lilita One', sans-serif; text-shadow: 0 2px 0 var(--ink), 0 0 6px #000; }
 .hud-wind small { margin-top: 1px; font: 900 9px 'Nunito'; letter-spacing: 1.5px; color: rgba(255,255,255,.8); text-shadow: 0 1px 2px #000; }
+.hud-wind em { margin-top: 1px; padding: 1px 6px; border-radius: 7px; background: rgba(8,14,32,.62); font: 800 9px 'Nunito'; font-style: normal; letter-spacing: .4px; color: #fff; white-space: nowrap; }
+.hud-wind em.last { background: #ffe14a; color: #16203c; }
 
 .hud-top-right { position: absolute; right: calc(10px + var(--sr)); top: calc(8px + var(--st)); display: flex; gap: 6px; align-items: center; }
 .minimap { width: 148px; height: 42px; border-radius: 8px; background: rgba(13, 22, 48, .62); border: 1px solid var(--edge); box-shadow: 0 3px 0 rgba(0,0,0,.3); }
@@ -115,3 +117,5 @@ svg { display: block; }
 
 @media (max-height: 360px) { .strip { height: 50px; } .sbtn, .slot { width: 38px; height: 38px; } .fire { width: 58px; height: 58px; } .minimap { width: 120px; height: 36px; } }
 @media (orientation: portrait) { .strip { width: calc(100% - 12px); gap: 4px; padding: 0 5px; } .moves .sbtn { width: 34px; } .angle .sbtn { width: 24px; } .tray .slot { width: 36px; height: 36px; } .minimap { display: none; } }
+/* narrow landscape phones: everything up to the FIRE button stays on screen; shells you don't carry are left out */
+@media (orientation: landscape) and (max-width: 800px) { .strip { gap: 6px; } .strip .sbtn, .tray .slot { width: 34px; height: 36px; } .tray { gap: 4px; } .tray .slot.empty { display: none; } .gauges { min-width: 96px; } }

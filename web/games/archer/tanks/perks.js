@@ -26,7 +26,7 @@ export function computeStats(charDef, outfitDef) {
     windResist: Math.min(0.8, (s.windResist ?? 0) + (m.windResist ?? 0)),
     drawTime: TURN.chargeTime / ((s.drawSpeed ?? 1) * (1 + (m.drawSpeed ?? 0))),
     knockbackMult: Math.max(0.2, 1 + (m.knockback ?? 0)),
-    previewLen: 3.2 * (1 + (m.preview ?? 0)),
+    previewLen: 9 * (1 + (m.preview ?? 0)),
     delayMult: Math.max(0.5, 1 + (m.delay ?? 0)),
     headshotMult: 1 + (m.headshot ?? 0),
     directMult: 1 + (m.direct ?? 0),

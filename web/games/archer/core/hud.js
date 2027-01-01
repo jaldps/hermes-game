@@ -34,7 +34,7 @@ export class Hud {
       </div>
       <div class="hud-wind" aria-label="Wind">
         <div class="compass"><i class="tick n"></i><i class="tick e"></i><i class="tick s"></i><i class="tick w"></i><div class="needle"><span></span></div><b>0</b></div>
-        <small>WIND</small>
+        <small>WIND</small><em></em>
       </div>
       <div class="hud-top-right">
         <canvas class="minimap"></canvas>
@@ -57,7 +57,7 @@ export class Hud {
     this.mm = $('.minimap', root); this.mmCtx = this.mm.getContext('2d');
     this.el = {
       time: $('.timer b', root), ring: $('.timer .ring', root), timer: $('.timer', root), order: $('.order', root),
-      needle: $('.needle', root), windVal: $('.compass b', root), ang: $('.ang-read b', root),
+      needle: $('.needle', root), windVal: $('.compass b', root), windLeft: $('.hud-wind em', root), ang: $('.ang-read b', root),
       powerFill: $('.power .fill', root), powerLast: $('.power .last', root), pv: $('.gauges .pv', root), moveFill: $('.move .fill', root),
       tray: $('.tray', root), fire: $('.fire', root), strip: $('.strip', root), banner: $('.banner', root), bannerText: $('.banner span', root),
       callouts: $('.callouts', root), mute: $('.mute', root), pause: $('.pause', root),
@@ -161,6 +161,7 @@ export class Hud {
       this._set('ang', Math.round(a.angle), (v) => (el.ang.textContent = v + '°'));
       const pw = a.charging ? a.power : (m.phase === 'act' ? 0 : a.lastPower > 0 && m.phase !== 'intro' ? a.lastPower : 0);
       this._set('pw', Math.round(pw * 2) / 2, (v) => { el.powerFill.style.transform = `scaleX(${v / 100})`; el.pv.textContent = Math.round(v); });
+      this._set('wl', m.windLeft, (v) => { el.windLeft.textContent = v > 1 ? `${v} TURNS` : 'LAST TURN'; el.windLeft.classList.toggle('last', v <= 1); });
       this._set('lp', a.lastPower, (v) => { el.powerLast.style.left = Math.min(v, 96) + '%'; el.powerLast.style.opacity = v >= 0 ? 1 : 0; });
       this._set('mv', Math.round(a.moveLeft / a.stats.moveGauge * 200) / 200, (v) => (el.moveFill.style.transform = `scaleX(${v})`));
       this._set('chg', a.charging, (v) => el.fire.classList.toggle('charging', v));

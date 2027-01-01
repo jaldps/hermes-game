@@ -258,7 +258,7 @@ Prices live on registry entries (`def.price`); the shop lists every registry ent
 | `turn:start` | actor, turnNo |
 | `turn:act` | actor (intro finished, input open) |
 | `turn:end` | actor, skipped |
-| `wind` | wind `{x, y, strength, angle}` |
+| `wind` | wind `{x, y, strength, angle}` (only when it changes) |
 | `arrow:select` | actor, arrowId |
 | `shot` | actor, arrowId, power, worldAngle |
 | `projectile:spawn` | p |
@@ -277,6 +277,7 @@ Subscribe with `const off = events.on(name, fn)`; call `off()` when your screen/
 ## 8. Turn & physics constants (core/config.js, read-only)
 
 Turn time 20 s · drive 3 u/s · move gauge 9 u (slopes cost +1.6 per unit climbed) · power 0→100 in 1.5 s (÷ drawSpeed) ·
-gravity 24 · max launch speed 44 · wind 0–12 per turn (any direction, vertical component halved), acceleration
+gravity 24 · max launch speed 54 · wind 0–12 (any direction, vertical component halved; holds for 3 turns per tank alive, max 8 turns,
+`match.windLeft` counts down), acceleration
 0.34 × wind / mass × windFactor × (1 − windResist) · Gunbound delay ordering: after a turn `delay += (600 + arrow.delay +
 22 × driven + 250 if timed out) × delayMult`; lowest delay acts next.

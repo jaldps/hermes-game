@@ -48,6 +48,12 @@ export function burst(x, z, r, color) {
   }
 }
 
+/** One spark left behind by a boosted hole. */
+export function spark(x, z, r, vx, vz) {
+  const a = Math.random() * Math.PI * 2;
+  emit(x + Math.cos(a) * r, 0.35, z + Math.sin(a) * r, -vx * 0.25, 1.2 + Math.random() * 2.2, -vz * 0.25, 0.45 + Math.random() * 0.3, 0.16 + r * 0.05, Math.random() < 0.7 ? '#ffd21f' : '#ffffff', -3);
+}
+
 export function updateFx(dt) {
   let any = false;
   for (let i = 0; i < N; i++) {

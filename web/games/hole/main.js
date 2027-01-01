@@ -1,7 +1,7 @@
 // Sinkhole City — game orchestration (menu / play / results), loop, input, hooks.
 import * as THREE from 'three';
 import { setOrientation, onBack, onPauseResume, goHome, params, vibrate as hostVibrate } from '../../shared/platform.js';
-import { ROUND_TIME, SKINS, BOT_NAMES, BOT_COLORS, NUM_BOTS, CITY, levelRadius } from './config.js';
+import { ROUND_TIME, SKINS, BOT_NAMES, BOT_COLORS, NUM_BOTS, CITY, BOOST, levelRadius } from './config.js';
 import { seed as seedRng, rand, range, pick } from './rng.js';
 import { initRender, frameCamera, resize, R, viewBounds, setupGrade, renderFrame } from './render.js';
 import { U } from './materials.js';
@@ -10,7 +10,8 @@ import { objects, writeObject, updateVisibility } from './objects.js';
 import { updateCars, updatePeds, respawnLife } from './traffic.js';
 import { Hole, holes, events, updateHoles, updateUniforms, clearHoles, setRimSkin, updateOccluders } from './holes.js';
 import { makeBrain, updateBrain } from './bots.js';
-import { initFx, updateFx, puff, sparkleRing, burst, resetFx, stars } from './fx.js';
+import { initBoosts, resetBoosts, updateBoosts, drawBoosts, pads } from './boost.js';
+import { initFx, updateFx, spark, puff, sparkleRing, burst, resetFx, stars } from './fx.js';
 import * as A from './audio.js';
 import * as H from './hud.js';
 import { store } from './store.js';
@@ -75,11 +76,12 @@ function buildWorld(withPlayer) {
     holes.push(h);
   }
   if (G.player && Q.autoplay) G.player.ai = makeBrain(1.0);
+  resetBoosts(G.player); H.setBoost(0); boostWas = 0;
   updateUniforms();
 }
 
 // ---------------- simulation ----------------
-let respawnClock = 0, realDt = 0;
+let respawnClock = 0, realDt = 0, boostWas = 0;
 function sim(dt, fx = true) {
   window.__dbg && window.__dbg.sims++;
   G.time += dt; U.uTime.value = G.time;
@@ -91,6 +93,7 @@ function sim(dt, fx = true) {
   }
   if (G.player && !G.player.ai) { G.player.input.x = inp.x; G.player.input.z = inp.z; if (G.mode !== 'play' || frozen) { G.player.input.x = 0; G.player.input.z = 0; } }
   updateHoles(dt, G.time);
+  if (!frozen) updateBoosts(dt);
   respawnClock -= dt; if (respawnClock <= 0) { respawnClock = 0.4; respawnLife(holes, dt); }
   handleEvents(fx);
   if (G.mode === 'play' && G.countdown <= 0) {
@@ -136,6 +139,9 @@ function handleEvents(fx) {
       } else if (visibleNear(h.x, h.z) && e.obj.size > 1.5) A.sEat(e.obj.size * 0.6, 0);
     } else if (e.type === 'level') {
       if (h === G.player) { H.banner('SIZE UP!', '#ffe14a'); A.sLevel(); sparkleRing(h.x, h.z, h.targetR, h.color); vibrate(25); R.shake = Math.min(1, R.shake + 0.25); }
+    } else if (e.type === 'boost') {
+      if (visibleNear(e.x, e.z)) burst(e.x, e.z, 1.2, '#ffd21f');
+      if (h === G.player) { H.banner('SPEED BOOST!', '#ffe14a'); A.sBoost(); vibrate(35); R.shake = Math.min(1, R.shake + 0.2); }
     } else if (e.type === 'eatHole') {
       if (visibleNear(e.victim.x, e.victim.z)) burst(e.victim.x, e.victim.z, e.victim.r, e.victim.color);
       if (h === G.player) { H.banner('GULP!', '#7ef0ff'); H.feed(`You swallowed <span style="color:${e.victim.color}">${e.victim.name}</span> +${e.pts}`); A.sEatHole(); R.shake = 1; vibrate(60); G.popAcc += e.pts; }
@@ -176,6 +182,7 @@ function startRound(opts = {}) {
   frameCamera(G.player.x, G.player.z, G.player.r, 0, true); G.forceCull = true;
   H.setTimer(G.roundT);
   H.setObjective(G.rules, staticObjectsLeft(), holes.filter(h => h.alive).length);
+  if (store.played < 3 && !Q.autoplay) H.feed('Roll over a <b style="color:#ffd21f">lightning pad</b> for a speed boost');
   A.startMusic();
 }
 function endRound(fx, reason = 'timeout') {
@@ -315,6 +322,10 @@ function frame(now) {
   if (G.player) updateOccluders(G.player, dt || 1 / 30);
   if (++cullN >= 8 || G.forceCull) { cullN = 0; G.forceCull = false; updateVisibility(viewBounds(VB)); for (const k in P) P[k].compact(); }
   for (const k in P) P[k].flush();
+  // speed boost: sparks behind every boosted hole in view, countdown bar for the player
+  if (!G.paused) for (const h of holes) if (h.boostT > 0 && h.alive && Math.random() < dt * 40 && visibleNear(h.x, h.z)) spark(h.x, h.z, h.r, h.vx, h.vz);
+  drawBoosts(G.time, G.player ? G.player.r : 2);
+  if (G.player) { const b = G.player.alive ? G.player.boostT : 0; H.setBoost(G.mode === 'play' ? b / BOOST.TIME : 0); if (b <= 0 && boostWas > 0 && G.mode === 'play') A.sBoostEnd(); boostWas = b; }
   updateFx(G.paused ? 0 : dt);
   // camera
   if (G.mode === 'menu') {
@@ -352,7 +363,8 @@ function frame(now) {
 
 window.__game = {
   get mode() { return G.mode; }, get rules() { return G.rules; }, get duration() { return G.duration; }, get resultReason() { return G.resultReason; }, get lastBiteWinner() { return G.lastBiteWinner && G.lastBiteWinner.name; }, get time() { return G.time; }, get roundT() { return G.roundT; },
-  get player() { const p = G.player; return p && { x: p.x, z: p.z, r: p.r, level: p.level, score: p.score, eaten: p.eaten, alive: p.alive }; },
+  get player() { const p = G.player; return p && { x: p.x, z: p.z, r: p.r, level: p.level, score: p.score, eaten: p.eaten, alive: p.alive, boost: +p.boostT.toFixed(2), speed: +Math.hypot(p.vx, p.vz).toFixed(2) }; },
+  get boosts() { return pads.map(p => ({ x: p.x, z: p.z, ready: p.t <= 0 })); },
   get holes() { return holes.map(h => ({ name: h.name, level: h.level, r: +h.r.toFixed(2), score: h.score, alive: h.alive })); },
   get objectsLeft() { return objects.filter(o => o.state === 0).length; },
   get drawCalls() { return R.renderer.info.render.calls; },
@@ -365,7 +377,7 @@ window.__game = {
 async function boot() {
   try { await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]); } catch (e) {}
   initRender($('gl'), store.quality); maxPR = R.pr; setupGrade(store.quality !== 'low');
-  initFx(R.scene);
+  initFx(R.scene); initBoosts(R.scene);
   H.hudResize();
   if (Q.autoplay || Q.scene === 'play') startRound({ instant: Q.autoplay });
   else if (Q.scene === 'over') { startRound({ instant: true }); G.player.ai = makeBrain(0.95); G.testScene = true; for (let t = 0; t < 70; t += 1 / 20) sim(1 / 20, false); G.roundT = 0.01; sim(0.02, false); }

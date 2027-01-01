@@ -43,6 +43,13 @@ button{font:inherit;border:0;cursor:pointer;color:#fff}
 #sizebar .fg{fill:none;stroke:var(--yel);stroke-width:5;stroke-linecap:round;stroke-dasharray:113.1;stroke-dashoffset:113.1;transition:stroke-dashoffset .25s}
 #lvlTxt{position:absolute;inset:0;display:grid;place-items:center;font-size:26px;paint-order:stroke fill;-webkit-text-stroke:4px var(--navy)}
 #sizebar .sizelbl{font-family:'Nunito';font-weight:900;font-size:11px;letter-spacing:2px;margin-top:2px;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+#boost{position:absolute;left:50%;bottom:calc(108px + var(--sab));transform:translateX(-50%) scale(0);display:flex;align-items:center;gap:7px;padding:5px 12px 5px 8px;border-radius:20px;background:rgba(22,32,58,.9);box-shadow:0 3px 10px rgba(0,0,0,.3),inset 0 0 0 2px #ffd21f;transition:transform .18s cubic-bezier(.3,1.6,.5,1)}
+#boost.on{transform:translateX(-50%) scale(1)}
+#boost svg{width:26px;height:26px}
+#boost svg path{fill:#ffd21f;stroke:#fff;stroke-width:1;stroke-linejoin:round}
+#boost b{display:block;font-weight:400;font-size:15px;line-height:1;color:#ffe14a;letter-spacing:.6px}
+#boost span{display:block;width:84px;height:7px;margin-top:3px;border-radius:4px;background:rgba(255,255,255,.2);overflow:hidden}
+#boost i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#ff9a00,#ffe14a);transform-origin:0 50%}
 #combo{position:absolute;left:50%;top:calc(76px + var(--sat));transform:translateX(-50%) scale(0);font-size:30px;color:#fff;paint-order:stroke fill;-webkit-text-stroke:6px #c2185b;text-shadow:0 4px 0 #7a0f3a;white-space:nowrap;transition:transform .15s cubic-bezier(.3,1.8,.5,1),opacity .3s}
 #combo.on{transform:translateX(-50%) scale(1)}
 #combo b{color:#ffe14a}

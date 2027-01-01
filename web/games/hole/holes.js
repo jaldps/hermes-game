@@ -1,6 +1,6 @@
 // Holes: visual (cut-out + inner wall + rim + ground AO ring), movement, growth and the swallow physics.
 import * as THREE from 'three';
-import { CITY, HOLE, levelRadius, levelMass, objectMass } from './config.js';
+import { CITY, HOLE, BOOST, levelRadius, levelMass, objectMass } from './config.js';
 import { U, MAX_HOLES } from './materials.js';
 import { gridQuery, gridRemove, writeObject, hideObject } from './objects.js';
 import { rand, range } from './rng.js';
@@ -106,7 +106,7 @@ export class Hole {
     this.x = o.x; this.z = o.z; this.vx = 0; this.vz = 0; this.dirX = 0; this.dirZ = 0;
     this.level = o.level || 1; this.mass = 0; this.r = levelRadius(this.level); this.targetR = this.r;
     this.score = 0; this.eaten = 0; this.holesEaten = 0; this.combo = 0; this.lastEat = -9; this.alive = true; this.respawnT = 0;
-    this.invuln = 2.5; this.maxLevel = this.level; this.bestCombo = 0; this.ai = null; this.input = { x: 0, z: 0 };
+    this.boostT = 0; this.invuln = 2.5; this.maxLevel = this.level; this.bestCombo = 0; this.ai = null; this.input = { x: 0, z: 0 };
     this.group = new THREE.Group(); scene.add(this.group);
     this.wallMat = wallMaterial(o.skin.a);
     this.wall = new THREE.Mesh(wallGeo, this.wallMat); this.wall.position.y = TOP; this.wall.renderOrder = -1;
@@ -137,7 +137,10 @@ export class Hole {
     const ys = Math.min(2.2, 0.75 + r * 0.22);
     this.rim.scale.set(r, ys, r);
     this.ao.scale.set(r, 1, r);
-    this.glow.scale.set(r, 1, r);
+    // boosted: the halo turns electric yellow and beats; it blinks during the last second
+    const b = this.boostT > 0, k = b ? 1.12 + Math.sin(this.boostT * (this.boostT < 1 ? 30 : 14)) * 0.08 : 1;
+    if (b !== this._boosted) { this._boosted = b; this.glow.material.color.set(b ? '#ffd21f' : this.color); this.glow.material.opacity = b ? 1 : 0.55; }
+    this.glow.scale.set(r * k, 1, r * k);
     if (this.xray) this.xray.scale.set(r, 1, r);
     this.group.visible = this.alive;
   }
@@ -193,7 +196,8 @@ export function updateHoles(dt, time) {
     }
     h.invuln = Math.max(0, h.invuln - dt);
     // movement
-    const spd = HOLE.SPEED_BASE + HOLE.SPEED_PER_R * h.r;
+    h.boostT = Math.max(0, h.boostT - dt);
+    const spd = (HOLE.SPEED_BASE + HOLE.SPEED_PER_R * h.r) * (h.boostT > 0 ? BOOST.SPEED : 1);
     const tvx = h.input.x * spd, tvz = h.input.z * spd;
     const k = Math.min(1, dt * 7);
     h.vx += (tvx - h.vx) * k; h.vz += (tvz - h.vz) * k;
@@ -281,7 +285,7 @@ function stepFall(o, dt) {
 }
 
 function respawn(h) {
-  h.alive = true; h.invuln = 3; h.level = Math.max(1, Math.round(h.level * 0.72)); h.mass = 0;
+  h.alive = true; h.boostT = 0; h.invuln = 3; h.level = Math.max(1, Math.round(h.level * 0.72)); h.mass = 0;
   h.r = h.targetR = levelRadius(h.level);
   // find a spot away from big holes
   let best = null, bestD = -1;

@@ -86,6 +86,13 @@ let lastScore = -1;
 export function setScore(n) { if (n === lastScore) return; lastScore = n; const el = $('scoreTxt'); el.textContent = fmt(n); el.style.transform = 'scale(1.18)'; clearTimeout(el._t); el._t = setTimeout(() => el.style.transform = '', 90); }
 export function setSize(level, prog) { $('lvlTxt').textContent = level; $('sizeArc').style.strokeDashoffset = (113.1 * (1 - prog)).toFixed(1); }
 
+let boostV = -1;
+/** k: share of the speed boost left (0 = hidden). */
+export function setBoost(k) {
+  const v = Math.ceil(k * 50); if (v === boostV) return;
+  if ((v > 0) !== (boostV > 0)) $('boost').classList.toggle('on', v > 0);
+  boostV = v; $('boostBar').style.transform = `scaleX(${v / 50})`;
+}
 let comboT = 0;
 export function showCombo(n) { const el = $('combo'); el.innerHTML = `COMBO <b>x${n}</b>`; el.classList.add('on'); el.style.opacity = '1'; comboT = 0.9; }
 export function tickCombo(dt) { if (comboT > 0) { comboT -= dt; if (comboT <= 0) { const el = $('combo'); el.classList.remove('on'); } } }

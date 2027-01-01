@@ -3,6 +3,7 @@ import { CITY, HOLE } from './config.js';
 import { holes } from './holes.js';
 import { gridQuery } from './objects.js';
 import { rand, range } from './rng.js';
+import { nearestBoost } from './boost.js';
 
 const _q = [];
 export function makeBrain(skill) {
@@ -49,6 +50,8 @@ function decide(h, b) {
     }
   }
   if (bestHole && rand() < 0.3 + b.skill * 0.4) { b.tx = bestHole.x + bestHole.vx * 0.4; b.tz = bestHole.z + bestHole.vz * 0.4; return; }
+  // a lightning pad close by is worth a small detour
+  if (h.boostT <= 0 && rand() < 0.2 + b.skill * 0.25) { const p = nearestBoost(h.x, h.z, 15 + h.r); if (p) { b.tx = p.x; b.tz = p.z; return; } }
   // 2) best food cluster within reach
   const R = 12 + h.r * 3.2;
   gridQuery(h.x, h.z, R, _q);

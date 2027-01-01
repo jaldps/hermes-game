@@ -58,6 +58,13 @@ export function sLevel() {
   noise(0.5, 0.15, 400, 0.8, 'bandpass', sfx, t, 3000);
   [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => { tone('triangle', f, f, 0.18, 0.12, sfx, t + i * 0.06); tone('sine', f * 2, f * 2, 0.1, 0.04, sfx, t + i * 0.06); });
 }
+export function sBoost() {
+  if (!ctx || muted) return;
+  const t = ctx.currentTime;
+  tone('sawtooth', 180, 900, 0.32, 0.12, sfx, t); noise(0.45, 0.18, 500, 0.9, 'bandpass', sfx, t, 5000);
+  [783.99, 1174.66, 1567.98].forEach((f, i) => tone('square', f, f, 0.09, 0.05, sfx, t + i * 0.05));
+}
+export function sBoostEnd() { if (!ctx || muted) return; tone('sine', 620, 240, 0.3, 0.12); }
 export function sEatHole() {
   if (!ctx || muted) return;
   const t = ctx.currentTime;

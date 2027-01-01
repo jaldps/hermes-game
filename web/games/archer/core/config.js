@@ -23,6 +23,9 @@ export const TURN = {
   idleDelay: 250,         // extra delay when the timer runs out without shooting
   chargeTime: 1.5,        // seconds for the power bar to go 0 -> 100 (scaled by drawSpeed)
   windMax: 12,
+  windRounds: 3,          // the same wind lasts this many turns per tank still standing (2 tanks: 6 turns) ...
+  windTurnsMax: 8,        // ... but never longer than this many turns in total
+  guidePower: 55,         // power the aim guide assumes before a tank has fired its first shell
 };
 
 export const COMBAT = {

@@ -27,6 +27,8 @@ export const HOLE = {
   EAT_HOLE_RATIO: 1.22,
   BOT_GROW: 0.78,        // bots grow a little slower than the player  // radius ratio required to eat another hole
 };
+// Lightning pads: roll over one and the hole moves SPEED times faster for TIME seconds
+export const BOOST = { COUNT: 16, SPEED: 1.6, TIME: 5, RESPAWN: 10, RADIUS: 2.3 };
 export function levelRadius(L) { return HOLE.R0 * Math.pow(HOLE.LEVEL_GROWTH, L - 1); }
 export function levelMass(L) { const a = levelRadius(L), b = levelRadius(L + 1); return Math.PI * (b * b - a * a) / HOLE.GROW; }
 export function objectMass(size) { return Math.max(0.32, 3.2 * size * size); }
