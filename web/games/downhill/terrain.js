@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { makeNoise, smoothstep, clamp } from './rng.js';
 import { nearest, trackY, lerpArr } from './track.js';
-import { groundTexture, trailTexture, rockTexture, noiseTexture } from './textures.js';
+import { groundTexture, groundMap, trailTexture, rockTexture, rockMap, roadMap, roadMarks, noiseTexture } from './textures.js';
+import { litSurface } from './surface.js';
 
 let T = null, BIO = null, NZ = null;
 const BG = { x0: 0, z0: 0, nx: 0, nz: 0, cell: 10, h: null }; // base height grid
@@ -60,10 +61,11 @@ function hills(x, z) {
 }
 function wall(d, x, z) {
   if (!BIO.wall) return 0;
-  const n = NZ.fbm(x * 0.012, z * 0.012, 3);
-  const start = T.biome === 'desert' ? 13 + n * 5 : 18;
-  let w = BIO.wall * smoothstep(start, start + (T.biome === 'desert' ? 9 : 30), d) * (0.75 + 0.35 * n);
-  if (T.biome === 'desert') w += smoothstep(start + 9, start + 40, d) * 18 * (0.5 + 0.5 * NZ.fbm(x * 0.008 + 3, z * 0.008, 2));
+  const n = NZ.fbm(x * 0.012, z * 0.012, 3), dry = T.biome === 'desert';
+  let start = dry ? 13 + n * 5 : 18;
+  if (dry) start += 5.5 * Math.pow(Math.max(0, NZ.ridge(x * 0.021, z * 0.021, 2) - 0.35), 1.5);   // gullies and buttresses; they only cut away from the road
+  let w = BIO.wall * smoothstep(start, start + (dry ? 9 : 30), d) * (0.75 + 0.35 * n);
+  if (dry) { w += smoothstep(start + 9, start + 40, d) * 18 * (0.5 + 0.5 * NZ.fbm(x * 0.008 + 3, z * 0.008, 2)); const q = (w + 1.6 * n) / 7.5, k = Math.floor(q), f = q - k; w += (k + smoothstep(0.3, 0.95, f) - q) * 7.5 * 0.55 * smoothstep(3, 9, w); }   // hard beds stand out as ledges
   return w;
 }
 export function baseHeight(x, z) { return baseGrid(x, z) + hills(x, z); }
@@ -90,85 +92,93 @@ export function heightAt(x, z, dip = false, info = null) {
 
 // ------------------------------------------------------------------ materials
 export const U = { uTime: { value: 0 } };
-function terrainChunk(groundSampler, uvExpr) {
-  return `
-    vec2 tuv = ${uvExpr};
-    vec3 g1 = texture2D(${groundSampler}, tuv).rgb;
-    vec3 g2 = texture2D(${groundSampler}, tuv * 0.27 + vec2(0.37, 0.11)).rgb;
-    float mn = texture2D(tNoise, vWPos.xz * 0.0045).r;
-    float mn2 = texture2D(tNoise, vWPos.xz * 0.027 + 0.3).r;
-    vec3 gc = mix(g1, g2, 0.35 + 0.3 * (mn2 - 0.5));
-    gc *= 0.74 + 0.52 * mn;
-    gc = mix(gc, gc * uTint2, smoothstep(0.5, 0.78, mn2) * 0.8);
-    float slope = 1.0 - normalize(vWN).y;
-    float rk = smoothstep(uRockA, uRockB, slope + (mn2 - 0.5) * 0.3);
-    vec2 ruv = vec2((vWPos.x + vWPos.z) * 0.06, vWPos.y * 0.075);
-    vec3 rc = texture2D(tRock, ruv).rgb * (0.8 + 0.4 * mn);
-    vec3 terr = mix(gc, rc, rk);
-  `;
-}
-function commonUniforms(sh, extra) {
-  Object.assign(sh.uniforms, extra);
-  sh.vertexShader = sh.vertexShader
-    .replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying vec3 vWN;')
-    .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
+const LAND_PARS = `varying vec3 vWPos; varying vec3 vWN; uniform sampler2D tRock, tRockN, tGroundN, tNoise; uniform vec3 uTint2; uniform vec3 uRockK; vec3 gN = vec3(0.0, 1.0, 0.0);
+  vec3 land(sampler2D tG, out vec3 Nw) {   // ground cover seen from above, rock on the steep parts seen from the side
+    vec2 tuv = vWPos.xz * 0.25; vec3 N = normalize(vWN), A = abs(N);
+    float mn = texture2D(tNoise, vWPos.xz * 0.0045).r, mn2 = texture2D(tNoise, vWPos.xz * 0.027 + 0.3).r;
+    vec4 gn = texture2D(tGroundN, tuv); vec3 gc = mix(texture2D(tG, tuv).rgb, texture2D(tG, tuv * 0.27 + vec2(0.37, 0.11)).rgb, 0.35 + 0.3 * (mn2 - 0.5));
+    gc *= (0.72 + 0.5 * mn) * (0.74 + 0.5 * gn.b); gc = mix(gc, gc * uTint2, smoothstep(0.42, 0.72, mn2) * 0.85);
+    vec3 nG = N + vec3(gn.x * 2.0 - 1.0, 0.0, gn.y * 2.0 - 1.0) * 0.55;
+    float rk = smoothstep(uRockK.x, uRockK.y, 1.0 - N.y + (mn2 - 0.5) * 0.25 + (gn.b - 0.5) * 0.12);
+    vec2 ua = vec2(vWPos.z, vWPos.y) * uRockK.z, ub = vec2(vWPos.x + 3.7, vWPos.y) * uRockK.z; vec2 uax = dFdx(ua), uay = dFdy(ua), ubx = dFdx(ub), uby = dFdy(ub);
+    Nw = normalize(nG);
+    if (rk > 0.01) {
+      float side = smoothstep(0.3, 0.7, A.z / (A.x + A.z + 1e-4)); vec3 c = mix(textureGrad(tRock, ua, uax, uay).rgb, textureGrad(tRock, ub, ubx, uby).rgb, side);
+      vec4 p = mix(textureGrad(tRockN, ua, uax, uay), textureGrad(tRockN, ub, ubx, uby), side), q = side > 0.5 ? textureGrad(tRockN, ub * 4.3, ubx * 4.3, uby * 4.3) : textureGrad(tRockN, ua * 4.3, uax * 4.3, uay * 4.3);
+      vec2 t = (p.xy * 2.0 - 1.0) * 1.15 + (q.xy * 2.0 - 1.0) * 0.5; vec3 T = mix(vec3(0.0, 0.0, 1.0), vec3(1.0, 0.0, 0.0), side);
+      c *= (0.78 + 0.5 * p.b) * (0.8 + 0.34 * q.b) * (0.84 + 0.36 * mn); c = mix(c, c * vec3(0.72, 0.68, 0.66), smoothstep(0.55, 0.8, texture2D(tNoise, vec2((vWPos.x + vWPos.z) * 0.02, vWPos.y * 0.0035)).r) * 0.6);   // dark varnish runs down the face
+      c = mix(c, gc, smoothstep(0.55, 0.9, N.y) * 0.5); Nw = normalize(mix(nG, N + T * t.x + vec3(0.0, 1.0, 0.0) * t.y, rk)); gc = mix(gc, c, rk); gSpec = 0.03 * rk; gRough = 0.75;
+    } return gc;
+  }`;
+const V_PARS = '#include <common>\nvarying vec3 vWPos; varying vec3 vWN;', V_POS = '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);';
+const tint2Of = (id) => new THREE.Color(id === 'desert' ? '#e6b890' : id === 'autumn' ? '#d09a5c' : id === 'village' ? '#cfc08e' : '#b9c07a');
+function landUniforms(sh, bio, id) {
+  Object.assign(sh.uniforms, { tRock: { value: rockTexture(bio, id) }, tRockN: { value: rockMap(bio, id) }, tGroundN: { value: groundMap(bio, id) }, tNoise: { value: noiseTexture() }, uTint2: { value: tint2Of(id) }, uRockK: { value: id === 'desert' ? new THREE.Vector3(0.2, 0.36, 1 / 11) : new THREE.Vector3(0.3, 0.46, 1 / 7) } });
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', V_PARS).replace('#include <worldpos_vertex>', V_POS);
 }
 export function makeTerrainMaterial(bio, id, quality = 'high') {
   const ground = groundTexture(bio, id);
-  // On low-end devices, avoid the multi-texture/bump terrain shader. The low
+  // On low-end devices, avoid the multi-texture terrain shader. The low
   // pixel budget already hides its fine detail; a single diffuse map is much
   // cheaper and keeps the race responsive.
   if (quality === 'low') return new THREE.MeshLambertMaterial({ map: ground, vertexColors: true });
-  const rock = rockTexture(bio, id), noise = noiseTexture();
-  const m = new THREE.MeshLambertMaterial({ map: ground, bumpMap: ground, bumpScale: 0.9, vertexColors: true });
-  const tint2 = new THREE.Color(id === 'desert' ? '#e0a070' : id === 'autumn' ? '#d08a40' : id === 'village' ? '#c8b880' : '#a8b860');
+  const m = new THREE.MeshLambertMaterial({ map: ground, vertexColors: true });
   m.onBeforeCompile = sh => {
-    commonUniforms(sh, { tRock: { value: rock }, tNoise: { value: noise }, uTint2: { value: tint2 }, uRockA: { value: id === 'desert' ? 0.22 : 0.3 }, uRockB: { value: id === 'desert' ? 0.4 : 0.5 } });
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying vec3 vWN; uniform sampler2D tRock; uniform sampler2D tNoise; uniform vec3 uTint2; uniform float uRockA; uniform float uRockB;')
-      .replace('#include <map_fragment>', terrainChunk('map', 'vMapUv') + 'diffuseColor.rgb *= terr;');
+    landUniforms(sh, bio, id); litSurface(sh, { pars: LAND_PARS });
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', 'diffuseColor.rgb *= land(map, gN);').replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gN, 0.0)).xyz);');
   };
-  m.customProgramCacheKey = () => 'terrain_' + id;
+  m.customProgramCacheKey = () => 'terrain2';
   return m;
 }
+/** the road: grit, worn wheel tracks, seams, patches, cracks, tyre marks, oil and paint, all from where you are on it (vT: across, half width, along) */
+const ROAD = `
+  float u = vT.x, tw = vT.y, s = vT.z, au = abs(u), x = au / tw; vec3 nT; vec3 terr = land(tGround, nT);
+  float n3 = texture2D(tNoise, vWPos.xz * 0.19).r, n1 = texture2D(tNoise, vec2(s * 0.013, u * 0.035)).r, n4 = texture2D(tNoise, vec2(u * 0.31, s * 0.011 + 0.4)).r;
+  vec4 g = texture2D(tRoad, vec2(u, s) * 0.415), g2 = texture2D(tRoad, vec2(s, -u) * 0.171 + 0.31);
+  float trk = exp(-pow((abs(au - tw * 0.5) - 0.82) / 0.36, 2.0)) * (0.65 + 0.7 * n4), mid = exp(-pow((au - tw * 0.5) / 0.38, 2.0));
+  float grit = mix(g.b, g2.b, 0.35) * 2.0, deep = g.a; vec3 c = uRoad * (0.34 + 0.66 * grit) * (0.8 + 0.44 * n1) * (0.9 + 0.2 * n4); float bump = 0.8, rough = 0.9;
+  c *= 1.0 + 0.16 * trk; c *= 1.0 - 0.2 * mid * n4; c *= 0.86 + 0.2 * smoothstep(0.05, 0.45, deep); rough -= 0.24 * trk;
+  // mended pieces: newer, darker, finer
+  float pc = s / 19.0, pi = floor(pc), h1 = fract(sin(pi * 12.9898) * 43758.5), h2 = fract(h1 * 57.31), h3 = fract(h2 * 91.7); vec2 pp = vec2(u - (h2 - 0.5) * tw * 1.1, (fract(pc) - 0.5) * 19.0), ph = vec2(0.9 + 1.6 * h3, 1.2 + 5.0 * h2);
+  vec2 pe = ph - abs(pp) + (n3 - 0.5) * 0.12; float pin = min(pe.x, pe.y), patchK = step(h1, 0.5); c = mix(c, uRoad * (0.42 + 0.34 * grit) * (0.85 + 0.25 * n1), smoothstep(0.0, 0.05, pin) * patchK * 0.8); float tar = (1.0 - smoothstep(0.03, 0.06, abs(pin))) * patchK;
+  // joints across, a seam between the lanes, and the sheet of marks
+  float jn = floor(s / 31.0), jo = fract(sin(jn * 78.233) * 43758.5); tar = max(tar, (1.0 - smoothstep(0.02, 0.05, abs((fract(s / 31.0) - 0.2 - 0.6 * jo) * 31.0 + (n3 - 0.5) * 0.3))) * step(jo, 0.7)); tar = max(tar, (1.0 - smoothstep(0.012, 0.035, abs(u + 0.24 + (n4 - 0.5) * 0.14))) * smoothstep(0.42, 0.55, n1));
+  vec2 mu = vec2(x, s / 15.0), mx = dFdx(mu), my = dFdy(mu); if (abs(mx.x) > 0.2) mx = my * 0.0; float ci = floor(mu.y) + step(0.0, u) * 71.0, k1 = fract(sin(ci * 41.37) * 9631.7), k2 = fract(k1 * 37.7), k3 = fract(k2 * 53.3), k4 = fract(k3 * 71.9), fy = fract(mu.y), ends = smoothstep(0.0, 0.05, fy) * smoothstep(1.0, 0.95, fy);
+  vec4 mk = textureGrad(tMarks, vec2(k4 > 0.5 ? x : 1.0 - x, mu.y), mx, my) * vec4(step(k1, 0.4), step(k2, 0.45), step(k3, 0.4), step(k4, 0.3)) * ends * step(x, 1.0);
+  tar = max(tar, mk.a * 0.9); float crack = mk.b * (1.0 - tar);
+  c = mix(c, uRoad * 0.36, tar * 0.75); rough = mix(rough, 0.42, tar); bump *= 1.0 - 0.75 * tar; c *= 1.0 - 0.6 * crack; c = mix(c, uRoad * 0.24, mk.r * 0.72); rough = mix(rough, 0.7, mk.r); c = mix(c, uRoad * vec3(0.27, 0.25, 0.24), mk.g * 0.78); rough = mix(rough, 0.34, mk.g * 0.8);
+  // paint sits on the stones and wears off them first in the tracks
+  float worn = smoothstep(0.05, 0.3, 0.72 - 0.5 * n3 - 0.35 * deep + 0.3 * n4 - 0.3 * crack) * (0.72 + 0.28 * n4), ln = 1.0 - smoothstep(0.065, 0.085, abs(au - tw + 0.42)), ds = (1.0 - smoothstep(0.07, 0.09, au)) * step(fract(s / 12.0), 0.42); float pnt = max(ln, ds) * worn * (1.0 - 0.8 * tar);
+  c = mix(c, mix(vec3(0.58, 0.57, 0.54), vec3(0.6, 0.36, 0.055), step(au, 0.5)) * (0.8 + 0.25 * grit) * (1.0 - 0.45 * mk.r), pnt); rough = mix(rough, 0.55, pnt); bump *= 1.0 - 0.5 * pnt;
+  // dust gathers along the edges, and the border crumbles into gravel
+  float dust = smoothstep(tw - 1.5, tw + 0.1, au + (n3 - 0.5) * 1.5) * (0.35 + 0.65 * n3) * 0.7 + 0.1 * smoothstep(0.5, 0.8, n1); vec3 dirt = uDirt * (0.5 + 0.55 * grit); c = mix(c, dirt, clamp(dust, 0.0, 0.85));
+  float edge = tw + 0.1 + (n3 - 0.5) * 0.5 + (deep - 0.4) * 0.25, m = 1.0 - smoothstep(edge - 0.05, edge + 0.05, au), sh = 1.0 - smoothstep(tw + 0.5, tw + 1.7, au + (n3 - 0.5) * 1.8);
+  terr = mix(terr, dirt * (0.75 + 0.5 * g2.b), sh * 0.85) * (1.0 - 0.35 * smoothstep(0.22, 0.0, abs(au - edge)) * (1.0 - m)); diffuseColor.rgb *= mix(terr, c, m);
+  gN = nT; gMix = m; gRoadN = unpackN(mix(vec4(0.5, 0.5, 0.0, 0.0), g, bump), 0.95); gRough = mix(0.95, rough, m); gSpec = mix(0.02, 0.05, m);
+`;
 export function makeTrailMaterial(bio, id, quality = 'high') {
-  const trail = trailTexture(bio, id);
+  const road = bio.trail === 'road', trail = road && quality !== 'low' ? null : trailTexture(bio, id), dirt = new THREE.Color(bio.dirt[1]).lerp(new THREE.Color(bio.grass[0]), id === 'desert' ? 0 : 0.35);
   if (quality === 'low') {
-    const m = new THREE.MeshLambertMaterial({ map: trail, vertexColors: true }); if (bio.trail !== 'road') return m;
+    const m = new THREE.MeshLambertMaterial({ map: trail, vertexColors: true }); if (!road) return m;
     m.onBeforeCompile = (sh) => {   // the light version of the road still needs its lines
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aT; varying vec3 vT;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvT = aT;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vT;').replace('#include <map_fragment>', `#include <map_fragment>
-        float au = abs(vT.x), onR = step(au, vT.y + 0.1); vec3 rd = diffuseColor.rgb * vec3(2.25, 2.15, 2.1) + 0.03; rd = mix(rd, vec3(0.86, 0.86, 0.83), 1.0 - smoothstep(0.06, 0.1, abs(au - vT.y + 0.42))); rd = mix(rd, vec3(0.93, 0.7, 0.16), (1.0 - smoothstep(0.07, 0.11, au)) * step(fract(vT.z / 12.0), 0.42)); diffuseColor.rgb = mix(vec3(0.62, 0.36, 0.2), rd, onR);`);
+      sh.uniforms.uDirt = { value: dirt }; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aT; varying vec3 vT;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvT = aT;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vT; uniform vec3 uDirt;').replace('#include <map_fragment>', `#include <map_fragment>
+        float au = abs(vT.x), onR = step(au, vT.y + 0.1); vec3 rd = diffuseColor.rgb * (1.0 + 0.14 * exp(-pow((abs(au - vT.y * 0.5) - 0.82) / 0.36, 2.0))); rd = mix(rd, vec3(0.6, 0.6, 0.57), 1.0 - smoothstep(0.06, 0.1, abs(au - vT.y + 0.42))); rd = mix(rd, vec3(0.62, 0.38, 0.07), (1.0 - smoothstep(0.07, 0.11, au)) * step(fract(vT.z / 12.0), 0.42)); diffuseColor.rgb = mix(uDirt * (0.5 + diffuseColor.r * 4.0), rd, onR);`);
     }; m.customProgramCacheKey = () => 'trail_low_road'; return m;
   }
-  const ground = groundTexture(bio, id), rock = rockTexture(bio, id), noise = noiseTexture();
-  const m = new THREE.MeshLambertMaterial({ map: trail, bumpMap: trail, bumpScale: bio.trail === 'cobble' ? 2 : 0.9, vertexColors: true });
-  const road = bio.trail === 'road', cobble = bio.trail === 'cobble';
-  const tint2 = new THREE.Color(id === 'desert' ? '#e0a070' : id === 'autumn' ? '#d08a40' : id === 'village' ? '#c8b880' : '#a8b860');
+  const m = new THREE.MeshLambertMaterial({ map: trail, vertexColors: true });
   m.onBeforeCompile = sh => {
-    commonUniforms(sh, { tRock: { value: rock }, tNoise: { value: noise }, tGround: { value: ground }, uTint2: { value: tint2 }, uRockA: { value: 0.3 }, uRockB: { value: 0.5 } });
+    landUniforms(sh, bio, id); Object.assign(sh.uniforms, { tGround: { value: groundTexture(bio, id) }, tRoad: { value: roadMap() }, tMarks: { value: roadMarks() }, uDirt: { value: dirt }, uRoad: { value: new THREE.Color(id === 'desert' ? '#68625e' : id === 'autumn' ? '#5f5b57' : id === 'village' ? '#6b6864' : '#5d5e60') }, uSkyC: { value: new THREE.Color(bio.skyHor) } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aT; varying vec3 vT;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvT = aT;');
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying vec3 vWN; varying vec3 vT; uniform sampler2D tRock; uniform sampler2D tNoise; uniform sampler2D tGround; uniform vec3 uTint2; uniform float uRockA; uniform float uRockB;')
-      .replace('#include <map_fragment>', terrainChunk('tGround', 'vWPos.xz * 0.25') + `
-        float u = vT.x, tw = vT.y, s = vT.z;
-        float n1 = texture2D(tNoise, vec2(s * 0.031, u * 0.05)).r;
-        float n3 = texture2D(tNoise, vWPos.xz * 0.21).r;
-        ${road ? `float edge = tw + 0.1 + (n3 - 0.5) * 0.25; float m = 1.0 - smoothstep(edge - 0.08, edge + 0.08, abs(u));` : cobble ? `float edge = tw + 0.05; float m = 1.0 - smoothstep(edge - 0.06, edge + 0.06, abs(u));` :
-        `float edge = tw - 0.1 + (n1 - 0.5) * 1.2 + (n3 - 0.5) * 0.6; float m = 1.0 - smoothstep(edge - 0.3, edge + 0.3, abs(u));`}
-        vec4 dc = texture2D(map, vMapUv);
-        float wob = sin(s * 0.045) * 0.35 + sin(s * 0.13 + 1.3) * 0.12;
-        float du = abs(u - wob);
-        float rut = exp(-pow((du - 0.45) / 0.15, 2.0));
-        float worn = 1.0 - smoothstep(0.0, tw, du);
-        vec3 tr = dc.rgb * (0.84 + 0.26 * worn);
-        ${road ? `float au = abs(u), wear = 0.55 + 0.45 * n3; tr = tr * vec3(2.25, 2.15, 2.1) + vec3(0.035, 0.03, 0.028); tr *= 0.94 + 0.12 * n1; tr *= 1.0 - 0.1 * exp(-pow((abs(au - tw * 0.5) - 0.7) / 0.28, 2.0)); float jn = floor(s / 9.0), jo = fract(sin(jn * 12.9898) * 43758.5); tr *= 1.0 - 0.3 * step(jo, 0.6) * (1.0 - smoothstep(0.04, 0.1, abs(fract(s / 9.0) - 0.2 - 0.6 * jo) * 9.0)); tr *= 1.0 - 0.13 * step(0.72, jo) * step(u * (jo - 0.86), 0.0);   // joints and mended patches rush past
-        float ln = 1.0 - smoothstep(0.06, 0.09, abs(au - tw + 0.42)); tr = mix(tr, vec3(0.86, 0.86, 0.83), ln * wear); float ds = (1.0 - smoothstep(0.07, 0.1, au)) * step(fract(s / 12.0), 0.42); tr = mix(tr, vec3(0.93, 0.7, 0.16), ds * wear);` : cobble ? `tr *= 1.0 - 0.25 * smoothstep(0.82, 1.0, abs(u) / tw); vec3 curb = vec3(0.86, 0.84, 0.8); tr = mix(tr, curb, smoothstep(tw - 0.32, tw - 0.22, abs(u)));` :
-        `tr *= 1.0 - 0.2 * rut; tr *= 1.0 - 0.22 * smoothstep(0.5, 1.0, abs(u) / max(edge, 0.5)); tr *= 0.92 + 0.16 * n3;`}
-        diffuseColor.rgb *= mix(terr, tr, m);
-      `);
+    litSurface(sh, { pars: LAND_PARS + 'varying vec3 vT; uniform sampler2D tGround, tRoad, tMarks; uniform vec3 uDirt, uRoad, uSkyC; float gMix = 1.0; vec3 gRoadN = vec3(0.0, 0.0, 1.0);' });
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', road ? ROAD : `
+        float u = vT.x, tw = vT.y, s = vT.z, n1 = texture2D(tNoise, vec2(s * 0.031, u * 0.05)).r, n3 = texture2D(tNoise, vWPos.xz * 0.21).r; vec3 terr = land(tGround, gN); gMix = 0.0;
+        ${bio.trail === 'cobble' ? 'float edge = tw + 0.05, m = 1.0 - smoothstep(edge - 0.06, edge + 0.06, abs(u));' : 'float edge = tw - 0.1 + (n1 - 0.5) * 1.2 + (n3 - 0.5) * 0.6, m = 1.0 - smoothstep(edge - 0.3, edge + 0.3, abs(u));'}
+        diffuseColor.rgb *= mix(terr, texture2D(map, vMapUv).rgb * (1.0 - 0.22 * smoothstep(0.5, 1.0, abs(u) / tw)) * (0.9 + 0.2 * n3), m);`)
+      .replace('#include <normal_fragment_maps>', `vec3 rn = normalize(frameOf(-vViewPosition, normal, vT.xz) * gRoadN); normal = normalize(mix((viewMatrix * vec4(gN, 0.0)).xyz, rn, gMix));`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n float gz = pow(1.0 - saturate(dot(normalize(vNormal), normalize(vViewPosition))), 5.0); totalEmissiveRadiance += uSkyC * gz * (1.0 - gRough) * 0.5 * gMix * vColor.rgb;   // a low view along the road mirrors the sky a little`);
   };
-  m.customProgramCacheKey = () => 'trail_' + bio.trail + id;
+  m.customProgramCacheKey = () => 'trail2_' + bio.trail;
   return m;
 }
 
@@ -206,8 +216,8 @@ export function buildTerrain(scene, mat, quality = 'high') {
   const meshes = [];
   for (const key of tiles) {
     const [tx, tz] = key.split(',').map(Number);
-    const geo = tileGeometry(tx * TILE, tz * TILE, TILE, quality === 'low' ? 32 : 48, quality !== 'low');
-    const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.matrixAutoUpdate = false;
+    const geo = tileGeometry(tx * TILE, tz * TILE, TILE, quality === 'low' ? 32 : T.biome === 'desert' ? 60 : 48, quality !== 'low');
+    const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; coarser(m);
     scene.add(m); meshes.push(m);
   }
   // far terrain to the horizon (coarse), sunk where detailed tiles exist
@@ -216,6 +226,11 @@ export function buildTerrain(scene, mat, quality = 'high') {
   return meshes;
 }
 
+/** a tile whose nearest corner is far off is drawn with a quarter of its triangles */
+function coarser(m) {
+  const g = m.geometry, full = g.index.count * 0.8, b = g.boundingBox, c = new THREE.Vector3(); g.setDrawRange(0, full);
+  m.onBeforeRender = (r, s, cam) => { b.clampPoint(cam.position, c); const far = c.distanceToSquared(cam.position) > 90 * 90; g.setDrawRange(far ? full : 0, far ? full / 4 : full); };
+}
 function tileGeometry(x0, z0, size, seg, detailed) {
   const n = seg + 1, st = size / seg;
   // extended grid (+1 border) for normals & cavity
@@ -233,8 +248,8 @@ function tileGeometry(x0, z0, size, seg, detailed) {
     let ao = clamp(1 - cav * 0.35, 0.6, 1.08) * (detailed ? aoAt(x, z) : 1);
     col[k * 3] = col[k * 3 + 1] = col[k * 3 + 2] = ao;
   }
-  const idx = new Uint32Array(seg * seg * 6); let p = 0;
-  for (let j = 0; j < seg; j++) for (let i = 0; i < seg; i++) { const a = j * n + i, b = a + 1, c = a + n, d = c + 1; idx[p++] = a; idx[p++] = c; idx[p++] = b; idx[p++] = b; idx[p++] = c; idx[p++] = d; }
+  const idx = new Uint32Array(seg * seg * 7.5); let p = 0;   // the full grid, then one with every other line for tiles far away
+  for (const q of [1, 2]) for (let j = 0; j < seg; j += q) for (let i = 0; i < seg; i += q) { const a = j * n + i, b = a + q, c = a + n * q, d = c + q; idx[p++] = a; idx[p++] = c; idx[p++] = b; idx[p++] = b; idx[p++] = c; idx[p++] = d; }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -269,7 +284,7 @@ function farGeometry(tiles, st = 34) {
 /** trail ribbon meshes, one per 100 m chunk. Lateral span covers the trail plus a feathered grass margin. */
 export function buildTrail(scene, mat) {
   const CH = 200, meshes = [];
-  const LAT = [-1.0, -0.8, -0.55, -0.3, -0.1, 0.1, 0.3, 0.55, 0.8, 1.0]; // fractions of (tw) inside, extended below
+  const LAT = T.road ? [-1, -0.5, 0, 0.5, 1] : [-1.0, -0.8, -0.55, -0.3, -0.1, 0.1, 0.3, 0.55, 0.8, 1.0]; // fractions of (tw) inside, extended below
   const EXT = 3.6; // grass margin beyond trail edge
   for (let c0 = 0; c0 < T.N - 1; c0 += CH) {
     const c1 = Math.min(T.N - 1, c0 + CH);
