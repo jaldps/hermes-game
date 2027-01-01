@@ -66,7 +66,7 @@ function buildWorld(withPlayer) {
   seedRng(Q.seed + G.round * 7919);
   buildCity(R.scene);
   const nb = withPlayer ? NUM_BOTS : NUM_BOTS + 1, lg = LEAGUES[league()];
-  RULES.botGrow = lg.grow; RULES.bite = withPlayer && G.rules === 'bite'; RULES.tempo = (withPlayer ? TEMPO[G.duration] : 1) * (RULES.bite ? 1.35 : 1); RULES.eatRatio = withPlayer && G.rules === 'standing' ? 1.15 : HOLE.EAT_HOLE_RATIO;
+  RULES.botGrow = lg.grow; RULES.bite = withPlayer && G.rules === 'bite'; RULES.closed = false; RULES.tempo = (withPlayer ? TEMPO[G.duration] : 1) * (RULES.bite ? 1.35 : 1); RULES.eatRatio = withPlayer && G.rules === 'standing' ? 1.15 : HOLE.EAT_HOLE_RATIO;
   const spots = spawnSpots(nb + 1);
   const names = [...BOT_NAMES].sort(() => rand() - 0.5);
   if (withPlayer) {
@@ -107,7 +107,7 @@ function sim(dt, fx = true) {
   }
   respawnClock -= dt; if (respawnClock <= 0) { respawnClock = 0.4; respawnLife(holes); }
   for (const e of events) tally(e);
-  if (fx) handleEvents();
+  if (fx) handleEvents(); else for (const e of events) if (e.type === 'respawn' && e.hole === G.player) H.show('respawn', false);
   events.length = 0;
   if (play && !frozen) {
     G.left = countBuildings(city.buildings);
@@ -248,7 +248,7 @@ function startRound(opts = {}) {
 }
 function endRound(fx, reason = 'timeout') {
   if (G.mode !== 'play') return;
-  G.mode = 'over'; G.overT = 0; G.resultReason = reason;
+  G.mode = 'over'; G.overT = 0; G.resultReason = reason; RULES.closed = true;   // the scores on the board are final
   const sorted = rankMatchHoles(holes, G.rules, reason, G.lastBiteWinner), p = G.player, st = G.stats; G.sorted = sorted;
   const rank = G.rank = sorted.indexOf(p) + 1;
   st.size = p.maxLevel; st.podium = rank <= 3 ? 1 : 0; st.dry = st.wet ? 0 : 1;

@@ -45,12 +45,13 @@ export function popup(text, x, y, z, cam, cls = '') {
   p.alive = true; p.t = 0; p.x = sx + (Math.random() - 0.5) * 30; p.y = sy; p.el.textContent = text; p.el.className = 'pp ' + cls; p.el.style.display = '';
 }
 export function updatePopups(dt) {
+  const top = innerWidth < innerHeight ? 272 : 110;   // never over the combo, the chips or the leaderboard
   for (const p of pops) {
     if (!p.alive) continue;
     p.t += dt; const t = p.t / 0.95;
     if (t >= 1) { p.alive = false; p.el.style.display = 'none'; continue; }
     const s = t < 0.15 ? 0.5 + t / 0.15 * 0.7 : (t < 0.3 ? 1.2 - (t - 0.15) / 0.15 * 0.2 : 1);
-    p.el.style.transform = `translate3d(${p.x.toFixed(1)}px,${(p.y - t * 70).toFixed(1)}px,0) translate(-50%,-50%) scale(${s.toFixed(3)})`;
+    p.el.style.transform = `translate3d(${p.x.toFixed(1)}px,${Math.max(top, p.y - t * 70).toFixed(1)}px,0) translate(-50%,-50%) scale(${s.toFixed(3)})`;
     p.el.style.opacity = t > 0.7 ? (1 - (t - 0.7) / 0.3).toFixed(2) : '1';
   }
 }

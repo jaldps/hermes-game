@@ -14,7 +14,7 @@ const leaning = new Set();
 const falling = new Set();
 const _dq = new THREE.Quaternion(), _ax = new THREE.Vector3();
 // Rules that change with the mode, the round length and the league
-export const RULES = { tempo: 1, botGrow: 0.78, eatRatio: HOLE.EAT_HOLE_RATIO, bite: false };
+export const RULES = { closed: false, tempo: 1, botGrow: 0.78, eatRatio: HOLE.EAT_HOLE_RATIO, bite: false };
 const TOP = CITY.CURB_H + 0.012;
 
 // ---- shared geometries
@@ -210,7 +210,7 @@ function startFall(o, h, time) {
   h.lastEat = time; h.bestCombo = Math.max(h.bestCombo, h.combo);
   const bonus = 1 + Math.min(h.combo, 30) * 0.04;
   const pts = Math.max(1, Math.round(o.value * bonus));
-  h.score += pts; h.eaten++;
+  if (!RULES.closed) { h.score += pts; h.eaten++; }
   h.addMass(objectMass(o.size) * RULES.tempo * (h.isPlayer ? 1 : RULES.botGrow));
   events.push({ type: 'eat', hole: h, obj: o, pts });
 }
@@ -265,7 +265,7 @@ export function updateHoles(dt, time) {
       if (d < a.r - b.r * 0.35) {
         b.alive = false; b.respawnT = 3.0; b.eliminated = !!b.noRespawn; b.group.visible = false;
         const pts = 40 + Math.round(b.score * 0.15);
-        a.score += pts; a.holesEaten++; a.addMass(levelMass(b.level) * 1.5 + 3);
+        if (!RULES.closed) { a.score += pts; a.holesEaten++; } a.addMass(levelMass(b.level) * 1.5 + 3);
         events.push({ type: 'eatHole', hole: a, victim: b, pts });
       }
     }
