@@ -3,17 +3,17 @@ import { LEAGUES, LEAGUE_NEED } from './config.js';
 import { store } from './store.js';
 
 // ---- payout: 80-250 coins for a two-minute round, in proportion for the other lengths
-const RANK = [85, 62, 46, 34, 24, 16, 8, 0];
+const RANK = [62, 44, 31, 21, 14, 8, 4, 0];
 const LENGTH = { 60: 0.55, 90: 0.78, 120: 1, 180: 1.4 };
 export function roundCoins({ rank, score, eaten, great, duration, league }) {
   if (eaten < 10) return 10;   // parked holes do not earn a living
-  const full = 80 + RANK[Math.min(7, rank - 1)] + Math.min(45, score / 260) + great * 12 + league * 3;
+  const full = 80 + RANK[Math.min(7, rank - 1)] + Math.min(38, score / 400) + great * 10 + league * 2;
   return Math.round(Math.min(250, full) * (LENGTH[duration] || 1));
 }
 
 // ---- player level
 export const xpNeed = lv => 200 + lv * 60;
-export const LEVEL_COINS = 25;
+export const LEVEL_COINS = 20;
 export function addXp(xp) { // returns the number of levels gained
   let { lv, xp: have } = store.player; have += xp; let up = 0;
   while (have >= xpNeed(lv)) { have -= xpNeed(lv); lv++; up++; }
@@ -37,7 +37,7 @@ const JOBS = [
   { stat: 'holes', n: 5, text: 'Swallow 5 rival holes' }, { stat: 'podium', n: 2, text: 'Finish on the podium twice' }, { stat: 'dry', n: 3, text: 'Keep dry for 3 rounds' },
   { stat: 'size', n: 16, max: true, text: 'Grow to size 16' }, { stat: 'sites', n: 40, text: 'Swallow 40 building-site things' }, { stat: 'rounds', n: 4, text: 'Play 4 rounds' },
 ];
-const PAY = [40, 50, 60];
+const PAY = [30, 40, 50];
 const today = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
 function dailyState() {
   let d = store.daily; const day = today();

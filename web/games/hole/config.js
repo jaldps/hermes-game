@@ -28,7 +28,7 @@ export const HOLE = {
 };
 export const MODES = { classic: 'Classic', standing: 'Last Hole Standing', bite: 'Last Bite' };
 // Growth keeps pace with the clock, so every round length reaches the big pieces at the end
-export const TEMPO = { 60: 2.3, 90: 1.45, 120: 1, 180: 0.72 };
+export const TEMPO = { 60: 1.85, 90: 1.25, 120: 1, 180: 0.78 };
 
 // The tide. Every stage is [seconds into the round when the siren sounds, half-size of the area that stays dry].
 // The water waits `warn` seconds and then advances at SPEED, slower than the slowest hole, so it can always be outrun.
@@ -50,7 +50,7 @@ export const FEAST = { 60: 34, 90: 56, 120: 72, 180: 122 };
 
 // Leagues: rivals get better, grow faster and hunt you more. `need` points promote you (1st +3, 2nd +2, 3rd +1, 6th or worse -1)
 export const LEAGUES = [
-  { name: 'PUDDLE', color: '#7fd0f5', skill: [0.25, 0.55], grow: 0.77, hunt: 0 },
+  { name: 'PUDDLE', color: '#7fd0f5', skill: [0.25, 0.55], grow: 0.76, hunt: 0 },
   { name: 'POTHOLE', color: '#8fe36b', skill: [0.32, 0.64], grow: 0.81, hunt: 0.1 },
   { name: 'CRATER', color: '#ffd23f', skill: [0.38, 0.72], grow: 0.85, hunt: 0.22 },
   { name: 'CANYON', color: '#ff9a4d', skill: [0.44, 0.77], grow: 0.88, hunt: 0.35 },
