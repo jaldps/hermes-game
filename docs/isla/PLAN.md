@@ -165,6 +165,15 @@ Cada fase acaba en algo jugable que pruebas en tu teléfono. No se pasa a la sig
 
 En cada fase: construir → jugador automático con cuatro niveles de habilidad → crítico independiente → corregir → tu prueba → subir a GitHub con la app actualizada.
 
+### Estado
+
+- **Fase 1: hecha.**
+- **Fase 2: hecha.** Agua, fuego, lluvia, asar, día y noche, refugio (choza, cabaña, casa), cuenta de días, muerte y guardado.
+  Además, personajes realistas que se pueden cambiar (persona, cuerpo, cara, pelo y ropa) y que se vuelven más fuertes al entrenar.
+- Simulado con `prueba-fase2.mjs` (15 partidas de 30 min): aviso mínimo 3,1 s, ninguna muerte sin aviso ni partida sin salida.
+- **A vigilar:** a los 30 min el cuerpo ya está casi al máximo. El segundo mar (fase 3) tiene que llegar antes de ese punto.
+  Quien se cuida casi nunca pasa hambre ni sed. De noche se gana entre 1,3 y 2,8 veces más que de día. Falta probarlo en un teléfono.
+
 ### Fase 1 en detalle
 1. Mar, orilla y cámara vertical. Nadar con el pulgar, aire y peso.
 2. Cuatro peces con comportamientos distintos y pelea corta.

@@ -100,7 +100,7 @@ vec4 folds(vec3 p, float px){
         vec3 w = mix(vec3(.47, .44, .425), vec3(.42, .27, .245), smoothstep(.45, 1.05, abs(d.x)) * .8), ir = uIris * (.15 + 2.3 * textureLod(uSkin, vec2(.845, .945) + d.xy * .097, 0.).g) * mix(1.35, .85, smoothstep(-.4, .3, d.y));
         ir = mix(ir, ir * vec3(1.5, 1.1, .7) + vec3(.03, .015, 0.), smoothstep(.38, .25, a) * .6); ir *= 1. - .75 * smoothstep(.38, .49, a);
         diffuseColor.rgb = mix(ir, w, smoothstep(.46, .52, a)) * smoothstep(.2, .24, a) * mix(1., .2, smoothstep(.02, .4, d.y)) * mix(1., .75, smoothstep(-.3, -.55, d.y));
-        fxE = smoothstep(.075, .04, length((d.xy - vec2(.13, .16)) * vec2(1., .85))) * .7 + smoothstep(.16, .02, length(d.xy - vec2(-.13, -.17))) * .05; fxR = -.44;     // window light, and its soft echo on the other side
+        fxE = smoothstep(.075, .04, length((d.xy - vec2(.13, .16)) * vec2(1., .85))) * .38 + smoothstep(.16, .02, length(d.xy - vec2(-.13, -.17))) * .05; fxR = -.44;     // window light, and its soft echo on the other side
       } else if (kd == 3) { if (textureGrad(uSkin, vMap, mx, my).r < (vBind.y < uEye.y - .003 ? .42 : .16)) discard; diffuseColor.rgb = vec3(.02, .013, .012); fxR = .3; }
       else if (card) {                                // hair from a photograph
         hairK = 1.; vec2 hf = vec2(1., .5); float L = textureGrad(uHair, vMap * hf + vec2(0., .5), mx * hf, my * hf).r; if (uGloss < .1) L = mix(.4, .1 + .9 * n3(vBind * 260. + 3. * n3(vBind * 90.)), mix(.4, 1., mid)); float al = textureGrad(uHair, vMap * hf, mx * hf, my * hf).r; if (al < .12 + .6 * mix(.45, n3(vec3(vFx.y * 170., vBind.yz * 45.)), smoothstep(.0016, .0005, px)) + .3 * (.5 - L)) discard;
@@ -147,7 +147,7 @@ vec4 folds(vec3 p, float px){
         #if NUM_DIR_LIGHTS > 0
         { vec3 ld = directionalLights[0].direction, lc = directionalLights[0].color * RECIPROCAL_PI; float nl = dot(normal, ld);
           if (skinK > 0.) { float wr = pow2(saturate((nl + .4) / 1.4)) - saturate(nl), back = pow(saturate(dot(geometryViewDir, -normalize(ld + normal * .35))), 4.);      // light wraps around, bleeds through at the shadow line and glows in thin places against the sun
-            reflectedLight.directDiffuse += skinK * diffuseColor.rgb * lc * (vec3(.34, .085, .04) * exp(-pow2((nl - .02) / .26)) + max(0., wr) * vec3(.42, .2, .14) + back * vec3(.3, .07, .03));
+            reflectedLight.directDiffuse += skinK * diffuseColor.rgb * lc * (vec3(.13, .05, .03) * exp(-pow2((nl - .02) / .26)) + max(0., wr) * vec3(.42, .2, .14) + back * vec3(.3, .07, .03));
             vec3 hv = normalize(ld + geometryViewDir); float nh = saturate(dot(normal, hv)); reflectedLight.directSpecular += skinK * lc * saturate(nl) * (.035 * pow(nh, 14.) + .05 * pow(nh, 90.) * (1. - saturate(roughnessFactor - .3))); }   // the two lobes of skin: a soft sheen and a fine oily one
           if (hairK > 0.) { vec3 hv = normalize(ld + geometryViewDir); float t1 = dot(normalize(hairT + normal * (strand - .62) * .5), hv), t2 = dot(normalize(hairT + normal * (strand - .25) * .6), hv), on = smoothstep(-.15, .45, nl);
             reflectedLight.directSpecular += lc * on * (vec3(.13) * smoothstep(.25, .8, strand) * pow(max(0., 1. - t1 * t1), 70.) + (diffuseColor.rgb * 1.5 + .02) * pow(max(0., 1. - t2 * t2), 22.)) * (.35 + .9 * strand) * uGloss; } }

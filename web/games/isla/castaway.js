@@ -18,8 +18,8 @@ for (const g of ['f', 'm']) for (const s in CLOTHES[g]) CLOTHES[g][s] = CLOTHES[
 export const pieces = (g, slot) => CLOTHES[g][slot].map((id) => WARDROBE[g][slot].find((p) => p.id === id));
 export const CHOICES = { FACES, HAIR, HAIR_COLORS, LIPS, SKINS, SLIDERS, PRESETS };
 const START = {
-  f: { g: 'f', face: 0, skin: -1, hair: 0, color: 3, lips: 0, body: { bust: 0.6, waist: 0.35, hips: 0.62, glutes: 0.62, thighs: 0.52, build: 0.5 }, top: 'brax', bottom: 'lowrise', shoes: 'bare', dye: {} },
-  m: { g: 'm', face: 0, skin: -1, hair: 1, color: 3, lips: -1, body: {}, top: 'none', bottom: 'track', shoes: 'bare', dye: {} },
+  f: { g: 'f', face: 4, skin: -1, hair: 0, color: 3, lips: 1, body: { bust: 0.6, waist: 0.35, hips: 0.62, glutes: 0.62, thighs: 0.52, build: 0.5 }, top: 'brax', bottom: 'lowrise', shoes: 'bare', dye: {} },
+  m: { g: 'm', face: 4, skin: -1, hair: 1, color: 3, lips: -1, body: {}, top: 'none', bottom: 'track', shoes: 'bare', dye: {} },
 };
 const int = (v, n, d) => (Number.isInteger(v) && v >= (d < 0 ? -1 : 0) && v < n ? v : d);
 /** only what exists, whatever an old or broken save says */
@@ -37,7 +37,7 @@ export class Castaway {
   constructor(scene) { this.root = new THREE.Group(); this.root.rotation.order = 'YXZ'; this.pivot = new THREE.Group(); this.root.add(this.pivot); scene.add(this.root); this.ph = 0; this.swim = 0; this.mv = 0; this.turn = 0; }
   build(look, arms = 0, legs = 0) {
     const L = trained(look, Math.round(arms * 7) / 7, Math.round(legs * 4) / 4), key = JSON.stringify(L); if (key === this.key) return; this.key = key;
-    const old = this.p; this.p = buildRider(L, this.slot = this.slot === 'a' ? 'b' : 'a', { smile: 1 }); const m = this.p.mesh; alsoSubmerge(m.material); m.receiveShadow = true; m.frustumCulled = false;
+    const old = this.p; this.p = buildRider(L, this.slot = this.slot === 'a' ? 'b' : 'a', { smile: 0.5 }); const m = this.p.mesh; alsoSubmerge(m.material); m.receiveShadow = true; m.frustumCulled = false;
     if (old) { this.pivot.remove(old.mesh); old.mesh.geometry.dispose(); old.mesh.material.dispose(); old.mesh.skeleton.dispose(); }
     this.pivot.add(m); this.hip = (this.p.rest[1].y + this.p.lift) * this.p.s; this.lod = -1;
   }

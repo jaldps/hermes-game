@@ -85,7 +85,7 @@ export function buildWorld(scene, rng) {
   const flame = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.95).translate(0, 0.5, 0), flameM); flame.renderOrder = 7; camp.add(flame);
   W.fire = new THREE.PointLight(0xff8a3c, 5, 7, 1.8); W.fire.position.set(0, 0.7, 0); camp.add(W.fire);
   W.flame = flame; W.camp = buildCamp(scene, camp, { bark: barkMat.map, ring });
-  const crateG = []; for (let i = 0; i < 4; i++) for (const s of [-1, 1]) { const b = new THREE.BoxGeometry(0.78, 0.13, 0.04); b.translate(0, 0.09 + i * 0.16, s * 0.34); crateG.push(b); const e = new THREE.BoxGeometry(0.04, 0.13, 0.7); e.translate(s * 0.38, 0.09 + i * 0.16, 0); crateG.push(e); } const crate = new THREE.Mesh(mergeGeometries(crateG), wood); crate.position.set(-3.9, 0.06, 2.2); crate.rotation.y = 0.5; crate.castShadow = crate.receiveShadow = true; camp.add(crate);
+  const crateG = []; for (let i = 0; i < 4; i++) for (const s of [-1, 1]) { const b = new THREE.BoxGeometry(0.78, 0.13, 0.04); b.translate(0, 0.09 + i * 0.16, s * 0.34); crateG.push(b); const e = new THREE.BoxGeometry(0.04, 0.13, 0.7); e.translate(s * 0.38, 0.09 + i * 0.16, 0); crateG.push(e); } const crate = new THREE.Mesh(mergeGeometries(crateG), wood); crate.position.set(-3.0, 0.1, 2.3); crate.rotation.y = 0.5; crate.castShadow = crate.receiveShadow = true; camp.add(crate);
   const drift = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-1, 0.1, 0), new THREE.Vector3(-0.3, 0.2, 0.1), new THREE.Vector3(0.5, 0.15, -0.08), new THREE.Vector3(1.2, 0.34, 0.1)]), 12, 0.13, 8), wood); drift.position.set(1.5, 0, 0.6); drift.rotation.y = 0.9; drift.castShadow = true; camp.add(drift);
 
   // ---- the buoy that marks the end of the first sea
