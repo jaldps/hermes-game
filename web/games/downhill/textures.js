@@ -151,7 +151,7 @@ export function trailTexture(b, id) {
       return;
     }
     if (b.trail === 'road') {   // asphalt for the light version; the full one is drawn from roadMap()
-      noiseFill(g, w, h, 27, ['#56565a', '#5f5f62', '#68686a', '#5a5a5d'], 6, 5, 1.1); speckle(g, w, h, R, ['#6f6f70', '#4a4a4d', '#747370'], 5200, 1.3, [0.15, 0.4]); return;
+      const c = id === 'desert' ? ['#5f5955', '#645e5a', '#69635e'] : ['#58595a', '#5e5e5f', '#646463']; noiseFill(g, w, h, 27, c, 6, 4, 0.7); speckle(g, w, h, R, ['#7c7975', '#474543', '#73716d', '#504e4c'], 9000, 1.5, [0.3, 0.65]); return;
     }
     noiseFill(g, w, h, 21 + id.length, [shade(b.dirt[3], 0.85), b.dirt[1], b.dirt[0], b.dirt[2], b.dirt[4] || b.dirt[2]], 6, 5, 1.2);
     speckle(g, w, h, R, b.dirt, 2600, 3.5, [0.15, 0.55]);
@@ -274,13 +274,13 @@ export function leafClusterTexture(kind) {
   return mk('leaf_' + kind, 256, 256, (g, w, h) => {
     const R = mulberry(kind.length * 31), olive = kind === 'olive', maple = kind === 'autumn', boug = kind === 'bougain'; g.clearRect(0, 0, w, h);
     const cols = olive ? ['#5f6e45', '#7c8a5c', '#4b5a38', '#98a478', '#6c7a50'] : kind === 'bush' ? ['#4a6e2c', '#5b7f34', '#3a5c24', '#718f42', '#86984e'] : boug ? ['#c42a6c', '#d8488c', '#a81e58', '#e06aa0', '#4a6a2a'] : ['#ffffff', '#f6ead2', '#e6d2b4', '#fff2d0', '#d9c8a0', '#e8dcb0'];
-    // sprays: twigs fan out from the foot of the card and carry their leaves on both sides, so the outline is ragged and light falls through the gaps
+    // short twigs lying every which way carry their leaves on both sides: the outline is ragged and light falls through the gaps
     const leaf = (x, y, a, s, k) => { g.save(); g.translate(x, y); g.rotate(a); g.scale(1, 0.55 + R() * 0.45); g.fillStyle = shade(cols[Math.floor(R() * cols.length)], k); g.beginPath();
       if (maple) { for (let q = 0; q <= 8; q++) { const b = -2.3 + q / 8 * 4.6, l = q % 2 ? 0.55 : 0.8 + 0.25 * Math.cos(b); g.lineTo(Math.cos(b) * s * l, Math.sin(b) * s * l); } g.lineTo(-s * 0.35, 0); } else { const t = olive ? 0.2 : boug ? 0.55 : 0.42; g.moveTo(-s, 0); g.quadraticCurveTo(0, -s * t * 2, s, 0); g.quadraticCurveTo(0, s * t * 2, -s, 0); } g.fill();
       g.strokeStyle = 'rgba(40,24,8,.22)'; g.lineWidth = 0.7; g.beginPath(); g.moveTo(-s * 0.6, 0); g.lineTo(s * 0.7, 0); g.stroke(); g.restore(); };
-    const n = olive ? 30 : 26;
+    const n = olive ? 46 : 40;
     for (let pass = 0; pass < 3; pass++) for (let i = 0; i < n; i++) {
-      const a0 = R() * 6.283, r0 = R() * 26, L = (w * 0.47 - r0) * (0.55 + 0.45 * R()) * (1 - pass * 0.14); let x = w / 2 + Math.cos(a0) * r0, y = h / 2 + Math.sin(a0) * r0, a = a0 + (R() - 0.5) * 0.5; const m = 13; g.strokeStyle = 'rgba(66,48,32,.9)'; g.lineWidth = 1.5;
+      const a0 = R() * 6.283, r0 = Math.sqrt(R()) * w * 0.3, L = w * (0.14 + 0.14 * R()); let x = w / 2 + Math.cos(a0) * r0, y = h / 2 + Math.sin(a0) * r0, a = a0 + (R() - 0.5) * 3.4; const m = 7; g.strokeStyle = 'rgba(66,48,32,.9)'; g.lineWidth = 1.5;
       for (let q = 0; q < m; q++) { const nx = x + Math.cos(a) * L / m, ny = y + Math.sin(a) * L / m; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke(); x = nx; y = ny; a += (R() - 0.5) * 0.3; const s = (olive ? 5 : maple ? 6.5 : 5.5) * (0.75 + R() * 0.5); if (x < s || y < s || x > w - s || y > h - s) break; for (const k of [-1, 1]) leaf(x + Math.cos(a + k * 1.3) * s * 0.8, y + Math.sin(a + k * 1.3) * s * 0.8, a + k * (0.7 + R() * 0.6), s, (0.58 + pass * 0.17) + 0.25 * (q / m) + R() * 0.12); }
     }
   }, { repeat: false });

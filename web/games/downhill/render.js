@@ -52,13 +52,16 @@ export function applyBiome(b, seed) {
     R.envRT = pm.fromScene(es, 0.015); R.env = R.envRT.texture; pm.dispose(); ball.geometry.dispose(); ball.material.dispose();
   } else R.env = null;
   for (const m of R.shiny) { m.envMap = R.env; m.needsUpdate = true; }
-  // Low quality keeps the fog-colored scene background instead of shading a
-  // full-screen procedural sky and several horizon rings every frame.
+  // Low quality draws a plain gradient instead of shading a full-screen
+  // procedural sky and several horizon rings every frame.
   if (R.sky) { s.remove(R.sky); R.sky.geometry.dispose(); R.sky.material.dispose(); }
   R.sky = null;
   if (R.quality !== 'low') {
     R.sky = new THREE.Mesh(new THREE.SphereGeometry(4000, 48, 24), skyMaterial(b, false));
     R.sky.renderOrder = -10; R.sky.frustumCulled = false; s.add(R.sky);
+  } else {   // light version: a plain gradient worked out at the corners of a coarse dome
+    const g = new THREE.SphereGeometry(3000, 16, 12), p = g.attributes.position, col = new Float32Array(p.count * 3), top = new THREE.Color(b.skyTop).lerp(fog, 0.18), q = new THREE.Color(); for (let i = 0; i < p.count; i++) q.copy(fog).lerp(top, Math.pow(THREE.MathUtils.clamp(p.getY(i) / 3000, 0, 1), 0.7)).toArray(col, i * 3); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    R.sky = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false })); R.sky.renderOrder = -10; R.sky.frustumCulled = false; s.add(R.sky);
   }
   // mountains
   for (const m of R.mountains) { s.remove(m); m.geometry.dispose(); m.material.dispose(); }
@@ -67,7 +70,7 @@ export function applyBiome(b, seed) {
   if (R.sea) { s.remove(R.sea); R.sea = null; }
   if (b.mountains === 'sea' && R.quality !== 'low') { R.sea = buildSea(b); s.add(R.sea); }
   R.fx.sat = b.mountains === 'mesa' ? 0.96 : b.mountains === 'hills' ? 1.0 : 1.06; R.fx.con = 1.08;
-  R.fx.warm.set(...(b.mountains === 'mesa' ? [1.02, 1.0, 0.97] : b.mountains === 'hills' ? [1.05, 1.0, 0.94] : b.mountains === 'sea' ? [1.0, 1.0, 1.01] : [1.02, 1.0, 0.98]));
+  R.fx.warm.set(...(b.mountains === 'mesa' ? [1.02, 1.0, 0.97] : b.mountains === 'hills' ? [1.03, 1.0, 0.97] : b.mountains === 'sea' ? [1.0, 1.0, 1.01] : [1.02, 1.0, 0.98]));
   if (R.post) { const u = R.post.mat.uniforms; u.uSat.value = R.fx.sat; u.uCon.value = R.fx.con; u.uWarm.value.copy(R.fx.warm); }
 }
 
@@ -111,7 +114,7 @@ function buildMountains(b, seed) {
     for (let i = 0; i <= seg; i++) {
       const a = i / seg * Math.PI * 2; const cx = Math.cos(a) * 3, cz = Math.sin(a) * 3;
       let h;
-      if (b.mountains === 'alpine') h = 260 + 520 * Math.pow(N.ridge(cx + li * 7, cz, 5), 2.2) * (0.6 + 0.4 * N.n2(cx * 0.5 + li, cz * 0.5));
+      if (b.mountains === 'alpine') h = 230 + 470 * Math.pow(N.ridge(cx * 0.9 + li * 7, cz * 0.9, 4), 1.7) * (0.72 + 0.28 * N.n2(cx * 0.5 + li, cz * 0.5));
       else if (b.mountains === 'mesa') { const v = N.fbm(cx * 1.3 + li * 5, cz * 1.3, 4); h = 70 + 260 * (v > 0.05 ? 0.75 + 0.1 * N.n2(cx * 5, cz * 5) : Math.max(0, (v + 0.25) * 2.2) * 0.75); }
       else if (b.mountains === 'hills') h = 130 + 260 * (0.5 + 0.5 * N.fbm(cx * 0.9 + li * 3, cz * 0.9, 4));
       else h = Math.max(0, N.fbm(cx * 2.2, cz * 2.2, 4) - 0.18) * 520;
@@ -128,14 +131,12 @@ function buildMountains(b, seed) {
       vertexShader: 'attribute vec2 hf; varying float vH; varying float vY; varying vec3 vP; void main(){ vH = hf.y; vec4 w = modelMatrix*vec4(position,1.0); vP = position; vY = position.y; vec4 p = viewMatrix*w; gl_Position = projectionMatrix*p; gl_Position.z = min(gl_Position.z, gl_Position.w*0.99998); }',
       fragmentShader: `uniform vec3 uRock, uHaze, uFog, uSun, uSunC; uniform float uK, uSnow, uMesa; uniform sampler2D tNoise; varying float vH; varying float vY; varying vec3 vP;
         void main(){
-          vec2 q = vec2(atan(vP.z, vP.x) * 40.0, vY * 0.02);
-          float n = texture2D(tNoise, q * vec2(0.05, 0.4)).r;
-          float n2 = texture2D(tNoise, q * vec2(0.25, 1.6)).r;
-          vec3 c = uRock * (0.75 + 0.5 * n2);
-          float ridge = n2 - 0.5; vec3 dir = normalize(vec3(vP.x, 0.0, vP.z)), sl = normalize(vec3(uSun.x, 0.0, uSun.z)); float face = texture2D(tNoise, q * vec2(0.12, 0.5) + vec2(0.006, 0.02) * sign(dot(cross(dir, vec3(0.0, 1.0, 0.0)), sl))).r - texture2D(tNoise, q * vec2(0.12, 0.5)).r;
-          float lit = 0.75 + 0.5 * ridge * (dot(normalize(vec3(vP.x, 0.0, vP.z)), -uSun) * -0.6 + 0.6);
-          c *= lit * clamp(1.0 + face * 3.2, 0.45, 1.6);
-          if (uSnow > 0.5) { float sn = smoothstep(0.55, 0.62, vH + (n - 0.5) * 0.25 + ridge * 0.15); c = mix(c, vec3(0.93, 0.95, 1.0) * (0.85 + 0.25 * n2), sn); }
+          // gullies run down the slopes; the side that faces the sun is lighter
+          float ang = atan(vP.z, vP.x) * 12.0, yy = vY * 0.0016; vec2 q = vec2(ang * 0.5, yy); float n = texture2D(tNoise, q).r; vec2 p = vec2(ang * 1.1 + n * 0.35, yy * 1.7 + n * 0.2), e = vec2(0.012, 0.0);
+          float n2 = texture2D(tNoise, p).r * 0.65 + texture2D(tNoise, p * vec2(2.7, 2.1) + 0.3).r * 0.35, ridge = n2 - 0.5; vec3 dir = normalize(vec3(vP.x, 0.0, vP.z)), sl = normalize(vec3(uSun.x, 0.0, uSun.z));
+          float way = dot(cross(dir, vec3(0.0, 1.0, 0.0)), sl), face = (texture2D(tNoise, p + e).r - texture2D(tNoise, p - e).r) * way;
+          vec3 c = uRock * (0.72 + 0.55 * n2) * clamp(0.92 - 0.25 * dot(dir, sl) + face * 2.6, 0.4, 1.5);
+          if (uSnow > 0.5) { float sn = smoothstep(0.5, 0.6, vH + (n - 0.5) * 0.3 + ridge * 0.45); c = mix(c, vec3(0.93, 0.95, 1.0) * clamp(0.86 + face * 1.8, 0.55, 1.1), sn); }
           if (uMesa > 0.5) { float band = fract(vY * 0.025 + n * 0.3); c *= 0.85 + 0.25 * smoothstep(0.3, 0.6, band); }
           float hz = clamp(uK + (1.0 - uK) * (1.0 - smoothstep(-40.0, 240.0, vY)) * 0.9, 0.0, 1.0);
           float sg = max(dot(normalize(vP), uSun), 0.0); vec3 hc = uHaze + uSunC * (0.1 * sg * sg + 0.32 * pow(sg, 9.0)); c = mix(c, hc, hz);
@@ -176,7 +177,7 @@ function buildSea(b) {
 }
 
 export function updateAtmosphere(cam, t) {
-  if (R.sky) { R.sky.position.copy(cam.position); R.sky.material.uniforms.uTime.value = t; }
+  if (R.sky) { R.sky.position.copy(cam.position); if (R.sky.material.uniforms) R.sky.material.uniforms.uTime.value = t; }
   for (const m of R.mountains) m.position.set(cam.position.x, cam.position.y - 160 - m.userData.layer * 40, cam.position.z);
   if (R.sea) { R.sea.material.uniforms.uTime.value = t; R.sea.material.uniforms.uCam.value.copy(cam.position); }
 }

@@ -111,17 +111,24 @@ const LAND_PARS = `varying vec3 vWPos; varying vec3 vWN; uniform sampler2D tRock
     } return gc;
   }`;
 const V_PARS = '#include <common>\nvarying vec3 vWPos; varying vec3 vWN;', V_POS = '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);';
+/** slope where rock starts, slope where it is all rock, repeats per metre */
+const ROCK_K = (id) => (id === 'desert' ? new THREE.Vector3(0.2, 0.36, 1 / 11) : new THREE.Vector3(0.3, 0.46, 1 / 7));
 const tint2Of = (id) => new THREE.Color(id === 'desert' ? '#e6b890' : id === 'autumn' ? '#d09a5c' : id === 'village' ? '#cfc08e' : '#b9c07a');
 function landUniforms(sh, bio, id) {
-  Object.assign(sh.uniforms, { tRock: { value: rockTexture(bio, id) }, tRockN: { value: rockMap(bio, id) }, tGroundN: { value: groundMap(bio, id) }, tNoise: { value: noiseTexture() }, uTint2: { value: tint2Of(id) }, uRockK: { value: id === 'desert' ? new THREE.Vector3(0.2, 0.36, 1 / 11) : new THREE.Vector3(0.3, 0.46, 1 / 7) } });
+  Object.assign(sh.uniforms, { tRock: { value: rockTexture(bio, id) }, tRockN: { value: rockMap(bio, id) }, tGroundN: { value: groundMap(bio, id) }, tNoise: { value: noiseTexture() }, uTint2: { value: tint2Of(id) }, uRockK: { value: ROCK_K(id) } });
   sh.vertexShader = sh.vertexShader.replace('#include <common>', V_PARS).replace('#include <worldpos_vertex>', V_POS);
 }
 export function makeTerrainMaterial(bio, id, quality = 'high') {
   const ground = groundTexture(bio, id);
   // On low-end devices, avoid the multi-texture terrain shader. The low
-  // pixel budget already hides its fine detail; a single diffuse map is much
-  // cheaper and keeps the race responsive.
-  if (quality === 'low') return new THREE.MeshLambertMaterial({ map: ground, vertexColors: true });
+  // pixel budget already hides its fine detail; the ground picture, and the
+  // rock picture on steep faces, are much cheaper and keep the race responsive.
+  if (quality === 'low') {
+    const m = new THREE.MeshLambertMaterial({ map: ground, vertexColors: true }); m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, { tRock: { value: rockTexture(bio, id) }, uRockK: { value: ROCK_K(id) } }); sh.vertexShader = sh.vertexShader.replace('#include <common>', V_PARS).replace('#include <worldpos_vertex>', V_POS);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying vec3 vWN; uniform sampler2D tRock; uniform vec3 uRockK;').replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(tRock, vec2(vWPos.x + vWPos.z, vWPos.y) * uRockK.z).rgb, smoothstep(uRockK.x, uRockK.y, 1.0 - normalize(vWN).y));');
+    }; m.customProgramCacheKey = () => 'terrain_low'; return m;
+  }
   const m = new THREE.MeshLambertMaterial({ map: ground, vertexColors: true });
   m.onBeforeCompile = sh => {
     landUniforms(sh, bio, id); litSurface(sh, { pars: LAND_PARS });
@@ -134,9 +141,9 @@ export function makeTerrainMaterial(bio, id, quality = 'high') {
 const ROAD = `
   float u = vT.x, tw = vT.y, s = vT.z, au = abs(u), x = au / tw; vec3 nT; vec3 terr = land(tGround, nT);
   float n3 = texture2D(tNoise, vWPos.xz * 0.19).r, n1 = texture2D(tNoise, vec2(s * 0.013, u * 0.035)).r, n4 = texture2D(tNoise, vec2(u * 0.31, s * 0.011 + 0.4)).r;
-  vec4 g = texture2D(tRoad, vec2(u, s) * 0.415), g2 = texture2D(tRoad, vec2(s, -u) * 0.171 + 0.31);
+  vec4 g = texture2D(tRoad, vec2(u, s) * 0.56), g2 = texture2D(tRoad, vec2(s, -u) * 0.171 + 0.31);
   float trk = exp(-pow((abs(au - tw * 0.5) - 0.82) / 0.36, 2.0)) * (0.65 + 0.7 * n4), mid = exp(-pow((au - tw * 0.5) / 0.38, 2.0));
-  float grit = mix(g.b, g2.b, 0.35) * 2.0, deep = g.a; vec3 c = uRoad * (0.34 + 0.66 * grit) * (0.8 + 0.44 * n1) * (0.9 + 0.2 * n4); float bump = 0.8, rough = 0.9;
+  float grit = mix(g.b, g2.b, 0.35) * 2.0, deep = g.a; vec3 c = uRoad * (0.34 + 0.66 * grit) * (0.8 + 0.44 * n1) * (0.9 + 0.2 * n4); float bump = 0.62, rough = 0.9;
   c *= 1.0 + 0.16 * trk; c *= 1.0 - 0.2 * mid * n4; c *= 0.86 + 0.2 * smoothstep(0.05, 0.45, deep); rough -= 0.24 * trk;
   // mended pieces: newer, darker, finer
   float pc = s / 19.0, pi = floor(pc), h1 = fract(sin(pi * 12.9898) * 43758.5), h2 = fract(h1 * 57.31), h3 = fract(h2 * 91.7); vec2 pp = vec2(u - (h2 - 0.5) * tw * 1.1, (fract(pc) - 0.5) * 19.0), ph = vec2(0.9 + 1.6 * h3, 1.2 + 5.0 * h2);

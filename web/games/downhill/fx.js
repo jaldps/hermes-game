@@ -19,7 +19,7 @@ export function initFx(scene) {
   sg.setAttribute('position', at(skP, 3)); sg.setAttribute('aA', at(skA, 1)); sg.setAttribute('aU', new THREE.BufferAttribute(su, 1)); sg.setIndex(new THREE.BufferAttribute(ix, 1));
   marks = new THREE.Mesh(sg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, vertexShader: 'attribute float aA, aU; varying float vA, vU, vD; varying vec3 vP; void main() { vA = aA; vU = aU; vP = position; vec4 p = modelViewMatrix * vec4(position, 1.0); vD = -p.z; gl_Position = projectionMatrix * p; }', fragmentShader: 'varying float vA, vU, vD; varying vec3 vP; float h(vec2 p) { return fract(sin(dot(floor(p), vec2(12.99, 78.23))) * 43758.5); } void main() { float e = smoothstep(0.0, 0.18, vU) * smoothstep(1.0, 0.82, vU), rib = 0.72 + 0.28 * step(0.3, abs(fract(vU * 3.0) - 0.5) * 2.0); gl_FragColor = vec4(vec3(0.012), vA * e * rib * (0.75 + 0.25 * h(vP.xz * 40.0)) * smoothstep(150.0, 60.0, vD)); }' })); marks.frustumCulled = false; marks.renderOrder = 1; scene.add(marks);
 }
-const MARKS = 420, BLOBS = 18, _e = new THREE.Euler(); let skP, skA, marks, skHead = 0;
+const MARKS = 420, BLOBS = 18, _e = new THREE.Euler(), UP = new THREE.Vector3(0, 1, 0); let skP, skA, marks, skHead = 0;
 /** lays the next piece of a tyre mark behind the rear wheel, as wide as the tyre */
 function mark(r) {
   const on = !r.air && r.crashT <= 0 && r.v > 7 && !r.offTrail ? Math.min(0.62, (r.drifting ? 0.5 : 0) + (r.skid || 0) * 0.5 + (r.braking && r.v > 20 ? 0.16 : 0)) : 0, k = r.skidMark ??= { on: 0, x: 0, z: 0, l: null };
@@ -51,9 +51,9 @@ export function updateFx(dt, racers, h, cars) {
   let n = 0;
   for (const r of racers) {
     const lamp = r.bike?.mats[0].userData.brake; if (lamp) lamp.value = r.braking ? 1 : 0; if (dt > 0) mark(r);
-    if (!r.bikeRoot.visible || n > BLOBS - 12) continue; const w = r.bikeRoot.position, still = r.crashT > 0 || r.v < 0.1, y = still ? r.floorAt(w.x, w.z) : r.groundAt(r.s, r.u), lift = Math.max(0, w.y - y), k = Math.max(0.35, 1 - lift * 0.16);
-    const pit = r.air || r.crashT > 0 ? 0 : r.pitch, a = r.phi || 0; _q.setFromEuler(_e.set(pit, a, 0, 'YXZ')); blobs.setMatrixAt(n++, _m.compose(_p.set(w.x, y + 0.045, w.z), _q, _s.set(0.95 * k, 1, 2.3 * k)));
-    const o = r.riderRoot.position; if (r.riderRoot.visible && r.v < 0.1 && r.crashT <= 0 && Math.hypot(o.x - w.x, o.z - w.z) > 0.45) blobs.setMatrixAt(n++, _m.compose(_p.set(o.x, r.floorAt(o.x, o.z) + 0.04, o.z), _q, _s.set(0.95, 1, 0.8)));   // someone standing next to the bike
+    if (!r.bikeRoot.visible || n > BLOBS - 12) continue; const w = r.bikeRoot.position, o = r.riderRoot.position, apart = r.crashT <= 0 && Math.hypot(o.x - w.x, o.z - w.z) > 0.45, still = r.crashT > 0 || apart, y = still ? r.floorAt(w.x, w.z) : r.groundAt(r.s, r.u), lift = Math.max(0, w.y - y), k = Math.max(0.35, 1 - lift * 0.16);
+    const pit = r.air || still ? 0 : r.pitch; if (apart) _q.setFromAxisAngle(UP, 2 * Math.atan2(r.bikeRoot.quaternion.y, r.bikeRoot.quaternion.w)); else _q.setFromEuler(_e.set(pit, r.phi || 0, 0, "YXZ")); blobs.setMatrixAt(n++, _m.compose(_p.set(w.x, y + 0.045, w.z), _q, _s.set(0.95 * k, 1, 2.3 * k)));
+    if (apart && r.riderRoot.visible) blobs.setMatrixAt(n++, _m.compose(_p.set(o.x, r.floorAt(o.x, o.z) + 0.04, o.z), _q, _s.set(0.95, 1, 0.8)));   // someone standing next to the bike
   }
   if (cars) for (const c of cars) if (c.visible && n < BLOBS) { c.geometry.boundingBox || c.geometry.computeBoundingBox(); const b = c.geometry.boundingBox; blobs.setMatrixAt(n++, _m.compose(_p.copy(c.position).setY(c.position.y + 0.05), c.quaternion, _s.set((b.max.x - b.min.x) * 1.5, 1, (b.max.z - b.min.z) * 1.22))); }
   blobs.count = n; blobs.instanceMatrix.needsUpdate = true;

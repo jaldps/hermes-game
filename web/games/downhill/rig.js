@@ -7,7 +7,7 @@ import { R as VIEW } from './render.js';
 
 // ------------------------------------------------------------------ rig builder
 /** roughness, metalness, lacquer over it, kind (0 plain, 1 rubber, 2 brushed or cast metal, 3 rear lamp, 4 head lamp) */
-const STUFF = { paint: [0.42, 0.0, 1, 0], dark: [0.62, 0.0, 0, 0], rubber: [0.9, 0.0, 0, 1], seat: [0.72, 0.0, 0, 1], steel: [0.28, 1, 0, 2], cast: [0.5, 1, 0, 2], chrome: [0.1, 1, 0, 0], gold: [0.3, 1, 0, 2], rim: [0.34, 0.55, 0.5, 0], glass: [0.06, 0.0, 1, 0], mirror: [0.04, 1, 0, 0], tail: [0.3, 0, 1, 3], head: [0.1, 0, 1, 4], plate: [0.5, 0, 0, 0] };
+const STUFF = { paint: [0.5, 0.0, 0.8, 0], dark: [0.62, 0.0, 0, 0], rubber: [0.9, 0.0, 0, 1], seat: [0.72, 0.0, 0, 1], steel: [0.28, 1, 0, 2], cast: [0.5, 1, 0, 2], chrome: [0.1, 1, 0, 0], gold: [0.3, 1, 0, 2], rim: [0.34, 0.55, 0.5, 0], glass: [0.06, 0.0, 1, 0], mirror: [0.04, 1, 0, 0], tail: [0.3, 0, 1, 3], head: [0.1, 0, 1, 4], plate: [0.5, 0, 0, 0] };
 const PAL = ['frame', 'acc', 'fork', 'rim', 'caliper'];   // colours that change from bike to bike are numbers into a small list
 class RigBuilder {
   constructor() { this.parts = []; }

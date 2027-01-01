@@ -104,13 +104,13 @@ function solidUV(g) { const u = g.attributes.uv; for (let i = 0; i < u.count; i+
 export function makeLeafy(kind, variant = 0) {
   const R = mulberry(300 + variant * 17 + kind.length), bush = kind === 'bush';
   let H, crownR, n, trunkR, crownY;
-  if (kind === 'autumn') { H = [6.4, 8.2, 9.4][variant]; crownR = [2.5, 2.9, 2.6][variant]; n = [10, 13, 12][variant]; trunkR = 0.2; crownY = H * 0.66; }
+  if (kind === 'autumn') { H = [6.4, 8.2, 9.4][variant]; crownR = [2.5, 2.9, 2.6][variant]; n = [13, 16, 15][variant]; trunkR = 0.2; crownY = H * 0.66; }
   else if (kind === 'olive') { H = 3.4 + variant * 0.7; crownR = 1.75; n = 8; trunkR = 0.2; crownY = H * 0.78; }
   else { H = 0.6; crownR = 0.85; n = 4; trunkR = 0; crownY = 0.42; }
   const cl = [], parts = [], tall = bush ? 0.5 : kind === 'olive' ? 0.62 : [0.95, 1.05, 1.35][variant];
   for (let c = 0; c < n; c++) {   // ends of the branches, spread evenly over an egg with a ragged edge
-    const q = (c + 0.5) / n, el = 1 - 1.55 * q, a = c * 2.39996 + R() * 0.7, r = Math.sqrt(Math.max(0, 1 - el * el)) * (0.62 + R() * 0.34);
-    cl.push(new THREE.Vector3(Math.cos(a) * r * crownR, crownY + el * crownR * tall * 0.72 + (R() - 0.5) * 0.3, Math.sin(a) * r * crownR));
+    const q = (c + 0.5) / n, el = 1 - 1.55 * q, a = c * 2.39996 + R() * 0.7, r = Math.sqrt(Math.max(0, 1 - el * el)) * (bush ? 0.62 + R() * 0.34 : 0.55 + R() * 0.6);
+    cl.push(new THREE.Vector3(Math.cos(a) * r * crownR, crownY + el * crownR * tall * 0.72 + (R() - 0.5) * (bush ? 0.3 : 1.1), Math.sin(a) * r * crownR));
   }
   if (trunkR) {
     const fork = crownY - crownR * tall * 0.55, bend = kind === 'olive' ? 0.45 : 0.15; parts.push(trunkGeo(trunkR * 1.25, trunkR * 0.55, fork + crownR * 0.7, 7, bend));
@@ -118,15 +118,15 @@ export function makeLeafy(kind, variant = 0) {
   }
   const trunk = parts.length ? gradientColor(mergeGeometries(parts.map(strip)), 0, 2, [0.6, 0.58, 0.55], [0.9, 0.9, 0.9]) : null, b = newBuf(), mid = new THREE.Vector3(0, crownY - crownR * 0.35, 0);
   for (const p of cl) {
-    const cr = crownR * (bush ? 0.62 : 0.5 + R() * 0.2), out = p.clone().sub(mid).normalize(), nq = bush ? 5 : 8, hue = (R() - 0.5) * 0.2, c0 = mid.clone().lerp(p, 0.35);
+    const cr = crownR * (bush ? 0.62 : 0.34 + R() * 0.24), out = p.clone().sub(mid).normalize(), nq = bush ? 5 : 7, hue = (R() - 0.5) * 0.2, c0 = mid.clone().lerp(p, bush ? 0.35 : 0.72);
     for (let q = 0; q < nq; q++) {
       const d = new THREE.Vector3(R() - 0.5, R() - 0.5, R() - 0.5).normalize(), at = p.clone().addScaledVector(d, cr * 0.42), face = d.addScaledVector(out, 0.7).normalize(), U = new THREE.Vector3(R() - 0.5, R() - 0.5, R() - 0.5).cross(face).normalize(), W = face.clone().cross(U), s = cr * (1.5 + R() * 0.55);
-      const up = Math.max(0, Math.min(1, (at.y - crownY + crownR * tall) / (2 * crownR * tall))), depth = Math.min(1, at.distanceTo(mid) / crownR), tone = (0.5 + 0.38 * up + 0.26 * depth) * (0.88 + R() * 0.24);
+      const up = Math.max(0, Math.min(1, (at.y - crownY + crownR * tall) / (2 * crownR * tall))), depth = Math.min(1, at.distanceTo(mid) / crownR), lump = bush ? 0 : (at.y - p.y) / cr, tone = (0.48 + 0.3 * up + 0.26 * depth + 0.5 * lump) * (0.86 + R() * 0.28);
       quad(at.clone().addScaledVector(U, -s * 0.5), U, W, s, s, [0, 0], [1, 1], c0, b, [tone * (1 + hue * 0.5), tone * (1 - Math.abs(hue) * 0.3), tone * (1 - hue)]);
     }
   }
   // the inside of the crown: big dim sprays instead of holes
-  for (let k = 0; k < (bush ? 2 : 5); k++) { const a = k * 1.257, s = crownR * 1.75, U = new THREE.Vector3(Math.cos(a), (R() - 0.5) * 0.5, Math.sin(a)).normalize(), W = new THREE.Vector3(0, 1, 0).addScaledVector(U, -U.y).normalize(); quad(new THREE.Vector3(0, crownY, 0).addScaledVector(U, -s * 0.5), U, W, s * Math.min(1.1, tall), s, [0, 0], [1, 1], mid, b, [0.42, 0.38, 0.34]); }
+  for (let k = 0; k < (bush ? 2 : 5); k++) { const a = k * 1.257, s = crownR * (bush ? 1.75 : 1.35), U = new THREE.Vector3(Math.cos(a), (R() - 0.5) * 0.5, Math.sin(a)).normalize(), W = new THREE.Vector3(0, 1, 0).addScaledVector(U, -U.y).normalize(); quad(new THREE.Vector3(0, crownY, 0).addScaledVector(U, -s * 0.5), U, W, s * Math.min(1.1, tall), s, [0, 0], [1, 1], mid, b, [0.42, 0.38, 0.34]); }
   return { trunk, cards: bufGeo(b), h: H + crownR, r: crownR };
 }
 
