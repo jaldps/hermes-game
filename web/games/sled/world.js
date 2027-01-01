@@ -9,6 +9,8 @@ import { makeRng } from './rng.js';
 import { Route } from './route.js';
 
 const TINTS = ['#f6e7c8', '#eaa79c', '#ecc66a', '#93cbc3', '#abc8ea', '#f2b48a', '#cdb8e6', '#f4f0e6', '#e58f7a'];
+// each village to serve has its own colours
+const LOOKS = [TINTS, ['#e8837a', '#f4f0e6', '#d9665c', '#f6d9b8', '#c9534b'], ['#8fc7ea', '#f4f0e6', '#6fa8dc', '#cfe3f5', '#a9b8ee'], ['#ffd27a', '#f7b267', '#fbe3a8', '#f4845f', '#ffe9c9'], ['#a9d9b0', '#f4f0e6', '#7fc29b', '#d8ecc0', '#8fd3c7'], ['#cdb8e6', '#f3c4dc', '#b39ddb', '#ffe3f0', '#9fa8da']];
 const SLOTS = 10, BULBS_PER = 900, HALOS_PER = 60;
 
 class Bulbs {
@@ -61,8 +63,8 @@ export class World {
     this.halos = new Bulbs(scene, HALOS_PER, haloMat);
     this.chunks = []; this.freeSlots = []; for (let i = SLOTS - 1; i >= 0; i--) this.freeSlots.push(i);
   }
-  reset(seed) {
-    for (const c of this.chunks) this._release(c);
+  reset(seed, look = 0) {
+    this.tints = LOOKS[look]; for (const c of this.chunks) this._release(c);
     this.chunks = []; this.next = 0; this.rng = makeRng(seed * 7 + 11); this.route = new Route(seed); this.zoff = 0;
   }
   biomeAt(z) { for (const c of this.chunks) if (z <= c.z0 && z > c.z0 - CHUNK) return c.biome; return 'village'; }
@@ -106,7 +108,7 @@ export class World {
           if (t < 0.38) { name = 'houseA'; D = 5.6; Wd = 6.4; } else if (t < 0.72) { name = 'houseB'; D = 5.2; Wd = 8.6; } else { name = 'houseC'; D = 5; Wd = 5; }
           if (z - Wd < z0 - CHUNK) break;
           const xh = s * (TRACK_HALF + 3.6 + D / 2 + r.range(0, 0.8));
-          this._add(c, name, xh, 0.42, z - Wd / 2, ry, r.range(0.95, 1.1), r.pick(TINTS));
+          this._add(c, name, xh, 0.42, z - Wd / 2, ry, r.range(0.95, 1.1), this.tints[Math.floor(r() * this.tints.length)]);
           z -= Wd;
           const gap = r.range(1.2, 3.2);
           const pr = r();
@@ -118,7 +120,7 @@ export class World {
         }
         // second row: bigger houses further back + pines
         let z2 = z0 - r.range(0, 4);
-        while (z2 > z0 - CHUNK + 4) { const nm = r.pick(['houseA', 'houseB', 'houseC']); this._add(c, nm, s * r.range(19, 23), 0.55, z2 - 4, ry + r.range(-0.2, 0.2), r.range(1.0, 1.25), r.pick(TINTS)); z2 -= r.range(9, 13); }
+        while (z2 > z0 - CHUNK + 4) { const nm = r.pick(['houseA', 'houseB', 'houseC']); this._add(c, nm, s * r.range(19, 23), 0.55, z2 - 4, ry + r.range(-0.2, 0.2), r.range(1.0, 1.25), this.tints[Math.floor(r() * this.tints.length)]); z2 -= r.range(9, 13); }
       }
       if (biome === 'plaza' && stop.k % 2 === 0) { const s = (stop.k % 4) ? 1 : -1; this._add(c, 'bigTree', s * 12.5, 0.4, z0 - 20, 0, 1.25); this._add(c, 'presents', s * 11, 0.4, z0 - 18, 1); this._add(c, 'presents', s * 13.8, 0.4, z0 - 21.5, 2); }
       lampsAndWires([z0 - 3, z0 - 23]);

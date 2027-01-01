@@ -51,6 +51,7 @@ const pilot = new Planner({ sub: 4 });
 /** one tick of the demo rider: thinks five times a second */
 export function autopilot(game, dt) {
   if (game.mode !== 'play' || game.kite > 0) return; game.thinkT = (game.thinkT || 0) - dt; if (game.thinkT > 0) return; game.thinkT = 0.2;
+  const o = game.door; if (o?.open && o.lane === game.lane) { game.move(o.side); return; }
   act(game, pilot.plan(game, 2.2)[0]);
 }
 export function act(game, m) { if (m === 'L') game.move(-1); else if (m === 'R') game.move(1); else if (m === 'J') game.jump(); else if (m === 'D') game.dive(); }

@@ -1,9 +1,9 @@
 // Rules and physics, free of rendering: tick(dt) advances the run and reports what happened through on(event, data).
-import { LANES, GRAV, JUMP_V, SUPER_JUMP_V, FASTFALL_V, DUCK_TIME, STUMBLE_WINDOW, KITE_Y, LANE_TIME, FLOW_TIME, FLOW_MAX, SLEDS, powerTimes, speedAt } from './config.js';
+import { LANES, GRAV, JUMP_V, SUPER_JUMP_V, FASTFALL_V, DUCK_TIME, STUMBLE_WINDOW, KITE_Y, LANE_TIME, FLOW_TIME, FLOW_MAX, SLEDS, powerTimes, speedAt, DOOR_ASK, DOOR_OPEN, DOOR_LATE, THROW_BUFFER } from './config.js';
 import { Patterns } from './patterns.js';
 import { Route } from './route.js';
 import { makeRng } from './rng.js';
-const STEP = 1 / 60, HALF = 0.3, BIG = { top: 1, ramp: 1 }, TIMERS = ['magnet', 'x2', 'boots', 'stumbleT', 'invuln', 'bumpT', 'duck', 'bufT', 'chainT', 'flowT', 'driftT'];
+const STEP = 1 / 60, HALF = 0.3, BIG = { top: 1, ramp: 1 }, TIMERS = ['magnet', 'x2', 'boots', 'stumbleT', 'invuln', 'bumpT', 'duck', 'bufT', 'chainT', 'flowT', 'driftT', 'throwT', 'lateT'];
 const LANE_SPEED = Math.abs(LANES[1] - LANES[0]) / LANE_TIME;
 export const CLOSE = 0.24;                // seconds before the hit that still count as a close call
 
@@ -13,18 +13,35 @@ export class Game {
   reset(seed, { tutorial = false, base = 1, sled = SLEDS[0], up = {}, daily = false } = {}) {
     this.obs.reset(); this.pat.reset(makeRng(seed), tutorial, new Route(seed)); this.skyRng = makeRng(seed * 13 + 3);
     Object.assign(this, { mode: 'play', time: 0, dist: 0, score: 0, coins: 0, base, sled, daily, ptime: powerTimes(up), speed: speedAt(0) * sled.speed, lane: 1, from: 1, x: 0, y: 0, z: 0, vy: 0, air: false, duck: 0, buffer: '', bufT: 0, shield: false, magnet: 0, kite: 0, x2: 0, boots: 0, stumbleT: 0, invuln: 0, bumpT: 0, crashT: 0, revives: 0, chain: 0, chainT: 0, tutorial,
-      laneT: 9, airT: 9, duckAge: 9, hopAt: -9, hopN: 0, flow: 0, flowT: 0, driftT: 0, driftDir: 0, dirLast: 0, clean: null, slip: null, end: null, place: 'village',
-      stats: { jumps: 0, rolls: 0, powers: 0, tops: 0, kites: 0, lanes: 0, close: 0, hops: 0, drifts: 0, moments: 0 } });
+      laneT: 9, airT: 9, duckAge: 9, hopAt: -9, hopN: 0, flow: 0, flowT: 0, driftT: 0, driftDir: 0, dirLast: 0, clean: null, slip: null, end: null, door: null, throwT: 0, lateT: 0, lateSide: 0, parcels: 0,
+      stats: { jumps: 0, rolls: 0, powers: 0, tops: 0, kites: 0, lanes: 0, close: 0, hops: 0, drifts: 0, moments: 0, delivered: 0 } });
     this.pat.fill(0);
   }
   get mult() { return this.base * (this.x2 > 0 ? 2 : 1); }
   inTunnel(z) { const s = this.pat.off - z, r = this.pat.route; return r.at(s) === 'tunnel' || r.at(s + 6) === 'tunnel' || r.at(Math.max(0, s - 3)) === 'tunnel'; }
   // ---- input ----
   move(d) {
-    if (this.mode !== 'play') return; const n = this.lane + d; if (n < 0 || n > 2) return;
+    if (this.mode !== 'play') return; const n = this.lane + d; if (n < 0 || n > 2) { this.outward(d); return; }
     // two lanes in one go, away from something that was about to hit: a drift
     if (this.laneT < 0.34 && this.dirLast === d && this.from + 2 * d === n && this.threat(this.from)) { this.driftT = 0.5; this.driftDir = d; this.stats.drifts++; this.style('drift', 25); }
     this.from = this.lane; this.lane = n; this.laneT = 0; this.dirLast = d; this.stats.lanes++; this.on('lane', d);
+  }
+  // ---- night delivery: a swipe outwards from the edge lane throws a parcel at the door that asks for one ----
+  outward(d) {
+    const o = this.door; if (o && o.side === d) { if (o.open) this.deliver(o); else { this.throwT = THROW_BUFFER; if ((this.z - o.z) / this.speed > DOOR_OPEN + THROW_BUFFER) this.on('early', o); } }
+    else if (this.lateT > 0 && this.lateSide === d) { this.lateT = 0; this.on('late'); }
+  }
+  deliver(o) {
+    o.state = 'done'; o.fly = 0; o.x0 = this.x; o.y0 = this.y + 1.1; o.z0 = this.z; o.dur = Math.max(0.28, Math.min(0.5, (this.z - o.z) / this.speed * 0.6)); this.door = null; this.throwT = 0;
+    this.parcels++; this.stats.delivered++; const n = Math.min(6, this.parcels), pay = 8 + 2 * n, p = 60 * n * this.mult; this.coins += pay; this.score += p; this.on('deliver', { o, pay, p, n: this.parcels });
+  }
+  doors() {
+    this.door = null;
+    for (const o of this.obs.doors) {
+      const s = (this.z - o.z) / this.speed; if (o.state === 'wait' && s < DOOR_ASK) { o.state = 'ask'; this.on('ask', o); } if (o.state !== 'ask') continue;
+      if (s < DOOR_LATE) { o.state = 'missed'; this.parcels >>= 1; this.lateT = 0.6; this.lateSide = o.side; } else if (!this.door) { this.door = o; o.open = s < DOOR_OPEN; }
+    }
+    if (this.throwT > 0 && this.door?.open && this.door.lane === this.lane) this.deliver(this.door);
   }
   threat(l) { const reach = this.speed * 1.3; for (const o of this.obs.list) if (o.lane === l && !o.dead && o.pass !== 'ramp' && this.y < o.by + o.h && o.z < this.z + 1 && o.z > this.z - reach) return true; return false; }
   jump() {
@@ -63,7 +80,7 @@ export class Game {
       if (this.kite <= 0) { this.kite = 0; this.invuln = 1.7; this.on('kiteEnd'); }
     } else this.hazards();
     this.obs.cull(this.z); this.obs.update(dt, this.time, this, this.magnet > 0, this.say);
-    this.pickups(); this.markers();
+    this.pickups(); this.doors(); this.markers();
   }
   markers() {
     const m = this.pat.marks;

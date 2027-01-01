@@ -8,10 +8,10 @@ const TOP_Y = CART_TOP + 0.95, CAR = CART_L + 0.25;
 
 // what each scenery puts in the way: things to jump, to duck and to go around
 export const KIT = {
-  village: { jump: ['low', 'low', 'log'], duck: ['high'], solid: ['snowman', 'snowman', 'ice'], wagons: true },
+  village: { jump: ['low', 'low', 'log'], duck: ['high'], solid: ['snowman', 'snowman', 'ice'], wagons: true, homes: true },
   forest:  { jump: ['log'], duck: ['tree'], solid: ['pine'] },
   river:   { jump: ['crack'], duck: ['high'], solid: ['ice'] },
-  plaza:   { jump: ['gifts'], duck: ['high'], solid: ['booth', 'booth', 'snowman'], wagons: true },
+  plaza:   { jump: ['gifts'], duck: ['high'], solid: ['booth', 'booth', 'snowman'], wagons: true, homes: true },
   tunnel:  { jump: ['low'], duck: ['beam'], solid: ['barrels'], wagons: true },
 };
 const JETTY = { jump: ['low'], duck: ['high'], solid: ['ice'] };      // the boardwalk that leads onto the ice: nothing breaks there
@@ -32,7 +32,7 @@ export class Patterns {
   constructor(obs) { this.o = obs; }
   reset(rng, tutorial, route = new Route(1)) {
     this.r = rng; this.route = route; this.off = 0; this.cursor = -46; this.T = 46 / speedAt(0); this.sincePower = 0; this.last = ''; this.tut = tutorial ? 0 : 99;
-    this.marks = []; this.seen = {}; this.log = []; this.wave = 0; this.t0 = this.T; this.place = '';
+    this.sinceDoor = 9; this.doorsFrom = tutorial ? 32 : 10; this.marks = []; this.seen = {}; this.log = []; this.wave = 0; this.t0 = this.T; this.place = '';
   }
   shift(dz) { this.cursor += dz; this.off += dz; for (const m of this.marks) m.z += dz; }
   // ---- where and when ----
@@ -61,6 +61,8 @@ export class Patterns {
     if (here !== this.place) { this.place = here; for (const n in PATTERNS) if (PATTERNS[n].in === here && PATTERNS[n].t === 0) k = n; }      // arrive with the scenery's own obstacle
     for (const n in PATTERNS) { const p = PATTERNS[n]; if (!k && p.t > 0 && !this.seen[n] && ok(p)) k = n; if (ok(p)) sum += p.w * (n === this.last ? 0.25 : 1); }
     if (!k) { let t = r() * sum; for (const n in PATTERNS) { const p = PATTERNS[n]; if (!ok(p)) continue; t -= p.w * (n === this.last ? 0.25 : 1); k = n; if (t <= 0) break; } }
+    // where people live, every few rows somebody waits for a parcel instead
+    if (kit.homes && T > this.doorsFrom && ++this.sinceDoor > 1 && this.route.left(this.off - z) > v * 2.6 && r.chance(0.7)) { this.sinceDoor = 0; this.log.push({ k: 'doorstep', T, z: this.off - z, here }); this.go(this.doorstep(z, v, d) + gap); return; }
     if (!this.seen[k]) this.seen[k] = T;
     this.last = k; this.log.push({ k, T, z: this.off - z, here });
     const len = this[k](z, v, d); this.sincePower++;
@@ -166,6 +168,12 @@ export class Patterns {
   gauntlet(z, v, d) {
     const r = this.r, s = v * (1 - 0.1 * d); let f = r.int(0, 2); const k = r.chance(0.5) ? 'jump' : 'duck';
     this.gate(z, f); this.o.coinLine(f, z + 3, 3); this.across(z - s, k); f = this.step(f); this.gate(z - 2 * s, f); this.across(z - 3 * s, k === 'jump' ? 'duck' : 'jump'); return 3 * s + 3;
+  }
+  /** a house asks for a parcel: its edge lane stays clear from well before the throw until well after it */
+  doorstep(z, v, d) {
+    const r = this.r, side = r.pick([-1, 1]), e = side < 0 ? 0 : 2, at = z - v * 1.9; this.o.door(side, at);
+    this.small(1, z - v * 0.25, 0); if (r.chance(0.3 + 0.5 * d)) this.solid(2 - e, z - v * 0.25); if (r.chance(0.35)) this.small(1, at + v * 0.2, 0);
+    this.o.coinLine(e, z - v * 0.2, 4); return v * 1.9 + 4;
   }
   // ---- forest ----
   rollers(z, v, d) {

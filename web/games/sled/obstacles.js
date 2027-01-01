@@ -4,7 +4,9 @@ import { Builder, G, Prefab, paint } from './geom.js';
 import { M } from './materials.js';
 import { curved } from './render.js';
 import { Field, KINDS, CART_L, CART_TOP } from './field.js';
-import { pine } from './prefabs.js';
+import { pine, porch, parcel } from './prefabs.js';
+import { TRACK_HALF } from './config.js';
+const DOOR_X = TRACK_HALF + 2.45, TURN = 0.85;      // turned so the open door faces whoever comes
 
 const SNOW = '#ffffff', IRON = '#2b2f3a';
 // ---------- obstacle art ----------
@@ -239,6 +241,7 @@ export class Obstacles extends Field {
     super(); this.scene = scene; this.pf = {};
     for (const k in ART) this.pf[k] = new Prefab(scene, ART[k][0](), ART[k][1], { shadow: true, tint: ART[k][2] || [] });
     this.pf.coin = new Prefab(scene, artCoin(), 460, { shadow: false }); this.powerPool = {}; for (const k of KINDS) this.powerPool[k] = [];
+    this.pf.porch = new Prefab(scene, porch(false).parts, 8, { shadow: true }); this.pf.porchLit = new Prefab(scene, porch(true).parts, 8, { shadow: true }); this.pf.parcel = new Prefab(scene, parcel().parts, 8, { shadow: false });
   }
   show(o) {
     // wagons are modelled around their middle, the ramp from its high end
@@ -262,5 +265,17 @@ export class Obstacles extends Field {
   showPower(p) { let m = this.powerPool[p.kind].pop(); if (!m) { m = buildPowerMesh(p.kind); this.scene.add(m); } m.visible = true; m.position.set(p.x, p.y, p.z); p.mesh = m; }
   hidePower(p) { p.mesh.visible = false; this.powerPool[p.kind].push(p.mesh); }
   drawPower(p, t) { p.mesh.rotation.y = t * 2.2; p.mesh.position.y = p.y + Math.sin(t * 3 + p.z) * 0.12; }
+  // ---- delivery: the house, and the parcel that floats over it until it flies in ----
+  showDoor(d) { d.h = this.pf.porch.add(d.side * DOOR_X, 0.42, d.z, d.side < 0 ? -TURN : Math.PI + TURN); d.hl = -1; d.p = this.pf.parcel.add(d.side * DOOR_X, 5.1, d.z); }
+  hideDoor(d) { this.pf.porch.remove(d.h); this.pf.porchLit.remove(d.hl); this.pf.parcel.remove(d.p); d.h = d.hl = d.p = -1; }
+  drawDoor(d, t, P) {
+    const x = d.side * DOOR_X, ry = d.side < 0 ? -TURN : Math.PI + TURN;
+    if (d.fly === 1) {
+      if (d.p >= 0) { this.pf.parcel.remove(d.p); d.p = -1; this.pf.porch.remove(d.h); d.h = -1; d.hl = this.pf.porchLit.add(x, 0.42, d.z, ry); }
+      if (d.lit < 1) this.pf.porchLit.set(d.hl, x, 0.42, d.z, ry, 1 + Math.sin(d.lit * Math.PI) * 0.12);
+    } else if (d.fly >= 0) { const k = d.fly, e = k * (2 - k); this.pf.parcel.set(d.p, d.x0 + (x - d.side * 0.7 - d.x0) * e, d.y0 + (1.5 - d.y0) * k + Math.sin(k * Math.PI) * 1.9, d.z0 + (d.z - d.z0) * e, k * 9, 1 - k * 0.3, k * 6); }
+    else if (d.state === 'missed') { if (d.p >= 0) { this.pf.parcel.remove(d.p); d.p = -1; } }
+    else if (d.z > P.z - 130) { const ask = d.state === 'ask'; this.pf.parcel.set(d.p, x - d.side * 0.5, 5.15 + Math.sin(t * 4) * 0.16, d.z, t * 2.4, (ask ? 1.7 : 1.3) + (d.open ? Math.sin(t * 16) * 0.14 : 0)); }
+  }
   shiftArt(dz) { for (const k in this.pf) this.pf[k].shift(dz); for (const p of this.powers) p.mesh.position.z += dz; }
 }

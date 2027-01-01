@@ -13,6 +13,8 @@ export const PLAYER_HALF_W = 0.42;
 export const STUMBLE_WINDOW = 7.5;       // seconds the pursuer stays close after a stumble
 export const WARN = 2.6;                 // seconds of warning before the snow train arrives, at any speed
 export const ROLL_WARN = 2.3;            // the same for rolling logs
+// night delivery: seconds before the door when it starts to ask, when the throw opens, and the grace after passing it
+export const DOOR_ASK = 3.7, DOOR_OPEN = 1.2, DOOR_LATE = -0.1, THROW_BUFFER = 0.35;
 export const FLOW_TIME = 5, FLOW_MAX = 10;   // skill combo: seconds to keep it alive, highest step
 /** how fast the sled goes after `t` seconds */
 export const speedAt = (t) => SPEED0 + (SPEEDMAX - SPEED0) * (1 - Math.exp(-t / SPEED_TAU));
@@ -56,14 +58,17 @@ export const MISSIONS = [
   { k: 'lanes',   n: [60, 150],               t: 'Switch lanes {n} times' },
   { k: 'close',   n: [3, 12, 30],             t: 'Make {n} close calls' },
   { k: 'hops',    n: [5, 20, 45],             t: 'Chain {n} jumps' },
+  { k: 'delivered', n: [3, 10, 25],           t: 'Deliver {n} parcels' },
   { k: 'moments', n: [1, 3, 8],               t: 'Clear {n} big moments without a slip' },
 ];
 export const MULT_MAX = 9;               // the permanent multiplier stops here, so records keep measuring skill
 // daily challenges: three a day, one from each group, picked from the phone's local date
 export const CHALLENGES = [
   [{ k: 'coins', n: [150, 200, 250], t: 'Collect {n} coins today' }, { k: 'dist', n: [1500, 2000, 2500], t: 'Sled {n} m today' }, { k: 'jumps', n: [25, 35, 45], t: 'Jump {n} times today' }, { k: 'rolls', n: [12, 18, 24], t: 'Duck {n} times today' }],
-  [{ k: 'dist', one: 1, n: [800, 1000, 1200], t: 'Sled {n} m in one run' }, { k: 'coins', one: 1, n: [90, 120, 150], t: 'Collect {n} coins in one run' }, { k: 'powers', n: [5, 6, 8], t: 'Grab {n} power-ups today' }, { k: 'tops', n: [5, 7, 10], t: 'Ride on {n} sleigh-wagons today' }],
+  [{ k: 'dist', one: 1, n: [800, 1000, 1200], t: 'Sled {n} m in one run' }, { k: 'coins', one: 1, n: [90, 120, 150], t: 'Collect {n} coins in one run' }, { k: 'powers', n: [5, 6, 8], t: 'Grab {n} power-ups today' }, { k: 'tops', n: [5, 7, 10], t: 'Ride on {n} sleigh-wagons today' }, { k: 'delivered', n: [3, 4, 6], t: 'Deliver {n} parcels today' }],
   [{ k: 'close', n: [5, 8, 12], t: 'Make {n} close calls today' }, { k: 'hops', n: [6, 9, 12], t: 'Chain {n} jumps today' }, { k: 'moments', n: [1, 2], t: 'Clear {n} big moments today' }, { k: 'drifts', n: [3, 5, 7], t: 'Drift out of danger {n} times today' }],
 ];
+// villages to serve, one after another: deliveries needed, and the colours of their houses
+export const VILLAGES = [{ n: 'Pinehollow', need: 5 }, { n: 'Candlewick', need: 8 }, { n: 'Bellmere', need: 12 }, { n: 'Lanternby', need: 16 }, { n: 'Snowdrop Hill', need: 20 }, { n: 'Starfall', need: 25 }];
 export const CHALLENGE_PAY = [60, 90, 130], CHALLENGE_ALL = 120;
 export const MEDALS = [{ n: 'Bronze', at: 600, pay: 40, c: '#d98a4a' }, { n: 'Silver', at: 1500, pay: 80, c: '#b9c9de' }, { n: 'Gold', at: 3000, pay: 160, c: '#ffc52e' }];

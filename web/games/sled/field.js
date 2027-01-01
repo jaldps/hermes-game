@@ -25,13 +25,13 @@ export const DEF = {
 export const KINDS = ['magnet', 'kite', 'x2', 'shield', 'boots'];
 
 export class Field {
-  constructor() { this.list = []; this.coins = []; this.powers = []; }
+  constructor() { this.list = []; this.coins = []; this.powers = []; this.doors = []; }
   // ---- drawing hooks ----
-  show() {} hide() {} draw() {} showCoin() {} hideCoin() {} drawCoin() {} showPower() {} hidePower() {} drawPower() {} shiftArt() {}
+  show() {} hide() {} draw() {} showCoin() {} hideCoin() {} drawCoin() {} showPower() {} hidePower() {} drawPower() {} showDoor() {} hideDoor() {} drawDoor() {} shiftArt() {}
   // ---- contents ----
   reset() {
-    for (const o of this.list) this.hide(o); for (const c of this.coins) this.hideCoin(c); for (const p of this.powers) this.hidePower(p);
-    this.list = []; this.coins = []; this.powers = [];
+    for (const o of this.list) this.hide(o); for (const c of this.coins) this.hideCoin(c); for (const p of this.powers) this.hidePower(p); for (const d of this.doors) this.hideDoor(d);
+    this.list = []; this.coins = []; this.powers = []; this.doors = [];
   }
   /** z is the front edge, nearest the player; the obstacle runs to z - len. `by` is the height it stands on. */
   add(type, lane, z, extra) { const o = { type, lane, x: LANES[lane], z, by: 0, vz: 0, moving: false, active: false, dead: false, counted: false, past: false, ...DEF[type], ...extra }; this.list.push(o); this.show(o); return o; }
@@ -39,14 +39,17 @@ export class Field {
   coinLine(lane, z0, n, y = 0.95) { for (let i = 0; i < n; i++) this.coin(LANES[lane], y, z0 - i * COIN_SPACING); }
   coinArc(lane, zc, n, base = 0.95, peak = 2.6) { for (let i = 0; i < n; i++) { const t = i / (n - 1); this.coin(LANES[lane], base + Math.sin(t * Math.PI) * (peak - base), zc + (0.5 - t) * (n - 1) * COIN_SPACING * 0.95); } }
   power(kind, lane, z, y = 1.2) { const p = { kind, x: LANES[lane], y, z, taken: false }; this.powers.push(p); this.showPower(p); }
+  /** a house on side -1 or 1 whose open door, at z, waits for a parcel: wait > ask > done or missed */
+  door(side, z) { const d = { side, lane: side < 0 ? 0 : 2, z, state: 'wait', open: false, fly: -1, lit: 0, x0: 0, y0: 0, z0: 0, dur: 0.5 }; this.doors.push(d); this.showDoor(d); return d; }
   /** remove everything behind the player */
   cull(pz) {
     for (let i = this.list.length - 1; i >= 0; i--) { const o = this.list[i]; if (o.z - o.len > pz + 12 || (o.knock && o.knock.t > 1.1)) { this.hide(o); this.list.splice(i, 1); } }
     for (let i = this.coins.length - 1; i >= 0; i--) { const c = this.coins[i]; if (c.z > pz + 10 || (c.taken && c.t > 0.5)) { this.hideCoin(c); this.coins.splice(i, 1); } }
     for (let i = this.powers.length - 1; i >= 0; i--) { const p = this.powers[i]; if (p.z > pz + 10 || p.taken) { this.hidePower(p); this.powers.splice(i, 1); } }
+    for (let i = this.doors.length - 1; i >= 0; i--) if (this.doors[i].z > pz + 14) { this.hideDoor(this.doors[i]); this.doors.splice(i, 1); }
   }
   clearAhead(pz, dist) { for (let i = this.list.length - 1; i >= 0; i--) { const o = this.list[i]; if (o.z - o.len < pz + 2 && o.z > pz - dist) { this.hide(o); this.list.splice(i, 1); } } }
-  shift(dz) { for (const o of this.list) { o.z += dz; if (o.kz !== undefined) o.kz += dz; } for (const c of this.coins) c.z += dz; for (const p of this.powers) p.z += dz; this.shiftArt(dz); }
+  shift(dz) { for (const o of this.list) { o.z += dz; if (o.kz !== undefined) o.kz += dz; } for (const c of this.coins) c.z += dz; for (const p of this.powers) p.z += dz; for (const d of this.doors) { d.z += dz; d.z0 += dz; } this.shiftArt(dz); }
   /** moving obstacles set off so that they always take `o.warn` seconds to reach the player, whatever the speed */
   roll(o, dt, P, on) {
     if (!o.active && P.z - o.z < (P.speed + o.vz) * o.warn) { o.active = true; on?.(o.type, o); }
@@ -62,6 +65,7 @@ export class Field {
       this.drawCoin(c, t, P);
     }
     for (const p of this.powers) this.drawPower(p, t);
+    for (const d of this.doors) { if (d.fly >= 0 && d.fly < 1) { d.fly = Math.min(1, d.fly + dt / d.dur); if (d.fly === 1) on?.('lit', d); } else if (d.fly === 1 && d.lit < 1) d.lit = Math.min(1, d.lit + dt * 2.5); this.drawDoor(d, t, P); }
     for (const o of this.list) {
       if (o.knock) { const k = o.knock; k.t += dt; k.y += k.vy * dt; k.vy -= 24 * dt; o.kx = (o.kx ?? o.x) + k.vx * dt; o.kz = (o.kz ?? o.z - o.len / 2) + k.vz * dt; this.draw(o, t); }
       else if (o.moving) { this.roll(o, dt, P, on); if (o.active) this.draw(o, t); }

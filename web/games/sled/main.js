@@ -6,7 +6,7 @@ import { initMaterials, updateGlow } from './materials.js';
 import { World } from './world.js';
 import { Obstacles } from './obstacles.js';
 import { buildRider, buildSled, poseRider, buildYeti, poseYeti } from './character.js';
-import { CHARACTERS, SLEDS, LANES, DUCK_TIME, REBASE, SPEED0, SPEEDMAX, UP_COST, POWERS } from './config.js';
+import { CHARACTERS, SLEDS, LANES, DUCK_TIME, REBASE, SPEED0, SPEEDMAX, UP_COST, POWERS, DOOR_OPEN, DOOR_LATE } from './config.js';
 import { DEF } from './field.js';
 import { autopilot } from './planner.js';
 import * as P from './progress.js';
@@ -41,6 +41,7 @@ const tell = (head, text, pay) => { UI.toast(head, text, pay); A.sfx('buy'); };
 const goals = () => P.track(S, game, seen, tell);
 
 // ---- what the rules report ----
+let teach = false, lights = 0, glow = 0;      // lights: how much of the valley this run has lit
 const horns = [null, null]; let rumbleT = -9;
 /** the yeti shows itself on the side with more room */
 const chase = () => { Y.t = 0; Y.growl = 2; Y.side = game.x > 0.5 ? -1 : 1; };
@@ -53,6 +54,9 @@ const EV = {
   loco: (o) => { A.sfx('horn'); const i = horns[0] ? 1 : 0; horns[i] = o; }, roll: () => { if (tNow - rumbleT > 0.5) { rumbleT = tNow; A.sfx('rumble'); } },
   crack: (o) => { if (Math.abs(o.x - game.x) < 3) A.sfx('crack'); fx.burst(o.x, 0.2, o.z - 1.4, 8, ICE, 3, 0.14, 0.5); },
   skill: (e) => { A.sfx('skill', e.flow); UI.skill(`${{ close: 'Close call', hop: 'Jump chain', drift: 'Drift' }[e.k]} +${e.p}${e.flow > 1 ? `  Flow x${e.flow}` : ''}`); if (e.k === 'drift') fx.burst(game.x, game.y + 0.1, game.z + 0.5, 26, SNOW, 4.5, 0.2, 0.55, -game.speed * 0.4); },
+  ask: (o) => { A.sfx('ask'); if (S.taught < 1) { UI.hint(o.side < 0 ? 'outl' : 'outr'); hintT = 3.9; teach = true; } }, early: () => UI.skill('Wait for the golden edge'), late: () => UI.skill('Just missed it'), edge() {},
+  deliver: (e) => { A.sfx('toss'); UI.skill(`Delivered! +${e.pay} coins${e.n > 1 ? `  x${e.n} in a row` : ''}`); buzz(20); if (teach) { teach = false; UI.hint(null); S.taught = 1; persist(); } },
+  lit: (o) => { lights = Math.min(1, game.stats.delivered / 6); A.sfx('home', game.parcels); fx.burst(o.side * 5.4, 2.4, o.z, 26, GOLD, 5, 0.2, 0.8); fx.burst(o.side * 5.8, 4, o.z, 16, ICE, 4, 0.18, 0.7); },
   rest: () => A.mood('rest'), tension: () => A.mood(''), moment: (name) => { A.mood('moment'); A.sfx('horn'); UI.pop(name, '#ffb45e'); }, momentEnd: () => A.mood(''),
   momentClear: () => { A.sfx('win'); UI.pop('Clean run! +25', '#8df0b4'); fx.burst(game.x, game.y + 1.4, game.z - 1, 40, GOLD, 6, 0.18, 0.8, -game.speed * 0.9); buzz(30); },
   stumble: (o) => { A.sfx('stumble'); A.sfx('roar'); shake = 0.5; slow = 0.45; buzz(60); fx.burst(o.x, 1, Math.min(o.z, game.z) - 0.4, 34, SNOW, 6, 0.3, 0.7, -game.speed * 0.5); UI.hint(null); UI.pop('Watch out!', '#ff8a78'); if (o.pass === 'pit') { A.sfx('splash'); fx.burst(o.x, 0.3, game.z - 0.5, 30, ICE, 5.5, 0.22, 0.6, -game.speed * 0.6); } if (game.tutorial) game.stumbleT = 0; else chase(); },
@@ -76,9 +80,9 @@ function start(today = false) {
   R.camera.position.set(0, 4.4, 6.4); UI.show(null); UI.hud(true); A.mood(''); A.music(true, 126);
 }
 /** the daily run is the same for everybody: no multiplier, no upgrades, every sled rides like the toboggan */
-function begin(seed, tutorial) { world.reset(seed); world.update(0); game.reset(seed, daily ? { daily: true } : { tutorial, base: P.baseMult(S), sled: SLEDS[idx(SLEDS, S.sled)], up: S.up }); }
+function begin(seed, tutorial) { world.reset(seed, P.village(S).look); lights = 0; world.update(0); game.reset(seed, daily ? { daily: true } : { tutorial, base: P.baseMult(S), sled: SLEDS[idx(SLEDS, S.sled)], up: S.up }); }
 function stand() { player.rotation.set(0, 0, 0); rig.root.position.set(0, 0, 0); rig.root.rotation.set(0, 0, 0); sled.position.set(0, 0, 0); sled.rotation.set(0, 0, 0); }
-let todNow = ''; function setTod(n) { if (todNow === n) return; todNow = n; applyTod(n); updateGlow(); }
+let todNow = ''; function setTod(n) { if (todNow === n) return; todNow = n; applyTod(n); updateGlow(glow); }
 /** Put what this run has earned so far into the save. Safe to call at any time and as often as you like: only the difference counts. */
 function settle() {
   if (!open) return; goals(); S.coins += game.coins - banked; banked = game.coins; if (!daily) S.best = Math.max(S.best, Math.floor(game.score)); S.bestDist = Math.max(S.bestDist || 0, Math.floor(game.dist));
@@ -90,11 +94,11 @@ function finish() {
   settle(); if (Q.auto && Q.scene !== 'over') { start(); return; }
   const g = game, a = DEF[g.slip], b = DEF[g.end], why = !b ? 'The yeti got you.' : a ? (a === b ? `You hit ${a.name}, then another one, and the yeti caught up.` : `You hit ${a.name}, then ${b.name}, and the yeti caught up.`) : `You hit ${b.name} with the yeti right behind.`, c = cost();
   const revive = { show: true, cost: c, ok: !daily && g.revives < 3 && S.coins >= c, text: daily ? 'The daily run gives no second chances, but you can try again all day.' : g.revives >= 3 ? 'No more second chances in this run.' : `Keep going costs ${c} coins. You have ${S.coins}.` };
-  UI.hud(false); UI.over({ daily, why, revive, score: g.score, dist: g.dist, coins: g.coins, best: daily ? S.daily.best : S.best, newBest: !daily && g.score > wasBest && wasBest > 0 ? 'New best score!' : g.dist > wasFar && wasFar > 0 ? 'Longest run yet!' : '', missions: P.missionList(S), dailyGoals: P.dailyList(S), close: g.stats.close, hops: g.stats.hops, moments: g.stats.moments }); UI.show('over');
+  UI.hud(false); UI.over({ daily, why, revive, score: g.score, dist: g.dist, coins: g.coins, best: daily ? S.daily.best : S.best, newBest: !daily && g.score > wasBest && wasBest > 0 ? 'New best score!' : g.dist > wasFar && wasFar > 0 ? 'Longest run yet!' : '', missions: P.missionList(S), dailyGoals: P.dailyList(S), village: P.village(S), delivered: g.stats.delivered, close: g.stats.close, hops: g.stats.hops, moments: g.stats.moments }); UI.show('over');
 }
-function toMenu() { settle(); open = false; daily = false; game.mode = 'menu'; paused = false; obstacles.reset(); P.today(S); setTod(Q.tod || 'golden'); world.reset(4); world.update(-6); wear(); tab = 'rider'; UI.hud(false); drawMenu(); UI.show('menu'); A.mood('rest'); A.music(true, 108); A.slide(0); player.position.set(0, 0, -6); rig.root.position.set(0, 0, 0); }
+function toMenu() { settle(); open = false; daily = false; game.mode = 'menu'; paused = false; obstacles.reset(); P.today(S); setTod(Q.tod || 'golden'); world.reset(4, P.village(S).look); lights = P.village(S).v / P.village(S).need; world.update(-6); wear(); tab = 'rider'; UI.hud(false); drawMenu(); UI.show('menu'); A.mood('rest'); A.music(true, 108); A.slide(0); player.position.set(0, 0, -6); rig.root.position.set(0, 0, 0); }
 const shelf = () => (tab === 'sled' ? SLEDS : CHARACTERS);
-function drawMenu() { const it = shelf()[view[tab] ?? 0]; UI.menu({ tab, coins: S.coins, best: S.best, mult: P.baseMult(S), up: S.up, missions: P.missionList(S), missionsDone: P.missionsDone(S), missionsAll: P.missionsAll, daily: P.dailyList(S), item: { ...it, owned: it.price === 0 || S.owned.includes(it.id) } }); }
+function drawMenu() { const it = shelf()[view[tab] ?? 0]; UI.menu({ tab, coins: S.coins, best: S.best, mult: P.baseMult(S), up: S.up, village: P.village(S), missions: P.missionList(S), missionsDone: P.missionsDone(S), missionsAll: P.missionsAll, daily: P.dailyList(S), item: { ...it, owned: it.price === 0 || S.owned.includes(it.id) } }); }
 function drawDaily() { P.today(S); UI.daily({ streak: S.streak, day: S.daily, daily: P.dailyList(S) }); UI.show('daily'); }
 function setPause(on) { if (on) { if (game.mode !== 'play' && game.mode !== 'crash') return; paused = true; resumeT = 0; UI.pause(S, true); UI.show('pause'); A.music(false); A.slide(0); } else { UI.show(null); resumeT = 1.5; A.music(true); } }
 const inRun = () => game.mode === 'play' || game.mode === 'crash';
@@ -105,7 +109,7 @@ UI.initUI((a, v) => {
   else if (a === 'pause') setPause(true);
   else if (a === 'resume') { if (inRun()) setPause(false); else { drawMenu(); UI.show('menu'); } }
   else if (a === 'settings') { UI.pause(S, false); UI.show('pause'); }
-  else if (a === 'mute' || a === 'music' || a === 'quality') { if (a === 'mute') S.mute = !S.mute; else if (a === 'music') S.music = S.music === false; else { S.quality = S.quality === 'low' ? 'high' : 'low'; S.autoQ = false; setQuality(S.quality); updateGlow(); } A.apply(); persist(); UI.pause(S, inRun()); }
+  else if (a === 'mute' || a === 'music' || a === 'quality') { if (a === 'mute') S.mute = !S.mute; else if (a === 'music') S.music = S.music === false; else { S.quality = S.quality === 'low' ? 'high' : 'low'; S.autoQ = false; setQuality(S.quality); updateGlow(glow); } A.apply(); persist(); UI.pause(S, inRun()); }
   else if (a === 'menu') toMenu();
   else if (a === 'home') goHome();
   else if (a === 'tab') { tab = v; drawMenu(); }
@@ -171,6 +175,9 @@ function drawRun(dt) {
     const h = horns[i], on = h && h.z < g.z - 4 && !h.dead && !crash; if (!on) horns[i] = null; fx.lanes[i].visible = !!on; if (!on || paused) { UI.warn(i); continue; }
     fx.lanes[i].position.set(h.x, 0, g.z - 1.5); const d = Math.max(0, cam.position.z - h.z); v3.set(h.x + d * d * CURVE.uCurve.value.x, 3.3 - d * d * CURVE.uCurve.value.y, h.z).project(cam); UI.warn(i, (v3.x * 0.5 + 0.5) * innerWidth, (0.5 - v3.y * 0.5) * innerHeight);
   }
+  // whoever waits for a parcel: a bubble on that side, and the golden edge of the lane from where it can be thrown
+  const o = crash ? null : g.door; UI.ask(o ? o.side : 0, !!o?.open); fx.edge.visible = !!o;
+  if (o) { const a = o.z + DOOR_OPEN * g.speed, L = (DOOR_OPEN - DOOR_LATE) * g.speed; fx.edge.position.set(o.side * 3.42, 0.06, a); fx.edge.scale.set(o.side, 1, L); fx.edgeTex.repeat.y = Math.round(L / 1.1); fx.edge.material.opacity = o.open ? 0.95 : 0.6; }
   // the record gate stands where the longest run ended
   const toGo = wasFar - g.dist; fx.gate.visible = wasFar > 0 && toGo < 230 && toGo > -12; if (fx.gate.visible) { fx.gate.position.set(0, 0, g.z - toGo); if (toGo <= 0 && !passed) { passed = true; A.sfx('win'); UI.pop('New record!', '#ffcb3d'); fx.burst(g.x, g.y + 1.5, g.z - 2, 50, GOLD, 7, 0.2, 0.9, -g.speed * 0.9); } } else if (toGo > 0) passed = false;
   if (hintT > 0 && (hintT -= dt) <= 0) UI.hint(null);
@@ -180,12 +187,12 @@ let passed = false;
 function ramp() { for (const o of obstacles.list) if (o.pass === 'ramp' && Math.abs(o.x - game.x) < 1 && game.z < o.z && game.z > o.z - o.len && game.y > 0.05) return 0.42; return 0; }
 function drawMenuScene(dt) {
   const narrow = innerWidth < innerHeight; spin = damp(spin, 0, 4, dt); player.scale.setScalar(1); player.position.set(0, 0, -6); player.rotation.set(0, Math.PI - 0.55 + Math.sin(tNow * 0.5) * 0.12 + spin * 6.28, 0); rig.root.visible = sled.visible = true;
-  poseRider(rig, { t: tNow, lean: 0, speed: 3, idle: true, wave: Math.sin(tNow * 0.8) > 0.55 }, dt || 0.016); yeti.root.visible = fx.shade.visible = fx.gate.visible = fx.lanes[0].visible = fx.lanes[1].visible = false; fx.shield.visible = fx.kite.visible = false; fx.blob.visible = true; fx.blob.position.set(0, 0.05, -6); fx.blob.material.opacity = 0.6;
+  poseRider(rig, { t: tNow, lean: 0, speed: 3, idle: true, wave: Math.sin(tNow * 0.8) > 0.55 }, dt || 0.016); yeti.root.visible = fx.shade.visible = fx.gate.visible = fx.lanes[0].visible = fx.lanes[1].visible = fx.edge.visible = false; fx.shield.visible = fx.kite.visible = false; fx.blob.visible = true; fx.blob.position.set(0, 0.05, -6); fx.blob.material.opacity = 0.6;
   cam.fov = 42; cam.updateProjectionMatrix(); cam.position.set(Math.sin(tNow * 0.22) * 0.35, 1.9, narrow ? 1.1 : -0.4); cam.lookAt(0, narrow ? 0.75 : 1.1, -6); CURVE.uCurve.value.x = 0; followShadow(0, -2);
 }
 // adaptive resolution: drop pixels first, then effects, and only if the player has not chosen a quality
 const perf = { t: 0, n: 0, skip: 90 };
-function adapt(ms) { if (Q.auto || Q.fixed || document.hidden || paused) return; if (perf.skip > 0) { perf.skip--; return; } perf.t += ms; if (++perf.n < 75) return; const avg = perf.t / perf.n; perf.t = perf.n = 0; if (avg < 21) return; if (R.pr > 1.05) { R.pr = Math.max(1, R.pr - 0.35); R.renderer.setPixelRatio(R.pr); resize(); perf.skip = 40; } else if (R.quality !== 'low' && S.autoQ !== false && avg > 24) { S.quality = 'low'; persist(); setQuality('low'); updateGlow(); perf.skip = 120; } }
+function adapt(ms) { if (Q.auto || Q.fixed || document.hidden || paused) return; if (perf.skip > 0) { perf.skip--; return; } perf.t += ms; if (++perf.n < 75) return; const avg = perf.t / perf.n; perf.t = perf.n = 0; if (avg < 21) return; if (R.pr > 1.05) { R.pr = Math.max(1, R.pr - 0.35); R.renderer.setPixelRatio(R.pr); resize(); perf.skip = 40; } else if (R.quality !== 'low' && S.autoQ !== false && avg > 24) { S.quality = 'low'; persist(); setQuality('low'); updateGlow(glow); perf.skip = 120; } }
 let last = performance.now(), fpsN = 0, fpsT = 0;
 function frame(now) {
   requestAnimationFrame(frame); const raw = Math.max(0, now - last); last = now; fpsN++; fpsT += raw; if (fpsT > 1000) { window.__fps = Math.round(fpsN * 1000 / fpsT); fpsN = fpsT = 0; }
@@ -195,6 +202,7 @@ function advance(dt, draw) {
   if (paused) { if (resumeT > 0) { const b = Math.ceil(resumeT * 2); resumeT -= dt; const a = Math.ceil(resumeT * 2); if (b !== a || !resumeT0) { resumeT0 = true; if (resumeT > 0) { UI.pop(String(Math.max(1, a))); A.sfx('tick'); } } if (resumeT <= 0) { paused = false; resumeT0 = false; } } }
   if (!paused) { slow = damp(slow, 1, 3, dt); tNow += dt * slow; if (inRun()) simulate(dt * slow); }
   if (game.mode === 'menu') drawMenuScene(dt); else if (game.mode !== 'over') drawRun(paused ? 0 : dt * slow);
+  if (Math.abs(lights - glow) > 0.004) { glow = damp(glow, lights, 3, dt); updateGlow(glow); }
   fx.update(paused ? 0 : dt, cam); if (draw) renderFrame(paused ? 0 : dt);
 }
 let resumeT0 = false;

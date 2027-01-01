@@ -150,6 +150,8 @@ export function initMaterials() {
   M.pine = std({ roughness: 0.88, vertexColors: true }, 'pine');
   M.window = std({ map: TEX.window, emissiveMap: TEX.windowE, emissive: '#ffffff', emissiveIntensity: 1, roughness: 0.4, vertexColors: true }, 'window'); glowMats.push([M.window, 1.15]);
   M.lamp = std({ color: '#fff4cf', emissive: '#ffd27a', emissiveIntensity: 2, roughness: 0.4, vertexColors: true }, 'lamp'); glowMats.push([M.lamp, 2.4]);
+  // a lit room seen through a big opening: warm, but the eye still reads what stands in front of it
+  M.room = std({ color: '#ffffff', emissive: '#ff9d3a', emissiveIntensity: 0.4, roughness: 0.8, vertexColors: true }, 'room'); glowMats.push([M.room, 0.46]);
   M.banner = std({ map: TEX.banner, roughness: 0.75, side: THREE.DoubleSide }, 'banner');
   M.stripes = std({ map: TEX.stripes, roughness: 0.55 }, 'stripes');
   M.ice = std({ map: TEX.ice, color: '#a9dcf7', roughness: 0.08, metalness: 0.0, envMapIntensity: 1.6, transparent: true, opacity: 0.92 }, 'ice', rim('0.2, 0.45, 0.8', '1.2'));
@@ -162,9 +164,10 @@ export function initMaterials() {
   M.bulbs.userData.key = 'bulbs';
   return M;
 }
-export function updateGlow() {
-  for (const [m, base] of glowMats) m.emissiveIntensity = base * GLOW.value;
-  if (M.bulbs) M.bulbs.opacity = Math.min(1, 0.55 + 0.25 * GLOW.value);
+/** `up` lifts every window and lantern: each delivery of the run lights the valley a little more */
+export function updateGlow(up = 0) {
+  for (const [m, base] of glowMats) m.emissiveIntensity = base * GLOW.value * (1 + up * 0.75);
+  if (M.bulbs) M.bulbs.opacity = Math.min(1, 0.55 + 0.25 * GLOW.value + up * 0.2);
   if (M.snowV) { M.snowV.color.set(R.T.snow); M.track.color.set(R.T.track); }
   if (M.coin) M.coin.emissiveIntensity = R.tod === 'night' ? 0.45 : 0.22;
 }
