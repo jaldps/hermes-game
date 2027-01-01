@@ -9,7 +9,7 @@ export const FISH = [
   { id: 'mullet',  band: [8, 30],   n: 9,  school: 1, len: 0.5,  coins: 4, smell: 0.9, weight: 0.8, str: 1.0, speed: 2.2, flee: 2.3, calm: 1.5 },
   { id: 'snapper', band: [22, 50],  n: 8,  school: 1, len: 0.75, coins: 14, smell: 1.4, weight: 1.3, str: 1.9, speed: 2.9, flee: 2.7, calm: 1.4 },
   { id: 'grouper', band: [40, 72],  n: 5,  school: 1, len: 1.15, coins: 48, smell: 2.1, weight: 2.3, str: 3.2, speed: 2.2, flee: 2.2, calm: 1.6 },
-  { id: 'squid',   band: [7, 40],   n: 9,  school: 1, len: 0.6,  coins: 20, smell: 0.7, weight: 0.7, str: 1.0, speed: 3.1, flee: 2.4, calm: 1.2, night: true },   // only after dark, and it glows
+  { id: 'squid',   band: [7, 40],   n: 6,  school: 1, len: 0.6,  coins: 9, smell: 1.1, weight: 0.7, str: 1.0, speed: 3.1, flee: 2.4, calm: 1.2, night: true },   // only after dark, and it glows
 ];
 export const LUCK = { chance: 0.07, mult: 4 };            // a fish with a surprise in its belly (it shines a little)
 
@@ -46,11 +46,11 @@ export const noLevels = () => Object.fromEntries(UPGRADES.map((u) => [u.id, 0]))
 
 // ------------------------------------------------------------------ the island
 export const DAY = { perSecond: 5 / 60, dawn: 6, dusk: 19, start: 7, warn: 17.2 };   // one second at sea = five minutes of daylight; time stands still at the camp
-export const NIGHT = { aware: 1.45, coins: 1.5, sight: 0.7 };
-export const NEED = { food: 3.1, perLevel: 0.07, water: 3.6, asleep: 0.5, good: 65, low: 25 };   // points per hour, out of 100
+export const NIGHT = { aware: 2.1, coins: 1.25, sight: 0.7 };
+export const NEED = { food: 4.4, perLevel: 0.1, water: 5.6, asleep: 0.5, good: 65, low: 25 };   // points per hour, out of 100
 export const MEAT = { sardine: 7, mullet: 13, snapper: 24, grouper: 48, squid: 16 };
-export const WOOD = { pieces: 6, band: [3, 30], dawn: 2 };
-export const RUN = { perDay: 0.03, max: 0.6 };             // every day alive in a row pays a little more
+export const WOOD = { pieces: 9, band: [3, 30], dawn: 1 };
+export const RUN = { perDay: 0.02, max: 0.5 };             // every day alive in a row pays a little more
 export const RAIN = { chance: 0.3, maxDry: 4, first: 2, hours: [2.5, 5] };
 // tank: how much drinking water fits · drip: points per real minute, also while the game is closed · stoke: what one piece of wood gives
 export const STILL = [{ tank: 22, drip: 11 }, { tank: 45, drip: 17 }, { tank: 90, drip: 26 }, { tank: 170, drip: 42 }];

@@ -29,13 +29,17 @@ function speciesGeometry(id) {
   if (id === 'sardine') { const back = [0.1, 0.3, 0.45], side = [0.85, 0.93, 0.98]; return join([body(fishProfile(0.075, 0.115), (t, u) => mix(side, back, (u - 0.1) * 2.4)), tail(0.16, [0.35, 0.5, 0.55], [0.6, 0.7, 0.7]), fin([[0.1, 0.04], [0.2, -0.05], [0.09, -0.12]], [0.3, 0.45, 0.5]), ...pect([0.6, 0.7, 0.7], -0.02, 0.22, 0.13), ...eyes(0.055, 0.02, 0.37, 0.022)]); }
   if (id === 'mullet') { const back = [0.27, 0.33, 0.2], side = [0.82, 0.8, 0.62]; return join([body(fishProfile(0.1, 0.13), (t, u) => mix(mix(side, back, (u + 0.1) * 1.7), [0.95, 0.72, 0.2], t > 0.72 ? 0.5 : 0)), tail(0.19, [0.75, 0.6, 0.2], [0.95, 0.8, 0.3]), fin([[0.1, 0.12], [0.24, 0.02], [0.11, -0.05]], [0.55, 0.5, 0.25]), fin([[0.09, -0.12], [0.18, -0.2], [0.08, -0.26]], [0.55, 0.5, 0.25]), ...pect([0.8, 0.65, 0.3], -0.02, 0.2, 0.17), ...eyes(0.075, 0.025, 0.36, 0.024)]); }
   if (id === 'snapper') { const back = [0.72, 0.1, 0.07], side = [0.98, 0.5, 0.36]; return join([body(fishProfile(0.105, 0.205), (t, u) => mix(mix(side, back, (u + 0.25) * 1.5), [1, 0.86, 0.78], -u * 1.6 - 0.5)), tail(0.24, [0.8, 0.14, 0.08], [0.45, 0.03, 0.03]), fin([[0.17, 0.2], [0.33, 0.1], [0.3, -0.12], [0.22, -0.3], [0.12, -0.3]], [0.8, 0.14, 0.08], 0, [0, 0, 0], 0.012, [1, 0.5, 0.3]), fin([[-0.12, -0.12], [-0.27, -0.2], [-0.1, -0.3]], [0.85, 0.25, 0.15]), ...pect([1, 0.55, 0.4], -0.04, 0.2, 0.2), ...eyes(0.082, 0.05, 0.34, 0.03)]); }
+  if (id === 'squid') {
+    const back = [0.72, 0.3, 0.42], side = [0.95, 0.78, 0.82], arms = []; for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, l = i % 4 ? 0.26 : 0.42; arms.push(fin([[-0.016, 0], [0.016, 0], [0.012, -l * 0.6], [0.03, -l], [-0.012, -l * 0.7]], side, a, [Math.sin(a) * 0.035, Math.cos(a) * 0.035, -0.16], 0.012, back)); }
+    return join([body((t) => { const k = t < 0.5 ? Math.pow(Math.sin(t / 0.5 * 1.57), 0.75) : t < 0.58 ? 0.72 : 0.66 * Math.max(0.05, 1 - (t - 0.58) * 9); return [0.1 * k, 0.09 * k]; }, (t, u) => mix(side, back, u * 0.6 + 0.4 + Math.sin(t * 70) * Math.sin(u * 9) * 0.35)), fin([[0, 0.48], [0.2, 0.34], [0.03, 0.18]], back, 1.57, [0, 0, 0], 0.012, side), fin([[0, 0.48], [0.2, 0.34], [0.03, 0.18]], back, -1.57, [0, 0, 0], 0.012, side), ...arms, ...eyes(0.062, 0.02, -0.07, 0.03)]);
+  }
   const back = [0.2, 0.15, 0.09], side = [0.5, 0.38, 0.22]; return join([body((t) => { const [w, h] = fishProfile(0.155, 0.2, 0.24)(t); return [w, h]; }, (t, u) => { const spot = Math.sin(t * 41) * Math.sin(u * 7 + t * 23) > 0.35 ? 0.55 : 0; return mix(mix(side, back, (u + 0.3) * 1.3), [0.88, 0.76, 0.5], spot + (u < -0.5 ? 0.45 : 0)); }, 30, 20), fin([[0.06, -0.4], [0.17, -0.58], [0.1, -0.66], [0, -0.68], [-0.1, -0.66], [-0.17, -0.58], [-0.06, -0.4]], [0.35, 0.26, 0.15], 0, [0, 0, 0], 0.02, [0.15, 0.1, 0.06]), fin([[0.16, 0.22], [0.31, 0.14], [0.27, -0.1], [0.3, -0.28], [0.1, -0.34]], [0.35, 0.26, 0.15], 0, [0, 0, 0], 0.02, [0.15, 0.1, 0.06]), fin([[-0.12, -0.15], [-0.25, -0.24], [-0.1, -0.33]], [0.35, 0.26, 0.15]), ...pect([0.55, 0.42, 0.25], -0.05, 0.2, 0.22), ...eyes(0.105, 0.07, 0.35, 0.028)]);
 }
 const WIGGLE = (amp, freq) => `float tl=clamp(.32-position.z,0.,1.); float ph=uTime*${freq.toFixed(1)}-position.z*5.+float(gl_InstanceID)*1.9; transformed.x+=sin(ph)*${amp.toFixed(3)}*tl*tl;`;
 export const FISH_SCALE = 2.2;      // drawn bigger than real so they read on a phone
 export class FishView {
   constructor(scene, sim) {
-    this.sets = FISH.map((F, k) => { const g = speciesGeometry(F.id), m = submerge(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.12, side: THREE.DoubleSide }), WIGGLE(0.34, 9 - k * 1.5)); const im = new THREE.InstancedMesh(g, m, F.n + 1); im.castShadow = true; im.frustumCulled = false; scene.add(im); return im; });
+    this.sets = FISH.map((F, k) => { const g = speciesGeometry(F.id), m = submerge(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.12, side: THREE.DoubleSide }), WIGGLE(F.night ? 0.12 : 0.34, 9 - k * 1.5)); if (F.night) { m.emissive = new THREE.Color(0x2fb8ff); m.emissiveIntensity = 0.75; } const im = new THREE.InstancedMesh(g, m, F.n + 1); im.castShadow = true; im.frustumCulled = false; scene.add(im); return im; });
     this.M = new THREE.Matrix4(); this.E = new THREE.Euler(); this.Q = new THREE.Quaternion(); this.P = new THREE.Vector3(); this.S = new THREE.Vector3(); this.age = new Map();
   }
   update(sim, t, bed) {
@@ -69,43 +73,10 @@ export class SharkView {
 // ------------------------------------------------------------------ the castaway
 const SK = (c) => submerge(new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 }));
 function limb(r0, r1, r2, l) { const p = [[0, r0 * 0.95], [r0 * 0.6, r0 * 0.78], [r0 * 0.93, r0 * 0.38], [r0, -0.03], [r1, -l * 0.38], [(r1 + r2) / 2, -l * 0.72], [r2, -l * 0.96], [r2 * 0.7, -l - 0.01], [0, -l - 0.018]]; return new THREE.LatheGeometry(p.reverse().map(([r, y]) => new THREE.Vector2(r, y)), 14); }
-export class Castaway {
-  constructor(scene) { this.root = new THREE.Group(); this.root.rotation.order = 'YXZ'; scene.add(this.root); this.ph = 0; this.swim = 0; this.build('m', 0); }
-  /** who: 'm' man | 'f' woman. power: 0..1, grows with the strength upgrades. */
-  build(who, power = 0) {
-    const key = who + power.toFixed(2); if (this.key === key) return; this.key = key; this.root.clear();
-    const f = who === 'f', skin = SK(f ? 0xd39b74 : 0xc98d66), hair = SK(f ? 0x2c1a10 : 0x3a2415), cloth = SK(f ? 0xd8643c : 0x3f6c8c), rope = SK(0xcdb98a), P = power, mesh = (g, m, par, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; par.add(o); return o; }, grp = (par, x, y, z) => { const o = new THREE.Group(); o.position.set(x, y, z); par.add(o); return o; };
-    const ring = (list, sq) => { const g = new THREE.LatheGeometry(list.map(([r, y]) => new THREE.Vector2(r, y)), 22); g.scale(1, 1, sq); return g; };
-    this.hips = grp(this.root, 0, 0, 0); const sh = (f ? 0.168 : 0.2) + P * 0.045, wa = f ? 0.118 : 0.142, hp = f ? 0.172 : 0.155;
-    this.torso = grp(this.hips, 0, 0.02, 0);
-    mesh(ring([[0, -0.1], [hp * 0.9, -0.08], [hp, 0.0], [wa, 0.17], [wa * 1.04, 0.23], [sh * 0.84, 0.36], [sh * 0.93, 0.44], [sh * 0.8, 0.5], [sh * 0.45, 0.535], [0.062, 0.555], [0.056, 0.63], [0, 0.63]], 0.64 + P * 0.06), skin, this.torso);
-    if (f) mesh(ring([[wa * 1.06, 0.235], [sh * 0.89, 0.37], [sh * 0.9, 0.45], [sh * 0.7, 0.505]], 0.68), cloth, this.torso);
-    mesh(ring([[hp * 0.7, -0.15], [hp * 1.06, -0.1], [hp * 1.07, 0.0], [hp * 0.93, 0.09]], 0.7), cloth, this.torso); mesh(new THREE.TorusGeometry(hp * 0.94, 0.011, 6, 24).rotateX(Math.PI / 2).scale(1, 1, 0.7), rope, this.torso, 0, 0.08, 0);
-    this.head = grp(this.torso, 0, 0.62, 0); const hg = new THREE.SphereGeometry(0.108, 22, 18); hg.scale(0.88, 1.13, 1); mesh(hg, skin, this.head, 0, 0.1, 0.012); mesh(new THREE.ConeGeometry(0.018, 0.045, 8).rotateX(-0.3), skin, this.head, 0, 0.09, 0.12);
-    const dark = SK(0x15100c); for (const s of [-1, 1]) { mesh(new THREE.SphereGeometry(0.0125, 8, 6), dark, this.head, s * 0.037, 0.115, 0.103); mesh(new THREE.SphereGeometry(0.022, 8, 6).scale(0.5, 1, 0.8), skin, this.head, s * 0.096, 0.095, 0); mesh(new THREE.BoxGeometry(0.036, 0.008, 0.012), hair, this.head, s * 0.037, 0.142, 0.103); } mesh(new THREE.SphereGeometry(0.02, 8, 6).scale(1, 0.28, 0.4), SK(0x8d4636), this.head, 0, 0.043, 0.108);
-    const cap = new THREE.SphereGeometry(0.119, 22, 14, 0, 6.2832, 0, 1.75); cap.scale(0.92, 1.1, 1.02); cap.rotateX(-0.52); mesh(cap, hair, this.head, 0, 0.113, -0.006);
-    if (f) { this.tail = grp(this.head, 0, 0.13, -0.1); mesh(new THREE.LatheGeometry([[0, 0], [0.036, -0.03], [0.046, -0.14], [0.03, -0.27], [0, -0.34]].reverse().map(([r, y]) => new THREE.Vector2(r, y)), 10), hair, this.tail); } else { this.tail = null; const beard = new THREE.SphereGeometry(0.1, 18, 10, 0, 6.2832, 1.75, 1.4); beard.scale(0.88, 1.12, 1.02); mesh(beard, hair, this.head, 0, 0.098, 0.016); }
-    const ar = (f ? 0.041 : 0.048) + P * 0.022, lr = (f ? 0.076 : 0.074) + P * 0.014; this.arm = []; this.leg = [];
-    for (const s of [-1, 1]) {
-      const a = grp(this.torso, s * (sh * 0.93), 0.452, 0); mesh(limb(ar * 1.15, ar, ar * 0.76, 0.28), skin, a); const fo = grp(a, 0, -0.27, 0); mesh(limb(ar * 0.82, ar * 0.8, ar * 0.52, 0.25), skin, fo); mesh(new THREE.SphereGeometry(0.042, 10, 8).scale(0.6, 1.4, 1), skin, fo, 0, -0.29, 0); this.arm.push([a, fo]);
-      const l = grp(this.hips, s * hp * 0.54, -0.06, 0); mesh(limb(lr * 1.08, lr, lr * 0.62, 0.43), skin, l); const shorts = f ? 0.1 : 0.27; mesh(new THREE.CylinderGeometry(lr * 1.16, lr * 1.13, shorts, 16, 1, true), cloth, l, 0, -shorts / 2 + 0.01, 0); const k = grp(l, 0, -0.42, 0); mesh(limb(lr * 0.66, lr * 0.7, lr * 0.4, 0.41), skin, k); mesh(new THREE.SphereGeometry(0.05, 10, 8).scale(0.8, 0.55, 1.9), skin, k, 0, -0.43, 0.045); this.leg.push([l, k]);
-    }
-    cloth.side = THREE.DoubleSide;
-  }
-  /** pose: 'stand' | 'swim'. v: speed in m/s */
-  update(dt, pose, { v = 0, x, y, d, dir, sprint = false, fight = false, tired = false, t = 0 }) {
-    const R = this.root, k = Math.min(1, dt * 7); this.swim += ((pose === 'swim' ? 1 : 0) - this.swim) * k; const s = this.swim;
-    this.ph += dt * (fight ? 11 : 2.2 + v * 1.75) * (tired ? 0.7 : 1); const p = this.ph, mv = Math.min(1, v / 1.2) * (fight ? 0.4 : 1);
-    R.position.set(x, s > 0.5 ? -0.13 + Math.sin(p) * 0.03 : y + 0.93, -d); R.scale.setScalar(s > 0.5 ? 1.28 : 1); R.rotation.set(s * (Math.PI / 2 - 0.1 - (1 - mv) * 0.45), Math.PI - dir, 0);
-    this.torso.rotation.set(0, s * Math.sin(p) * 0.34 * mv, s * Math.sin(p) * 0.05 + (1 - s) * Math.sin(t * 1.4) * 0.008); this.head.rotation.set(-s * 0.75 + (1 - s) * (0.02 + Math.sin(t * 0.7) * 0.04), s * Math.max(0, Math.sin(p * 0.5)) * 0.5 * mv + (1 - s) * Math.sin(t * 0.4) * 0.35, 0);
-    for (let i = 0; i < 2; i++) {
-      const sg = i ? 1 : -1, a = p + i * Math.PI, [ua, fo] = this.arm[i], [th, kn] = this.leg[i];
-      // crawl: one arm pulls under the body while the other flies over the water
-      const crawl = a % 6.2832, tread = Math.sin(p * 1.2 + i * 2) * 0.5; ua.rotation.set(s * (mv > 0.15 ? crawl : -1.2 + tread), 0, sg * (s * (0.16 + (1 - mv) * 0.75) + (1 - s) * 0.13)); fo.rotation.set(s * -(0.35 + Math.max(0, Math.sin(a)) * 0.95) * mv - (1 - s) * 0.18, 0, 0);
-      const kick = Math.sin(p * 2.4 + i * Math.PI) * (sprint ? 0.34 : 0.22); th.rotation.set(s * kick, 0, sg * (0.02 + s * 0.05 + (1 - mv) * s * 0.2)); kn.rotation.set(s * Math.max(0, -kick) * 1.1 + 0.03, 0, 0);
-    }
-    if (this.tail) this.tail.rotation.set(s * 1.1 + (1 - s) * 0.2 + Math.sin(p) * 0.1, 0, Math.sin(p * 0.9) * 0.14);
-  }
+/** Wood that floats in: worth the detour, easy to see. */
+export class Driftwood {
+  constructor(scene) { const paint = (t, u) => mix([0.34, 0.22, 0.13], [0.72, 0.55, 0.36], u * 0.5 + 0.5 + Math.sin(t * 60) * 0.12), g = join([body((t) => { const k = 0.8 + Math.sin(t * 17) * 0.12; return [0.075 * k, 0.075 * k, Math.sin(t * 5) * 0.03]; }, paint, 16, 8), fin([[0, 0.02], [0.24, -0.1], [0.25, -0.13], [0, -0.06]], [0.5, 0.36, 0.22], 0.7, [0, 0, 0.1], 0.03)]); const m = submerge(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide })); this.im = new THREE.InstancedMesh(g, m, 24); this.im.castShadow = true; this.im.frustumCulled = false; scene.add(this.im); this.M = new THREE.Matrix4(); this.Q = new THREE.Quaternion(); this.E = new THREE.Euler(); this.P = new THREE.Vector3(); this.S = new THREE.Vector3(1.5, 1.5, 1.5); }
+  update(sim, t) { let n = 0; for (const w of sim.wood) if (w.gone <= 0) this.im.setMatrixAt(n++, this.M.compose(this.P.set(w.x, 0.03 + Math.sin(t * 1.3 + w.rot * 5) * 0.04, -w.d), this.Q.setFromEuler(this.E.set(Math.sin(t + w.rot) * 0.06, w.rot, Math.sin(t * 0.8 + w.rot) * 0.1)), this.S)); this.im.count = n; this.im.instanceMatrix.needsUpdate = true; }
 }
 /** Small pictures of each fish for the menus, taken from the real models. */
 export function fishPictures(renderer, view) {
