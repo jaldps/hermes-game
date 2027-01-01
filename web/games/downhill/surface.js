@@ -21,6 +21,11 @@ C.fog_fragment = `#ifdef USE_FOG
 // our maps keep the height where others keep z, so z is worked out from the other two
 C.normal_fragment_maps = C.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN = vec3(mapN.xy * normalScale, sqrt(max(0.05, 1.0 - dot(mapN.xy, mapN.xy))));');
 
+// soft shadow edge from four fixed samples; the built-in five are turned differently in each pixel, which shows as a fine grid on paint and skin
+C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace(/float phi = interleavedGradientNoise\([^;]*;\s*shadow = \([\s\S]*?\) \* 0\.2;/, `float q = radius * 0.36;
+      shadow = ( texture( shadowMap, vec3( shadowCoord.xy + vec2( - q, - q ), shadowCoord.z ) ) + texture( shadowMap, vec3( shadowCoord.xy + vec2( q, - q ), shadowCoord.z ) )
+        + texture( shadowMap, vec3( shadowCoord.xy + vec2( - q, q ), shadowCoord.z ) ) + texture( shadowMap, vec3( shadowCoord.xy + vec2( q, q ), shadowCoord.z ) ) ) * 0.25;`);
+
 // ------------------------------------------------------------------ lighting: a Lambert base with an optional highlight (gRough, gSpec) and leaves that let light through (gTrans)
 const LIT = C.lights_lambert_pars_fragment.replace(/void RE_Direct_Lambert[\s\S]*?\n\}/, `void RE_Direct_Lambert( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight ) {
     float nl = dot(geometryNormal, directLight.direction), d = saturate(nl);

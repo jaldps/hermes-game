@@ -236,10 +236,10 @@ function setupPost() {
   const scene = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); quad.frustumCulled = false; scene.add(quad);
   R.post = { rt, mat, scene, quad, pick, blur, b1, b2, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1) };
 }
-/** riders throw their shadow with a much lighter version of their mesh (points closer than a few centimetres are joined), unless the picture is a close one */
+/** riders throw their shadow with a much lighter version of their mesh (points closer than a few centimetres are joined; fewer of them when the camera is close) */
 export function cheapShadow(rider) {
-  const m = rider?.mesh; if (!m || m.userData.cheap) return; m.userData.cheap = true; let was = null, light = null, of = null;
-  m.onBeforeShadow = () => { const g = m.geometry; if (R.closeUp || !g.index || !g.attributes.skinIndex) return; if (of !== g) { of = g; light = joined(g, 0.05); } was = g.index; g.index = light; };
+  const m = rider?.mesh; if (!m || m.userData.cheap) return; m.userData.cheap = true; let was = null, light = null, fine = null, of = null;
+  m.onBeforeShadow = () => { const g = m.geometry; if (!g.index || !g.attributes.skinIndex) return; if (of !== g) { of = g; light = fine = null; } was = g.index; g.index = R.closeUp ? fine ||= joined(g, 0.022) : light ||= joined(g, 0.05); };
   m.onAfterShadow = () => { if (was) { m.geometry.index = was; was = null; } };
 }
 function joined(g, cell) {

@@ -16,7 +16,8 @@ export function windMaterial(params, { sway = 0.05, flutter = 0.03, card = false
   delete params.roughness; if (!HI()) delete params.normalMap; const m = new THREE.MeshLambertMaterial(params), soft = params.alphaTest && HI(); if (soft) m.alphaToCoverage = true;
   m.onBeforeCompile = sh => {
     sh.uniforms.uTime = U.uTime;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;' + (board ? ' attribute vec4 aBox;' : ''))   // aBox: half width, height, place in the picture
+      .replace('#include <uv_vertex>', '#include <uv_vertex>' + (board ? '\n vMapUv.x = aBox.z + vMapUv.x * aBox.w;' : ''))
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         #ifdef USE_INSTANCING
           vec3 ip = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
@@ -32,7 +33,7 @@ export function windMaterial(params, { sway = 0.05, flutter = 0.03, card = false
       `);
     if (board) sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `   // a picture of a whole tree that always turns to the lens; lit as if it were round
         float bs = length(instanceMatrix[1].xyz); vec3 bq = (modelMatrix * vec4(ip, 1.0)).xyz, bt = cameraPosition - bq; bt.y = 0.0; bt = normalize(bt); vec3 br = vec3(bt.z, 0.0, -bt.x);
-        float flip = step(0.5, fract(ph * 7.0)) * 2.0 - 1.0; vec3 wp = bq + (br * (position.x * flip + sw * ${sway.toFixed(3)} * position.y) + vec3(0.0, position.y, 0.0)) * bs;
+        float flip = step(0.5, fract(ph * 7.0)) * 2.0 - 1.0, by = position.y * aBox.y - 0.3; vec3 wp = bq + (br * (position.x * aBox.x * flip + sw * ${sway.toFixed(3)} * by) + vec3(0.0, by, 0.0)) * bs;
         vNormal = normalize((viewMatrix * vec4(br * normal.x * flip + vec3(0.0, normal.y, 0.0) + bt * normal.z, 0.0)).xyz); vec4 mvPosition = viewMatrix * vec4(wp, 1.0); gl_Position = projectionMatrix * mvPosition;`);
     if (fade > 0) sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         { float cd = length(vViewPosition); float th = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
@@ -184,11 +185,16 @@ function takePictures(trees) {
   trees.forEach((t, i) => {
     sc.clear(); const ht = t.h * 1.04 + 0.2, hw = ht / 4 > t.rad ? ht / 4 : t.rad; if (t.trunk) sc.add(new THREE.Mesh(t.trunk, flat(t.bark, 0))); sc.add(new THREE.Mesh(t.cards, flat(t.leaf, 0.4)));
     const cam = new THREE.OrthographicCamera(-hw, hw, ht - 0.3, -0.3, 0.1, 100); cam.position.set(0, 0, 50); cam.updateMatrixWorld(); rt.viewport.set(i * SHOT.w, 0, SHOT.w, SHOT.h); rt.scissor.set(i * SHOT.w, 0, SHOT.w, SHOT.h); rt.scissorTest = true; r.setRenderTarget(rt); r.render(sc, cam);
-    const g = new THREE.PlaneGeometry(hw * 2, ht, 2, 3); g.translate(0, ht / 2 - 0.3, 0); const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv; for (let j = 0; j < p.count; j++) { const x = p.getX(j) / hw, y = p.getY(j) / ht; n.setXYZ(j, x * 0.85, 0.3 + y * 0.45, 0.55); uv.setX(j, (i + 0.004 + uv.getX(j) * 0.992) / trees.length); } boards.push(colorize(g, [1, 1, 1]));
+    boards.push([hw, ht, (i + 0.004) / trees.length, 0.992 / trees.length]);
   });
   const px = new Uint8Array(W * SHOT.h * 4); r.readRenderTargetPixels(rt, 0, 0, W, SHOT.h, px); r.setRenderTarget(null); r.setClearColor(keepC, keepA); r.autoClear = auto; rt.dispose(); mats.forEach((m) => m.dispose());
   for (let i = 0; i < px.length; i += 4) { const a = px[i + 3]; if (a > 0 && a < 255) for (let k = 0; k < 3; k++) px[i + k] = Math.min(255, px[i + k] * 255 / a); }   // soft edges were mixed with the empty background
   return { map: cutout(new Uint8ClampedArray(px.buffer), W, SHOT.h), boards };
+}
+/** one card for a whole mixed group of tree pictures: boxes[i] says which picture tree i shows, and how big */
+export function boardGeo(boxes) {
+  const g = new THREE.PlaneGeometry(2, 1, 2, 3); g.translate(0, 0.5, 0); const p = g.attributes.position, n = g.attributes.normal; for (let j = 0; j < p.count; j++) n.setXYZ(j, p.getX(j) * 0.85, 0.3 + p.getY(j) * 0.45, 0.55);
+  colorize(g, [1, 1, 1]); g.setAttribute('aBox', new THREE.InstancedBufferAttribute(new Float32Array(boxes.flat()), 4)); const h = Math.max(...boxes.map((b) => b[1])); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, h / 2, 0), h * 0.75); return g;
 }
 
 // ------------------------------------------------------------------ material sets per biome

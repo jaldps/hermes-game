@@ -7,7 +7,7 @@ import { nearest, trackY, lerpArr } from './track.js';
 import { heightAt, addOccluder, U } from './terrain.js';
 import { woodTexture, woodMap, tapeTexture, bannerTexture, houseTexture, houseMap, plasterTexture, plasterMap, domeTexture, barkTexture, rockTexture, rockMap, flagTexture } from './textures.js';
 import { R as VIEW } from './render.js';
-import { windMaterial } from './foliage.js';
+import { windMaterial, boardGeo } from './foliage.js';
 
 const mergeGeometries = arr => mergeRaw(arr.map(g => g.index ? g.toNonIndexed() : g));
 const CH = 100;
@@ -148,7 +148,7 @@ export function buildScenery(scene, T, bio, biomeId, S, P, seed) {
     if (!S.far) { for (let k = 0; k < 2; k++) { const v = (c + k) % 2, l = all.filter((p) => p.v % 2 === k), by2 = l.filter((p) => p.d < 45); out.meshes.push(inst(scene, S.trees[v].trunk, S.cactusMat, by2, grow, { lod: near }), inst(scene, S.slim[v].trunk, S.cactusMat, by2, grow, { lod: far, shadow: false }), inst(scene, S.slim[v].trunk, S.cactusMat, l.filter((p) => p.d >= 45), grow, { shadow: false })); } }
     else {
       // detailed trees stand by the road and cast shadows; behind them, and wherever the road is still far off, stand pictures of the same trees
-      const close = (p) => p.d < p.tw + 11, kind = (k) => (c + k) % S.trees.length, pic = (geo, list, opts) => out.meshes.push(inst(scene, geo, S.farMat, list, grow, { shadow: false, receive: false, color: colTree, ...opts })), sun = (p, col) => col.setScalar(0.85 + p.tint * 0.3);
+      const close = (p) => p.d < p.tw + 11, kind = (k) => (c + k) % S.trees.length, shots = [[], []], pic = (box, list, opts = {}) => { for (const p of list) shots[opts.lod ? 1 : 0].push({ p, box, color: opts.color || colTree }); }, sun = (p, col) => col.setScalar(0.85 + p.tint * 0.3);
       for (let k = 0; k < 2; k++) {
         const list = all.filter((p) => p.v % 2 === k), by2 = list.filter(close), tg = S.trees[kind(k)], tm = biomeId === 'autumn' && kind(k) === 1 ? S.birchMat : S.trunkMat;
         out.meshes.push(inst(scene, tg.trunk, tm, by2, grow, { lod: near }), inst(scene, tg.cards, S.cardMat, by2, grow, { lod: near, color: colTree })); pic(S.far[kind(k)], by2, { lod: far });
@@ -156,6 +156,7 @@ export function buildScenery(scene, T, bio, biomeId, S, P, seed) {
       pic(S.far[kind(0)], all.filter((p) => !close(p) && p.v % 2 === 0)); pic(S.far[kind(1)], all.filter((p) => !close(p) && p.v % 2 === 1));
       if (S.pines) { const l = pines.filter(close); out.meshes.push(inst(scene, S.pines[0].trunk, S.trunkMat, l, grow, { lod: near }), inst(scene, S.pines[0].cards, S.pineCard, l, grow, { lod: near })); pic(S.far[S.farPine], l, { lod: far, color: sun }); pic(S.far[S.farPine], pines.filter((p) => !close(p)), { color: sun }); }
       if (S.cypress) { const v = c % 2, l = cyp.filter((p) => p.d < p.tw + 16); out.meshes.push(inst(scene, S.cypress[v].trunk, S.trunkMat, l, grow, { lod: near }), inst(scene, S.cypress[v].cards, S.cypMat, l, grow, { lod: near })); pic(S.far[S.farCyp + v], l, { lod: far, color: sun }); pic(S.far[S.farCyp + v], cyp.filter((p) => p.d >= p.tw + 16), { color: sun }); }
+      shots.forEach((l, k) => { if (l.length) out.meshes.push(inst(scene, boardGeo(l.map((q) => q.box)), S.farMat, l, (q, m) => grow(q.p, m), { shadow: false, receive: false, color: (q, col) => q.color(q.p, col), lod: k ? far : undefined })); });
     }
     if (S.bougMat) out.meshes.push(inst(scene, S.bush.cards, S.bougMat, by(P.boug, c), p => place(p, p.sc * 1.3, p.rot, 0.1)));
     out.meshes.push(inst(scene, S.bush.cards, S.bushMat, by(P.bushes, c), p => place(p, p.sc, p.rot, 0.1), { small: true,
@@ -366,7 +367,7 @@ function buildProps(scene, T, bio, biomeId, P, R, out, seed) {
   for (let c = 0; c < nCh; c++) for (const key in G[c]) {
     const geo = mergeGeometries(G[c][key].map(g => { for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(a)) g.deleteAttribute(a); if (key !== 'post' && key !== 'cloth' && g.attributes.color) g.deleteAttribute('color'); return g; }));
     if (!geo) continue;
-    const m = new THREE.Mesh(geo, mats[key]); m.castShadow = key !== 'water' && key !== 'tape'; m.receiveShadow = true; m.matrixAutoUpdate = false;
+    const m = new THREE.Mesh(geo, mats[key]); m.castShadow = key !== 'water' && key !== 'tape'; m.receiveShadow = true; m.matrixAutoUpdate = false; m.userData.small = key === 'cloth' || key === 'metal' || key === 'tape';
     scene.add(m); out.meshes.push(m);
   }
   // flags
