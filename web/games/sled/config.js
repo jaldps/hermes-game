@@ -18,11 +18,11 @@ export const FLOW_TIME = 5, FLOW_MAX = 10;   // skill combo: seconds to keep it 
 export const speedAt = (t) => SPEED0 + (SPEEDMAX - SPEED0) * (1 - Math.exp(-t / SPEED_TAU));
 // power-ups: what each upgrade level gives (seconds; for the shield, seconds of safety after it breaks)
 export const POWERS = [
-  { id: 'magnet', name: 'Magnet', does: 'Pulls coins in', v: [11, 13, 15, 18, 22] },
-  { id: 'shield', name: 'Ice shield', does: 'Safe after it breaks', v: [1.5, 2, 2.5, 3.2, 4] },
-  { id: 'x2', name: 'Double score', does: 'Every point twice', v: [14, 17, 20, 24, 30] },
-  { id: 'kite', name: 'Kite', does: 'Glide above it all', v: [8, 9, 10, 11.5, 13] },
-  { id: 'boots', name: 'Super jump', does: 'Leap onto wagons', v: [12, 14, 17, 20, 25] },
+  { id: 'magnet', name: 'Magnet', does: 'Pulls coins', v: [11, 13, 15, 18, 22] },
+  { id: 'shield', name: 'Ice shield', does: 'Safe after a hit', v: [1.5, 2, 2.5, 3.2, 4] },
+  { id: 'x2', name: 'Double score', does: 'For', v: [14, 17, 20, 24, 30] },
+  { id: 'kite', name: 'Kite', does: 'Glide for', v: [8, 9, 10, 11.5, 13] },
+  { id: 'boots', name: 'Super jump', does: 'High leaps', v: [12, 14, 17, 20, 25] },
 ];
 export const UP_COST = [350, 1100, 3000, 8000];
 export const powerTimes = (up = {}) => Object.fromEntries(POWERS.map((p) => [p.id, p.v[up[p.id] || 0]]));
@@ -39,10 +39,10 @@ export const CHARACTERS = [
 ];
 // each sled rides differently: speed, gravity in the air and how long the yeti stays close after a slip
 export const SLEDS = [
-  { id: 'classic', name: 'Toboggan',      price: 0,    wood: '#c98a4e', trim: '#8a5a2e', runner: '#d23b3b', glow: null, speed: 1, grav: 1, chase: 1, dist: 1, perk: 'All-rounder', stats: ['Speed 100%', 'Jump 0.6 s', 'Yeti 7.5 s'] },
-  { id: 'racer',   name: 'Red Racer',     price: 900,  wood: '#e03a3a', trim: '#ffffff', runner: '#ffd34a', glow: null, speed: 1.08, grav: 1, chase: 1, dist: 1.25, perk: 'Fast: +25% distance score', stats: ['Speed 108%', 'Jump 0.6 s', 'Yeti 7.5 s'] },
-  { id: 'glacier', name: 'Glacier Board', price: 2500, wood: '#8fe3ff', trim: '#e8fbff', runner: '#4fc3ff', glow: '#5fd8ff', speed: 1, grav: 1, chase: 0.6, dist: 1, perk: 'Steady: shakes the yeti sooner', stats: ['Speed 100%', 'Jump 0.6 s', 'Yeti 4.5 s'] },
-  { id: 'comet',   name: 'Golden Comet',  price: 5000, wood: '#ffcc3d', trim: '#fff1b8', runner: '#ff7a1a', glow: '#ffb02e', speed: 1, grav: 0.78, chase: 1, dist: 1, perk: 'Glider: longer, higher jumps', stats: ['Speed 100%', 'Jump 0.8 s', 'Yeti 7.5 s'] },
+  { id: 'classic', name: 'Toboggan',      price: 0,    wood: '#c98a4e', trim: '#8a5a2e', runner: '#d23b3b', glow: null, speed: 1, grav: 1, chase: 1, dist: 1, perk: 'All-rounder', stats: ['Speed 100%', 'Jump 0.6 s', 'Chase 7.5 s'] },
+  { id: 'racer',   name: 'Red Racer',     price: 900,  wood: '#e03a3a', trim: '#ffffff', runner: '#ffd34a', glow: null, speed: 1.08, grav: 1, chase: 1, dist: 1.25, perk: 'Fast: +25% distance score', stats: ['Speed 108%', 'Jump 0.6 s', 'Chase 7.5 s'] },
+  { id: 'glacier', name: 'Glacier Board', price: 2500, wood: '#8fe3ff', trim: '#e8fbff', runner: '#4fc3ff', glow: '#5fd8ff', speed: 1, grav: 1, chase: 0.6, dist: 1, perk: 'Steady: shakes the yeti sooner', stats: ['Speed 100%', 'Jump 0.6 s', 'Chase 4.5 s'] },
+  { id: 'comet',   name: 'Golden Comet',  price: 5000, wood: '#ffcc3d', trim: '#fff1b8', runner: '#ff7a1a', glow: '#ffb02e', speed: 1, grav: 0.78, chase: 1, dist: 1, perk: 'Glider: longer, higher jumps', stats: ['Speed 100%', 'Jump 0.8 s', 'Chase 7.5 s'] },
 ];
 export const MISSIONS = [
   { k: 'coins',   n: [60, 150, 300, 500],     t: 'Collect {n} coins in one run' },

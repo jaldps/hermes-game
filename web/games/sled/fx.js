@@ -31,7 +31,7 @@ export class FX {
     this.snow.frustumCulled = false; scene.add(this.snow);
     const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 4, 32, 32, 31); gr.addColorStop(0, 'rgba(20,30,70,.6)'); gr.addColorStop(1, 'rgba(20,30,70,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
     this.blob = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.3).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false })); this.blob.renderOrder = 2; scene.add(this.blob);
-    this.shade = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.5).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: yetiShade(), transparent: true, depthWrite: false, fog: false })); this.shade.renderOrder = 2; this.shade.visible = false; scene.add(this.shade);
+    this.shade = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 1.15).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: yetiShade(), transparent: true, depthWrite: false, fog: false })); this.shade.renderOrder = 2; this.shade.visible = false; scene.add(this.shade);
     this.arrowTex = laneArrows(); const lg = new THREE.PlaneGeometry(1.75, 90, 1, 30).rotateX(-Math.PI / 2).translate(0, 0.045, -45), lm = curved(new THREE.MeshBasicMaterial({ map: this.arrowTex, transparent: true, depthWrite: false, fog: false })); lm.userData.key = 'arrows';
     this.lanes = [0, 1].map(() => { const m = new THREE.Mesh(lg, lm); m.frustumCulled = false; m.renderOrder = 1; m.visible = false; scene.add(m); return m; });
     // the gate that stands where the longest run so far ended
