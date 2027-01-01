@@ -374,30 +374,40 @@ function drawBirds(P, camX) {
   if (SPECIES === 2) { mix(P.bird, [250, 246, 238], 0.75, _a); col = _a; }
   else if (SPECIES === 3) { mix(P.bird, [255, 210, 140], 0.6, _a); col = _a; }
   else if (SPECIES === 1) { mix(P.bird, [30, 40, 90], 0.35, _a); col = _a; }
-  c.fillStyle = css(col);
-  c.beginPath();
-  for (const b of F.birds) {
-    if (b.isLead) continue;
-    // Slightly open the natural formation without changing its simulation or silhouette style.
-    const x = (F.cx + (b.x - F.cx) * 1.45 - camX) * s, y = (F.cy + (b.y - F.cy) * 1.45) * s;
-    if (x < -20 || x > V.w + 20) continue;
-    if (!b.alive) { if (b.die > 1.2) continue; c.save(); c.globalAlpha = 1 - b.die / 1.2; }
-    const L = 3.05 * s * b.sz * (SPECIES === 2 ? 1.15 : 1);
-    birdPath(x, y, b.alive ? angOf(b) : b.rot, b.alive ? wingOf(b) : 0.3, L);
-    if (!b.alive) { c.fill(); c.restore(); c.beginPath(); }
-    if ((night || SPECIES === 3) && b.alive && (b.ox * 7 | 0) % 3 === 0) glowPush(F.cx + (b.x - F.cx) * 1.45 - camX, F.cy + (b.y - F.cy) * 1.45, 0.9, 0.35, SPECIES === 3 ? LANT : null);
+  // Depth: a third of the flock flies a little farther away (small, hazy), the rest near (larger, crisp).
+  // Positions are never altered: every bird is drawn exactly where it can collide.
+  const big = SPECIES === 2 ? 1.15 : 1, lw = Math.max(0.8, 0.2 * s);
+  mix(col, P.fog, 0.34, _d);
+  for (let far = 1; far >= 0; far--) {
+    c.fillStyle = far ? css(_d) : css(col);
+    c.beginPath();
+    for (const b of F.birds) {
+      if (b.isLead || !b.alive || (b.sz < 0.95 ? 1 : 0) !== far) continue;
+      const x = (b.x - camX) * s, y = b.y * s;
+      if (x < -20 || x > V.w + 20) continue;
+      birdPath(x, y, angOf(b), wingOf(b), (far ? 2.35 : 3.0) * s * b.sz * big);
+      if ((night || SPECIES === 3) && (b.ox * 7 | 0) % 3 === 0) glowPush(b.x - camX, b.y, 0.9, 0.35, SPECIES === 3 ? LANT : null);
+    }
+    // A fine sun-side edge keeps the swarm legible across both bright skies and dark silhouettes.
+    c.strokeStyle = css(P.rim, far ? 0.3 : 0.6); c.lineWidth = lw; c.lineJoin = 'round';
+    c.stroke(); c.fill();
   }
-  // A fine sun-side edge keeps the swarm legible across both bright skies and dark silhouettes.
-  c.strokeStyle = css(P.rim, 0.68); c.lineWidth = Math.max(1, 0.36 * s); c.lineJoin = 'round';
-  c.stroke(); c.fill();
+  // fallen birds fade on their own; the living never do
+  c.fillStyle = css(col);
+  for (const b of F.birds) {
+    if (b.alive || b.die > 1.2) continue;
+    const x = (b.x - camX) * s; if (x < -20 || x > V.w + 20) continue;
+    c.globalAlpha = 1 - b.die / 1.2; c.beginPath(); birdPath(x, b.y * s, b.rot, 0.3, 2.8 * s * b.sz * big); c.fill();
+  }
+  c.globalAlpha = 1;
   // lead bird: pale with a warm rim
   const Lb = F.lead;
   if (Lb && Lb.alive) {
-    const x = (F.cx + (Lb.x - F.cx) * 1.45 - camX) * s, y = (F.cy + (Lb.y - F.cy) * 1.45) * s;
+    const x = (Lb.x - camX) * s, y = Lb.y * s;
     mix([255, 247, 236], P.rim, 0.25, _b);
-    c.fillStyle = css(_b); c.beginPath(); birdPath(x, y, angOf(Lb), wingOf(Lb), 3.55 * s);
-    c.strokeStyle = css(P.rim, 0.78); c.lineWidth = Math.max(1.2, 0.44 * s); c.lineJoin = 'round'; c.stroke(); c.fill();
-    glowPush((F.cx + (Lb.x - F.cx) * 1.45) - camX, F.cy + (Lb.y - F.cy) * 1.45, 3.0, 0.42);
+    c.fillStyle = css(_b); c.beginPath(); birdPath(x, y, angOf(Lb), wingOf(Lb), 3.7 * s);
+    c.strokeStyle = css(P.rim, 0.78); c.lineWidth = Math.max(1, 0.3 * s); c.lineJoin = 'round'; c.stroke(); c.fill();
+    glowPush(Lb.x - camX, Lb.y, 3.0, 0.42);
   }
 }
 function drawRibbon(P, camX) {

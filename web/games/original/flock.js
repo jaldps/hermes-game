@@ -10,11 +10,14 @@ export const F = {
 };
 function mkAnchor() { return { x: 70, y: 45, vx: 0, vy: 0 }; }
 const RIB = 34;
+// How open the formation flies. What is drawn is exactly what is simulated.
+const OPEN = 1.25, SEP = 2.4;
+export const TIGHT = 7.2; // neighbour radius: birds this close count as "together" for hawks
 
 function newBird(x, y, rng) {
   const a = rng() * 6.283, r = Math.sqrt(rng());
   return { x, y, vx: 0, vy: 0, ox: Math.cos(a) * r, oy: Math.sin(a) * r, g: 0, alive: true, die: 0, ph: rng() * 6.28,
-    fs: 13 + rng() * 6, k: 2.6 + rng() * 2.2, sz: 0.85 + rng() * 0.3, nb: 0, isLead: false, rot: 0, spin: 0, glide: 0, sx: 0, sy: 0 };
+    fs: 13 + rng() * 6, k: 2.6 + rng() * 2.2, sz: 0.85 + rng() * 0.3, nb: 0, isLead: false, rot: 0, spin: 0, glide: 0, sx: 0, sy: 0, safe: 0, cause: '' };
 }
 
 export function resetFlock(n, camX, rng) {
@@ -32,7 +35,7 @@ function setLead(b) {
   F.lead = b;
 }
 export function addBirds(n, x, y, rng, camSpeed) {
-  for (let i = 0; i < n; i++) { const b = newBird(x, y, rng); b.x = x + (rng() - 0.5) * 3; b.y = y - rng() * 2; b.vx = camSpeed * 0.6; b.vy = -12 - rng() * 10; b.k = 1.5; b.g = F.split ? nearestGroup(b) : 0; F.birds.push(b); }
+  for (let i = 0; i < n; i++) { const b = newBird(x, y, rng); b.x = x + (rng() - 0.5) * 3; b.y = y - rng() * 2; b.vx = camSpeed * 0.6; b.vy = -12 - rng() * 10; b.k = 1.5; b.safe = 1.4; b.g = F.split ? nearestGroup(b) : 0; F.birds.push(b); }
 }
 function nearestGroup(b) {
   const A = F.anchors; return (Math.hypot(b.y - A[0].y, 0) < Math.hypot(b.y - A[1].y, 0)) ? 0 : 1;
@@ -79,10 +82,10 @@ export function updateFlock(dt, t, camX, speed, W, cb) {
     const a = B[i]; if (!a.alive) continue;
     for (let j = i + 1; j < B.length; j++) {
       const b = B[j]; if (!b.alive) continue;
-      const dx = a.x - b.x, dy = a.y - b.y; if (dx > 6 || dx < -6) continue;
+      const dx = a.x - b.x, dy = a.y - b.y; if (dx > TIGHT || dx < -TIGHT) continue;
       const d2 = dx * dx + dy * dy;
-      if (d2 < 36) { a.nb++; b.nb++;
-        if (d2 < 3.6 && d2 > 1e-4) { const d = Math.sqrt(d2), f = (1.9 - d) / d * 22; a.sx += dx * f; a.sy += dy * f; b.sx -= dx * f; b.sy -= dy * f; }
+      if (d2 < TIGHT * TIGHT) { a.nb++; b.nb++;
+        if (d2 < SEP * SEP && d2 > 1e-4) { const d = Math.sqrt(d2), f = (SEP - d) / d * 22; a.sx += dx * f; a.sy += dy * f; b.sx -= dx * f; b.sy -= dy * f; }
       }
     }
   }
@@ -98,7 +101,7 @@ export function updateFlock(dt, t, camX, speed, W, cb) {
     let ox = (b.ox - mx * 0.9 + nxo), oy = (b.oy - my * 0.9 + nyo);
     if (b.isLead) { ox = b.ox; oy = b.oy; }
     // stretch along motion (stream), squash across
-    const tx = camX + a.x + ox * R * 1.3 - a.vx * 0.07 * (1 + b.ox) , ty = a.y + oy * R * 0.82 - a.vy * 0.05 * (1 + b.ox * 0.5);
+    const tx = camX + a.x + ox * R * 1.3 * OPEN - a.vx * 0.07 * (1 + b.ox) , ty = a.y + oy * R * 0.82 * OPEN - a.vy * 0.05 * (1 + b.ox * 0.5);
     let ax = (tx - b.x) * b.k * 3.2 - (b.vx - speed - a.vx) * 2.4 + b.sx;
     let ay = (ty - b.y) * b.k * 3.2 - (b.vy - a.vy) * 2.4 + b.sy;
     if (b.k < 2.6) b.k += dt * 0.8; // newly recruited birds ease in
@@ -116,7 +119,8 @@ export function updateFlock(dt, t, camX, speed, W, cb) {
     b.ph += dt * b.fs * (1 + Math.max(0, climb) * 0.6) * (1 - b.glide * 0.85);
     cx += b.x; cy += b.y;
     // collisions
-    if (!F.invuln) {
+    if (b.safe > 0) b.safe -= dt; // a bird that has just taken off cannot be hurt yet
+    if (!F.invuln && b.safe <= 0) {
       const dd = sdf(b.x, b.y, 2);
       const bolt = boltAt(b.x, b.y);
       if (dd < -0.15 || bolt) kill(b, bolt ? 'bolt' : (HIT.o ? HIT.o.kind : (isWaterAt(b.x) ? 'water' : 'ground')), cb);
@@ -141,7 +145,7 @@ export function updateFlock(dt, t, camX, speed, W, cb) {
 
 export function kill(b, cause, cb) {
   if (!b.alive) return;
-  b.alive = false; b.die = 0; b.spin = (Math.random() - 0.5) * 18; b.vy = Math.min(b.vy, 0) - 8; b.vx *= 0.5;
+  b.alive = false; b.die = 0; b.cause = cause; b.spin = (Math.random() - 0.5) * 18; b.vy = Math.min(b.vy, 0) - 8; b.vx *= 0.5;
   F.lost++;
   if (b.isLead) {
     b.isLead = false;
