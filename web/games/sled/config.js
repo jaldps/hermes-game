@@ -26,7 +26,7 @@ export const POWERS = [
   { id: 'kite', name: 'Kite', does: 'Glide for', v: [8, 9, 10, 11.5, 13] },
   { id: 'boots', name: 'Super jump', does: 'High leaps', v: [12, 14, 17, 20, 25] },
 ];
-export const UP_COST = [350, 1100, 3000, 8000];
+export const UP_COST = [350, 1300, 4500, 14500];
 export const powerTimes = (up = {}) => Object.fromEntries(POWERS.map((p) => [p.id, p.v[up[p.id] || 0]]));
 export const KITE_Y = 6.2;
 export const COIN_SPACING = 2.4;
