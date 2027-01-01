@@ -42,7 +42,7 @@ export function popup(text, x, y, z, cam, cls = '') {
   project(x, y, z, cam); const sx = Math.max(54, Math.min(W - 54, scr.x)), sy = scr.y;
   let p = pops.find(q => !q.alive);
   if (!p) { if (pops.length > 40) return; const el = document.createElement('div'); el.className = 'pp'; $('popups').appendChild(el); p = { el, alive: false }; pops.push(p); }
-  p.alive = true; p.t = 0; p.x = sx + (Math.random() - 0.5) * 30; p.y = sy; p.el.textContent = text; p.el.className = 'pp ' + cls; p.el.style.display = '';
+  p.alive = true; p.t = 0; p.x = sx + (Math.random() - 0.5) * 30; p.y = sy; p.el.textContent = text; p.el.className = 'pp ' + cls; p.el.style.display = ''; p.el.style.opacity = '0';   // updatePopups places and shows it: never a frame in the corner
 }
 export function updatePopups(dt) {
   const top = innerWidth < innerHeight ? 272 : 110;   // never over the combo, the chips or the leaderboard
