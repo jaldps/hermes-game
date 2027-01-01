@@ -11,4 +11,7 @@ export const store = {
   get played() { return get('played', 0); }, set played(v) { set('played', v); },
   get matchMode() { return get('matchMode', 'classic'); }, set matchMode(v) { set('matchMode', v); },
   get matchDuration() { return get('matchDuration', 120); }, set matchDuration(v) { set('matchDuration', v); },
+  get league() { return get('league', { lv: 0, pts: 0 }); }, set league(v) { set('league', v); },
+  get player() { return get('player', { lv: 1, xp: 0 }); }, set player(v) { set('player', v); },
+  get daily() { return get('daily', null); }, set daily(v) { set('daily', v); },
 };

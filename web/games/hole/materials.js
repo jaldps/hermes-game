@@ -12,6 +12,8 @@ export const U = {
   uHoles: { value: Array.from({ length: MAX_HOLES }, () => new THREE.Vector4(0, 0, 0, 0)) },
   uHoleN: { value: 0 },
   uBlocks: { value: null },
+  uTide: { value: new THREE.Vector4(1e4, 1e4, 0, -1.1) },   // waterline, edge of the announced flood, strength of the warning marks, sea level
+  uDirt: { value: null },                                    // scars left by swallowed buildings
 };
 
 const f = n => (Math.round(n * 10000) / 10000).toFixed(4);
@@ -265,6 +267,45 @@ vec3 groundColor(vec2 p, float up, float wy, out float rough){
 }
 `;
 
+// ---------- what happens to the ground during a round: scars and tide warnings
+const SCARS_FN = /* glsl */`
+uniform sampler2D uDirt;
+uniform vec4 uTide;
+vec3 scars(vec3 c, vec2 p, float up, inout float rough){
+  if (up < 0.5) return c;
+  float d = texture2D(uDirt, p/(2.0*HALFP) + 0.5).r;
+  if (d < 0.02) return c;
+  float n = fbm(p*0.9), k = smoothstep(0.34, 0.44, d + (n - 0.5)*0.34);
+  if (k <= 0.0) return mix(c, c*0.8, smoothstep(0.02, 0.34, d));
+  vec3 e = mix(vec3(0.56,0.40,0.27), vec3(0.70,0.53,0.37), n);
+  e *= 1.06 - 0.34*smoothstep(0.55, 1.0, d);                                          // a shallow pit, darker in the middle
+  float ter = fract(d*4.0 + n*0.9); e *= 0.9 + 0.14*smoothstep(0.0, 0.16, ter);       // dug in steps
+  vec2 q = vec2(p.x*0.8 + p.y*0.6, p.y*0.8 - p.x*0.6);                                // tracks of the diggers
+  float tr = (band(fract(q.x/5.2), 0.10, 0.20) + band(fract(q.x/5.2), 0.42, 0.52))*smoothstep(0.35, 0.6, vnoise(p*0.16 + 5.0));
+  e *= 1.0 - tr*(0.16 + 0.10*step(0.5, fract(q.y*1.7)));
+  float st = step(0.965, hash12(floor(p*2.3))); e = mix(e, vec3(0.78,0.74,0.68), st*0.8);
+  float pud = smoothstep(0.60, 0.66, vnoise(p*0.33 + 21.0))*smoothstep(0.66, 0.85, d);  // puddles
+  e = mix(e, vec3(0.36,0.47,0.56), pud*0.85);
+  rough = mix(rough, mix(0.95, 0.12, pud), k);
+  e *= 0.72 + 0.28*smoothstep(0.34, 0.60, d + (n - 0.5)*0.34);                          // crumbling lip
+  return mix(c, e, k);
+}
+vec3 tideMarks(vec3 c, vec2 p, float up, inout float rough){
+  float m = max(abs(p.x), abs(p.y));
+  // wet street just in front of the water
+  float wet = smoothstep(uTide.x - 3.5 - vnoise(p*0.5)*2.0, uTide.x, m);
+  c *= 1.0 - 0.3*wet; rough = mix(rough, 0.25, wet);
+  if (uTide.z < 0.01 || up < 0.5 || m < uTide.y - 0.6) return c;
+  float v = abs(p.x) > abs(p.y) ? p.y : p.x, pulse = 0.65 + 0.35*sin(uTime*5.0);
+  float ch = fract((m + abs(fract(v/7.0) - 0.5)*5.0 + uTime*5.0)/6.0);                  // chevrons running inland
+  float a = band(ch, 0.0, 0.42)*0.46 + 0.20;
+  vec3 mk = mix(vec3(0.05,0.42,0.86), vec3(0.45,0.90,1.0), band(ch, 0.0, 0.42));
+  c = mix(c, mk, a*uTide.z*pulse*smoothstep(uTide.y - 0.2, uTide.y + 0.6, m));
+  float ln = band(m, uTide.y - 0.5, uTide.y + 0.5);
+  return mix(c, mix(vec3(1.0), vec3(1.0,0.30,0.22), step(0.5, fract(v/2.4 + uTime*0.6))), ln*uTide.z*0.95);
+}
+`;
+
 // ---------- FACADE ----------
 const FACADE_FN = /* glsl */`
 varying vec4 vFac;   // u (m), v (m), kind, wall width
@@ -401,7 +442,7 @@ function patch(mat, o) {
   const key = JSON.stringify(o);
   mat.customProgramCacheKey = () => key;
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uTime: U.uTime, uHoles: U.uHoles, uHoleN: U.uHoleN, uBlocks: U.uBlocks });
+    Object.assign(sh.uniforms, { uTime: U.uTime, uHoles: U.uHoles, uHoleN: U.uHoleN, uBlocks: U.uBlocks, uTide: U.uTide, uDirt: U.uDirt });
     let vs = sh.vertexShader, fs = sh.fragmentShader;
     // ---- vertex
     let vdecl = GLSL_COMMON.replace(/float hash12[\s\S]*$/, '') + `
@@ -494,12 +535,12 @@ if (paint > 1.5) vColor.rgb = color.rgb * tint2;
     }
     // ---- fragment
     let fdecl = GLSL_COMMON + (o.discard ? HOLE_DISCARD : '') + `varying float vUp; varying vec3 vOP; varying float vFade;\nfloat bayer4(vec2 p){ vec2 q = mod(floor(p), 4.0); float i = q.x + q.y*4.0; return fract(sin(i*12.9898)*0.0 + (mod(i*5.0, 16.0)+0.5)/16.0); }\n`;
-    if (o.kind === 'ground') fdecl += GROUND_FN;
+    if (o.kind === 'ground') fdecl += GROUND_FN + SCARS_FN;
     if (o.kind === 'facade') fdecl += FACADE_FN;
     fs = fs.replace('#include <common>', '#include <common>\n' + fdecl);
     fs = fs.replace('void main() {', 'void main() {\nif (vFade > 0.01 && bayer4(gl_FragCoord.xy) < vFade) discard;\n' + (o.discard ? 'holeDiscard();\n' : '') + 'float gRough = 0.8; float gMetal = 0.0; vec3 gEmis = vec3(0.0);\n');
     if (o.kind === 'ground') {
-      fs = fs.replace('#include <map_fragment>', 'diffuseColor.rgb = pow(groundColor(vHW.xz, vUp, vHW.y, gRough), vec3(2.2));\n');
+      fs = fs.replace('#include <map_fragment>', '{ vec3 gc = groundColor(vHW.xz, vUp, vHW.y, gRough); gc = scars(gc, vHW.xz, vUp, gRough); diffuseColor.rgb = pow(tideMarks(gc, vHW.xz, vUp, gRough), vec3(2.2)); }\n');
       fs = fs.replace('#include <color_fragment>', '');
     } else if (o.kind === 'facade') {
       fs = fs.replace('#include <map_fragment>', '');

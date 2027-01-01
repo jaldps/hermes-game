@@ -23,6 +23,9 @@
   <div id="timer"><svg viewBox="0 0 24 24" class="clock"><circle cx="12" cy="13" r="8.5" fill="#fff" stroke="#1d2a44" stroke-width="2.2"/><rect x="10" y="1.5" width="4" height="3" rx="1" fill="#1d2a44"/><path d="M12 13 L12 8.2" stroke="#ff4d4d" stroke-width="2.4" stroke-linecap="round"/><path d="M12 13 L15.2 14.8" stroke="#1d2a44" stroke-width="2.2" stroke-linecap="round"/></svg><span id="timeTxt">2:00</span></div>
   <div id="objective"></div>
   <div id="board"></div>
+  <div id="tide" class="hidden"><svg viewBox="0 0 24 24"><path d="M2 9c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2v3c-2.5 0-2.5-2-5-2s-2.5 2-5 2-2.5-2-5-2-2.5 2-5 2zm0 7c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2v3c-2.5 0-2.5-2-5-2s-2.5 2-5 2-2.5-2-5-2-2.5 2-5 2z"/></svg><span id="tideTxt"></span></div>
+  <div id="wet"><span id="wetTxt"></span></div>
+  <div id="aim" class="hidden"><svg id="aimArrow" viewBox="0 0 40 40"><path d="M20 37 6 20h8V4h12v16h8z"/></svg><span id="aimTxt"></span></div>
   <div id="myscore"><div class="lbl">SCORE</div><div id="scoreTxt">0</div></div>
   <div id="sizebar"><div class="ringwrap"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" class="bg"/><circle cx="22" cy="22" r="18" class="fg" id="sizeArc"/></svg><span id="lvlTxt">1</span></div><div class="sizelbl">SIZE</div></div>
   <div id="boost" aria-label="Speed boost"><svg viewBox="0 0 24 24"><path d="M13.8 1.5 4.5 13.4h5.6L8.2 22.5 19.5 9.6h-6.2z"/></svg><div><b>SPEED!</b><span><i id="boostBar"></i></span></div></div>
@@ -39,6 +42,7 @@
   <div class="topbar">
     <button id="btnSettings" class="roundbtn" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm8.9 4.9-.9-.5a7.9 7.9 0 0 0 0-1.8l.9-.5a1 1 0 0 0 .4-1.3l-1.3-2.3a1 1 0 0 0-1.3-.4l-.9.5a7.8 7.8 0 0 0-1.6-.9V5.3a1 1 0 0 0-1-1h-2.6a1 1 0 0 0-1 1v1a7.8 7.8 0 0 0-1.6.9l-.9-.5a1 1 0 0 0-1.3.4L4.7 9.4a1 1 0 0 0 .4 1.3l.9.5a7.9 7.9 0 0 0 0 1.8l-.9.5a1 1 0 0 0-.4 1.3L6 17.1a1 1 0 0 0 1.3.4l.9-.5c.5.4 1 .7 1.6.9v1a1 1 0 0 0 1 1h2.6a1 1 0 0 0 1-1v-1c.6-.2 1.1-.5 1.6-.9l.9.5a1 1 0 0 0 1.3-.4l1.3-2.3a1 1 0 0 0-.4-1.3z"/></svg></button>
     <button id="btnHome" class="roundbtn" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M12 3.2 2.8 11a1 1 0 0 0 .7 1.8H5v7a1 1 0 0 0 1 1h4v-5h4v5h4a1 1 0 0 0 1-1v-7h1.5a1 1 0 0 0 .7-1.8z"/></svg></button>
+    <div id="profile" aria-label="Player level"><b id="plLv">1</b><span><i id="plBar"></i></span></div>
     <div class="coins"><span class="coin"></span><span class="coinTxt">0</span></div>
   </div>
   <div class="logo">
@@ -50,8 +54,8 @@
     <div class="setupLabel">MATCH RULES <span id="setupSummary"></span></div>
     <div class="modeChoices">
       <button class="modeChoice" data-mode="classic"><b>CLASSIC</b><span>Grow fast. Highest score wins.</span></button>
-      <button class="modeChoice" data-mode="standing"><b>LAST HOLE STANDING</b><span>Swallowed holes are out for good. No respawns; last alive wins.</span></button>
-      <button class="modeChoice" data-mode="bite"><b>LAST BITE</b><span>Eat the final static city object to win. Clock timeout uses score.</span></button>
+      <button class="modeChoice" data-mode="standing"><b>LAST HOLE STANDING</b><span>No second lives. The sea closes in; last hole alive wins.</span></button>
+      <button class="modeChoice" data-mode="bite"><b>LAST BITE</b><span>Swallow the last building in town to win.</span></button>
     </div>
     <div class="durationChoices" aria-label="Match duration">
       <span>TIME</span>
@@ -59,10 +63,11 @@
     </div>
   </section>
   <div class="menuBottom">
-    <div class="best">BEST <b id="bestTxt">0</b></div>
+    <div class="bestRow"><div class="best">BEST <b id="bestTxt">0</b></div><div id="league"></div></div>
     <button id="btnPlay" class="bigbtn yellow">PLAY</button>
     <div class="row">
       <button id="btnSkins" class="bigbtn blue small"><span class="ico"></span>SKINS</button>
+      <button id="btnJobs" class="bigbtn blue small">JOBS<em id="jobsDot"></em></button>
     </div>
   </div>
 </div>
@@ -73,6 +78,15 @@
     <div class="phead"><span>HOLE SKINS</span><div class="coins"><span class="coin"></span><span class="coinTxt">0</span></div></div>
     <div id="skinGrid"></div>
     <button id="btnSkinsBack" class="bigbtn yellow small">DONE</button>
+  </div>
+</div>
+
+<!-- JOBS OF THE DAY -->
+<div id="jobs" class="screen hidden">
+  <div class="panel">
+    <div class="phead"><span>TODAY'S JOBS</span></div>
+    <div id="jobList"></div>
+    <button id="btnJobsBack" class="bigbtn yellow small">DONE</button>
   </div>
 </div>
 

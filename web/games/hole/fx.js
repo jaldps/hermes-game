@@ -18,7 +18,7 @@ export function resetFx() { for (let i = 0; i < N; i++) { P[i].life = 0; mesh.se
 
 function emit(x, y, z, vx, vy, vz, life, s, color, g = 0) {
   const p = P[head]; const i = head; head = (head + 1) % N;
-  Object.assign(p, { life, max: life, x, y, z, vx, vy, vz, s, g, rx: Math.random() * 6, ry: Math.random() * 6, spin: (Math.random() - 0.5) * 10 });
+  p.life = p.max = life; p.x = x; p.y = y; p.z = z; p.vx = vx; p.vy = vy; p.vz = vz; p.s = s; p.g = g; p.rx = Math.random() * 6; p.ry = Math.random() * 6; p.spin = (Math.random() - 0.5) * 10;
   mesh.setColorAt(i, _c.set(color));
 }
 
@@ -45,6 +45,25 @@ export function burst(x, z, r, color) {
   for (let k = 0; k < 60; k++) {
     const a = Math.random() * Math.PI * 2, sp = 4 + Math.random() * 10;
     emit(x, 0.5, z, Math.cos(a) * sp, 6 + Math.random() * 10, Math.sin(a) * sp, 1.2 + Math.random() * 0.6, 0.25 + r * 0.06, k % 2 ? color : (k % 3 ? '#ffffff' : '#ffd23f'), -16);
+  }
+}
+
+/** Water thrown up: something went under, or a hole is being flooded. */
+export function splash(x, z, r) {
+  const n = Math.min(26, 8 + Math.floor(r * 3));
+  for (let k = 0; k < n; k++) {
+    const a = Math.random() * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), out = 0.6 + r * 0.5;
+    emit(x + c * r * 0.9, 0.5, z + s * r * 0.9, c * out, 3 + Math.random() * (3 + r * 0.6), s * out, 0.6 + Math.random() * 0.4, (0.16 + r * 0.05) * (0.6 + Math.random()), k % 3 ? '#e9fbff' : '#8fdcf0', -11);
+  }
+}
+const BRICKS = ['#d9c7ae', '#b9a48c', '#ffffff', '#c98a68', '#9aa3ad'];
+/** A building lets go: a ring of dust rolls over the lip and lumps of masonry jump up. */
+export function thump(x, z, r, size) {
+  const n = Math.min(34, 10 + Math.floor(size * 2.4));
+  for (let k = 0; k < n; k++) {
+    const a = Math.random() * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), chunk = k % 3 === 0;
+    if (chunk) emit(x + c * r * 0.9, 0.4, z + s * r * 0.9, -c * size * 0.3, 5 + Math.random() * 7, -s * size * 0.3, 1 + Math.random() * 0.4, 0.14 + size * 0.05 * (0.5 + Math.random()), BRICKS[k % 5], -18);
+    else emit(x + c * r * 1.05, 0.35, z + s * r * 1.05, c * (1 + size * 0.45), 0.9 + Math.random() * 1.5, s * (1 + size * 0.45), 0.8 + Math.random() * 0.5, 0.35 + size * 0.11, k % 2 ? '#f0e2ca' : '#dccbb0', -0.8);
   }
 }
 

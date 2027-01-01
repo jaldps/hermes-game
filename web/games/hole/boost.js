@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { CITY, BOOST } from './config.js';
 import { holes, events } from './holes.js';
 import { rand } from './rng.js';
+import { TD, dryHalf, ringOf } from './tide.js';
 
 export const pads = [];       // { x, z, t: seconds until it is back (0 = ready), pop: 0..1 grow-in, node }
 const nodes = [];
@@ -47,24 +48,29 @@ export function initBoosts(scene) {
   }
   for (let k = 0; k < n; k++) pads.push({ x: 0, z: 0, t: 0, pop: 1, node: null });
 }
-/** Move a pad to a free crossing, away from the holes and from the other pads. */
+/** As many pads as the dry part of the city has room for. */
+const room = half => (half > CITY.HALF * 0.6 ? BOOST.COUNT : half > CITY.PITCH ? 8 : 2);
+/** Move a pad to a free crossing, away from the holes and from the other pads, and never where the sea is or will be. */
 function place(p) {
   if (p.node) p.node.used = false;
-  let best = null, bestS = -1e9;
+  const half = dryHalf(); let best = null, bestS = -1e9;
+  p.off = pads.indexOf(p) >= room(half); if (p.off) { p.node = null; return; }
   for (let k = 0; k < 10; k++) {
-    const n = nodes[Math.floor(rand() * nodes.length)]; if (n.used || n === p.node) continue;
+    const n = nodes[Math.floor(rand() * nodes.length)]; if (n.used || n === p.node || ringOf(n.x, n.z) > half) continue;
     let d = 60; for (const h of holes) if (h.alive) d = Math.min(d, Math.hypot(h.x - n.x, h.z - n.z) - h.r);
     let e = 60; for (const q of pads) if (q !== p && q.node) e = Math.min(e, Math.hypot(q.x - n.x, q.z - n.z));
     const s = (d < 10 ? -100 : 0) + e + rand() * 10;
     if (s > bestS) { bestS = s; best = n; }
   }
-  best = best || nodes.find(n => !n.used); best.used = true;
+  best = best || nodes.find(n => !n.used && ringOf(n.x, n.z) <= half);
+  if (!best) { p.node = null; p.off = true; return; }
+  best.used = true;
   p.node = best; p.x = best.x; p.z = best.z;
 }
 /** New round. One pad always waits a short ride away from `near` (the player), so everybody finds out what it does. */
 export function resetBoosts(near = null) {
   for (const n of nodes) n.used = false;
-  for (const p of pads) { p.node = null; p.t = 0; p.pop = 1; }
+  for (const p of pads) { p.node = null; p.t = 0; p.pop = 1; p.off = false; }
   for (const p of pads) place(p);
   if (near) {
     let n = null, bd = 1e9;
@@ -72,8 +78,25 @@ export function resetBoosts(near = null) {
     if (n && !n.used) { const p = pads[0]; p.node.used = false; n.used = true; p.node = n; p.x = n.x; p.z = n.z; }
   }
 }
+/** The siren: every pad in the blocks about to flood lights up again, and whoever is out there gets one on the way inland. */
+export function rescueBoosts(list) {
+  const half = dryHalf(); let k = 0;
+  for (const p of pads) if (p.node && ringOf(p.x, p.z) > half && p.t > 0) { p.t = 0; p.pop = 0; }
+  for (const h of list) {
+    if (!h.alive || ringOf(h.x, h.z) <= half || (!h.isPlayer && k > 2)) continue;
+    let n = null, bd = 1e9; const m = ringOf(h.x, h.z);
+    for (const c of nodes) { const d = Math.hypot(c.x - h.x, c.z - h.z); if (ringOf(c.x, c.z) < m - 4 && d > h.r + 5 && d < bd) { bd = d; n = c; } }
+    if (!n || n.used || bd > 40) continue;
+    let far = null, fd = 0; for (const p of pads) if (p.node && ringOf(p.x, p.z) <= half) { const d = Math.hypot(p.x - h.x, p.z - h.z); if (d > fd) { fd = d; far = p; } }
+    if (far && fd > 60) { far.node.used = false; far.node = n; n.used = true; far.x = n.x; far.z = n.z; far.t = 0; far.pop = 0; k++; }
+  }
+}
 export function updateBoosts(dt) {
+  const half = dryHalf();
   for (const p of pads) {
+    if (p.off) continue;
+    if (p.node && ringOf(p.x, p.z) > TD.line - 1) { place(p); p.t = 0; p.pop = 0; continue; }   // the water is here: move inland
+    if (half < CITY.HALF && pads.indexOf(p) >= room(half) && p.t > 0) { place(p); continue; }
     if (p.t > 0) { p.t -= dt; if (p.t > 0) continue; p.t = 0; p.pop = 0; place(p); }
     p.pop = Math.min(1, p.pop + dt * 2.5);
     for (const h of holes) {
@@ -88,14 +111,14 @@ export function updateBoosts(dt) {
 /** Nearest ready pad within `max`, for the bots. */
 export function nearestBoost(x, z, max) {
   let best = null, bd = max;
-  for (const p of pads) { if (p.t > 0) continue; const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = p; } }
+  for (const p of pads) { if (p.t > 0 || p.off) continue; const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = p; } }
   return best;
 }
 /** `size`: the camera distance decides how big the bolts are drawn, so they stay readable when the player is huge. */
 export function drawBoosts(time, size) {
   const R = BOOST.RADIUS, big = 1 + Math.min(1.2, size * 0.1);
   for (let i = 0; i < pads.length; i++) {
-    const p = pads[i], k = p.t > 0 ? 0 : p.pop * (1 + Math.sin(time * 5 + i) * 0.04);
+    const p = pads[i], k = p.t > 0 || p.off ? 0 : p.pop * (1 + Math.sin(time * 5 + i) * 0.04);
     base.setMatrixAt(i, _m.compose(_p.set(p.x, 0.035, p.z), FLAT, _s.set(R * k, 1, R * k)));
     _q.setFromAxisAngle(UP, Math.sin(time * 1.8 + i) * 0.45).multiply(TILT);   // leans back to face the high camera
     bolt.setMatrixAt(i, _m.compose(_p.set(p.x, (1.9 + Math.sin(time * 2.6 + i * 1.7) * 0.18) * big, p.z), _q, _s.setScalar(k * big * 1.35)));
