@@ -1,11 +1,17 @@
 // 2D overlay canvas: crowd count bubbles, leader names, +N popups, off-screen arrows.
 import * as THREE from 'three';
-import { A, teams, crowdRadius } from './sim.js';
+import { POWERS } from './config.js';
+import { ICON } from './icons.js';
+import { A, teams, crowdRadius, S } from './sim.js';
+import { PU, powerLeft } from './powerups.js';
 import { R } from './render.js';
 
 let cv, g, W = 0, H = 0, dpr = 1;
 const pops = []; const MAXP = 48;
 const _v = new THREE.Vector3();
+const PATH = {}; for (const k in POWERS) PATH[k] = new Path2D(ICON[k]);
+// edge markers already placed this frame, so that they slide apart instead of piling up
+const MAXM = 20, mx = new Float32Array(MAXM), my = new Float32Array(MAXM); let mn = 0;
 export function initOverlay(canvas) { cv = canvas; g = cv.getContext('2d'); resizeOverlay(); }
 export function resizeOverlay() {
   dpr = Math.min(2, window.devicePixelRatio || 1); W = window.innerWidth; H = window.innerHeight;
@@ -29,6 +35,7 @@ export function drawOverlay(dt, opts) {
   if (!opts.labels) { pops.length = 0; return; }
   const safeTop = opts.safeTop ?? 70, safeBot = opts.safeBot ?? 20;
   // bubbles (draw small crowds first so bigger are on top)
+  mn = 0;
   const order = teams.filter(t => t.alive).sort((a, b) => a.count - b.count);
   for (const T of order) {
     const L = T.leader; const lift = 2.4 + Math.min(4, crowdRadius(T.count) * 0.12);
@@ -38,6 +45,14 @@ export function drawOverlay(dt, opts) {
     const pulse = T.pulse ? Math.max(0, T.pulse -= dt * 3) : 0;
     if (on) bubble(sx, sy, T, 1 + pulse * 0.25);
     else arrow(sx, sy, sz, T, safeTop, safeBot);
+  }
+  if (opts.powers) for (const it of PU.items) {
+    if (!it.on) continue; const [sx, sy, sz] = project(it.x, it.y + 2.2, it.z);
+    if (sz < 1 && sx > 14 && sx < W - 14 && sy > safeTop && sy < H - safeBot) continue;
+    marker(sx, sy, sz, safeTop, safeBot, 17); const u = powerLeft(it), col = POWERS[it.kind].color, s = 1 + 0.07 * Math.sin(S.time * 6);
+    g.save(); g.translate(mk.x, mk.y); g.rotate(mk.a); g.fillStyle = col; g.beginPath(); g.moveTo(29, 0); g.lineTo(15, -9); g.lineTo(15, 9); g.closePath(); g.fill(); g.rotate(-mk.a); g.scale(s, s);
+    g.fillStyle = '#1b2140'; rr(-17, -17, 34, 34, 11); g.fill(); g.lineWidth = 2.6; g.strokeStyle = u < 0.3 ? '#ff5d6c' : col; g.stroke();
+    g.translate(-11, -11); g.scale(0.92, 0.92); g.fillStyle = col; g.fill(PATH[it.kind], 'evenodd'); g.restore();
   }
   // popups
   g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -74,20 +89,47 @@ function bubble(x, y, T, s) {
   g.lineJoin = 'round'; g.lineWidth = 4 * s; g.strokeStyle = 'rgba(20,24,48,0.55)'; g.strokeText(txt, x, by + h / 2 + 1);
   g.fillStyle = '#fff'; g.fillText(txt, x, by + h / 2 + 1);
   // name tag
+  // active power-ups sit on the right shoulder of the bubble, a hunter on your tail on the left one
+  let px = x + w / 2 + 4 * s;
+  for (const k in POWERS) if (T[k] > 0 && !(T[k] < 1.5 && Math.sin(S.time * 20) < 0)) { badge(px, by + h / 2, POWERS[k].color, PATH[k], s); px += 20 * s; }
+  if (hunting(T)) alarm(x - w / 2 - 7 * s, by + h / 2, s);
   const nm = T.isPlayer ? 'YOU' : T.name;
   g.font = `900 ${11 * s}px 'Nunito', sans-serif`;
   g.lineWidth = 3.5; g.strokeStyle = 'rgba(20,24,48,0.75)'; g.strokeText(nm, x, by - 8 * s);
   g.fillStyle = T.isPlayer ? '#ffe14d' : '#ffffff'; g.fillText(nm, x, by - 8 * s);
 }
 
-function arrow(sx, sy, sz, T, safeTop, safeBot) {
+function badge(x, y, col, path, s) {
+  g.fillStyle = '#1b2140'; g.beginPath(); g.arc(x, y, 11 * s, 0, 6.3); g.fill(); g.lineWidth = 2 * s; g.strokeStyle = col; g.stroke();
+  g.save(); g.translate(x - 7 * s, y - 7 * s); g.scale(0.58 * s, 0.58 * s); g.fillStyle = col; g.fill(path, 'evenodd'); g.restore();
+}
+const hunting = T => T.ai !== null && T.ai.mode === 'chase' && T.ai.prey >= 0 && teams[T.ai.prey].isPlayer;
+function alarm(x, y, s) {
+  const r = (9.5 + 1.6 * Math.sin(S.time * 12)) * s;
+  g.fillStyle = '#e8264a'; g.beginPath(); g.arc(x, y, r, 0, 6.3); g.fill(); g.lineWidth = 2 * s; g.strokeStyle = '#fff'; g.stroke();
+  g.fillStyle = '#fff'; rr(x - 1.5 * s, y - 5.5 * s, 3 * s, 6.5 * s, 1.5 * s); g.fill(); g.beginPath(); g.arc(x, y + 4 * s, 1.7 * s, 0, 6.3); g.fill();
+}
+
+// place a marker on the edge of the screen, pointing at (sx,sy), clear of the ones already placed
+const mk = { x: 0, y: 0, a: 0 };
+function marker(sx, sy, sz, safeTop, safeBot, r) {
   // direction from screen centre; behind camera -> flip
   let dx = sx - W / 2, dy = sy - H / 2; if (sz > 1) { dx = -dx; dy = -dy; }
-  const m = 26; const x0 = m, x1 = W - m, y0 = safeTop + 30, y1 = H - safeBot - 70;
-  const cx = W / 2, cy = H / 2; let t = 1e9;
+  const m = 26, x0 = m, x1 = W - m, y0 = safeTop + 30, y1 = H - safeBot - 70, cx = W / 2, cy = H / 2; let t = 1e9;
   if (dx > 0) t = Math.min(t, (x1 - cx) / dx); if (dx < 0) t = Math.min(t, (x0 - cx) / dx);
   if (dy > 0) t = Math.min(t, (y1 - cy) / dy); if (dy < 0) t = Math.min(t, (y0 - cy) / dy);
-  const px = cx + dx * t, py = cy + dy * t; const a = Math.atan2(dy, dx);
+  let px = cx + dx * t, py = cy + dy * t; const side = px < x0 + 1 || px > x1 - 1, gap = r + 17;
+  const from = side ? py : px, lo = side ? y0 : x0, hi = side ? y1 : x1;
+  for (let k = 0; k < 14; k++) {       // try further and further along the same edge, alternating sides
+    const at = Math.max(lo, Math.min(hi, from + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 17)); if (side) py = at; else px = at;
+    let clear = true; for (let q = 0; q < mn; q++) if (Math.hypot(mx[q] - px, my[q] - py) < gap) { clear = false; break; }
+    if (clear) break;
+  }
+  if (mn < MAXM) { mx[mn] = px; my[mn++] = py; }
+  mk.x = px; mk.y = py; mk.a = Math.atan2(dy, dx);
+}
+function arrow(sx, sy, sz, T, safeTop, safeBot) {
+  marker(sx, sy, sz, safeTop, safeBot, 15); const px = mk.x, py = mk.y, a = mk.a;
   const r = T.isPlayer ? 18 : 15;
   g.save(); g.translate(px, py);
   g.rotate(a); g.fillStyle = dark(T.hex); g.beginPath(); g.moveTo(r + 10, 0); g.lineTo(r - 2, -8); g.lineTo(r - 2, 8); g.closePath(); g.fill(); g.rotate(-a);
@@ -96,5 +138,6 @@ function arrow(sx, sy, sz, T, safeTop, safeBot) {
   g.lineWidth = 2.2; g.strokeStyle = '#fff'; g.stroke();
   g.font = `${T.count > 999 ? 11 : 13}px 'Lilita One', sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.lineWidth = 3; g.strokeStyle = 'rgba(20,24,48,0.5)'; g.strokeText(String(T.count), 0, 1); g.fillStyle = '#fff'; g.fillText(String(T.count), 0, 1);
+  if (hunting(T)) alarm(-13, -12, 0.85);
   g.restore();
 }

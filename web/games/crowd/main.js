@@ -3,7 +3,7 @@
 // without antialiasing, for screenshot runs on machines without a GPU. Nothing is switched on by guessing the browser.
 import * as THREE from 'three';
 import { setOrientation, onBack, onPauseResume, goHome, params, vibrate as hostVibrate } from '../../shared/platform.js';
-import { ROUND_TIME, SKINS, HATS, CITIES, } from './config.js';
+import { ROUND_TIME, SKINS, HATS, CITIES, POWERS } from './config.js';
 import { range } from './rng.js';
 import { initRender, frameCamera, resize, R, viewBounds, setupGrade, renderFrame, applyCityLook } from './render.js';
 import { U, setPalette } from './materials.js';
@@ -13,6 +13,7 @@ import { RD, setupRound, tickWorld, tickRound } from './round.js';
 import { initPeople, updatePeople, setupHats } from './people.js';
 import { initOverlay, resizeOverlay, drawOverlay, addPop, clearPops } from './overlay.js';
 import { initFx, updateFx, sparkle, confetti, ring, resetFx } from './fx.js';
+import { initLive, updateLive } from './live.js';
 import * as AU from './audio.js';
 import * as H from './hud.js';
 import { store } from './store.js';
@@ -27,7 +28,7 @@ const vibrate = ms => { if (userGesture && !Q.autoplay) hostVibrate(ms); };
 for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, () => { userGesture = true; AU.unlock(); }, { capture: true });
 setOrientation('portrait');
 
-const G = { mode: 'boot', roundT: ROUND_TIME, paused: false, player: null, countdown: 0, round: 0, cityIdx: 0, menuCity: 0, lastTick: 99, overT: 0, deadT: 0, streak: 0, streakT: 0, popAcc: 0, popT: 0, milestone: 0, autoRestart: 0, stats: null, sorted: [], lastRank: 1 };
+const G = { mode: 'boot', roundT: ROUND_TIME, paused: false, player: null, countdown: 0, round: 0, cityIdx: 0, menuCity: 0, lastTick: 99, overT: 0, deadT: 0, streak: 0, streakT: 0, popAcc: 0, popT: 0, milestone: 0, autoRestart: 0, stats: null, slow: 0, sorted: [], lastRank: 1 };
 window.__game = G;
 const MILESTONES = [25, 50, 100, 200, 300, 500, 750, 1000, 1500, 2000];
 
@@ -121,6 +122,25 @@ function handleEvents(fx) {
         if (Math.random() < 0.5) sparkle(e.x, e.y, e.z, t.hex);
       } else if (P && e.from === P.id) { AU.sLose(); if (Math.random() < 0.4) addPop(e.x, e.y, e.z, '-1', '#ff5d6c'); }
       else if (inView(e.x, e.z) && Math.random() < 0.15) sparkle(e.x, e.y, e.z, t.hex);
+    } else if (e.type === 'clash') {
+      const mine = P && (e.a === P.id || e.b === P.id);
+      if (mine) { AU.sClash(); vibrate(30); R.shake = Math.min(1, R.shake + 0.45); }
+      if (mine || inView(e.x, e.z)) ring(e.x, e.y + 0.1, e.z, '#ffffff', mine ? 9 : 6, 0.5);
+    } else if (e.type === 'drop') {
+      if (P) { const p = POWERS[e.kind]; H.toast(e.kind, p.name + ' ON THE MAP', 'Follow the marker and get there first', p.color); AU.sDrop(); }
+    } else if (e.type === 'power') {
+      const t = teams[e.team], p = POWERS[e.kind];
+      if (inView(e.x, e.z)) { confetti(e.x, e.y, e.z, p.color, 40); ring(e.x, e.y, e.z, p.color, e.kind === 'whistle' ? 20 : 8, 0.9); }
+      if (P && e.team === P.id) { AU.sPower(e.kind); vibrate(40); H.toast(e.kind, p.name + '!', p.tag, p.color); P.pulse = 1; }
+      else H.feed(`<i style="background:${t.hex}"></i>${t.name} <span style="opacity:.7">got the</span> ${p.name}`);
+    } else if (e.type === 'crash') {
+      const mine = P && e.team === P.id;
+      if (mine || inView(e.x, e.z)) AU.sHonk(mine);
+      if (mine) { vibrate(50); R.shake = Math.min(1.2, R.shake + 0.6); addPop(e.x, e.y + 1, e.z, 'CRASH!', '#ffb21f', true); ring(e.x, 0.1, e.z, '#ffb21f', 6, 0.5); }
+    } else if (e.type === 'cut') {
+      const t = teams[e.team]; AU.sCut(); if (inView(e.x, e.z)) { confetti(e.x, 0.3, e.z, t.hex, 60); ring(e.x, 0.2, e.z, t.hex, 14); }
+      if (P && e.team === P.id) { vibrate(200); R.shake = 1.5; $('deadHead').textContent = 'YOU ARE OUT!'; $('deadBy').textContent = 'Yours was the smallest mob'; H.show('dead', true); }
+      else H.feed(`<i style="background:${t.hex}"></i>${t.name} <span style="opacity:.7">was last and is</span> OUT`);
     } else if (e.type === 'elim') {
       const dead = teams[e.team], by = teams[e.by];
       if (inView(e.x, e.z)) { confetti(e.x, 0.3, e.z, by.hex, P && e.by === P.id ? 120 : 50); ring(e.x, 0.2, e.z, by.hex, 14); R.shake = Math.min(1.2, R.shake + 0.6); }
@@ -128,16 +148,17 @@ function handleEvents(fx) {
         AU.sElim(true); vibrate(60);
         H.banner(`<span style="color:${dead.hex}">${dead.name.toUpperCase()}</span><small>ELIMINATED!</small>`);
         H.setKills(P.kills);
-        by.pulse = 1;
+        by.pulse = 1; if (!Q.fixed) G.slow = 0.45;
       } else if (P && e.team === P.id) {
         AU.sDeath(); vibrate(200); R.shake = 1.5;
-        $('deadBy').innerHTML = `Swallowed by <span style="color:${by.hex}">${by.name}</span>'s mob`;
-        H.show('dead', true); G.deadT = 2.4;
+        $('deadHead').textContent = 'ABSORBED!'; $('deadBy').innerHTML = `Swallowed by <span style="color:${by.hex}">${by.name}</span>'s mob`;
+        H.show('dead', true);
       } else { AU.sElim(false); }
       H.feed(`<i style="background:${by.hex}"></i>${by.isPlayer ? 'You' : by.name} <span style="opacity:.7">KO'd</span> <i style="background:${dead.hex}"></i>${dead.isPlayer ? 'You' : dead.name}`);
     }
   }
   ev.length = 0;
+  fightFx(P);
   if (P && gained) {
     G.popAcc += gained;
     G.popT -= 1;
@@ -155,6 +176,27 @@ function handleEvents(fx) {
       if (G.mode === 'play') { H.milestone(`${next} MOB!`, P.hex); AU.sMilestone(); R.shake = Math.min(1, R.shake + 0.3); }
     }
   }
+}
+
+// sparks and drums along the front for as long as two mobs push each other
+let sparkT = 0, auraT = 0;
+function fightFx(P) {
+  if (S.time < sparkT - 1) sparkT = auraT = 0;     // the clock restarted
+  const spark = S.time > sparkT; if (spark) sparkT = S.time + 0.07;
+  for (const t of teams) {
+    if (!t.alive || S.time - t.fightT > 0.12 || t.foe < t.id) continue;      // each pair once
+    const o = teams[t.foe], mine = t === P || o === P;
+    if (spark && (mine || inView(t.fightX, t.fightZ))) sparkle(t.fightX, 0, t.fightZ, Math.random() < 0.5 ? t.hex : o.hex);
+    if (mine) { R.shake = Math.max(R.shake, 0.22); AU.sBattle(P.pow / (t.pow + o.pow)); }
+  }
+  if (S.time > auraT) {
+    auraT = S.time + 0.55;
+    for (const t of teams) if (t.alive && inView(A.x[t.leader], A.z[t.leader])) for (const k in POWERS) if (t[k] > 0) ring(A.x[t.leader], A.y[t.leader] + 0.1, A.z[t.leader], POWERS[k].color, crowdRadius(t.count) + (k === 'whistle' ? 9 : 2.5), 0.6);
+  }
+}
+function duelHud(P) {
+  const on = P && P.alive && P.foe >= 0 && S.time - P.fightT < 0.9 && teams[P.foe].alive, foe = on ? teams[P.foe] : null;
+  H.setDuel(P, foe, foe ? P.pow / (P.pow + foe.pow) : 0);
 }
 
 // ---------------- flow ----------------
@@ -356,6 +398,7 @@ function loop(now) {
   let dt = Q.fixed ? 1 / 60 : Math.min(realDt, 1 / 30);
   const running = !(G.mode === 'play' && G.paused);
   if (running && dt > 0) {
+    if (G.slow > 0) { G.slow -= realDt; dt *= 0.3; }      // a beat of slow motion on a knock-out
     if (dt > 1 / 45) { simStep(dt / 2, true); simStep(dt / 2, true); } else simStep(dt, true);
   }
   if (G.streakT > 0) { G.streakT -= realDt; if (G.streakT <= 0) G.streak = 0; }
@@ -363,14 +406,15 @@ function loop(now) {
   frameNow(false, realDt);
   viewBounds(vb, 2); updateSee();
   updatePeople(vb, U.uTime.value);
-  updateFx(realDt);
+  updateLive(vb, U.uTime.value); updateFx(realDt);
   // HUD
   if (G.mode === 'play' || (G.mode === 'over' && Q.autoplay)) {
     const list = standings(); const P = G.player;
     H.updateBoard(list, P); H.setTime(G.roundT);
     if (P) H.setCount(P.alive ? P.count : 0, P.rank, P.hex);
+    duelHud(P); H.setPowers(P && P.alive ? P : null);
   }
-  drawOverlay(realDt, { labels: G.mode !== 'boot', safeTop: G.mode === 'menu' ? 40 : 150, safeBot: G.mode === 'menu' ? 260 : 90 });
+  drawOverlay(realDt, { labels: G.mode !== 'boot', powers: G.mode === 'play', safeTop: G.mode === 'menu' ? 40 : 150, safeBot: G.mode === 'menu' ? 260 : 90 });
   renderFrame();
   // adaptive resolution (real devices only)
   if (!Q.lite && store.quality === 'high') {
@@ -390,7 +434,7 @@ async function boot() {
   mark('init-render', t);
   t = performance.now(); setupGrade(bootQuality === 'high'); mark('setup-grade', t);
   t = performance.now(); initOverlay($('ov')); initPeople(R.scene, bootQuality === 'low'); mark('init-people', t);
-  t = performance.now(); initFx(R.scene); mark('init-fx', t);
+  t = performance.now(); initFx(R.scene); initLive(R.scene); mark('init-fx', t);
   window.addEventListener('resize', () => { resize(); resizeOverlay(); if (R.grade) setupGrade(true); });
   try { await document.fonts.ready; } catch (e) {}
   H.setCoins(store.coins); AU.setMuted(AU.isMuted());

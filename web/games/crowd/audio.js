@@ -51,6 +51,23 @@ export function sElim(mine) {
 }
 export function sDeath() { if (!ok()) return; const t = ctx.currentTime; tone('sawtooth', 440, 70, 1.0, 0.16, sfx, t); tone('sine', 220, 50, 1.1, 0.3, sfx, t); }
 export function sMilestone() { if (!ok()) return; const t = ctx.currentTime; noise(0.4, 0.12, 500, 0.8, 'bandpass', sfx, t, 3500); [659.25, 783.99, 987.77, 1318.5].forEach((f, i) => tone('triangle', f, f, 0.16, 0.1, sfx, t + i * 0.05)); }
+// two mobs meet: a low hit and a rising shout; then drum hits and shuffling for as long as they push
+export function sClash() { if (!ok()) return; const t = ctx.currentTime; tone('sine', 190, 60, 0.35, 0.45, sfx, t); noise(0.5, 0.22, 500, 0.9, 'bandpass', sfx, t, 1700); tone('sawtooth', 196, 294, 0.3, 0.05, sfx, t); tone('sawtooth', 247, 370, 0.3, 0.05, sfx, t + 0.02); }
+let lastDrum = 0, drum = 0;
+export function sBattle(share) {
+  if (!ok()) return; const t = ctx.currentTime; if (t - lastDrum < 0.17) return; lastDrum = t; drum++;
+  tone('sine', drum % 4 ? 120 : 165, 48, 0.13, drum % 2 ? 0.16 : 0.3, sfx, t); noise(0.15, 0.07, 700 + share * 1500, 1.4, 'bandpass', sfx, t);
+}
+export function sDrop() { if (!ok()) return; const t = ctx.currentTime; [783.99, 1174.66, 1567.98].forEach((f, i) => tone('sine', f, f, 0.2, 0.09, sfx, t + i * 0.09)); }
+export function sPower(kind) {
+  if (!ok()) return; const t = ctx.currentTime;
+  if (kind === 'whistle') for (let k = 0; k < 2; k++) { const u = t + k * 0.24; for (let i = 0; i < 6; i++) tone('sine', i % 2 ? 2500 : 2250, i % 2 ? 2500 : 2250, 0.035, 0.11, sfx, u + i * 0.032); }
+  else if (kind === 'shoes') { noise(0.5, 0.16, 400, 0.8, 'bandpass', sfx, t, 5000); tone('triangle', 330, 1320, 0.35, 0.12, sfx, t); }
+  else [392, 392, 523.25, 659.25].forEach((f, i) => { tone('sawtooth', f, f, i === 3 ? 0.35 : 0.1, 0.07, sfx, t + i * 0.1); tone('square', f / 2, f / 2, i === 3 ? 0.35 : 0.1, 0.05, sfx, t + i * 0.1); });
+}
+let lastHonk = 0;
+export function sHonk(near) { if (!ok()) return; const t = ctx.currentTime; if (t - lastHonk < 0.5) return; lastHonk = t; const v = near ? 0.11 : 0.035; for (const u of [0, 0.16]) { tone('square', 370, 370, 0.11, v, sfx, t + u); tone('square', 466, 466, 0.11, v, sfx, t + u); } if (near) noise(0.25, 0.22, 900, 0.7, 'lowpass', sfx, t, 200); }
+export function sCut() { if (!ok()) return; const t = ctx.currentTime; [659.25, 523.25, 392].forEach((f, i) => tone('triangle', f, f * 0.94, 0.22, 0.12, sfx, t + i * 0.13)); noise(0.5, 0.15, 2500, 0.6, 'bandpass', sfx, t, 400); }
 export function sTick(hi) { if (!ok()) return; tone('square', hi ? 1320 : 880, hi ? 1320 : 880, 0.06, 0.07); }
 export function sClick() { if (!ok()) return; tone('triangle', 700, 1100, 0.06, 0.12); }
 export function sCoin(i = 0) { if (!ok()) return; const t = ctx.currentTime + i * 0.07; tone('square', 1318, 1318, 0.05, 0.05, sfx, t); tone('square', 1760, 1760, 0.12, 0.05, sfx, t + 0.05); }

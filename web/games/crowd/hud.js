@@ -1,5 +1,6 @@
 // DOM HUD + screens.
-import { SKINS, HATS, CITIES } from './config.js';
+import { CITIES, POWERS } from './config.js';
+import { svg } from './icons.js';
 const $ = id => document.getElementById(id);
 export { $ };
 
@@ -36,6 +37,32 @@ export function feed(html) {
   const f = $('feed'); const d = document.createElement('div'); d.className = 'f'; d.innerHTML = html; f.prepend(d);
   while (f.children.length > 3) f.lastChild.remove();
   setTimeout(() => { d.style.transition = 'opacity .4s'; d.style.opacity = '0'; setTimeout(() => d.remove(), 450); }, 2600);
+}
+let toastT = 0;
+export function toast(icon, title, text, color) {
+  const t = $('toast'); t.innerHTML = `${svg(icon)}<div><b>${title}</b><span>${text}</span></div>`; t.style.setProperty('--c', color); t.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200);
+}
+// running power-ups with a shrinking bar; the chips are rebuilt only when the set changes
+let fxKey = '';
+export function setPowers(t) {
+  let key = ''; if (t) for (const k in POWERS) if (t[k] > 0) key += k + ' ';
+  if (key !== fxKey) {
+    fxKey = key; let h = ''; for (const k in POWERS) if (key.includes(k)) h += `<div class="f" style="--c:${POWERS[k].color}">${svg(k)}${POWERS[k].name}<i data-k="${k}"></i></div>`;
+    $('fxbar').innerHTML = h;
+  }
+  if (key) for (const el of $('fxbar').getElementsByTagName('i')) el.style.transform = `scaleX(${(t[el.dataset.k] / POWERS[el.dataset.k].time).toFixed(3)})`;
+}
+// tug-of-war bar while the player fights
+let duelKey = '';
+export function setDuel(me, foe, share) {
+  const key = foe ? foe.id + ':' + me.count + ':' + foe.count + ':' + Math.round(share * 50) : '';
+  if (key === duelKey) return; const fresh = duelKey.split(':')[0] !== key.split(':')[0]; duelKey = key;
+  if (fresh) show('duel', !!foe); if (!foe) return;
+  $('duelMe').textContent = me.count; $('duelFoe').textContent = foe.count; $('duelBar').style.width = (share * 100).toFixed(0) + '%';
+  const t = share > 0.62 ? 'SWALLOW THEM!' : share > 0.52 ? 'KEEP PUSHING!' : share > 0.45 ? 'CLASH!' : 'RUN!';
+  if ($('duelTxt').textContent !== t) $('duelTxt').textContent = t;
+  if (fresh) { $('duelMe').style.color = $('duelBar').style.background = me.hex; $('duelFoe').style.color = foe.hex; $('duelBar').parentNode.style.background = foe.hex; }
 }
 export function clearFeed() { $('feed').innerHTML = ''; }
 export function countPop(t) { const c = $('count'); c.textContent = t; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }

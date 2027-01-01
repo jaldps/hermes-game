@@ -49,6 +49,23 @@ button{font:inherit;border:0;cursor:pointer;color:#fff;padding:0}
 @keyframes banner{0%{opacity:0;transform:scale(.4)}12%{opacity:1;transform:scale(1.15)}22%{transform:scale(1)}78%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translateY(-30px)}}
 #milestone{position:absolute;left:50%;top:calc(120px + var(--sat));transform:translateX(-50%) scale(0);font-size:30px;white-space:nowrap;paint-order:stroke fill;-webkit-text-stroke:7px var(--ink);text-shadow:0 5px 0 rgba(0,0,0,.2);transition:transform .2s cubic-bezier(.3,1.8,.5,1),opacity .3s}
 #milestone.on{transform:translateX(-50%) scale(1)}
+#fxbar{position:absolute;left:0;right:0;bottom:calc(84px + var(--sab));display:flex;justify-content:center;gap:8px}
+#fxbar .f{display:flex;align-items:center;gap:6px;background:rgba(27,33,64,.86);border-radius:14px;padding:4px 11px 7px 6px;font-size:14px;letter-spacing:.5px;position:relative;overflow:hidden;box-shadow:inset 0 0 0 2px var(--c);animation:fxin .3s cubic-bezier(.3,1.8,.5,1)}
+#fxbar .f svg{width:20px;height:20px;fill:var(--c)}
+#fxbar .f i{position:absolute;left:0;bottom:0;height:4px;width:100%;background:var(--c);transform-origin:left}
+@keyframes fxin{from{transform:scale(.4);opacity:0}}
+#duel{position:absolute;left:50%;bottom:calc(124px + var(--sab));width:min(270px,76vw);transform:translateX(-50%);animation:duelin .25s ease-out}
+@keyframes duelin{from{opacity:0;transform:translateX(-50%) scale(.8)}}
+#duel .who{display:flex;justify-content:space-between;align-items:flex-end;font-size:16px;padding:0 4px 3px;paint-order:stroke fill;-webkit-text-stroke:4px var(--ink)}
+#duel .who b{font-weight:400;font-size:20px;color:#ffe14d;-webkit-text-stroke:5px var(--ink);animation:pulse .28s ease-in-out infinite alternate}
+#duel .bar{height:17px;border-radius:10px;overflow:hidden;box-shadow:0 0 0 3px #fff,0 4px 10px 2px rgba(0,0,0,.35);position:relative}
+#duel .bar i{position:absolute;inset:0 auto 0 0;transition:width .15s linear;box-shadow:3px 0 0 #fff}
+#duel .bar u{position:absolute;left:0;right:0;top:0;height:45%;background:rgba(255,255,255,.28)}
+#toast{position:absolute;left:50%;top:calc(170px + var(--sat));transform:translateX(-50%) translateY(-14px);display:flex;align-items:center;gap:9px;background:rgba(27,33,64,.9);border-radius:18px;padding:7px 16px 7px 9px;box-shadow:inset 0 0 0 2.5px var(--c,#fff),0 5px 14px rgba(0,0,0,.25);opacity:0;transition:opacity .25s,transform .25s cubic-bezier(.3,1.7,.5,1);white-space:nowrap}
+#toast.on{opacity:1;transform:translateX(-50%)}
+#toast svg{width:30px;height:30px;fill:var(--c)}
+#toast b{display:block;font-weight:400;font-size:18px;color:var(--c);line-height:1.1}
+#toast span{display:block;font-family:'Nunito';font-weight:900;font-size:12px}
 #feed{position:absolute;left:calc(12px + var(--sal));top:calc(104px + var(--sat));display:flex;flex-direction:column;gap:5px;align-items:flex-start}
 #feed .f{font-family:'Nunito';font-weight:900;font-size:12.5px;background:rgba(27,33,64,.76);padding:4px 10px;border-radius:10px;animation:feedin .3s ease-out;display:flex;gap:5px;align-items:center}
 #feed .f i{display:inline-block;width:10px;height:10px;border-radius:3px;box-shadow:0 0 0 1.5px #fff inset}
