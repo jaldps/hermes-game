@@ -38,6 +38,15 @@ const FX = {
   roar: (t) => { for (const d of [0, 0.02, 0.045]) tone(150 + d * 500, t + d, 0.65, 'sawtooth', 0.1, sfxBus, 62, 0.08); noise(t, 0.6, 420, 0.22, 'bandpass', 1.5, 200); },
   power: (t) => [0, 4, 7, 12].forEach((s, i) => tone(hz(72 + s), t + i * 0.055, 0.22, 'triangle', 0.16)),
   shield: (t) => { [90, 86, 81, 78].forEach((m, i) => tone(hz(m), t + i * 0.04, 0.25, 'sine', 0.14)); noise(t, 0.35, 5200, 0.2, 'highpass'); },
+  rumble: (t) => { noise(t, 1.1, 160, 0.3, 'lowpass', 0.8, 70); for (let i = 0; i < 4; i++) tone(95 - i * 6, t + i * 0.16, 0.14, 'triangle', 0.16, sfxBus, 55); },
+  crack: (t) => { noise(t, 0.12, 4200, 0.28, 'highpass', 1); noise(t + 0.05, 0.3, 1400, 0.24, 'bandpass', 1.4, 300); tone(900, t, 0.16, 'triangle', 0.1, sfxBus, 180); },
+  splash: (t) => { noise(t, 0.4, 1500, 0.34, 'bandpass', 0.7, 320); },
+  growl: (t) => { for (const d of [0, 0.03]) tone(112 + d * 400, t + d, 0.8, 'sawtooth', 0.055, sfxBus, 58, 0.16); noise(t, 0.7, 260, 0.13, 'bandpass', 1.5, 130); },
+  skill: (t, n = 1) => { const f = hz(76 + SCALE[Math.min(n, 10)]); tone(f, t, 0.1, 'square', 0.045); tone(f * 1.5, t + 0.05, 0.16, 'triangle', 0.12); },
+  win: (t) => [0, 4, 7, 12, 16].forEach((s, i) => { tone(hz(67 + s), t + i * 0.08, 0.4, 'triangle', 0.17); tone(hz(79 + s), t + i * 0.08, 0.3, 'sine', 0.07); }),
+  ask: (t) => { for (const [m, d] of [[88, 0], [84, 0.16], [88, 0.32]]) { tone(hz(m), t + d, 0.4, 'sine', 0.11); tone(hz(m) * 2.76, t + d, 0.16, 'sine', 0.035); } },
+  toss: (t) => noise(t, 0.3, 700, 0.2, 'bandpass', 1.1, 2400),
+  home: (t, n = 1) => { const k = Math.min(n, 6); [0, 4, 7, 12].forEach((s, i) => { tone(hz(72 + k + s), t + i * 0.065, 0.42, 'triangle', 0.15); tone(hz(84 + k + s), t + i * 0.065, 0.3, 'sine', 0.06); }); tone(160, t, 0.12, 'sine', 0.22, sfxBus, 70); },
   horn: (t) => { for (const m of [57, 61, 64]) { tone(hz(m), t, 0.32, 'square', 0.05, sfxBus, 0, 0.03); tone(hz(m), t + 0.4, 0.5, 'square', 0.05, sfxBus, 0, 0.03); } },
   click: (t) => { tone(620, t, 0.07, 'triangle', 0.18, sfxBus, 880); },
   buy: (t) => [0, 7, 12, 16, 19].forEach((s, i) => tone(hz(67 + s), t + i * 0.07, 0.35, 'triangle', 0.16)),
@@ -50,8 +59,10 @@ const TUNE = [[74, 0, 78, 0, 81, 0, 0, 78, 0, 76, 0, 74, 0, 0, 76, 0], [73, 0, 7
 function sched() {
   while (next < ctx.currentTime + 0.18) {
     const s = beat % 16, bar = Math.floor(beat / 16) % 8, loop = Math.floor(beat / 128) % 2, [root, q] = CH[bar], tri = [0, q === 'M' ? 4 : 3, 7, 12], t = next, st = 60 / tempo / 4, B = musicBus;
-    if (s % 4 === 0) { tone(150, t, 0.13, 'sine', 0.5, B, 48); }
-    if (s % 8 === 4) noise(t, 0.12, 1900, 0.16, 'bandpass', 0.8, 0, B);
+    const calm = feel === 'rest', hot = feel === 'moment';                // the drums rest with the player and double up in a big moment
+    if (hot && s % 2 === 1) noise(t, 0.05, 2600, 0.1, 'bandpass', 1, 0, B); if (hot && s % 4 === 0) tone(hz(root - 24), t, st * 3, 'sawtooth', 0.07, B);
+    if (s % 4 === 0 && !calm) { tone(150, t, 0.13, 'sine', 0.5, B, 48); }
+    if (s % 8 === 4 && !calm) noise(t, 0.12, 1900, 0.16, 'bandpass', 0.8, 0, B);
     if (s % 2 === 0) noise(t, 0.05, 7800, s % 4 === 2 ? 0.13 : 0.07, 'highpass', 1, 0, B);          // sleigh bells
     if (s % 4 === 2 || s % 8 === 0) tone(hz(root - 12), t, st * 1.8, 'triangle', 0.34, B);
     if (s % 8 === 0) for (const k of tri) tone(hz(root + 12 + k), t, st * 7.5, 'sine', 0.045, B, 0, 0.09);
@@ -61,4 +72,5 @@ function sched() {
   }
 }
 export function music(on, bpm) { playing = on; if (bpm) tempo = bpm; if (!ctx) return; if (on && !timer) { next = ctx.currentTime + 0.05; timer = setInterval(sched, 45); } if (!on && timer) { clearInterval(timer); timer = null; } }
+let feel = ''; export function mood(k) { feel = k; }
 export function setTempo(b) { tempo = b; }

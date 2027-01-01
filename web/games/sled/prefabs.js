@@ -309,6 +309,29 @@ export function stall() {
   bulbLine(bulbs, [1.2, 2.35, -1.7], [1.2, 2.35, 1.7], 0.32, 0.15, 0);
   return { parts: B.build(), bulbs, halo: [[1.0, 2.25, -1], [1.0, 2.25, 1]] };
 }
+/** front of a little house that waits for a parcel: open door, somebody on the step, a strip of light towards the track.
+ *  lit = after the delivery: windows, garland and star come on */
+export function porch(lit) {
+  const B = new Builder(), wall = '#e0563f', D = 1.5, W = 3.4, H = 2.9, a = 0.72, L = (W / 2 + 0.35) / Math.cos(a), rise = (W / 2 + 0.35) * Math.tan(a), ye = H - 0.35 * Math.tan(a), x = D / 2;
+  B.add('wood', G.box(D, H, W), wall, [0, H / 2, 0], [0, 0, 0], [1, 1, 1], [1, 2]); B.add('wood', G.gable(W, W / 2 * Math.tan(a), D), wall, [0, H, 0], [0, Math.PI / 2, 0]);
+  for (const s of [-1, 1]) { const cy = ye + rise / 2, cz = s * (W / 2 + 0.35) / 2; B.add('wood', G.box(D + 0.5, 0.16, L), '#3d2418', [0.1, cy, cz], [s * a, 0, 0]); B.add('snowV', G.rbox(D + 0.6, 0.3, L + 0.1, 0.13), SNOW, [0.1, cy + Math.cos(a) * 0.2, cz + s * Math.sin(a) * 0.2], [s * a, 0, 0]); B.add('wood', G.box(0.14, H, 0.18), '#f4e6cf', [x, H / 2, s * (W / 2 - 0.05)]); }
+  // the open door: a bright room, white frame, the leaf folded back
+  B.add('room', G.box(0.06, 2.1, 1.16), lit ? '#ffe9b0' : '#ffd98c', [x + 0.02, 1.15, 0.1]); for (const s of [-1, 1]) B.add('wood', G.box(0.18, 2.3, 0.16), '#fff3df', [x + 0.05, 1.15, 0.1 + s * 0.66]); B.add('wood', G.box(0.2, 0.18, 1.5), '#fff3df', [x + 0.05, 2.32, 0.1]); B.add('wood', G.box(0.09, 2.05, 0.92), '#2f7a52', [x + 0.1, 1.14, 1.27]);
+  B.add('stone', G.box(0.9, 0.14, 1.7), STONE, [x + 0.4, 0.07, 0.1]);
+  // light falling on the snow
+  for (let i = 0; i < 4; i++) B.add('room', G.box(0.34, 0.02, 1.3 - i * 0.16), '#ffe2a0', [x + 1.1 + i * 0.5, 0.05 - i * 0.012, 0.1]);
+  // neighbour on the step, one arm up
+  const px = x + 0.5, pz = -0.15; B.add('paint', G.cyl(0.17, 0.3, 0.78, 12), '#3a6fd8', [px, 0.55, pz]); B.add('paint', G.sph(0.21, 14, 10), '#ffd2b0', [px, 1.14, pz]); B.add('paint', G.cone(0.2, 0.34, 12), '#e2352f', [px - 0.02, 1.42, pz]); B.add('paint', G.sph(0.07, 8, 6), '#ffffff', [px - 0.02, 1.6, pz]); B.add('paint', G.tor(0.19, 0.06, 6, 14), '#ffffff', [px, 1.28, pz], [Math.PI / 2, 0, 0]); B.add('paint', G.tor(0.16, 0.06, 6, 14), '#ffd23f', [px, 0.95, pz], [Math.PI / 2, 0, 0]);
+  B.add('paint', G.cyl(0.06, 0.07, 0.5, 8), '#3a6fd8', [px + 0.05, 1.06, pz - 0.32], [-0.7, 0, 0]); B.add('paint', G.cyl(0.06, 0.07, 0.45, 8), '#3a6fd8', [px + 0.06, 0.74, pz + 0.27], [0.5, 0, 0]); for (const e of [-0.07, 0.07]) B.add('paint', G.sph(0.03, 6, 5), '#1a1420', [px + 0.19, 1.17, pz + e]);
+  for (const z of [-1.15]) { B.add(lit ? 'room' : 'paint', G.box(0.05, 0.85, 0.56), lit ? '#ffe2a0' : '#2b3a5e', [x + 0.02, 1.55, z]); B.add('wood', G.box(0.1, 0.1, 0.74), '#fff3df', [x + 0.04, 1.08, z]); B.add('wood', G.box(0.1, 0.1, 0.74), '#fff3df', [x + 0.04, 2.02, z]); B.add('wood', G.box(0.08, 0.85, 0.06), '#fff3df', [x + 0.05, 1.55, z]); }
+  const s = new THREE.Shape(); for (let k = 0; k < 10; k++) { const q = k * Math.PI / 5 + Math.PI / 2, rr = k % 2 ? 0.19 : 0.46; s.lineTo(Math.cos(q) * rr, Math.sin(q) * rr); } const star = new THREE.ExtrudeGeometry(s, { depth: 0.1, bevelEnabled: false }); star.rotateY(Math.PI / 2); B.add(lit ? 'room' : 'paint', star, lit ? '#ffe27a' : '#6d5f4a', [x + 0.05, H + 0.75, 0]);
+  for (const q of [-1, 1]) for (let i = 0; i <= 8; i++) { const t = i / 8; B.add(lit ? 'lamp' : 'gloss', G.sph(lit ? 0.085 : 0.06, 7, 5), lit ? ['#ffe27a', '#ffb0a0', '#c9ffd6'][i % 3] : '#5b6785', [x + 0.42, ye - 0.06 + rise * t, q * (W / 2 + 0.35) * (1 - t)]); }
+  return { parts: B.build() };
+}
+export function parcel() {
+  const B = new Builder(); B.add('wrap', G.box(0.62, 0.5, 0.62), '#e2352f', [0, 0, 0]); B.add('paint', G.box(0.64, 0.52, 0.13), '#ffe27a', [0, 0, 0]); B.add('paint', G.box(0.13, 0.52, 0.64), '#ffe27a', [0, 0, 0]);
+  for (const s of [-1, 1]) B.add('paint', G.tor(0.12, 0.045, 6, 12), '#ffe27a', [s * 0.12, 0.33, 0], [0, 0, s * 0.6]); return { parts: B.build() };
+}
 export function bigTree() {
   const t = pine(6, 3.3), bulbs = [];
   for (let i = 0; i < 90; i++) { const k = i / 90, a = k * Math.PI * 2 * 6, y = 0.9 + k * 6.6, r = 1.85 * (1 - k * 0.85) + 0.1; bulbs.push([Math.cos(a) * r, y, Math.sin(a) * r, i % 6]); }
@@ -352,7 +375,7 @@ const hn = (x, z) => Math.sin(x * 0.37 + z * 0.21) * Math.cos(x * 0.13 - z * 0.2
 export function groundPiece(kind = 'village') {
   const B = new Builder(), xs = [], ys = [];
   const W = TRACK_HALF + 0.5;
-  const prof = kind === 'river' ? [[W + 0.2, -0.1], [W + 2, 0.6], [16, 0.7], [19, 1.6], [70, 2.4]] : [[W + 0.2, 0.15], [W + 0.7, 0.55], [W + 1.6, 0.6], [8, 0.42], [14, 0.4], [30, 0.9], [70, 2.6]];
+  const prof = kind === 'river' ? [[9.5, -0.2], [11, 0.55], [16, 0.7], [19, 1.6], [70, 2.4]] : [[W + 0.2, 0.15], [W + 0.7, 0.55], [W + 1.6, 0.6], [8, 0.42], [14, 0.4], [30, 0.9], [70, 2.6]];
   for (const s of [-1, 1]) {
     const xs1 = [], ys1 = [];
     for (const [x, y] of prof) { xs1.push(s * x); ys1.push(y); }
@@ -364,13 +387,22 @@ export function groundPiece(kind = 'village') {
     const blue = [0.86, 0.9, 1.0];
     strip(dx, dy, 10, 'snowV', (x, y) => { const k = Math.min(1, Math.abs(x) / 30); return [0.97 - k * 0.04, 0.98 - k * 0.03, 1.0]; }, x => x / 6, 6, B, (x, z) => Math.abs(x) > 9 ? hn(x, z) * Math.min(1, (Math.abs(x) - 9) / 6) * 0.5 : 0);
   }
-  if (kind === 'river') {
-    // frozen river surface on both sides under the bridge
-    B.add('river', G.box(140, 0.2, CHUNK), '#ffffff', [0, -2.6, -CHUNK / 2], [0, 0, 0], [1, 1, 1], [12, 4]);
-  }
+  // the frozen river runs bank to bank, a little below the track
+  if (kind === 'river') B.add('river', G.box(20.5, 0.2, CHUNK), '#ffffff', [0, -0.2, -CHUNK / 2], [0, 0, 0], [1, 1, 1], [3, 6]);
   return { parts: B.build() };
 }
-// bridge deck: planks over the track + railings + stone piers
+/** the sled track on the river: swept ice between two low banks of snow */
+export function icePiece() {
+  const B = new Builder(), W = TRACK_HALF + 0.5; B.add('river', G.box(2 * W, 0.1, CHUNK), '#ffffff', [0, -0.05, -CHUNK / 2], [0, 0, 0], [1, 1, 1], [1.5, 6]);
+  for (const x of [-1.05, 1.05]) B.add('paint', G.box(0.09, 0.022, CHUNK), '#5d86b4', [x, 0.012, -CHUNK / 2]);
+  for (const s of [-1, 1]) { B.add('snowV', G.cyl(0.3, 0.3, CHUNK, 7, false), '#ffffff', [s * (W + 0.15), 0.02, -CHUNK / 2], [Math.PI / 2, 0, 0], [1.3, 1, 1]); for (let z = -3, i = 0; z > -CHUNK; z -= 5.5, i++) { B.add('paint', G.cyl(0.05, 0.05, 1.3, 5), '#c0392b', [s * (W + 0.15), 0.65, z]); B.add('snowV', G.sph(0.34 + 0.1 * Math.sin(i * 3 + s), 8, 5), '#ffffff', [s * (W + 0.3), 0.18, z - 2.4], [0, 0, 0], [1.2, 0.8, 1.6]); } }
+  return { parts: B.build() };
+}
+export function floe() {
+  const B = new Builder(); for (const [x, z, w, r] of [[0, 0, 1.5, 0.2], [1.1, 0.7, 0.9, 0.9], [-0.9, 0.9, 1.0, 1.7]]) { B.add('ice', G.rbox(w, 0.34, w * 0.8, 0.06), '#fff', [x, 0.14, z], [0.08 * Math.sin(r * 9), r, 0.1 * Math.cos(r * 7)]); B.add('snowV', G.rbox(w * 0.8, 0.08, w * 0.6, 0.03), '#fff', [x, 0.34, z], [0.08 * Math.sin(r * 9), r, 0.1 * Math.cos(r * 7)]); }
+  return { parts: B.build() };
+}
+// boardwalk onto the river: planks over the track + railings
 export function bridge() {
   const B = new Builder(), W = TRACK_HALF + 0.5;
   B.add('wood', G.box(2 * W + 1.2, 0.4, CHUNK), '#8a5a36', [0, -0.21, -CHUNK / 2], [0, 0, 0], [1, 1, 1], [3, 14]);
@@ -380,10 +412,6 @@ export function bridge() {
     B.add('wood', G.box(0.12, 0.12, CHUNK), '#7a4d2c', [s * (W + 0.45), 0.6, -CHUNK / 2]);
     B.add('snowV', G.rbox(0.26, 0.14, CHUNK, 0.06), '#fff', [s * (W + 0.45), 1.25, -CHUNK / 2]);
     B.add('wood', G.box(0.5, 0.5, CHUNK), '#5e3b22', [s * (W + 0.35), -0.6, -CHUNK / 2]);
-  }
-  for (const z of [-8, -28]) {
-    B.add('stone', G.box(2 * W + 2, 2.6, 2.2), '#a8a29c', [0, -1.9, z], [0, 0, 0], [1, 1, 1], [3, 1]);
-    B.add('snowV', G.rbox(2 * W + 2.2, 0.3, 2.4, 0.1), '#fff', [0, -0.5, z]);
   }
   return { parts: B.build() };
 }
