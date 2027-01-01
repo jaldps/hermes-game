@@ -1,6 +1,6 @@
 // Crowd simulation: agents (SoA), teams, spatial hash, flocking/packing, recruitment, absorption, elimination.
 import * as THREE from 'three';
-import { GRID, SIM } from './config.js';
+import { GRID, SIM, HIGH_GROUND } from './config.js';
 import { hAt, BLOCKED, W, HF_N, HF, makeField, computeField, fieldDir } from './world.js';
 import { rand, range, irange } from './rng.js';
 
@@ -18,6 +18,8 @@ export const A = {
   pend: new Int16Array(N).fill(-1), pendAt: new Float32Array(N),
   sx: new Float32Array(N), sz: new Float32Array(N),
   tone: new Float32Array(N),                           // 0..1, fixed per person: shade and height
+  cool: new Float32Array(N),                           // scattered people cannot be recruited before this time
+  px: new Float32Array(N), pz: new Float32Array(N),   // push from vehicles, applied in the next move
   hx: new Float32Array(N), hz: new Float32Array(N),   // where a neutral's group hangs out
 };
 export const teams = [];
@@ -26,11 +28,11 @@ export const S = { time: 0, neutral: 0, active: 0, events: [], fieldRR: 0, neutr
 export function crowdRadius(count) { return 0.36 * Math.sqrt(Math.max(1, count)) + 0.6; }
 
 // strength in a fight (and how threatening a mob looks to the brains)
-export function power(t) { return t.count; }
+export function power(t) { return t.count * (t.horn > 0 ? 1.6 : 1) * (t.high ? HIGH_GROUND : 1); }
 
 // ---------- setup ----------
 export function resetSim() {
-  A.team.fill(-2); A.leader.fill(0); A.pend.fill(-1); A.ctT.fill(-1); A.ct.fill(0); A.hop.fill(0); A.flash.fill(0); A.fade.fill(0);
+  A.team.fill(-2); A.leader.fill(0); A.pend.fill(-1); A.ctT.fill(-1); A.ct.fill(0); A.hop.fill(0); A.cool.fill(0); A.px.fill(0); A.pz.fill(0); A.flash.fill(0); A.fade.fill(0);
   teams.length = 0; S.time = 0; S.events.length = 0; S.neutral = 0; S.respawnAcc = 0; S.groupN = 7; S.fieldRR = 0; slotHint = 0;
 }
 let slotHint = 0;
@@ -42,7 +44,8 @@ export function addTeam(o) {
   const id = teams.length;
   const i = allocSlot(); if (i < 0) return null;
   const t = { id, name: o.name, hex: o.color, color: new THREE.Color(o.color), isPlayer: !!o.isPlayer, leader: i, count: 1, alive: true, elimT: 0, killedBy: -1, kills: 0, recruits: 0, absorbed: 0, maxCount: 1,
-    field: makeField(), fieldT: -9, vx: 0, vz: 0, inX: 0, inZ: 0, hat: o.hat || 'none', ai: null, bubble: 0, rank: 0, speed: 1, fightT: -9 };
+    field: makeField(), fieldT: -9, vx: 0, vz: 0, inX: 0, inZ: 0, hat: o.hat || 'none', ai: null, bubble: 0, rank: 0, speed: 1, powers: 0, lost: 0, whistle: 0, shoes: 0, horn: 0, high: false, rush: false, pow: 1,
+    foe: -1, fightT: -9, fightX: 0, fightZ: 0 };
   teams.push(t);
   placeAgent(i, o.x, o.z); A.team[i] = id; A.leader[i] = 1; A.fade[i] = 0;
   return t;
@@ -50,7 +53,7 @@ export function addTeam(o) {
 function placeAgent(i, x, z) {
   A.x[i] = x; A.z[i] = z; A.y[i] = Math.max(0, hAt(x, z)); A.vx[i] = 0; A.vz[i] = 0;
   A.phase[i] = rand() * 6.28; A.yaw[i] = rand() * 6.28; A.run[i] = 0; A.hop[i] = 0; A.flash[i] = 0;
-  A.wang[i] = rand() * 6.28; A.tone[i] = A.wang[i] / 6.28; A.wt[i] = range(0.5, 4); A.idle[i] = rand() < 0.25 ? 1 : 0; A.ct[i] = 0; A.ctT[i] = -1; A.pend[i] = -1; A.leader[i] = 0;
+  A.wang[i] = rand() * 6.28; A.tone[i] = A.wang[i] / 6.28; A.wt[i] = range(0.5, 4); A.idle[i] = rand() < 0.25 ? 1 : 0; A.ct[i] = 0; A.ctT[i] = -1; A.pend[i] = -1; A.leader[i] = 0; A.cool[i] = 0;
 }
 // Ground the player can currently see, derived from the simulation (not the camera) so a seed replays the same anywhere.
 function inPlayerView(x, z) {
@@ -62,9 +65,9 @@ function nearAnyCrowd(x, z) {
   for (const t of teams) { if (!t.alive) continue; const r = crowdRadius(t.count) + 6; if ((A.x[t.leader] - x) ** 2 + (A.z[t.leader] - z) ** 2 < r * r) return true; }
   return false;
 }
-const _c = [0, 0];
+export const cellPos = [0, 0]; const _c = cellPos;
 // random spot on a walkable cell, optionally out of everybody's sight
-function pickCell(hidden) {
+export function pickCell(hidden) {
   const cells = W.spawnCells; if (!cells.length) return false;
   for (let tries = 0; tries < 12; tries++) {
     const k = cells[(rand() * cells.length) | 0];
@@ -155,6 +158,20 @@ function convert(i, T, cause) {
   A.flash[i] = 1; A.hop[i] = 1;
   S.events.push({ type: 'join', i, team: T, from: old, x: A.x[i], z: A.z[i], y: A.y[i] });
 }
+// knock somebody out of their team: they stumble away and can be picked up again a moment later
+export function scatter(i, kx, kz) {
+  const t = teams[A.team[i]]; t.count--; t.lost++;
+  A.team[i] = -1; S.neutral++; A.pend[i] = -1; A.ct[i] = 0; A.ctT[i] = -1; A.cool[i] = S.time + 1.3; A.hop[i] = 1;
+  A.vx[i] = kx; A.vz[i] = kz; A.wang[i] = Math.atan2(kz, kx); A.idle[i] = 0; A.wt[i] = 1.5; A.hx[i] = A.x[i]; A.hz[i] = A.z[i];
+}
+// a mob breaks up and everybody in it becomes a passer-by again
+export function disband(T) {
+  const t = teams[T]; if (!t.alive) return; const x = A.x[t.leader], z = A.z[t.leader];
+  t.alive = false; t.elimT = S.time; A.leader[t.leader] = 0;
+  for (let i = 0; i < N; i++) if (A.team[i] === T) { const a = rand() * 6.283; scatter(i, Math.cos(a) * 5, Math.sin(a) * 5); A.cool[i] = S.time + 0.5 + rand() * 1.5; }
+  t.count = 0;
+  S.events.push({ type: 'cut', team: T, x, z });
+}
 function eliminate(T, by) {
   const t = teams[T]; if (!t.alive) return;
   t.alive = false; t.elimT = S.time; t.killedBy = by; teams[by].kills++;
@@ -167,24 +184,53 @@ function eliminate(T, by) {
 }
 
 // ---------- step ----------
+// Fights. Members in contact with the enemy fill up at a rate set by the balance of strength (enemy / own): a mob twice
+// as strong flips people almost on touch, an even fight grinds on both sides, and a clearly weaker mob cannot hurt.
+const MT = 16, flip = new Float32Array(MT * MT), fall = new Float32Array(MT * MT);
+const flipRate = r => r < 0.9 ? 0 : 1 / Math.max(SIM.ABSORB_T, 1.1 * Math.pow(r, -3.2));
+const fallRate = r => r < 1.03 ? 0 : 1 / Math.max(0.3, 2.1 * Math.pow(r, -1.5));     // the leader: 1-2 s to get away
+function prepareTeams() {
+  for (const T of teams) {
+    const L = T.leader; T.high = W.city !== null && W.city.rule === 'hills' && A.y[L] > 1.2; T.pow = power(T); T.rush = false;
+  }
+  for (const a of teams) for (const b of teams) {
+    if (a === b) continue; const r = b.pow / a.pow, k = a.id * MT + b.id; flip[k] = flipRate(r); fall[k] = fallRate(r);
+    // running at a weaker mob gives a small burst, so a chase can actually end
+    if (a.alive && b.alive && r < 0.87 && !a.rush) {
+      const dx = A.x[b.leader] - A.x[a.leader], dz = A.z[b.leader] - A.z[a.leader], d = Math.hypot(dx, dz);
+      if (d - crowdRadius(a.count) - crowdRadius(b.count) < 9 && dx * a.inX + dz * a.inZ > d * 0.6) a.rush = true;
+    }
+  }
+}
+function fight(i, j, ti, tj) {
+  const Ti = teams[ti], Tj = teams[tj];
+  if (Ti.foe !== tj || Tj.foe !== ti || S.time - Ti.fightT > 2.5) S.events.push({ type: 'clash', a: ti, b: tj, x: A.x[i], z: A.z[i], y: A.y[i] });
+  Ti.foe = tj; Tj.foe = ti; Ti.fightT = Tj.fightT = S.time; Ti.fightX = Tj.fightX = A.x[i]; Ti.fightZ = Tj.fightZ = A.z[i];
+  hurt(i, ti, tj); hurt(j, tj, ti);
+}
+function hurt(i, own, foe) {
+  const rate = (A.leader[i] ? fall : flip)[own * MT + foe]; if (rate === 0 || A.tch[i]) return;
+  A.ct[i] += stepDt * rate; A.tch[i] = 1; A.ctT[i] = foe;
+}
+let stepDt = 1 / 60;
 function wave(T) {
-  const L = T.leader, x = A.x[L], z = A.z[L], r = SIM.LEADER_RECRUIT;
+  const L = T.leader, x = A.x[L], z = A.z[L], r = T.whistle > 0 ? 3.4 : SIM.LEADER_RECRUIT;
   const c0 = Math.max(0, ((x - r - G0) / CS) | 0), c1 = Math.min(GN - 1, ((x + r - G0) / CS) | 0);
   const r0 = Math.max(0, ((z - r - G0) / CS) | 0), r1 = Math.min(GN - 1, ((z + r - G0) / CS) | 0);
   for (let cz = r0; cz <= r1; cz++) for (let cx = c0; cx <= c1; cx++) {
     const c = cz * GN + cx;
     for (let k = cellStart[c]; k < cellStart[c + 1]; k++) {
-      const i = cellItems[k]; if (A.team[i] !== -1 || A.pend[i] >= 0) continue;
+      const i = cellItems[k]; if (A.team[i] !== -1 || A.pend[i] >= 0 || A.cool[i] > S.time) continue;
       if ((A.x[i] - x) ** 2 + (A.z[i] - z) ** 2 > r * r || Math.abs(A.y[i] - A.y[L]) > 0.9) continue;
       A.pend[i] = T.id; A.pendAt[i] = S.time;
     }
   }
 }
-const _f = [0, 0];
+const _f = [0, 0], _call = [], WHISTLE2 = 20 * 20;
 export function step(dt) {
   if (!(dt > 0)) return;      // a zero-length step would divide by zero below and poison every position
   S.time += dt;
-  buildHash();
+  buildHash(); stepDt = dt; prepareTeams();
   const SEP = SIM.SEP, SEP2 = SEP * SEP, CON2 = SIM.CONTACT ** 2, REC2 = SIM.RECRUIT ** 2;
   A.sx.fill(0); A.sz.fill(0);
   // leaders wave in neutrals from a bit further than followers can touch
@@ -207,14 +253,12 @@ export function step(dt) {
           const tj = A.team[j];
           // interactions
           if (ti !== tj) {
-            if (ti === -1 && tj >= 0) { if (d2 < REC2 && A.pend[i] < 0 && teams[tj].alive) A.pend[i] = tj, A.pendAt[i] = S.time; }
-            else if (tj === -1 && ti >= 0) { if (d2 < REC2 && A.pend[j] < 0 && teams[ti].alive) A.pend[j] = ti, A.pendAt[j] = S.time; }
+            if (ti === -1 && tj >= 0) { if (d2 < REC2 && A.pend[i] < 0 && teams[tj].alive && A.cool[i] <= S.time) A.pend[i] = tj, A.pendAt[i] = S.time; }
+            else if (tj === -1 && ti >= 0) { if (d2 < REC2 && A.pend[j] < 0 && teams[ti].alive && A.cool[j] <= S.time) A.pend[j] = ti, A.pendAt[j] = S.time; }
             else if (ti >= 0 && tj >= 0 && d2 < CON2) {
               const Ti = teams[ti], Tj = teams[tj];
-              if (Ti.alive && Tj.alive && Ti.count !== Tj.count) {
-                const big = Ti.count > Tj.count ? ti : tj, small = big === ti ? j : i;
-                if (!A.tch[small]) { A.ct[small] += dt; A.tch[small] = 1; } A.ctT[small] = big;
-              } else if (Ti.alive && !Tj.alive) { A.pend[j] = ti; A.pendAt[j] = Math.min(A.pendAt[j] || 1e9, S.time); }
+              if (Ti.alive && Tj.alive) fight(i, j, ti, tj);
+              else if (Ti.alive && !Tj.alive) { A.pend[j] = ti; A.pendAt[j] = Math.min(A.pendAt[j] || 1e9, S.time); }
               else if (!Ti.alive && Tj.alive) { A.pend[i] = tj; A.pendAt[i] = Math.min(A.pendAt[i] || 1e9, S.time); }
             }
           }
@@ -236,8 +280,7 @@ export function step(dt) {
     const t = A.team[i]; if (t === -2) continue;
     if (A.ctT[i] >= 0) {
       const big = A.ctT[i];
-      const need = A.leader[i] ? 0.32 : SIM.ABSORB_T;
-      if (A.ct[i] > need && t >= 0 && teams[big].alive && teams[t].alive && teams[big].count > teams[t].count) {
+      if (A.ct[i] >= 1 && t >= 0 && teams[big].alive && teams[t].alive) {
         if (A.leader[i]) eliminate(t, big); else convert(i, big, 'absorb');
       }
       if (!A.tch[i]) { A.ct[i] = Math.max(0, A.ct[i] - dt * 2); if (A.ct[i] === 0) A.ctT[i] = -1; }
@@ -255,16 +298,17 @@ export function step(dt) {
     if (t.alive && t.count > 3) { computeField(t.field, A.x[t.leader], A.z[t.leader], 70); t.fieldT = S.time; }
   }
   // movement
-  const FS = SIM.FOLLOW_SPEED, LS = SIM.LEADER_SPEED;
+  const LS = SIM.LEADER_SPEED;
+  _call.length = 0; for (const T of teams) if (T.alive && T.whistle > 0) _call.push(T);
   for (let i = 0; i < N; i++) {
     const t = A.team[i]; if (t === -2) continue;
     let dvx = 0, dvz = 0, acc = 8;
     if (A.leader[i]) {
-      const T = teams[t], ls = LS * T.speed;
+      const T = teams[t], ls = LS * T.speed * (T.shoes > 0 ? 1.35 : T.rush ? 1.1 : 1);
       dvx = T.inX * ls; dvz = T.inZ * ls; acc = 14;
       if (S.frozen) { dvx = 0; dvz = 0; }
     } else if (t >= 0) {
-      const T = teams[t]; const L = T.leader;
+      const T = teams[t]; const L = T.leader, FS = T.shoes > 0 ? SIM.FOLLOW_SPEED * 1.35 : SIM.FOLLOW_SPEED;
       const tx = A.x[L] + A.vx[L] * 0.32, tz = A.z[L] + A.vz[L] * 0.32;
       const ddx = tx - A.x[i], ddz = tz - A.z[i]; const d = Math.sqrt(ddx * ddx + ddz * ddz) + 1e-5;
       const cr = crowdRadius(T.count);
@@ -284,14 +328,19 @@ export function step(dt) {
         // drift back to the group instead of spreading evenly over the city
         const bx = A.hx[i] - A.x[i], bz = A.hz[i] - A.z[i]; if (bx * bx + bz * bz > 9) { A.idle[i] = 0; A.wang[i] = Math.atan2(bz, bx) + range(-0.4, 0.4); } }
       if (!A.idle[i]) { dvx = Math.cos(A.wang[i]) * SIM.NEUTRAL_SPEED; dvz = Math.sin(A.wang[i]) * SIM.NEUTRAL_SPEED; }
-      acc = 3;
+      acc = A.cool[i] > S.time ? 1 : 3;
+      // a whistle turns every head around: run to the nearest caller
+      for (const T of _call) {
+        const dx = A.x[T.leader] - A.x[i], dz = A.z[T.leader] - A.z[i], d2 = dx * dx + dz * dz;
+        if (d2 < WHISTLE2) { const d = Math.sqrt(d2) + 1e-4; dvx = dx / d * 7; dvz = dz / d * 7; acc = 7; break; }
+      }
       if (A.fade[i] > 0) A.fade[i] = Math.max(0, A.fade[i] - dt * 1.5);
     }
     const k = Math.min(1, dt * acc);
     A.vx[i] += (dvx - A.vx[i]) * k; A.vz[i] += (dvz - A.vz[i]) * k;
     // integrate with collision (separation displacement clamped)
     let sxi = A.sx[i], szi = A.sz[i]; const sl = Math.hypot(sxi, szi); if (sl > 0.25) { sxi *= 0.25 / sl; szi *= 0.25 / sl; }
-    let mx = A.vx[i] * dt + sxi * 0.9, mz = A.vz[i] * dt + szi * 0.9;
+    let mx = A.vx[i] * dt + sxi * 0.9 + A.px[i], mz = A.vz[i] * dt + szi * 0.9 + A.pz[i]; A.px[i] = 0; A.pz[i] = 0;
     const x0 = A.x[i], z0 = A.z[i]; const hc = hAt(x0, z0);
     let blocked = false;
     const nx = x0 + mx; if (hAt(nx, z0) - hc > SIM.STEP) { mx = 0; A.vx[i] *= -0.1; blocked = true; }

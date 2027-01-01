@@ -1,18 +1,18 @@
 // City layout: blocks, buildings, platforms with ramps, props, walkable heightfield, nav grid + flow fields.
-import { GRID } from './config.js';
+import { GRID, CITIES } from './config.js';
 import { rand, range, irange, pick, chance, shuffle } from './rng.js';
 
 export const BLOCKED = 100;
 export const HF_RES = 0.5;
 export const HF_N = Math.ceil(GRID.SPAN / HF_RES);
 export const HF = new Float32Array(HF_N * HF_N);
-export const ZONE = new Uint8Array(HF_N * HF_N);   // 0 road, 1 sidewalk, 2 lot, 3 park, 4 plaza, 5 roof, 6 ramp
+export const ZONE = new Uint8Array(HF_N * HF_N);   // 0 road, 1 sidewalk, 2 lot, 3 park, 4 plaza, 5 roof, 6 ramp, 7 water
 export const NAV_RES = 2;
 export const NAV_N = Math.ceil(GRID.SPAN / NAV_RES);
 export const NAVH = new Float32Array(NAV_N * NAV_N);
 export const NAVOK = new Uint8Array(NAV_N * NAV_N);
 
-export const W = { blocks: [], buildings: [], platforms: [], ramps: [], props: [], spawnCells: [], typeGrid: null, TN: 0, leaderSpots: [] };
+export const W = { blocks: [], buildings: [], platforms: [], ramps: [], props: [], spawnCells: [], typeGrid: null, TN: 0, leaderSpots: [], hills: [], bridges: [], rails: [], canalX: -1, canalZ: -1, city: null };
 
 const H0 = -GRID.HALF;
 export function hAt(x, z) {
@@ -41,6 +41,7 @@ export function blockRect(i, j) { const x0 = GRID.X0 + GRID.ROAD + i * GRID.PITC
 
 export function buildWorld(cityId) {
   HF.fill(0); ZONE.fill(0);
+  W.city = CITIES.find(c => c.id === cityId); W.hills = []; W.bridges = []; W.rails = []; W.canalX = W.canalZ = -1;
   W.blocks = []; W.buildings = []; W.platforms = []; W.ramps = []; W.props = []; W.spawnCells = []; W.leaderSpots = [];
   const NB = GRID.NB, R = GRID.RING, TN = NB + 2 * R; W.TN = TN;
   W.typeGrid = new Uint8Array(TN * TN);
@@ -48,11 +49,12 @@ export function buildWorld(cityId) {
   const types = [];
   const c = (NB - 1) / 2;
   const pool = [];
-  const nPark = 6, nPlaza = 5, nPlat = 6, nPark2 = 4;
-  for (let k = 0; k < nPark; k++) pool.push(1);
-  for (let k = 0; k < nPlaza; k++) pool.push(2);
-  for (let k = 0; k < nPlat; k++) pool.push(3);
-  for (let k = 0; k < nPark2; k++) pool.push(4);
+  const mix = W.city.blocks;
+  for (let k = 0; k < mix.park; k++) pool.push(1);
+  for (let k = 0; k < mix.plaza; k++) pool.push(2);
+  for (let k = 0; k < mix.deck; k++) pool.push(3);
+  for (let k = 0; k < mix.lot; k++) pool.push(4);
+  for (let k = 0; k < mix.hill; k++) pool.push(6);
   while (pool.length < NB * NB - 1) pool.push(0);
   shuffle(pool);
   let pi = 0;
@@ -86,8 +88,10 @@ export function buildWorld(cityId) {
     else if (b.t === 1) parkBlock(b);
     else if (b.t === 2) plazaBlock(b);
     else if (b.t === 3) platformBlock(b);
-    else if (b.t === 4) parkingBlock(b);
+    else if (b.t === 4) { if (W.city.rule === 'canals') containerBlock(b); else parkingBlock(b); }
+    else if (b.t === 6) hillBlock(b);
   }
+  if (W.city.rule === 'canals') digCanals();
   // roadside parked cars (obstacles) occasionally
   for (let k = 0; k < 18; k++) {
     const vertical = chance(0.5); const ri = irange(0, NB); const seg = irange(0, NB - 1);
@@ -105,12 +109,12 @@ export function buildWorld(cityId) {
   buildNav();
   // leader spawn spots: road intersections spread out
   const spots = [];
-  for (let j = 0; j <= NB; j++) for (let i = 0; i <= NB; i++) spots.push([GRID.X0 + i * GRID.PITCH + GRID.ROAD / 2, GRID.X0 + j * GRID.PITCH + GRID.ROAD / 2]);
+  for (let j = 0; j <= NB; j++) for (let i = 0; i <= NB; i++) if (i !== W.canalX && j !== W.canalZ) spots.push([GRID.X0 + i * GRID.PITCH + GRID.ROAD / 2, GRID.X0 + j * GRID.PITCH + GRID.ROAD / 2]);
   W.leaderSpots = shuffle(spots);
   // spawn cells for neutrals (weighted toward sidewalks, plazas, parks, roofs)
   for (let j = 2; j < HF_N - 2; j += 2) for (let i = 2; i < HF_N - 2; i += 2) {
     const k = j * HF_N + i; if (HF[k] >= BLOCKED) continue;
-    const z = ZONE[k]; const w = [0.35, 1, 0.8, 1.1, 1.3, 1.5, 0.4][z];
+    const z = ZONE[k]; const w = [0.35, 1, 0.8, 1.1, 1.3, 1.5, 0.4, 0.2][z];
     if (rand() < w) W.spawnCells.push(k);
   }
   return W;
@@ -170,7 +174,7 @@ export function addBuilding(x0, z0, x1, z1, decor, minH = 0) {
   else if (r < 0.5) { style = 0; h = range(10, 22); }
   else if (r < 0.7) { style = 4; h = range(9, 18); }
   else { style = 2; h = range(5.5, 9); }
-  if (decor) h *= range(1.0, 1.6);
+  h *= decor ? range(1.0, 1.6) : W.city.tall;
   h = Math.max(h, minH);
   const bld = { x0, z0, x1, z1, h, style, seed: rand() * 97, color: Math.floor(rand() * 10), office: Math.floor(rand() * 4), setback: area > 150 && chance(0.45), decor };
   W.buildings.push(bld);
@@ -292,6 +296,85 @@ function decorBlock(b) {
       if (e === 's') prop('hedge', t + 2, b.z1 - 1.2, 0);
       if (e === 'n') prop('hedge', t + 2, b.z0 + 1.2, 0);
     }
+  }
+}
+
+// ---------- city rules ----------
+// Blossom Hills: two grassy terraces. Four stairs lead to the first one and two to the top; you can drop off any edge.
+const HILL = { H1: 1.5 + GRID.CURB, H2: 3.0 + GRID.CURB, IN: 5, RUN: 3.6, W1: 6, W2: 5 };
+function stair(x0, z0, x1, z1, dir, h0, h1) {
+  const L = dir[0] === 'x' ? x1 - x0 : z1 - z0;
+  rectIdx(x0, z0, x1, z1, (k, cx, cz) => {
+    const t = dir === 'x+' ? (cx - x0) / L : dir === 'x-' ? (x1 - cx) / L : dir === 'z+' ? (cz - z0) / L : (z1 - cz) / L;
+    HF[k] = h0 + (h1 - h0) * Math.max(0, Math.min(1, t)); ZONE[k] = 6;
+  });
+  return { x0, z0, x1, z1, dir, h0, h1 };
+}
+function hillBlock(b) {
+  const [x0, z0, x1, z1] = b.lot, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, { H1, H2, IN, RUN, W1, W2 } = HILL;
+  setRect(x0, z0, x1, z1, H1, 5); setRect(x0 + IN, z0 + IN, x1 - IN, z1 - IN, H2, 5);
+  const a = W1 / 2, c = W2 / 2, C = GRID.CURB;
+  const hill = { x0, z0, x1, z1, h1: H1, h2: H2, IN, stairs: [
+    stair(cx - a, z1 - RUN, cx + a, z1, 'z-', C, H1), stair(cx - a, z0, cx + a, z0 + RUN, 'z+', C, H1),
+    stair(x0, cz - a, x0 + RUN, cz + a, 'x+', C, H1), stair(x1 - RUN, cz - a, x1, cz + a, 'x-', C, H1),
+  ] };
+  if (chance(0.5)) hill.stairs.push(stair(x0 + IN, cz - c, x0 + IN + RUN, cz + c, 'x+', H1, H2), stair(x1 - IN - RUN, cz - c, x1 - IN, cz + c, 'x-', H1, H2));
+  else hill.stairs.push(stair(cx - c, z1 - IN - RUN, cx + c, z1 - IN, 'z-', H1, H2), stair(cx - c, z0 + IN, cx + c, z0 + IN + RUN, 'z+', H1, H2));
+  W.hills.push(hill);
+  // a gate at the foot of two stairs, lanterns on the terrace, cherry trees on the corners
+  prop('gate', cx, z1 + 0.5, 0, 1, { y: C }); blockCircle(cx - 3.1, z1 + 0.5, 0.4); blockCircle(cx + 3.1, z1 + 0.5, 0.4);
+  prop('gate', cx, z0 - 0.5, 0, 1, { y: C }); blockCircle(cx - 3.1, z0 - 0.5, 0.4); blockCircle(cx + 3.1, z0 - 0.5, 0.4);
+  for (const [qx, qz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    const tx = cx + qx * 9, tz = cz + qz * 9;
+    if (chance(0.8)) { prop(chance(0.25) ? 'pine' : 'tree', tx, tz, rand() * 6, range(0.8, 1.05), { y: H1 }); blockCircle(tx, tz, 0.5); }
+    prop('lantern', cx + qx * 3.7, cz + qz * 9.6, 0, 1, { y: H1 });
+    if (chance(0.5)) prop('bush', cx + qx * 4.6, cz + qz * 4.6, rand() * 6, 0.8, { y: H2 });
+  }
+}
+
+// Sunset Harbor: one canal each way cuts the city in four; only some streets have a bridge.
+export const BRIDGE = { W: 7, H: 1.1 };
+function digCanals() {
+  const NB = GRID.NB, X0 = GRID.X0, P = GRID.PITCH, RD = GRID.ROAD, H = GRID.HALF;
+  const ci = irange(3, 4), cj = irange(3, 4); W.canalX = ci; W.canalZ = cj;
+  const line = k => X0 + k * P;
+  const carve = (x0, z0, x1, z1) => rectIdx(x0, z0, x1, z1, k => { HF[k] = BLOCKED; ZONE[k] = 7; });
+  carve(line(ci), -H, line(ci) + RD, H); carve(-H, line(cj), H, line(cj) + RD);
+  // each of the four arms keeps two bridges
+  for (const vertical of [true, false]) {
+    const cross = vertical ? cj : ci, own = line(vertical ? ci : cj);
+    for (const arm of [0, 1]) {
+      const streets = []; for (let k = arm ? cross + 1 : 0; k <= (arm ? NB : cross - 1); k++) streets.push(k);
+      shuffle(streets);
+      streets.forEach((k, n) => {
+        const mid = line(k) + RD / 2;
+        if (n > 1) { W.rails.push({ vertical, own, mid }); return; }
+        const w = BRIDGE.W / 2, b = vertical ? { x0: own, z0: mid - w, x1: own + RD, z1: mid + w, along: 'x' } : { x0: mid - w, z0: own, x1: mid + w, z1: own + RD, along: 'z' };
+        W.bridges.push(b);
+        rectIdx(b.x0, b.z0, b.x1, b.z1, (q, cx, cz) => { HF[q] = BRIDGE.H * Math.sin(Math.PI * ((vertical ? cx : cz) - own) / RD); ZONE[q] = 6; });
+      });
+    }
+  }
+  for (let k = W.props.length - 1; k >= 0; k--) { const p = W.props[k]; if (!p.y && zoneAt(p.x, p.z) === 7) W.props.splice(k, 1); }
+  // boats moored along the quays (drawn only; the water is already impassable)
+  for (let k = 0; k < NB; k++) for (const vertical of [true, false]) {
+    if (chance(0.25)) continue;
+    const at = line(k) + RD + range(7, GRID.BLOCK - 7), side = chance(0.5) ? 2.6 : RD - 2.6, own = line(vertical ? ci : cj) + side;
+    prop(chance(0.6) ? 'sailboat' : 'barge', vertical ? own : at, vertical ? at : own, vertical ? 0 : Math.PI / 2, 1, { boat: 1, color: pick(['#e8604c', '#2f7fb8', '#f4f1ea', '#3aa388', '#f2b134']) });
+  }
+}
+// harbour yard: rows of containers with lanes wide enough for a mob
+function containerBlock(b) {
+  const [lx0, lz0, lx1, lz1] = b.lot, cx = (lx0 + lx1) / 2, cz = (lz0 + lz1) / 2;
+  setRect(lx0, lz0, lx1, lz1, GRID.CURB, 2); b.parking = true;
+  const cols = ['#e8604c', '#2f7fb8', '#3aa388', '#f2b134', '#8a5aa8', '#e9e4dc'];
+  const vertical = chance(0.5);
+  for (const row of [-7.6, 0, 7.6]) for (const seat of [-6.6, 0, 6.6]) {
+    if (chance(0.3)) continue;
+    const x = cx + (vertical ? row : seat), z = cz + (vertical ? seat : row), rot = vertical ? 0 : Math.PI / 2;
+    prop('container', x, z, rot, 1, { color: pick(cols) });
+    if (chance(0.35)) prop('container', x, z, rot, 1, { color: pick(cols), y: GRID.CURB + 2.5 });
+    if (vertical) block(x - 1.25, z - 3.05, x + 1.25, z + 3.05); else block(x - 3.05, z - 1.25, x + 3.05, z + 1.25);
   }
 }
 

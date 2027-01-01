@@ -29,7 +29,7 @@ export const SIM = {
   FOLLOW_SPEED: 8.6,
   NEUTRAL_SPEED: 1.3,
   STEP: 0.5,          // max climb per move
-  ABSORB_T: 0.07,     // contact time before a rival member flips
+  ABSORB_T: 0.07,     // shortest contact time before a rival member flips (see flipRate in sim.js)
 };
 
 // What each kind of rival likes. ratio: how much bigger it must be to attack; range: how far it chases (edge to edge);
@@ -45,6 +45,21 @@ export const PRO = { react: 0.25, aware: 18, focus: 1, speed: 1, hunt: 1, grace:
 export const BOT_NAMES = ['Blaze', 'Mochi', 'Kingpin', 'Zara', 'Turbo', 'Nimbus', 'Pepper', 'Ozzy', 'Lulu', 'Rocco', 'Juno', 'Biscuit', 'Viper', 'Momo', 'Ace', 'Fizz', 'Gus', 'Tango'];
 // rival colours (player colour excluded at runtime)
 export const TEAM_COLORS = ['#ff4b55', '#ffb21f', '#2fd36d', '#a160ff', '#ff5fbf', '#ff7b2e', '#f2dc2a', '#1fc7c0', '#3f6dff', '#8a4b2d'];
+
+// Ways to play. cut: seconds between eliminations of the smallest mob; target: people to gather.
+export const MODES = [
+  { id: 'classic', name: 'CLASSIC', tag: 'Biggest mob when time runs out wins', dur: ROUND_TIME },
+  { id: 'last', name: 'LAST MOB', tag: 'The smallest mob is out every 15 seconds', first: 26, cut: 15 },
+  { id: 'trial', name: 'TIME TRIAL', tag: 'No rivals: gather 300 people, fast', dur: 180, target: 300 },
+];
+
+// Pick-ups: one appears every 17-23 seconds and everybody races for it
+export const POWERS = {
+  whistle: { name: 'WHISTLE', tag: 'Everyone nearby joins you', time: 4, color: '#ffd23f' },
+  shoes: { name: 'SNEAKERS', tag: 'Run faster', time: 7, color: '#39e08a' },
+  horn: { name: 'MEGAPHONE', tag: 'Fight like a mob 60% bigger', time: 10, color: '#ff6a5a' },
+};
+export const HIGH_GROUND = 1.25;     // Blossom Hills: fighting strength of a mob whose leader stands on a terrace
 
 // Player crowd colours (skins)
 export const SKINS = [
@@ -70,7 +85,8 @@ export const HATS = [
 // Cities: layout seed + palette + light
 export const CITIES = [
   {
-    id: 'pastel', name: 'Pastel Bay', price: 0, bots: 7, roles: ['gatherer', 'gatherer', 'opportunist', 'gatherer', 'hunter', 'opportunist', 'gatherer'],
+    id: 'pastel', name: 'Pastel Bay', price: 0, rule: 'traffic', ruleTxt: 'Traffic scatters small mobs',
+    blocks: { park: 6, plaza: 5, deck: 6, lot: 4, hill: 0 }, tall: 1, bots: 7, roles: ['gatherer', 'gatherer', 'opportunist', 'gatherer', 'hunter', 'opportunist', 'gatherer'],
     prof: { react: 0.7, aware: 9, focus: 0.45, speed: 0.86, hunt: 0.35, grace: 35 },
     sky: ['#9fd3ff', '#eaf6ff'], fog: '#d9ecf8', sun: '#fff1dc', sunI: 3.6, hemiSky: '#dcecff', hemiGround: '#c8b9a6', hemiI: 1.15, exposure: 1.0,
     sunDir: [-0.5, 0.78, 0.38],
@@ -82,7 +98,8 @@ export const CITIES = [
     sat: 1.12, warm: [1.02, 1.0, 0.98],
   },
   {
-    id: 'sunset', name: 'Sunset Harbor', price: 600, bots: 8, roles: ['gatherer', 'hunter', 'opportunist', 'gatherer', 'hunter', 'opportunist', 'gatherer', 'opportunist'],
+    id: 'sunset', name: 'Sunset Harbor', price: 600, rule: 'canals', ruleTxt: 'Canals: fight for the bridges',
+    blocks: { park: 4, plaza: 6, deck: 4, lot: 9, hill: 0 }, tall: 0.7, bots: 8, roles: ['gatherer', 'hunter', 'opportunist', 'gatherer', 'hunter', 'opportunist', 'gatherer', 'opportunist'],
     prof: { react: 0.5, aware: 13, focus: 0.65, speed: 0.93, hunt: 0.8, grace: 20 },
     sky: ['#ff9f7a', '#ffe1b8'], fog: '#ffd6b8', sun: '#ffc48a', sunI: 3.9, hemiSky: '#ffd8c0', hemiGround: '#9a7aa0', hemiI: 1.0, exposure: 1.02,
     sunDir: [-0.75, 0.42, 0.25],
@@ -94,7 +111,8 @@ export const CITIES = [
     sat: 1.1, warm: [1.05, 0.99, 0.94],
   },
   {
-    id: 'blossom', name: 'Blossom Hills', price: 1400, bots: 9, roles: ['hunter', 'gatherer', 'opportunist', 'hunter', 'gatherer', 'opportunist', 'hunter', 'opportunist', 'gatherer'],
+    id: 'blossom', name: 'Blossom Hills', price: 1400, rule: 'hills', ruleTxt: 'High ground wins fights',
+    blocks: { park: 6, plaza: 3, deck: 0, lot: 2, hill: 15 }, tall: 0.55, bots: 9, roles: ['hunter', 'gatherer', 'opportunist', 'hunter', 'gatherer', 'opportunist', 'hunter', 'opportunist', 'gatherer'],
     prof: { react: 0.3, aware: 17, focus: 0.85, speed: 1, hunt: 1.2, grace: 10 },
     sky: ['#b8c8ff', '#fbefff'], fog: '#efe4fa', sun: '#fff4f0', sunI: 3.4, hemiSky: '#efe2ff', hemiGround: '#c0b0b8', hemiI: 1.2, exposure: 1.0,
     sunDir: [0.45, 0.8, 0.42],

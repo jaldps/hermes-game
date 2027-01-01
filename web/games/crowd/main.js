@@ -9,7 +9,7 @@ import { initRender, frameCamera, resize, R, viewBounds, setupGrade, renderFrame
 import { U, setPalette } from './materials.js';
 import { buildCity } from './citymesh.js';
 import { A, teams, S, seedFollowers, standings, crowdRadius } from './sim.js';
-import { RD, setupRound, tickWorld } from './round.js';
+import { RD, setupRound, tickWorld, tickRound } from './round.js';
 import { initPeople, updatePeople, setupHats } from './people.js';
 import { initOverlay, resizeOverlay, drawOverlay, addPop, clearPops } from './overlay.js';
 import { initFx, updateFx, sparkle, confetti, ring, resetFx } from './fx.js';
@@ -43,7 +43,7 @@ function buildRound(withPlayer, cityIdx) {
   applyCityLook(P); setPalette(P);
   resetFx(); clearPops(); H.resetBoard(); H.clearFeed();
   setupHats(R.scene);
-  G.roundT = ROUND_TIME; G.lastTick = 99; G.streak = 0; G.milestone = 0; G.deadT = 0; G.popAcc = 0;
+  G.roundT = RD.left; G.lastTick = 99; G.streak = 0; G.milestone = 0; G.deadT = 0; G.popAcc = 0;
   G.round++;
 }
 
@@ -88,7 +88,8 @@ function simStep(dt, fx) {
     G.player.inX = x; G.player.inZ = z;
     if (G.mode !== 'play') { G.player.inX = 0; G.player.inZ = 0; }
   }
-  RD.left = G.roundT; tickWorld(dt, G.mode === 'play');
+  const live = G.mode === 'play' && !frozen && G.deadT <= 0, over = live ? tickRound(dt) : (tickWorld(dt), false);
+  G.roundT = RD.left;
   handleEvents(fx);
   if (G.mode === 'play' && !G.paused) {
     if (G.countdown > 0) {
@@ -96,12 +97,9 @@ function simStep(dt, fx) {
       if (fx && after !== before) { if (after > 0) { H.countPop(String(after)); AU.sTick(false); } }
       if (G.countdown <= 0 && fx) { H.countPop('GO!'); AU.sWhistle(); }
     } else if (G.deadT <= 0) {
-      G.roundT -= dt;
       const s = Math.ceil(G.roundT);
-      if (fx && s <= 10 && s !== G.lastTick && s > 0) { G.lastTick = s; AU.sTick(s <= 3); }
-      if (G.roundT <= 0) { G.roundT = 0; endRound(fx, false); }
-      // last crowd standing
-      if (G.player && G.player.alive && teams.filter(t => t.alive).length === 1) endRound(fx, false);
+      if (fx && RD.mode.id !== 'trial' && s <= 10 && s !== G.lastTick && s > 0) { G.lastTick = s; AU.sTick(s <= 3); }
+      if (over) { if (!RD.result.died) endRound(fx, false); else if (!fx) endRound(fx, true); else if (G.deadT <= 0) G.deadT = 2.4; }
     }
     if (G.deadT > 0) { G.deadT -= dt; if (G.deadT <= 0) endRound(fx, true); }
   }
