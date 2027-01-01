@@ -90,23 +90,33 @@ function hang(st, x, len, hw, seed) {
   const pts = pillarDown(x, -6, len, hw, PROF_D[st], ROUGH[st], seed);
   return mkPoly(pts, 'hang', { st });
 }
+// A rock bridge seen side-on. Only the vault (everything above the spring line) is solid; the two legs
+// stand in a farther plane, are drawn pale and misty (o.legs) and never collide.
 function arch(st, x, w, top, holeTop, seed) {
   const base = floorY(x) + 3, legW = w * 0.24, r = ROUGH[st] * 0.6;
   const pts = [];
-  const xl = x - w / 2, xr = x + w / 2;
-  // outer left leg up
-  for (let i = 0; i <= 6; i++) { const t = i / 6; pts.push(xl + t * 1.2 + (hash1(i, seed) - 0.5) * r, lerp(base, top + 4, t)); }
+  const xl = x - w / 2, xr = x + w / 2, ix0 = xr - legW, ix1 = xl + legW, springY = holeTop + (ix0 - ix1) * 0.36;
+  // outer left flank up, with a small ledge at the spring line that closes the shape
+  pts.push(xl - 1.3, springY, xl - 1.1, springY - 1.6);
+  for (let i = 1; i <= 4; i++) { const t = i / 4; pts.push(xl + t * 1.2 + (hash1(i, seed) - 0.5) * r, lerp(springY - 1.6, top + 4, t)); }
   // top lintel (rounded)
   for (let i = 1; i < 10; i++) { const a = i / 10; pts.push(lerp(xl + 1.2, xr - 1.2, a), top + 4 - Math.sin(a * Math.PI) * 4 + (hash1(i, seed + 1) - 0.5) * r); }
-  for (let i = 0; i <= 6; i++) { const t = i / 6; pts.push(xr - 1.2 + t * 1.2 + (hash1(i, seed + 2) - 0.5) * r, lerp(top + 4, base, t)); }
-  // inner right leg up, hole arc, inner left leg down
-  pts.push(xr - legW, base);
-  const ix0 = xr - legW, ix1 = xl + legW, springY = holeTop + (ix0 - ix1) * 0.5;
-  for (let i = 0; i <= 4; i++) pts.push(ix0 + (hash1(i, seed + 3) - 0.5) * r * 0.5, lerp(base, springY, i / 4));
+  for (let i = 0; i < 4; i++) { const t = i / 4; pts.push(xr - 1.2 + t * 1.2 + (hash1(i, seed + 2) - 0.5) * r, lerp(top + 4, springY - 1.6, t)); }
+  pts.push(xr + 1.1, springY - 1.6, xr + 1.3, springY);
+  // underside: ledge, vault arc, ledge
+  pts.push(ix0 - 0.6, springY + 0.4);
   for (let i = 1; i < 12; i++) { const a = i / 12 * Math.PI; pts.push((ix0 + ix1) / 2 + Math.cos(a) * (ix0 - ix1) / 2, springY - Math.sin(a) * (springY - holeTop)); }
-  for (let i = 4; i >= 0; i--) pts.push(ix1 + (hash1(i, seed + 4) - 0.5) * r * 0.5, lerp(base, springY, i / 4));
-  pts.push(xl + legW, base);
+  pts.push(ix1 + 0.6, springY + 0.4);
   const o = mkPoly(pts, 'arch', { st, hole: { x0: ix1, x1: ix0, y0: holeTop, y1: base - 2 }, capTop: top });
+  // far legs: tapered towards the ground, drawn only
+  const legs = [];
+  for (let side = 0; side < 2; side++) {
+    const a = side ? ix0 : xl + 0.8, b = side ? xr - 0.8 : ix1, L = [];
+    for (let i = 0; i <= 5; i++) { const t = i / 5, k = 0.5 + 0.5 * Math.abs(2 * t - 1) ** 1.5; const m = (a + b) / 2, h = (b - a) / 2 * (0.72 + 0.28 * k); L.push(m - h + (hash1(i, seed + 3 + side) - 0.5) * r, m + h + (hash1(i, seed + 5 + side) - 0.5) * r, lerp(springY - 2, base, t)); }
+    const q = []; for (let i = 0; i < L.length; i += 3) q.push(L[i], L[i + 2]); for (let i = L.length - 3; i >= 0; i -= 3) q.push(L[i + 1], L[i + 2]);
+    legs.push(new Float32Array(q));
+  }
+  o.legs = legs; o.legTop = springY; o.legBase = base;
   return o;
 }
 function island(st, x, y, w, seed) {

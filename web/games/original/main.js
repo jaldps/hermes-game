@@ -23,7 +23,7 @@ const G = {
   flash: 0, hurt: 0, shake: 0, touching: false, hawkT: 8, overT: 0, legSeen: 0, arrived: false, rng: mulberry32(1), bot: false, paused: false,
   deathSfxT: 0, vibT: 0, autoRestart: 0, menuBot: true, lastLegIdx: 0, hintSplitShown: false, hintHawkShown: false, splitHintT: 0,
 };
-window.__game = G; G.F = F; G.LV = LV;
+window.__game = G; G.F = F; G.LV = LV; G.V = V; // test hooks (G.step is added at boot)
 
 const vibrate = ms => { if (S.haptics && !G.bot && userGesture) hostVibrate(ms); };
 let userGesture = false;
@@ -331,4 +331,5 @@ else if (Q.scene === 'over') {
   endRun();
 } else { toMenu(); }
 if (Q.warp > 0) { const st = 1 / 30; for (let t = 0; t < Q.warp; t += st) sim(st); }
+G.step = sim;
 requestAnimationFrame(frame);

@@ -156,8 +156,9 @@ function drawWater(P, camX) {
 }
 
 // ---------- obstacles ----------
-function tracePoly(o, camX, dx = 0, dy = 0) {
-  const p = o.pts, s = V.s; c.moveTo((p[0] - camX) * s + dx, p[1] * s + dy);
+function tracePoly(o, camX, dx = 0, dy = 0) { tracePts(o.pts, camX, dx, dy); }
+function tracePts(p, camX, dx, dy) {
+  const s = V.s; c.moveTo((p[0] - camX) * s + dx, p[1] * s + dy);
   for (let i = 2; i < p.length; i += 2) c.lineTo((p[i] - camX) * s + dx, p[i + 1] * s + dy);
   c.closePath();
 }
@@ -166,6 +167,7 @@ function drawObstacle(o, P, camX) {
   const sx0 = (o.minX - camX) * s, sx1 = (o.maxX - camX) * s;
   if (sx1 < -50 || sx0 > w + 50) return;
   if (o.type === 'poly') {
+    if (o.legs) drawArchLegs(o, P, camX);
     // sun-facing rim: fill with rim colour, then body shifted away from the sun, clipped
     const cxp = (sx0 + sx1) / 2, cyp = (o.minY + o.maxY) / 2 * s;
     let dx = P.sunX * w - cxp, dy = P.sunY * h - cyp; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
@@ -210,6 +212,14 @@ function drawObstacle(o, P, camX) {
   } else if (o.type === 'circle') drawBalloon(o, P, camX);
   else if (o.type === 'blade') drawBlades(o, P, camX);
   else if (o.type === 'line') drawString(o, P, camX);
+}
+// Arch legs belong to a farther plane: hazy, light and dissolving into the ground mist, so they read as
+// scenery the flock passes in front of (they have no collision).
+function drawArchLegs(o, P, camX) {
+  const s = V.s, g = c.createLinearGradient(0, (o.legTop - 2) * s, 0, o.legBase * s);
+  mix(P.near, P.fog, 0.5, _a); mix(P.near, P.fog, 0.8, _b);
+  g.addColorStop(0, css(_a, 0.85)); g.addColorStop(0.35, css(_b, 0.6)); g.addColorStop(1, css(P.fog, 0.22));
+  c.fillStyle = g; c.beginPath(); tracePts(o.legs[0], camX, 0, 0); tracePts(o.legs[1], camX, 0, 0); c.fill();
 }
 function drawDeco(o, P, camX) {
   const s = V.s, t = V.t;
