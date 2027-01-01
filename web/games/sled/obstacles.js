@@ -1,9 +1,10 @@
-// Obstacles, coins, power-ups (instanced visuals + gameplay data) and the fair pattern generator.
+// How obstacles, coins and power-ups look: instanced models drawn for the contents of Field (field.js).
 import * as THREE from 'three';
 import { Builder, G, Prefab, paint } from './geom.js';
-import { M, TEX } from './materials.js';
+import { M } from './materials.js';
 import { curved } from './render.js';
-import { LANES, LANE_W, COIN_SPACING, KITE_Y } from './config.js';
+import { Field, KINDS, CART_L, CART_TOP } from './field.js';
+import { pine } from './prefabs.js';
 
 const SNOW = '#ffffff', IRON = '#2b2f3a';
 // ---------- obstacle art ----------
@@ -40,25 +41,98 @@ function artHigh() {
 }
 function artSnowman() {
   const B = new Builder();
-  B.add('snowV', G.sph(0.78, 18, 14), SNOW, [0, 0.66, 0]); B.add('snowV', G.sph(0.56, 18, 14), SNOW, [0, 1.68, 0]); B.add('snowV', G.sph(0.4, 16, 12), SNOW, [0, 2.42, 0]);
+  B.add('snowO', G.sph(0.78, 18, 14), SNOW, [0, 0.66, 0]); B.add('snowO', G.sph(0.56, 18, 14), SNOW, [0, 1.68, 0]); B.add('snowO', G.sph(0.4, 16, 12), SNOW, [0, 2.42, 0]);
   B.add('gloss', G.cone(0.08, 0.45, 8), '#ff7a1a', [0, 2.42, 0.45], [Math.PI / 2, 0, 0]);
-  B.add('gloss', G.cyl(0.29, 0.29, 0.42, 14), '#1d1f2b', [0, 2.88, 0]); B.add('gloss', G.cyl(0.45, 0.45, 0.05, 16), '#1d1f2b', [0, 2.69, 0]); B.add('gloss', G.cyl(0.3, 0.3, 0.09, 14), '#c62f2f', [0, 2.74, 0]);
+  B.add('gloss', G.cyl(0.29, 0.29, 0.42, 14), '#1d1f2b', [0, 2.88, 0]); B.add('gloss', G.cyl(0.45, 0.45, 0.05, 16), '#1d1f2b', [0, 2.69, 0]); B.add('gloss', G.cyl(0.31, 0.31, 0.12, 14), '#ffc93a', [0, 2.74, 0]);
   for (const x of [-0.13, 0.13]) B.add('gloss', G.sph(0.05, 6, 5), '#111', [x, 2.52, 0.35]);
   for (let i = 0; i < 5; i++) { const a = -0.6 + i * 0.3; B.add('gloss', G.sph(0.03, 5, 4), '#111', [Math.sin(a) * 0.22, 2.3 - Math.cos(a) * 0.08 + 0.05, 0.37]); }
   for (let i = 0; i < 3; i++) B.add('gloss', G.sph(0.055, 6, 5), '#222', [0, 1.95 - i * 0.25, 0.52 - Math.abs(i - 1) * 0.02]);
-  B.add('paint', G.tor(0.42, 0.11, 8, 18), '#2f9bd6', [0, 2.1, 0], [Math.PI / 2, 0, 0]);
-  B.add('paint', G.box(0.2, 0.55, 0.06), '#2f9bd6', [0.25, 1.82, 0.38], [0.2, 0, 0.15]);
-  for (const s of [-1, 1]) B.add('bark', G.cyl(0.035, 0.03, 1.1, 5), '#5b3a22', [s * 0.85, 1.95, 0], [0, 0, s * -1.0]);
+  B.add('paint', G.tor(0.44, 0.15, 8, 18), '#e2352f', [0, 2.1, 0], [Math.PI / 2, 0, 0]);
+  B.add('paint', G.box(0.26, 0.7, 0.08), '#e2352f', [0.25, 1.75, 0.44], [0.2, 0, 0.15]);
+  for (const s of [-1, 1]) B.add('bark', G.cyl(0.05, 0.04, 1.1, 5), '#4a2c1a', [s * 0.85, 1.95, 0], [0, 0, s * -1.0]);
   return B.build();
 }
 function artIce() {
   const B = new Builder();
-  for (const [x, y, s, r] of [[-0.45, 0.45, 0.9, 0.1], [0.45, 0.45, 0.9, -0.08], [0, 1.32, 0.85, 0.3]]) B.add('ice', G.rbox(s, s, s, 0.08), '#fff', [x, y, 0], [0, r, 0]);
-  B.add('snowV', G.rbox(0.8, 0.14, 0.8, 0.06), SNOW, [0, 1.8, 0], [0, 0.3, 0]);
-  B.add('snowV', G.rbox(1.95, 0.12, 0.95, 0.05), SNOW, [0, 0.94, 0]);
+  // blocks cut from the river: clear ice inside dark blue edges, strapped with a red band so they read on white snow
+  const edge = (x, y, s, r) => { const h = s / 2; for (const a of [-h, h]) for (const b of [-h, h]) { const c = Math.cos(r), n = Math.sin(r), at = (X, Z) => [x + X * c + Z * n, -X * n + Z * c]; let q = at(a, b); B.add('paint', G.box(0.07, s, 0.07), '#1f5f9e', [q[0], y, q[1]], [0, r, 0]); q = at(0, b); B.add('paint', G.box(s, 0.07, 0.07), '#1f5f9e', [q[0], y + a, q[1]], [0, r, 0]); } };
+  for (const [x, y, s, r] of [[-0.45, 0.45, 0.9, 0.1], [0.45, 0.45, 0.9, -0.08], [0, 1.32, 0.85, 0.3]]) { B.add('ice', G.rbox(s, s, s, 0.08), '#fff', [x, y, 0], [0, r, 0]); edge(x, y, s, r); }
+  B.add('paint', G.box(1.9, 0.16, 0.96), '#d8312e', [0, 0.46, 0]);
+  B.add('snowO', G.rbox(0.8, 0.14, 0.8, 0.06), SNOW, [0, 1.8, 0], [0, 0.3, 0]);
   return B.build();
 }
-const CART_L = 7.6, CART_TOP = 2.3;
+/** a felled trunk that rolls: modelled around its own axis, with stubs and snow so the turning shows */
+function artRoll() {
+  const B = new Builder();
+  B.add('bark', G.cyl(0.45, 0.47, 1.9, 12), '#a06a40', [0, 0, 0], [0, 0, Math.PI / 2], [1, 1, 1], [3, 1]);
+  for (const s of [-1, 1]) { B.add('paint', G.cyl(0.4, 0.4, 0.03, 14), '#f0d3a2', [s * 0.96, 0, 0], [0, 0, Math.PI / 2]); B.add('paint', G.cyl(0.26, 0.26, 0.035, 12), '#c48f56', [s * 0.965, 0, 0], [0, 0, Math.PI / 2]); B.add('paint', G.cyl(0.1, 0.1, 0.04, 8), '#8a5a34', [s * 0.97, 0, 0], [0, 0, Math.PI / 2]); B.add('paint', G.cyl(0.485, 0.485, 0.13, 14), '#d8312e', [s * 0.55, 0, 0], [0, 0, Math.PI / 2]); }
+  for (const [x, a] of [[-0.2, 0.3], [0.25, 2.5], [0, 4.4]]) B.add('bark', G.cyl(0.07, 0.09, 0.3, 6), '#6b4329', [x, Math.cos(a) * 0.5, Math.sin(a) * 0.5], [a, 0, 0]);
+  for (const [x, a, w] of [[0.12, 1.3, 0.3], [-0.22, 1.7, 0.2], [-0.1, 3.5, 0.28], [0.3, 5.2, 0.2], [-0.78, 0.4, 0.13], [0.78, 2.9, 0.14]]) B.add('snowV', G.sph(w, 9, 6), SNOW, [x, Math.cos(a) * 0.43, Math.sin(a) * 0.43], [a, 0, 0], [1, 0.3, 0.75]);
+  return B.build();
+}
+/** a fallen fir resting on two stumps: duck under its branches */
+function artTree() {
+  const B = new Builder();
+  for (const s of [-1, 1]) { B.add('bark', G.cyl(0.19, 0.24, 1.75, 9), '#7a5032', [s * 0.94, 0.87, 0], [0, 0, 0], [1, 1, 1], [1, 2]); B.add('snowV', G.sph(0.24, 8, 5), SNOW, [s * 0.94, 1.76, 0.05], [0, 0, 0], [1, 0.5, 1]); }
+  B.add('bark', G.cyl(0.2, 0.27, 2.2, 10), '#8d5f3c', [0, 1.95, 0], [0, 0, Math.PI / 2 + 0.04], [1, 1, 1], [2, 1]);
+  for (let i = 0; i < 9; i++) { const x = -0.85 + i * 0.21, l = 0.62 + 0.14 * Math.sin(i * 2.4); B.add('pine', G.cone(0.24, l, 6), i % 2 ? '#2f7a52' : '#225f41', [x, 1.72 - l * 0.22, 0.1 + 0.12 * Math.sin(i * 1.7)], [Math.PI + 0.35 * Math.sin(i), 0, 0.3 * Math.cos(i * 2)]); }
+  for (let i = 0; i < 7; i++) { const x = -0.75 + i * 0.25; B.add('pine', G.cone(0.26, 0.6, 6), i % 2 ? '#225f41' : '#2f7a52', [x, 2.3 + 0.05 * (i % 3), -0.04], [0.5 * Math.sin(i * 2), 0, 0.5 * Math.cos(i * 1.3)]); }
+  B.add('snowV', G.rbox(1.8, 0.16, 0.4, 0.07), SNOW, [0, 2.2, 0], [0, 0, 0.04]);
+  for (const x of [-0.5, 0.05, 0.6]) B.add('gloss', G.sph(0.09, 8, 6), '#e2352f', [x, 1.45, 0.25]);
+  return B.build();
+}
+/** a young fir across the lane, with a red ribbon so it is not mistaken for scenery */
+function artPine() {
+  const B = new Builder(), t = pine(4, 2.1).parts; for (const k in t) { const g = t[k].clone(); g.scale(0.5, 0.5, 0.5); B.addRaw(k, g); }
+  for (const [y, r] of [[0.72, 0.62], [1.2, 0.46], [1.62, 0.33]]) B.add('gloss', G.tor(r, 0.055, 6, 18), '#e2352f', [0, y, 0], [Math.PI / 2 + 0.16, 0, 0]);
+  for (let i = 0; i < 9; i++) { const a = i * 2.4, k = i / 9, r = 0.78 * (1 - k * 0.72); B.add('gloss', G.sph(0.08, 7, 5), ['#ffc93a', '#4b9dff', '#ffffff'][i % 3], [Math.cos(a) * r, 0.5 + k * 1.5, Math.sin(a) * r]); }
+  B.add('wood', G.cyl(0.42, 0.34, 0.42, 10), '#8a4a2a', [0, 0.21, 0]); B.add('gloss', G.sph(0.16, 8, 6), '#ffd23f', [0, 2.72, 0]);
+  return B.build();
+}
+/** thin ice: a dark pool with a broken rim; it stands small and cracked, then opens as the sled comes near */
+function artCrack() {
+  const B = new Builder(), W = 0.92, L = 1.3, rim = (k, j) => { const a = k / 18 * Math.PI * 2, n = 1 + 0.13 * Math.sin(k * 2.9 + j) + 0.07 * Math.sin(k * 5.3); return [Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.6 * W * n, Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.6 * L * n]; };
+  const pool = (s, y, c) => { const v = []; for (let k = 0; k < 18; k++) { const p = rim(k, 0), q = rim(k + 1, 0); v.push(0, y, 0, q[0] * s, y, q[1] * s, p[0] * s, y, p[1] * s); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); B.add('pine', g, c); };
+  pool(1.12, 0.035, '#3f7fb5'); pool(1, 0.045, '#0c3566'); pool(0.74, 0.055, '#051a38');
+  for (let k = 0; k < 18; k += 1.5) { const p = rim(k, 0), a = Math.atan2(p[0], p[1]), h = 0.13 + 0.1 * Math.abs(Math.sin(k * 3.1)); B.add('ice', G.box(0.4, 0.07, h * 2), '#fff', [p[0] * 1.1, 0.09, p[1] * 1.08], [-0.42, a, 0.2 * Math.sin(k * 7)]); }
+  for (const [x, z, r] of [[-0.35, 0.2, 0.5], [0.4, -0.55, 1.3]]) B.add('ice', G.box(0.3, 0.08, 0.22), '#fff', [x, 0.09, z], [0.1, r, 0.08]);
+  for (const s of [-1, 1]) { B.add('paint', G.cyl(0.03, 0.03, 0.95, 5), '#5b3a22', [s * 0.94, 0.47, 1.28]); const f = new THREE.BufferGeometry(); f.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0.42, -0.13, 0, 0, -0.3, 0, 0, 0, 0, 0, -0.3, 0, 0.42, -0.13, 0], 3)); f.computeVertexNormals(); B.add('gloss', f, '#e2352f', [s * 0.94, 0.95, 1.28], [0, s > 0 ? Math.PI * 0.9 : 0.1, 0]); }
+  return B.build();
+}
+/** market stall standing in the lane, its counter to the rider */
+function artBooth() {
+  const B = new Builder();
+  for (const s of [-1, 1]) for (const z of [-0.55, 0.5]) B.add('wood', G.box(0.13, z > 0 ? 2.25 : 2.6, 0.13), '#6b4126', [s * 0.82, z > 0 ? 1.12 : 1.3, z]);
+  B.add('wood', G.box(1.75, 0.95, 0.8), '#a8683a', [0, 0.47, 0.2], [0, 0, 0], [1, 1, 1], [2, 1]); B.add('wood', G.box(1.86, 0.09, 1.0), '#5a3420', [0, 0.98, 0.22]); B.add('wood', G.box(1.7, 1.5, 0.08), '#7a4a2a', [0, 1.6, -0.56], [0, 0, 0], [1, 1, 1], [2, 2]);
+  B.add('stripes', G.box(1.92, 0.09, 1.55), '#fff', [0, 2.52, 0.1], [0.26, 0, 0], [1, 1, 1], [3, 1]); B.add('stripes', G.box(1.92, 0.26, 0.05), '#fff', [0, 2.2, 0.86], [0, 0, 0], [1, 1, 1], [3, 1]);
+  B.add('snowV', G.rbox(1.86, 0.16, 1.3, 0.07), SNOW, [0, 2.63, 0.02], [0.26, 0, 0]);
+  for (let i = 0; i < 5; i++) B.add('wrap', G.box(0.27, 0.24 + (i % 2) * 0.12, 0.27), ['#d93636', '#2e9e5b', '#3a6fd8', '#f2b32e', '#9c4fd6'][i], [-0.68 + i * 0.34, 1.16 + (i % 2) * 0.06, 0.3], [0, i * 0.5, 0]);
+  for (const x of [-0.6, 0, 0.6]) B.add('lamp', G.sph(0.09, 8, 6), '#fff', [x, 2.0, 0.78]);
+  B.add('paint', G.box(0.9, 0.34, 0.04), '#f3e2b8', [0, 0.5, 0.62]); for (const x of [-0.24, 0, 0.24]) B.add('paint', G.box(0.12, 0.12, 0.03), '#c0392b', [x, 0.5, 0.65], [0, 0, 0.78]);
+  return B.build();
+}
+function artGifts() {
+  const B = new Builder();
+  for (const s of [-1, 1]) B.add('wood', G.box(0.1, 0.1, 0.9), '#6b4126', [s * 0.6, 0.05, 0]); B.add('wood', G.box(1.66, 0.07, 0.8), '#a8683a', [0, 0.13, 0], [0, 0, 0], [1, 1, 1], [1, 2]);
+  for (const [x, z, w, h, c] of [[-0.55, 0.05, 0.52, 0.5, '#d93636'], [0.02, 0, 0.56, 0.66, '#2e9e5b'], [0.56, 0.04, 0.48, 0.44, '#3a6fd8']]) { B.add('wrap', G.box(w, h, 0.56), c, [x, 0.17 + h / 2, z]); B.add('paint', G.box(0.1, h + 0.02, 0.58), '#ffe27a', [x, 0.17 + h / 2, z]); B.add('paint', G.box(w + 0.02, 0.1, 0.58), '#ffe27a', [x, 0.17 + h * 0.55, z]); for (const s of [-1, 1]) B.add('paint', G.tor(0.08, 0.03, 5, 10), '#ffe27a', [x + s * 0.08, 0.17 + h + 0.06, z], [0, 0, s * 0.5]); }
+  B.add('snowV', G.rbox(0.5, 0.05, 0.5, 0.02), SNOW, [-0.55, 0.7, 0]);
+  return B.build();
+}
+function artBarrels() {
+  const B = new Builder();
+  for (const [x, y] of [[-0.45, 0], [0.45, 0], [0, 0.98]]) { B.add('wood', G.cyl(0.41, 0.41, 0.96, 14), '#9a5f34', [x, y + 0.48, 0], [0, 0, 0], [1, 1, 1], [2, 1]); B.add('wood', G.cyl(0.45, 0.45, 0.4, 14), '#8a5230', [x, y + 0.48, 0], [0, 0, 0], [1, 1, 1], [2, 1]); for (const h of [0.14, 0.82]) B.add('metal', G.cyl(0.43, 0.43, 0.08, 14), '#ffc24a', [x, y + h, 0]); B.add('paint', G.box(0.3, 0.3, 0.03), '#e2352f', [x, y + 0.48, 0.45], [0, 0, 0.785]); }
+  B.add('lamp', G.cyl(0.1, 0.09, 0.22, 6), '#fff', [0, 2.07, 0]); B.add('metal', G.cone(0.14, 0.12, 6), IRON, [0, 2.24, 0]);
+  return B.build();
+}
+/** sagging tunnel beam: duck */
+function artBeam() {
+  const B = new Builder();
+  for (const s of [-1, 1]) { B.add('wood', G.box(0.2, 3.0, 0.22), '#6b4226', [s * 0.94, 1.5, 0], [0, 0, 0], [1, 1, 1], [1, 3]); B.add('wood', G.box(0.14, 0.9, 0.14), '#5a3420', [s * 0.72, 2.55, 0], [0, 0, s * 0.8]); }
+  B.add('wood', G.box(2.05, 0.4, 0.34), '#7a4d2c', [0, 2.3, 0], [0, 0, 0.05], [1, 1, 1], [2, 1]); B.add('stripes', G.box(1.8, 0.42, 0.1), '#fff', [0, 1.76, 0.1], [0, 0, -0.03], [1, 1, 1], [3, 1]);
+  for (const x of [-0.7, 0.7]) B.add('metal', G.cyl(0.025, 0.025, 0.4, 5), IRON, [x, 2.05, 0.1]);
+  for (const x of [-0.55, 0.55]) { B.add('lamp', G.cyl(0.1, 0.09, 0.22, 6), '#fff', [x, 1.42, 0.12]); B.add('metal', G.cone(0.13, 0.1, 6), IRON, [x, 1.57, 0.12]); }
+  return B.build();
+}
 function artCart(loco = false) {
   const B = new Builder(), L = CART_L, h = CART_TOP;
   // runners
@@ -158,92 +232,35 @@ function BUBBLE() {
   _bub.userData.key = 'bubble'; return _bub;
 }
 
-// ---------- runtime containers ----------
-export const KINDS = ['magnet', 'kite', 'x2', 'shield', 'boots'];
-export class Obstacles {
+// ---------- the field, drawn ----------
+const ART = { low: [artLow, 40], log: [artLog, 30], roll: [artRoll, 30], gifts: [artGifts, 30], crack: [artCrack, 30], high: [artHigh, 40], tree: [artTree, 24], beam: [artBeam, 24], snowman: [artSnowman, 30], ice: [artIce, 30], pine: [artPine, 40], booth: [artBooth, 30], barrels: [artBarrels, 40], cart: [artCart, 60, ['plaster']], loco: [() => artCart(true), 10, ['plaster']], ramp: [artRamp, 20] };
+export class Obstacles extends Field {
   constructor(scene) {
-    this.scene = scene;
-    this.pf = {
-      low: new Prefab(scene, artLow(), 40, { shadow: true }),
-      log: new Prefab(scene, artLog(), 30, { shadow: true }),
-      high: new Prefab(scene, artHigh(), 40, { shadow: true }),
-      snowman: new Prefab(scene, artSnowman(), 30, { shadow: true }),
-      ice: new Prefab(scene, artIce(), 30, { shadow: true }),
-      cart: new Prefab(scene, artCart(false), 50, { shadow: true, tint: ['plaster'] }),
-      loco: new Prefab(scene, artCart(true), 12, { shadow: true, tint: ['plaster'] }),
-      ramp: new Prefab(scene, artRamp(), 20, { shadow: true }),
-      coin: new Prefab(scene, artCoin(), 420, { shadow: false }),
-    };
-    this.list = []; this.coins = []; this.powers = [];
-    this.powerPool = {}; for (const k of KINDS) this.powerPool[k] = [];
+    super(); this.scene = scene; this.pf = {};
+    for (const k in ART) this.pf[k] = new Prefab(scene, ART[k][0](), ART[k][1], { shadow: true, tint: ART[k][2] || [] });
+    this.pf.coin = new Prefab(scene, artCoin(), 460, { shadow: false }); this.powerPool = {}; for (const k of KINDS) this.powerPool[k] = [];
   }
-  reset() {
-    for (const o of this.list) this.remove(o);
-    for (const c of this.coins) if (c.h >= 0) this.pf.coin.remove(c.h);
-    for (const p of this.powers) { p.mesh.visible = false; this.powerPool[p.kind].push(p.mesh); }
-    this.list = []; this.coins = []; this.powers = [];
+  show(o) {
+    // wagons are modelled around their middle, the ramp from its high end
+    o.hId = this.pf[o.type].add(o.x, o.type === 'roll' ? 0.46 : o.by, o.z - (o.type === 'ramp' ? o.len : o.len / 2), 0, o.pass === 'pit' ? 0.55 : 1, o.tint || null);
   }
-  add(type, lane, z, extra = {}) {
-    const D = {
-      low:     { art: 'low', h: 1.0, len: 0.35, w: 1.9, pass: 'jump' },
-      log:     { art: 'log', h: 0.9, len: 0.95, w: 1.95, pass: 'jump' },
-      high:    { art: 'high', h: 3.1, len: 0.3, w: 1.9, pass: 'duck', under: 1.28 },
-      snowman: { art: 'snowman', h: 3.0, len: 1.3, w: 1.5, pass: 'none' },
-      ice:     { art: 'ice', h: 1.9, len: 0.95, w: 1.8, pass: 'none' },
-      cart:    { art: 'cart', h: CART_TOP, len: CART_L, w: 1.86, pass: 'top', top: CART_TOP },
-      loco:    { art: 'loco', h: CART_TOP, len: CART_L, w: 1.9, pass: 'top', top: CART_TOP },
-      ramp:    { art: 'ramp', h: CART_TOP, len: 4.6, w: 1.82, pass: 'ramp', top: CART_TOP },
-    }[type];
-    const o = { type, lane, x: LANES[lane], z, ...D, vz: 0, ...extra };
-    // z is the FRONT edge (nearest the player); the obstacle extends to z - len
-    const cz = (o.art === 'cart' || o.art === 'loco') ? z - o.len / 2 : (o.art === 'ramp' ? z - o.len : z - o.len / 2);
-    o.handle = this.pf[o.art].add(o.x, 0, cz, o.art === 'ramp' ? 0 : 0, 1, extra.tint || null);
-    o.hId = o.handle;
-    this.list.push(o); return o;
+  hide(o) { this.pf[o.type].remove(o.hId); }
+  draw(o, t) {
+    const p = this.pf[o.type], k = o.knock;
+    if (k) p.set(o.hId, o.kx, Math.max(-3, k.y), o.kz, k.t * 5, Math.max(0.01, 1 - k.t * 0.9), k.t * -7, k.t * 4);
+    else if (o.type === 'roll') p.set(o.hId, o.x, 0.46, o.z - o.len / 2, 0, 1, o.z * 2.15);
+    else if (o.pass === 'pit') { const q = o.open, s = 0.55 + 0.45 * (1 - (1 - q) ** 3) + Math.sin(q * Math.PI) * 0.1; p.set(o.hId, o.x, 0, o.z - o.len / 2, 0, s); }
+    else p.set(o.hId, o.x, o.by, o.z - o.len / 2);
   }
-  remove(o) { this.pf[o.art].remove(o.hId); }
-  coin(x, y, z) { const h = this.pf.coin.add(x, y, z); this.coins.push({ x, y, z, h, taken: false, t: 0 }); }
-  coinLine(lane, z0, n, y = 0.95) { for (let i = 0; i < n; i++) this.coin(LANES[lane], y, z0 - i * COIN_SPACING); }
-  coinArc(lane, zc, n, base = 0.95, peak = 2.6) { for (let i = 0; i < n; i++) { const t = i / (n - 1), z = zc + (0.5 - t) * (n - 1) * COIN_SPACING * 0.95; this.coin(LANES[lane], base + Math.sin(t * Math.PI) * (peak - base), z); } }
-  power(kind, lane, z, y = 1.2) {
-    let mesh = this.powerPool[kind].pop(); if (!mesh) { mesh = buildPowerMesh(kind); this.scene.add(mesh); }
-    mesh.visible = true; mesh.position.set(LANES[lane], y, z); this.powers.push({ kind, x: LANES[lane], y, z, mesh, taken: false });
+  showCoin(c) { c.h = this.pf.coin.add(c.x, c.y, c.z); }
+  hideCoin(c) { if (c.h >= 0) { this.pf.coin.remove(c.h); c.h = -1; } }
+  drawCoin(c, t, P) {
+    if (c.h < 0) return; const p = this.pf.coin;
+    if (c.taken) { if (c.t > 0.33) this.hideCoin(c); else p.set(c.h, c.x, c.y + c.t * 3, c.z, t * 12, Math.max(0.01, 1 - c.t * 3)); }
+    else if (c.z > P.z - 70) p.set(c.h, c.x, c.y + Math.sin(t * 3 + c.z * 0.3) * 0.05, c.z, t * 3.2 + c.z * 0.15);
   }
-  /** remove everything behind the player */
-  cull(pz) {
-    for (let i = this.list.length - 1; i >= 0; i--) { const o = this.list[i]; if (o.z - o.len > pz + 12 || (o.knock && o.knock.t > 1.1)) { this.remove(o); this.list.splice(i, 1); } }
-    for (let i = this.coins.length - 1; i >= 0; i--) { const c = this.coins[i]; if (c.z > pz + 10 || (c.taken && c.t > 0.5)) { if (c.h >= 0) this.pf.coin.remove(c.h); this.coins.splice(i, 1); } }
-    for (let i = this.powers.length - 1; i >= 0; i--) { const p = this.powers[i]; if (p.z > pz + 10 || p.taken) { p.mesh.visible = false; this.powerPool[p.kind].push(p.mesh); this.powers.splice(i, 1); } }
-  }
-  clearAhead(pz, dist) {
-    for (let i = this.list.length - 1; i >= 0; i--) { const o = this.list[i]; if (o.z - o.len < pz + 2 && o.z > pz - dist) { this.remove(o); this.list.splice(i, 1); } }
-  }
-  shift(dz) {
-    for (const o of this.list) { o.z += dz; if (o.z0 !== undefined) o.z0 += dz; if (o.zm !== undefined) o.zm += dz; }
-    for (const c of this.coins) c.z += dz; for (const p of this.powers) { p.z += dz; p.mesh.position.z += dz; }
-    this.pf.low.shift(dz); this.pf.log.shift(dz); this.pf.high.shift(dz); this.pf.snowman.shift(dz); this.pf.ice.shift(dz); this.pf.cart.shift(dz); this.pf.loco.shift(dz); this.pf.ramp.shift(dz); this.pf.coin.shift(dz);
-  }
-  /** animate coins (spin, magnet pull, pickup pop) and moving sledges */
-  update(dt, t, P, magnet, onStart) {
-    const cp = this.pf.coin;
-    for (const c of this.coins) {
-      if (c.taken) { c.t += dt; if (c.h >= 0) { const s = Math.max(0.01, 1 - c.t * 3); cp.set(c.h, c.x, c.y + c.t * 3, c.z, t * 12, s); if (c.t > 0.33) { cp.remove(c.h); c.h = -1; } } continue; }
-      if (magnet && Math.abs(c.z - P.z) < 16 && c.z < P.z + 1) {
-        const dx = P.x - c.x, dy = (P.y + 0.8) - c.y, dz = P.z - c.z, d = Math.hypot(dx, dy, dz);
-        if (d < 9) { const k = Math.min(1, dt * (8 + 30 / (d + 0.5))); c.x += dx * k; c.y += dy * k; c.z += dz * k; }
-      }
-      if (c.z > P.z - 70) cp.set(c.h, c.x, c.y + Math.sin(t * 3 + c.z * 0.3) * 0.05, c.z, t * 3.2 + c.z * 0.15);
-    }
-    for (const p of this.powers) { p.mesh.rotation.y = t * 2.2; p.mesh.position.y = p.y + Math.sin(t * 3 + p.z) * 0.12; }
-    for (const o of this.list) {
-      if (o.knock) {                                   // sent flying by the player
-        const k = o.knock; k.t += dt; k.y += k.vy * dt; k.vy -= 24 * dt; o.kx = (o.kx ?? o.x) + k.vx * dt; o.kz = (o.kz ?? o.z - o.len / 2) + k.vz * dt;
-        this.pf[o.art].set(o.hId, o.kx, Math.max(-3, k.y), o.kz, k.t * 5, Math.max(0.01, 1 - k.t * 0.9), k.t * -7, k.t * 4);
-      } else if (o.moving) {
-        if (!o.active && P.z - o.z < o.actDist) { o.active = true; onStart?.(o); }
-        if (o.active) { o.z += o.vz * dt; this.pf[o.art].set(o.hId, o.x, 0, o.z - o.len / 2); }
-      }
-    }
-  }
+  showPower(p) { let m = this.powerPool[p.kind].pop(); if (!m) { m = buildPowerMesh(p.kind); this.scene.add(m); } m.visible = true; m.position.set(p.x, p.y, p.z); p.mesh = m; }
+  hidePower(p) { p.mesh.visible = false; this.powerPool[p.kind].push(p.mesh); }
+  drawPower(p, t) { p.mesh.rotation.y = t * 2.2; p.mesh.position.y = p.y + Math.sin(t * 3 + p.z) * 0.12; }
+  shiftArt(dz) { for (const k in this.pf) this.pf[k].shift(dz); for (const p of this.powers) p.mesh.position.z += dz; }
 }
-export { CART_L, CART_TOP };

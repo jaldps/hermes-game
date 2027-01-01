@@ -1,10 +1,12 @@
-// Endless chunked world: biomes (village, forest, river bridge, plaza, tunnel), instanced scenery, string-light bulbs.
+// Endless chunked world: biomes (village, forest, frozen river, plaza, tunnel) in the order route.js gives, instanced
+// scenery, string-light bulbs.
 import * as THREE from 'three';
 import { Prefab } from './geom.js';
 import * as P from './prefabs.js';
 import { M } from './materials.js';
 import { CHUNK, AHEAD, BEHIND, TRACK_HALF } from './config.js';
 import { makeRng } from './rng.js';
+import { Route } from './route.js';
 
 const TINTS = ['#f6e7c8', '#eaa79c', '#ecc66a', '#93cbc3', '#abc8ea', '#f2b48a', '#cdb8e6', '#f4f0e6', '#e58f7a'];
 const SLOTS = 10, BULBS_PER = 900, HALOS_PER = 60;
@@ -31,9 +33,10 @@ export class World {
     this.pf = {
       track: mk(P.trackPiece(), SLOTS, { receive: true }),
       groundV: mk(P.groundPiece('village'), SLOTS, {}),
-      groundR: mk(P.groundPiece('river'), 4, {}),
-      bridge: mk(P.bridge(), 4, { shadow: true }),
-      tunnel: mk(P.tunnel(), 4, { shadow: false }),
+      ice: mk(P.icePiece(), SLOTS, {}),
+      groundR: mk(P.groundPiece('river'), SLOTS, {}),
+      bridge: mk(P.bridge(), 3, { shadow: true }),
+      tunnel: mk(P.tunnel(), SLOTS, { shadow: false }),
       houseA: mk(P.houseA(), 36, { shadow: true, tint: ['plaster'] }),
       houseB: mk(P.houseB(), 30, { shadow: true, tint: ['plaster'] }),
       houseC: mk(P.houseC(), 30, { shadow: true, tint: ['plaster'] }),
@@ -50,6 +53,7 @@ export class World {
       stall: mk(P.stall(), 24, { shadow: true }),
       bigTree: mk(P.bigTree(), 4, { shadow: true }),
       barrels: mk(P.barrels(), 30, { shadow: true }),
+      floe: mk(P.floe(), 24, {}),
     };
     this.bulbs = new Bulbs(scene, BULBS_PER, M.bulbs);
     const haloMat = M.bulbs.clone(); haloMat.size = 3.2; haloMat.opacity = 0.5; haloMat.onBeforeCompile = M.bulbs.onBeforeCompile; haloMat.customProgramCacheKey = M.bulbs.customProgramCacheKey;
@@ -59,21 +63,7 @@ export class World {
   }
   reset(seed) {
     for (const c of this.chunks) this._release(c);
-    this.chunks = []; this.next = 0; this.rng = makeRng(seed * 7 + 11); this.plan = []; this.planBiome = null; this.biomeLeft = 0; this.zoff = 0;
-  }
-  _nextBiome() {
-    const r = this.rng;
-    if (this.next < 4) return 'village';
-    if (this.biomeLeft > 0) { this.biomeLeft--; return this.planBiome; }
-    const prev = this.planBiome || 'village';
-    let b;
-    if (prev === 'village') b = r.pick(['forest', 'forest', 'plaza', 'river', 'tunnel']);
-    else if (prev === 'forest') b = r.pick(['village', 'village', 'river', 'tunnel']);
-    else if (prev === 'plaza') b = 'village';
-    else if (prev === 'river') b = r.pick(['forest', 'village']);
-    else b = r.pick(['village', 'forest']);
-    this.planBiome = b; this.biomeLeft = (b === 'village' ? r.int(2, 4) : b === 'forest' ? r.int(2, 4) : b === 'tunnel' ? 1 : 0);
-    return b;
+    this.chunks = []; this.next = 0; this.rng = makeRng(seed * 7 + 11); this.route = new Route(seed); this.zoff = 0;
   }
   biomeAt(z) { for (const c of this.chunks) if (z <= c.z0 && z > c.z0 - CHUNK) return c.biome; return 'village'; }
   update(pz) {
@@ -91,12 +81,12 @@ export class World {
     if (d.smoke) for (const b of d.smoke) c.smoke.push(tr(b));
   }
   _spawn() {
-    const idx = this.next++, z0 = -idx * CHUNK + this.zoff, biome = this._nextBiome();
+    const idx = this.next++, z0 = -idx * CHUNK + this.zoff, stop = this.route.chunk(idx), biome = stop.b;
     const slot = this.freeSlots.pop();
     const c = { idx, z0, biome, items: [], slot, smoke: [] };
     this.bulbs.clearSlot(slot); this.halos.clearSlot(slot);
     const r = this.rng;
-    if (biome === 'river') { this._add(c, 'bridge', 0, 0, z0); this._add(c, 'groundR', 0, 0, z0); }
+    if (biome === 'river') { this._add(c, stop.k === 0 ? 'bridge' : 'ice', 0, 0, z0); this._add(c, 'groundR', 0, 0, z0); }      // a boardwalk leads onto the ice
     else { this._add(c, 'track', 0, 0, z0); this._add(c, 'groundV', 0, 0, z0); }
     const XP = P.XP;
     const lampsAndWires = (zs, wires = true) => { for (const z of zs) { this._add(c, 'lamp', -XP, 0, z, 0); this._add(c, 'lamp', XP, 0, z, Math.PI); if (wires) this._add(c, 'wire', 0, 0, z); } };
@@ -130,7 +120,7 @@ export class World {
         let z2 = z0 - r.range(0, 4);
         while (z2 > z0 - CHUNK + 4) { const nm = r.pick(['houseA', 'houseB', 'houseC']); this._add(c, nm, s * r.range(19, 23), 0.55, z2 - 4, ry + r.range(-0.2, 0.2), r.range(1.0, 1.25), r.pick(TINTS)); z2 -= r.range(9, 13); }
       }
-      if (biome === 'plaza') { const s = (idx % 2) ? 1 : -1; this._add(c, 'bigTree', s * 12.5, 0.4, z0 - 20, 0, 1.25); this._add(c, 'presents', s * 11, 0.4, z0 - 18, 1); this._add(c, 'presents', s * 13.8, 0.4, z0 - 21.5, 2); }
+      if (biome === 'plaza' && stop.k % 2 === 0) { const s = (stop.k % 4) ? 1 : -1; this._add(c, 'bigTree', s * 12.5, 0.4, z0 - 20, 0, 1.25); this._add(c, 'presents', s * 11, 0.4, z0 - 18, 1); this._add(c, 'presents', s * 13.8, 0.4, z0 - 21.5, 2); }
       lampsAndWires([z0 - 3, z0 - 23]);
       pines(14, 26, 60, 0.5);
     } else if (biome === 'forest') {
@@ -141,9 +131,11 @@ export class World {
       if (r() < 0.4) { const s = r() < 0.5 ? -1 : 1; this._add(c, 'snowman', s * (TRACK_HALF + 3.5), 0.45, z0 - r() * CHUNK, s < 0 ? 0 : Math.PI); }
       lampsAndWires([z0 - 10], r() < 0.5);
     } else if (biome === 'river') {
-      lampsAndWires([z0 - 4, z0 - 24]);
-      pines(18, 20, 55, 0.4);
-      for (let i = 0; i < 4; i++) { const s = r() < 0.5 ? -1 : 1; this._add(c, 'rock', s * r.range(15, 19), -1.2, z0 - r() * CHUNK, r() * 6, r.range(0.8, 1.8)); }
+      lampsAndWires([z0 - 4], stop.k % 2 === 0);
+      pines(22, 16, 50, 0.4);
+      for (let i = 0; i < 5; i++) { const s = r() < 0.5 ? -1 : 1; this._add(c, 'rock', s * r.range(11.5, 15), 0.1, z0 - r() * CHUNK, r() * 6, r.range(0.8, 1.8)); }
+      for (let i = 0; i < 3; i++) { const s = r() < 0.5 ? -1 : 1; this._add(c, 'floe', s * r.range(5.6, 9), -0.05, z0 - r() * CHUNK, r() * 6, r.range(0.7, 1.3)); }
+      if (r() < 0.35) { const s = r() < 0.5 ? -1 : 1; this._add(c, 'cabin', s * 15.5, 0.5, z0 - r.range(8, 30), s < 0 ? 0 : Math.PI, 1); }
     } else if (biome === 'tunnel') {
       this._add(c, 'tunnel', 0, 0, z0);
       pines(20, 24, 55, 0.4);

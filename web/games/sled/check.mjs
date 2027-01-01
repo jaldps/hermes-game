@@ -1,0 +1,50 @@
+// Rule checks in plain node, no browser: node web/games/sled/check.mjs [tracks] [seconds] [tries per pattern]
+import { Game } from './game.js';
+import { Field } from './field.js';
+import { Planner } from './planner.js';
+import { PATTERNS, KIT, Patterns, gapAt } from './patterns.js';
+import { Route } from './route.js';
+import { makeRng } from './rng.js';
+import { SLEDS, speedAt, WARN } from './config.js';
+const RUNS = +process.argv[2] || 8, SECS = +process.argv[3] || 360, DEEP = +process.argv[4] || 6; let bad = 0;
+const RIDES = SLEDS.filter((s, i) => !SLEDS.slice(0, i).some((q) => q.speed === s.speed && q.grav === s.grav));      // sleds that move differently
+const say = (ok, t) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + t); };
+const clock = (t) => `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, '0')}`;
+
+/** Play a whole track keeping every line that touches nothing; at most one move every 0.3 s, `pad` seconds of slack. */
+export function sweep(seed, secs, sled, pad) {
+  const f = new Field(), g = new Game(f, () => {}); g.reset(seed, { sled }); const P = new Planner({ layer: 0.15, sub: 4, pad, rest: 1 }).begin(g); P.t.coins = []; const known = new Set(f.list); let t = 0, low = 99;
+  while (t < secs) { t += P.layer; const v = speedAt(t) * sled.speed; g.pat.fill(P.t.z); for (const o of f.list) if (!known.has(o)) { known.add(o); P.t.list.push({ ...o }); } if (f.list.length > 400) f.list.splice(0, 200); const n = P.advance(v); if (!n) return { t, died: true, k: g.pat.log.filter((l) => l.z < -P.t.z + 5).slice(-2).map((l) => l.k).join(' > ') }; low = Math.min(low, n); }
+  return { t, low };
+}
+/** One pattern alone, entered from each of the three lanes with the real gap in front of it. */
+function pattern(name, T, here, seed, sled) {
+  const f = new Field(), p = new Patterns(f), r = makeRng(seed); p.reset(r, false, { at: () => here, left: () => 9999, chunk: () => ({ b: here, k: 1, n: 99 }) }); p.T = T; const v = speedAt(T), d = 1 - Math.exp(-T / 120), L = name === 'moment' ? (p.cursor = -46, p.moment(-46, v, d), -46 - p.cursor) : p[name](-46, v, d);
+  for (let l = 0; l < 3; l++) {
+    const g = new Game(new Field(), () => {}); g.reset(1, { sled }); g.obs.list = f.list.map((o) => ({ ...o })); g.speed = v * sled.speed; g.z = -46 + v * gapAt(T) * 0.9 - 1; g.lane = g.from = l; g.x = (l - 1) * 2.1;
+    const P = new Planner({ layer: 0.15, sub: 4, pad: 0.06, rest: 1 }).begin(g); P.t.coins = [];
+    for (let z = g.z; z > -46 - L - 14; z -= g.speed * P.layer) if (!P.advance(g.speed)) return `lane ${l}, ${Math.round(-P.t.z - 46)} m in`;
+  }
+  return '';
+}
+if (process.argv[1]?.endsWith('check.mjs')) {
+  // 1. every pattern, every place it can appear, several moments of the run, every sled: a way out from every lane
+  const names = Object.keys(PATTERNS); say(names.length >= 18, `${names.length} patterns`); let n = 0; const fails = {};
+  for (const k of [...names, 'moment']) for (const here in KIT) { const p = PATTERNS[k] || { t: 50 }; if ((p.in && p.in !== here) || (p.wagons && !KIT[here].wagons)) continue; for (const T of [p.t, p.t + 60, 300, 600, 1200]) for (const sled of RIDES) for (let s = 1; s <= DEEP; s++) { n++; const e = pattern(k, T, here, s * 31 + T, sled); if (e) (fails[`${k} in ${here} at ${clock(T)} on ${sled.id}`] ??= []).push(e); } }
+  for (const k in fails) say(false, `${k}: ${fails[k].length}/${DEEP} blocked, e.g. ${fails[k][0]}`); say(!Object.keys(fails).length, `${n} isolated patterns: from any lane there is a clean way through`);
+  // 2. whole tracks, back to back
+  for (const sled of RIDES) { let died = 0; for (let i = 0; i < RUNS; i++) { const r = sweep(i * 77 + 5, SECS, sled, 0.06); if (r.died) { died++; console.log(`     seed ${i * 77 + 5} blocked at ${clock(r.t)}: ${r.k}`); } } say(!died, `${RUNS} tracks of ${clock(SECS)} on ${sled.id}: ${died} without a clean line`); }
+  // 3. new things keep coming, scenery stretches are long, and the seed decides everything
+  const first = {}, stretch = [], moments = []; for (let i = 0; i < 40; i++) { const f = new Field(), p = new Patterns(f); p.reset(makeRng(i), false, new Route(i)); while (p.T < 420) { p.next(); f.list.length = 0; } for (const k in p.seen) (first[k] ??= []).push(p.seen[k]); let a = 0; for (let c = 1; c < 200; c++) if (p.route.chunk(c).b !== p.route.chunk(c - 1).b) { stretch.push((c - a) * 40); a = c; } const m = p.log.filter((l) => l.k === 'moment').map((l) => l.T); for (let j = 1; j < m.length; j++) moments.push(m[j] - m[j - 1]); }
+  console.log('     first seen (median): ' + names.map((k) => [k, (first[k] || [999]).sort((a, b) => a - b)[Math.floor((first[k] || [999]).length / 2)]]).sort((a, b) => a[1] - b[1]).map(([k, t]) => `${k} ${clock(t)}`).join(', '));
+  say(names.every((k) => first[k]?.length >= 30), 'every pattern shows up within 7 minutes in at least 30 of 40 tracks'); say(Math.min(...stretch) >= 200, `shortest scenery stretch ${Math.min(...stretch)} m, longest ${Math.max(...stretch)} m`);
+  console.log(`     big moments every ${Math.round(moments.reduce((a, b) => a + b, 0) / moments.length)} s on average`);
+  const sig = (seed, step) => { const f = new Field(), g = new Game(f, () => {}), all = []; g.reset(seed); g.invuln = 1e9; const add = f.add.bind(f); f.add = (...a) => { all.push(a[0] + a[1] + a[2].toFixed(2)); return add(...a); }; for (let t = 0; t < 60; t += step) g.tick(step); return all.join(); }; const A = sig(7, 1 / 60), B = sig(7, 1 / 25); say(A.slice(0, 4000) === B.slice(0, 4000), 'the same seed is the same track at any frame rate');
+  // 4. warning time of the snow train, measured
+  let min = 99; for (const T of [22, 60, 300, 1200]) for (const sled of SLEDS) { const f = new Field(); let at = 0, t = 0; const g = new Game(f, (e) => { if (e === 'loco') at = t; }); g.reset(3, { sled }); g.time = T; g.pat.fill = () => {}; f.reset(); g.pat.T = T; g.pat.oncoming(0, -260, 8 + 6 * (1 - Math.exp(-T / 120))); const o = f.list[0]; while (o.z < g.z && t < 30) { g.tick(1 / 60); t += 1 / 60; } min = Math.min(min, t - at); } say(min >= 2, `snow train warning: ${min.toFixed(2)} s or more at every speed (asked ${WARN})`);
+  // 5. a risky pass is worth more than a safe one
+  const pass = (when) => { const f = new Field(), g = new Game(f, () => {}); g.reset(1); g.pat.fill = () => {}; f.reset(); f.add('snowman', 1, -40); let moved = false; while (g.z > -60) { if (!moved && (g.z + 40) / g.speed < when) { g.move(1); moved = true; } g.tick(1 / 60); } return Math.round(g.score); }; const safe = pass(1.2), risky = pass(0.18); say(risky > safe, `dodging at the last moment scores ${risky}, dodging early ${safe}`);
+  // 6. doing nothing still loses quickly
+  const idle = []; for (let i = 0; i < 40; i++) { const g = new Game(new Field(), () => {}); g.reset(i * 7 + 1); while (g.mode === 'play' && g.time < 120) g.tick(1 / 60); idle.push(g.time); } idle.sort((a, b) => a - b); say(idle[39] < 40, `doing nothing ends after ${Math.round(idle[20])} s, ${Math.round(idle[39])} s at most`);
+  console.log(bad ? `${bad} problem(s)` : 'all good'); process.exit(bad ? 1 : 0);
+}

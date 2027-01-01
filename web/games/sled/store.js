@@ -7,6 +7,7 @@ export const S = {
   char: load('char', 'pip'), sled: load('sled', 'classic'), owned: load('owned', ['pip', 'classic']),
   music: load('music', true), autoQ: load('autoQ', true),
   missions: load('missions', null), multLevel: load('multLevel', 0), tutorial: load('tutorial', 0), runs: load('runs', 0),
+  bestDist: load('bestDist', 0), up: load('up', null), daily: load('daily', null), streak: load('streak', null),
 };
 let frozen = false; export function noSave() { frozen = true; }   // demo and test pages never touch the player's progress
 export function persist() { if (!frozen) for (const k in S) save(k, S[k]); }

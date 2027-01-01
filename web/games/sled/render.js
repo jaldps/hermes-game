@@ -46,19 +46,19 @@ export const TODS = {
     top: '#3f86de', mid: '#86bdf2', hor: '#e4f1ff', fog: '#d8eaff', fogN: 70, fogF: 230,
     sun: '#fff1dc', sunI: 3.1, sunDir: [-0.55, 0.85, 0.55], sunSky: [-0.3, 0.55, -0.8],
     hemiS: '#d4e8ff', hemiG: '#8fa9cf', hemiI: 1.35, glow: 0.55, exp: 1.0, stars: 0, moon: 0, sunDisc: 1.0, aur: 0,
-    mtn: '#9fb9df', mtn2: '#c7d9f2', snowTint: '#ffffff',
+    mtn: '#9fb9df', mtn2: '#c7d9f2', snowTint: '#ffffff', snow: '#bcd2f0', track: '#b4caea',
   },
   golden: {
     top: '#3c5ea8', mid: '#e98a7b', hor: '#ffc988', fog: '#f6c9a2', fogN: 60, fogF: 220,
     sun: '#ffd2a6', sunI: 2.1, sunDir: [-0.65, 0.55, 0.45], sunSky: [0.25, 0.12, -0.96],
     hemiS: '#e2dcff', hemiG: '#8f93c8', hemiI: 1.15, glow: 1.0, exp: 0.92, stars: 0, moon: 0, sunDisc: 1.6, aur: 0,
-    mtn: '#a77fa6', mtn2: '#e4a9a0', snowTint: '#fff4ea',
+    mtn: '#a77fa6', mtn2: '#e4a9a0', snowTint: '#fff4ea', snow: '#ffffff', track: '#ffffff',
   },
   night: {
     top: '#081236', mid: '#1b3170', hor: '#3d5c9e', fog: '#2c4580', fogN: 55, fogF: 210,
     sun: '#a8c0ff', sunI: 1.25, sunDir: [-0.5, 0.8, 0.5], sunSky: [-0.35, 0.42, -0.84],
     hemiS: '#6f8ee0', hemiG: '#223064', hemiI: 1.15, glow: 2.1, exp: 1.1, stars: 1, moon: 1, sunDisc: 0, aur: 1,
-    mtn: '#1d2d5e', mtn2: '#33508f', snowTint: '#dfe8ff',
+    mtn: '#1d2d5e', mtn2: '#33508f', snowTint: '#dfe8ff', snow: '#ffffff', track: '#ffffff',
   },
 };
 

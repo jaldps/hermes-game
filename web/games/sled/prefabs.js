@@ -352,7 +352,7 @@ const hn = (x, z) => Math.sin(x * 0.37 + z * 0.21) * Math.cos(x * 0.13 - z * 0.2
 export function groundPiece(kind = 'village') {
   const B = new Builder(), xs = [], ys = [];
   const W = TRACK_HALF + 0.5;
-  const prof = kind === 'river' ? [[W + 0.2, -0.1], [W + 2, 0.6], [16, 0.7], [19, 1.6], [70, 2.4]] : [[W + 0.2, 0.15], [W + 0.7, 0.55], [W + 1.6, 0.6], [8, 0.42], [14, 0.4], [30, 0.9], [70, 2.6]];
+  const prof = kind === 'river' ? [[9.5, -0.2], [11, 0.55], [16, 0.7], [19, 1.6], [70, 2.4]] : [[W + 0.2, 0.15], [W + 0.7, 0.55], [W + 1.6, 0.6], [8, 0.42], [14, 0.4], [30, 0.9], [70, 2.6]];
   for (const s of [-1, 1]) {
     const xs1 = [], ys1 = [];
     for (const [x, y] of prof) { xs1.push(s * x); ys1.push(y); }
@@ -364,13 +364,22 @@ export function groundPiece(kind = 'village') {
     const blue = [0.86, 0.9, 1.0];
     strip(dx, dy, 10, 'snowV', (x, y) => { const k = Math.min(1, Math.abs(x) / 30); return [0.97 - k * 0.04, 0.98 - k * 0.03, 1.0]; }, x => x / 6, 6, B, (x, z) => Math.abs(x) > 9 ? hn(x, z) * Math.min(1, (Math.abs(x) - 9) / 6) * 0.5 : 0);
   }
-  if (kind === 'river') {
-    // frozen river surface on both sides under the bridge
-    B.add('river', G.box(140, 0.2, CHUNK), '#ffffff', [0, -2.6, -CHUNK / 2], [0, 0, 0], [1, 1, 1], [12, 4]);
-  }
+  // the frozen river runs bank to bank, a little below the track
+  if (kind === 'river') B.add('river', G.box(20.5, 0.2, CHUNK), '#ffffff', [0, -0.2, -CHUNK / 2], [0, 0, 0], [1, 1, 1], [3, 6]);
   return { parts: B.build() };
 }
-// bridge deck: planks over the track + railings + stone piers
+/** the sled track on the river: swept ice between two low banks of snow */
+export function icePiece() {
+  const B = new Builder(), W = TRACK_HALF + 0.5; B.add('river', G.box(2 * W, 0.1, CHUNK), '#ffffff', [0, -0.05, -CHUNK / 2], [0, 0, 0], [1, 1, 1], [1.5, 6]);
+  for (const x of [-1.05, 1.05]) B.add('paint', G.box(0.09, 0.022, CHUNK), '#5d86b4', [x, 0.012, -CHUNK / 2]);
+  for (const s of [-1, 1]) { B.add('snowV', G.cyl(0.3, 0.3, CHUNK, 7, false), '#ffffff', [s * (W + 0.15), 0.02, -CHUNK / 2], [Math.PI / 2, 0, 0], [1.3, 1, 1]); for (let z = -3, i = 0; z > -CHUNK; z -= 5.5, i++) { B.add('paint', G.cyl(0.05, 0.05, 1.3, 5), '#c0392b', [s * (W + 0.15), 0.65, z]); B.add('snowV', G.sph(0.34 + 0.1 * Math.sin(i * 3 + s), 8, 5), '#ffffff', [s * (W + 0.3), 0.18, z - 2.4], [0, 0, 0], [1.2, 0.8, 1.6]); } }
+  return { parts: B.build() };
+}
+export function floe() {
+  const B = new Builder(); for (const [x, z, w, r] of [[0, 0, 1.5, 0.2], [1.1, 0.7, 0.9, 0.9], [-0.9, 0.9, 1.0, 1.7]]) { B.add('ice', G.rbox(w, 0.34, w * 0.8, 0.06), '#fff', [x, 0.14, z], [0.08 * Math.sin(r * 9), r, 0.1 * Math.cos(r * 7)]); B.add('snowV', G.rbox(w * 0.8, 0.08, w * 0.6, 0.03), '#fff', [x, 0.34, z], [0.08 * Math.sin(r * 9), r, 0.1 * Math.cos(r * 7)]); }
+  return { parts: B.build() };
+}
+// boardwalk onto the river: planks over the track + railings
 export function bridge() {
   const B = new Builder(), W = TRACK_HALF + 0.5;
   B.add('wood', G.box(2 * W + 1.2, 0.4, CHUNK), '#8a5a36', [0, -0.21, -CHUNK / 2], [0, 0, 0], [1, 1, 1], [3, 14]);
@@ -380,10 +389,6 @@ export function bridge() {
     B.add('wood', G.box(0.12, 0.12, CHUNK), '#7a4d2c', [s * (W + 0.45), 0.6, -CHUNK / 2]);
     B.add('snowV', G.rbox(0.26, 0.14, CHUNK, 0.06), '#fff', [s * (W + 0.45), 1.25, -CHUNK / 2]);
     B.add('wood', G.box(0.5, 0.5, CHUNK), '#5e3b22', [s * (W + 0.35), -0.6, -CHUNK / 2]);
-  }
-  for (const z of [-8, -28]) {
-    B.add('stone', G.box(2 * W + 2, 2.6, 2.2), '#a8a29c', [0, -1.9, z], [0, 0, 0], [1, 1, 1], [3, 1]);
-    B.add('snowV', G.rbox(2 * W + 2.2, 0.3, 2.4, 0.1), '#fff', [0, -0.5, z]);
   }
   return { parts: B.build() };
 }

@@ -131,11 +131,14 @@ function makeTextures() {
   TEX.wrap = tex(pixels(64, 64, (x, y) => { const s = ((x + y) % 16) < 6 ? 255 : 205; return [s, s, s]; }));
 }
 
-function std(o, key) { const m = new THREE.MeshStandardMaterial(o); m.userData.key = key; return curved(m); }
+function std(o, key, extra) { const m = new THREE.MeshStandardMaterial(o); m.userData.key = key; return curved(m, extra); }
+/** darkens the silhouette, so white obstacles keep an outline against white snow */
+const rim = (col, k) => (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `float rimK = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 1.6) * ${k}; outgoingLight = mix(outgoingLight, outgoingLight * vec3(${col}), clamp(rimK, 0.0, 1.0));\n#include <opaque_fragment>`); };
 export function initMaterials() {
   makeTextures();
   M.snow = std({ map: TEX.snow, bumpMap: TEX.snowBump, bumpScale: 1.2, roughness: 0.92, color: '#ffffff' }, 'snow');
   M.snowV = std({ map: TEX.snow, roughness: 0.9, vertexColors: true }, 'snowV');
+  M.snowO = std({ map: TEX.snow, roughness: 0.9, vertexColors: true, color: '#dbe8fb' }, 'snowO', rim('0.16, 0.3, 0.58', '1.5'));
   M.track = std({ map: TEX.track, roughnessMap: TEX.trackRough, roughness: 1, metalness: 0.0, envMapIntensity: 0.55 }, 'track');
   M.plaster = std({ map: TEX.plaster, roughness: 0.9, vertexColors: true }, 'plaster');
   M.wood = std({ map: TEX.wood, roughness: 0.75, vertexColors: true }, 'wood');
@@ -149,7 +152,7 @@ export function initMaterials() {
   M.lamp = std({ color: '#fff4cf', emissive: '#ffd27a', emissiveIntensity: 2, roughness: 0.4, vertexColors: true }, 'lamp'); glowMats.push([M.lamp, 2.4]);
   M.banner = std({ map: TEX.banner, roughness: 0.75, side: THREE.DoubleSide }, 'banner');
   M.stripes = std({ map: TEX.stripes, roughness: 0.55 }, 'stripes');
-  M.ice = std({ map: TEX.ice, color: '#d2f2ff', roughness: 0.08, metalness: 0.0, envMapIntensity: 1.6, transparent: true, opacity: 0.9 }, 'ice');
+  M.ice = std({ map: TEX.ice, color: '#a9dcf7', roughness: 0.08, metalness: 0.0, envMapIntensity: 1.6, transparent: true, opacity: 0.92 }, 'ice', rim('0.2, 0.45, 0.8', '1.2'));
   M.river = std({ map: TEX.ice, color: '#b8e2f5', roughness: 0.12, metalness: 0.1, envMapIntensity: 1.4 }, 'river');
   M.coin = std({ map: TEX.coin, color: '#ffffff', emissive: '#ffb21a', emissiveIntensity: 0.25, roughness: 0.25, metalness: 0.7, envMapIntensity: 1.6 }, 'coin');
   M.coinEdge = std({ color: '#f0a51c', emissive: '#ff9a00', emissiveIntensity: 0.2, roughness: 0.3, metalness: 0.8 }, 'coinEdge');
@@ -162,5 +165,6 @@ export function initMaterials() {
 export function updateGlow() {
   for (const [m, base] of glowMats) m.emissiveIntensity = base * GLOW.value;
   if (M.bulbs) M.bulbs.opacity = Math.min(1, 0.55 + 0.25 * GLOW.value);
+  if (M.snowV) { M.snowV.color.set(R.T.snow); M.track.color.set(R.T.track); }
   if (M.coin) M.coin.emissiveIntensity = R.tod === 'night' ? 0.45 : 0.22;
 }
