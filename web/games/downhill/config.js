@@ -21,8 +21,8 @@ export const BIOMES = {
   },
   desert: {
     name: 'Red Canyon', trail: 'sand', width: 5.4,
-    skyTop: '#2c6bc4', skyHor: '#f2cfa6', skyGround: '#b07050', fog: '#e9c39c', fogNear: 50, fogFar: 380,
-    sun: '#ffd9a8', sunI: 3.6, sunEl: 26, sunAz: 112, hemiSky: '#cfe0ff', hemiGnd: '#a85a34', hemiI: 1.4, exposure: 1.15,
+    skyTop: '#3b78c6', skyHor: '#ecdcc4', skyGround: '#b07050', fog: '#e9c39c', fogNear: 50, fogFar: 380,
+    sun: '#ffdcb0', sunI: 3.7, sunEl: 27, sunAz: 62, hemiSky: '#cfe0ff', hemiGnd: '#a85a34', hemiI: 1.4, exposure: 1.15,
     hills: 10, wall: 26, clouds: 0.18, mountains: 'mesa', grade: [-0.12, -0.19],
     grass: ['#cf9668', '#c2875a', '#dba97c', '#b67b52', '#e3b88f'], blade: ['#a29452', '#b8a25e', '#86803f', '#c9b070'],
     dirt: ['#dcaa7c', '#cf9b6e', '#e8bb90', '#c08b60', '#f0cba4'], rock: ['#c07c56', '#cf8f68', '#ac6b48', '#dfa882'],
@@ -31,7 +31,7 @@ export const BIOMES = {
   autumn: {
     name: 'Autumn Woods', trail: 'dirt', width: 4.8,
     skyTop: '#5b8fcf', skyHor: '#f0dcbc', skyGround: '#8a6a4a', fog: '#dcc7a6', fogNear: 35, fogFar: 300,
-    sun: '#ffd8a0', sunI: 3.3, sunEl: 24, sunAz: -108, hemiSky: '#e8dcc8', hemiGnd: '#6a4a2a', hemiI: 1.7, exposure: 1.25,
+    sun: '#ffd49a', sunI: 3.6, sunEl: 21, sunAz: -48, hemiSky: '#e8dcc8', hemiGnd: '#6a4a2a', hemiI: 1.7, exposure: 1.25,
     hills: 14, wall: 3, clouds: 0.45, mountains: 'hills', grade: [-0.12, -0.19],
     grass: ['#8a6a2e', '#9a5a26', '#7a6a30', '#b0702a', '#6a5a2a'], blade: ['#a69a48', '#b8a452', '#7f8a3a', '#c48a3a', '#d0a040'],
     dirt: ['#94704e', '#846142', '#a47e58', '#745236', '#b08b64'], rock: ['#7f7a70', '#6d6a62', '#938d80', '#5a5852'],
@@ -61,7 +61,7 @@ export const UP_COST = [120, 260, 450, 700, 1000];
 export const UP_MAX = 5;
 
 export const PAINTS = [
-  { name: 'Lava', cost: 0, frame: '#e53b1e', acc: '#1a1a1a', fork: '#f2b632', rim: '#1a1a1a' },
+  { name: 'Lava', cost: 0, frame: '#d62a12', acc: '#1a1a1a', fork: '#f2b632', rim: '#1a1a1a' },
   { name: 'Ice', cost: 250, frame: '#e9eef2', acc: '#2aa7ff', fork: '#2aa7ff', rim: '#2aa7ff' },
   { name: 'Toxic', cost: 400, frame: '#9be81e', acc: '#111', fork: '#111', rim: '#9be81e' },
   { name: 'Midnight', cost: 550, frame: '#1f2a44', acc: '#ff7a1a', fork: '#ff7a1a', rim: '#111' },

@@ -1,6 +1,7 @@
 // Procedural canvas textures (tileable where needed). All generated once per biome and cached.
 import * as THREE from 'three';
 import { mulberry, makeNoise } from './rng.js';
+import { packMap, heightOf } from './surface.js';
 
 const cache = new Map();
 function mk(key, w, h, fn, { repeat = true, srgb = true, mip = true } = {}) {
@@ -26,7 +27,7 @@ function wrapDraw(w, h, x, y, r, fn) {
 }
 const C = new THREE.Color();
 function shade(c, k) { C.set(c); C.r = Math.min(1, C.r * k); C.g = Math.min(1, C.g * k); C.b = Math.min(1, C.b * k); return '#' + C.getHexString(); }
-function rgb(c) { C.set(c); return [C.r * 255, C.g * 255, C.b * 255]; }
+function rgb(c) { const n = parseInt((c.length === 4 ? '#' + c[1] + c[1] + c[2] + c[2] + c[3] + c[3] : c).slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
 
 /** seamless multi-octave noise field written into ImageData, colouring by palette ramp */
 function noiseFill(g0, W0, H0, seed, pal, scale = 4, oct = 5, contrast = 1.0) {
@@ -149,9 +150,8 @@ export function trailTexture(b, id) {
       speckle(g, w, h, R, ['#7d776c', '#e8e2d6'], 900, 1.6, [0.1, 0.35]);
       return;
     }
-    if (b.trail === 'road') {   // worn asphalt; the painted lines are drawn by the material
-      noiseFill(g, w, h, 27, ['#4e4f53', '#5a5b5f', '#66676b', '#54555a'], 6, 5, 1.1); speckle(g, w, h, R, ['#7b7c80', '#3c3d41', '#8d8c88'], 5200, 1.5, [0.2, 0.6]);
-      g.strokeStyle = 'rgba(28,28,32,0.5)'; g.lineWidth = 1.6; for (let k = 0; k < 7; k++) { let x = R() * w, y = R() * h; g.beginPath(); g.moveTo(x, y); for (let q = 0; q < 8; q++) { x += (R() - 0.5) * 44; y += (R() - 0.5) * 44; g.lineTo(x, y); } g.stroke(); } return;
+    if (b.trail === 'road') {   // asphalt for the light version; the full one is drawn from roadMap()
+      const c = id === 'desert' ? ['#5f5955', '#645e5a', '#69635e'] : ['#58595a', '#5e5e5f', '#646463']; noiseFill(g, w, h, 27, c, 6, 4, 0.7); speckle(g, w, h, R, ['#7c7975', '#474543', '#73716d', '#504e4c'], 9000, 1.5, [0.3, 0.65]); return;
     }
     noiseFill(g, w, h, 21 + id.length, [shade(b.dirt[3], 0.85), b.dirt[1], b.dirt[0], b.dirt[2], b.dirt[4] || b.dirt[2]], 6, 5, 1.2);
     speckle(g, w, h, R, b.dirt, 2600, 3.5, [0.15, 0.55]);
@@ -168,32 +168,72 @@ export function trailTexture(b, id) {
   });
 }
 
+
+/** a field of numbers that repeats, from a few octaves of value noise */
+function field(w, h, seed, fx, fy, oct = 4, gain = 0.5) {
+  const R = mulberry(seed), H = new Float32Array(w * h); let amp = 1, sum = 0;
+  for (let o = 0; o < oct; o++, fx *= 2, fy *= 2, amp *= gain) {
+    if (fx > w / 2 || fy > h / 2) break; const G = Float32Array.from({ length: fx * fy }, () => R()); sum += amp;
+    for (let y = 0; y < h; y++) { const v = y / h * fy, j = Math.floor(v), t = v - j, ty = t * t * (3 - 2 * t), a = j * fx, b = ((j + 1) % fy) * fx; for (let x = 0; x < w; x++) { const u = x / w * fx, i = Math.floor(u), q = u - i, tx = q * q * (3 - 2 * q), i1 = (i + 1) % fx, p = G[a + i], r = G[b + i]; const top = p + (G[a + i1] - p) * tx; H[y * w + x] += amp * (top + (r + (G[b + i1] - r) * tx - top) * ty); } }
+  }
+  for (let i = 0; i < H.length; i++) H[i] /= sum; return H;
+}
+const keep = (key, fn) => { if (!cache.has(key)) cache.set(key, fn()); return cache.get(key); };
+/** rounded stones pressed into a field: H gets the height, B (optional) the shade of each stone */
+function stones(H, B, w, h, R, n, r0, r1, lift, shadeOf) {
+  for (let k = 0; k < n; k++) {
+    const cx = R() * w, cy = R() * h, r = r0 + R() * R() * (r1 - r0), e = 0.7 + R() * 0.6, a = R() * 3.14, ca = Math.cos(a), sa = Math.sin(a), up = lift * (0.45 + R() * 0.55), tone = shadeOf(R()), q = Math.ceil(r * 1.3);
+    for (let y = -q; y <= q; y++) for (let x = -q; x <= q; x++) { const u = (x * ca + y * sa) / r * e, v = (y * ca - x * sa) / r / e, d = u * u + v * v; if (d >= 1) continue; const i = ((Math.floor(cy) + y + h) % h) * w + (Math.floor(cx) + x + w) % w, z = up * Math.sqrt(1 - d * 0.85); if (z > H[i]) { H[i] = z; if (B) B[i] = tone; } }
+  }
+}
+/** asphalt, 2.4 m wide: normal, shade of the grit (around 0.5), how deep between the stones */
+export function roadMap() {
+  return keep('roadmap', () => {
+    const w = 512, h = 512, R = mulberry(4), H = field(w, h, 8, 32, 32, 3).map((v) => v * 0.28), B = new Float32Array(w * h).fill(0.4), soft = field(w, h, 9, 6, 6, 4);
+    stones(H, B, w, h, R, 15000, 1.6, 4.4, 0.8, (r) => 0.42 + r * 0.2 + (r > 0.93 ? 0.1 : 0)); for (let i = 0; i < B.length; i++) B[i] = B[i] * (0.82 + 0.36 * soft[i]);
+    return packMap(H, w, h, 1.5, B, H);
+  });
+}
+/** what lies on the road: R tyre marks, G oil and drips, B cracks, A tar over repaired cracks. Three sheets side by side, each repeats along the road */
+export function roadMarks() {
+  return keep('roadmarks', () => {
+    const w = 256, h = 512, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }), R = mulberry(12), D = new Uint8Array(w * h * 4), N = field(w, h, 5, 16, 8, 5, 0.6), S = field(w, h, 6, 64, 4, 3, 0.6);
+    const sheet = (k, fn, mix) => { g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.strokeStyle = g.fillStyle = '#fff'; g.globalAlpha = 1; fn(); const d = g.getImageData(0, 0, w, h).data; for (let i = 0; i < w * h; i++) D[i * 4 + k] = Math.max(0, Math.min(255, mix(d[i * 4], i))); };
+    const line = (x, y, n, sx, sy) => { g.beginPath(); g.moveTo(x, y); for (let q = 0; q < n; q++) { x += (R() - 0.5) * sx; y += sy * (0.5 + R()); g.lineTo(x, y); } g.stroke(); return [x, y]; };
+    sheet(0, () => { for (const [x, y0, y1, bend, wd] of [[60, 40, 470, 30, 15], [150, 40, 440, 34, 15], [215, 200, 500, -16, 9], [25, 10, 190, 8, 8]]) for (let i = 0; i < 90; i++) { const t = i / 90, f = Math.sin(Math.min(1, t * 1.6) * 1.57) * (1 - Math.max(0, t - 0.75) * 4); g.globalAlpha = 0.9 * f; g.fillRect(x + bend * t * t - wd / 2, h - y0 - (y1 - y0) * t, wd, (y1 - y0) / 90 + 1); } }, (v, i) => v * (0.35 + 1.1 * S[i]));
+    sheet(1, () => { for (let k = 0; k < 9; k++) { const x = 30 + R() * 196, y = 40 + R() * 430, r = 6 + R() * R() * 42, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.55, 'rgba(255,255,255,.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); } g.fillStyle = '#fff'; for (let k = 0; k < 60; k++) { g.globalAlpha = 0.3 + R() * 0.6; g.beginPath(); g.ellipse(128 + (R() - 0.5) * 60, R() * h, 1 + R() * 3, 1.5 + R() * 5, 0, 0, 7); g.fill(); } }, (v, i) => v * (0.2 + 1.5 * N[i]));
+    sheet(2, () => { g.lineCap = 'round'; for (let k = 0; k < 4; k++) { g.globalAlpha = 0.75; g.lineWidth = 0.9; let p = [20 + R() * 216, 30 + R() * 200]; p = line(...p, 34, 9, 6); g.globalAlpha = 0.5; for (let j = 0; j < 3; j++) { g.lineWidth = 0.7; line(p[0] + (R() - 0.5) * 30, p[1] - R() * 190, 9, 14, 3.5); } } g.globalAlpha = 0.6; for (let j = 0; j < 60; j++) { const a = R() * 6.3, r = R() * 34; g.lineWidth = 0.8; line(178 + Math.cos(a) * r, 380 + Math.sin(a) * r * 1.5, 3, 13, (R() - 0.5) * 12); } }, (v) => v);
+    sheet(3, () => { g.lineCap = 'round'; for (const x0 of [64, 196]) { g.lineWidth = 2.6 + R(); line(x0, -10, 62, 10, 8.5); } g.lineWidth = 2.8; for (const y of [170, 400]) { g.beginPath(); g.moveTo(-5, y); for (let x = 0; x <= 260; x += 9) g.lineTo(x, y + (R() - 0.5) * 7); g.stroke(); } }, (v) => v);
+    const t = new THREE.DataTexture(D, w, h, THREE.RGBAFormat); t.wrapS = THREE.ClampToEdgeWrapping; t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
+  });
+}
+/** normal + height of the ground cover, read from its own picture */
+export const groundMap = (b, id) => keep('groundmap_' + id, () => { const c = groundTexture(b, id).image; return packMap(heightOf(c), c.width, c.height, id === 'desert' ? 2.2 : 3); });
+const rockH = {};
+/** normal, height and roughness of the rock; made together with its colours */
+export const rockMap = (b, id) => { rockTexture(b, id); return keep('rockmap_' + id, () => packMap(rockH[id], 512, 512, id === 'desert' ? 9 : 11)); };
+
 // ------------------------------------------------------------------ rock faces
 export function rockTexture(b, id) {
   return mk('rock_' + id, 512, 512, (g, w, h) => {
-    const R = mulberry(55 + id.length);
-    if (id === 'desert') {
-      // horizontal sandstone strata
-      const N = makeNoise(9);
-      const img = g.createImageData(w, h), d = img.data; const P = ['#b87a55', '#cb8d66', '#dba27a', '#e8bd98', '#d29a72', '#bf8059', '#e2b088', '#f3d3b0'].map(rgb);
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        const warp = N.fbm(x / w * 3, y / h * 3, 3) * 18;
-        const band = ((y + warp) / h * 9) % 1; const bi = Math.floor(((y + warp + h) / h * 9)) % P.length;
-        const c = P[bi], c2 = P[(bi + 1) % P.length]; const t = Math.pow(band, 3);
-        const n = 0.85 + N.fbm(x / w * 16, y / h * 40, 3) * 0.35;
-        const k = (y * w + x) * 4; d[k] = (c[0] + (c2[0] - c[0]) * t) * n; d[k + 1] = (c[1] + (c2[1] - c[1]) * t) * n; d[k + 2] = (c[2] + (c2[2] - c[2]) * t) * n; d[k + 3] = 255;
+    const layered = id === 'desert', R = mulberry(55 + id.length), H = rockH[id] = new Float32Array(w * h), warp = field(w, h, 21, 4, 4, 5, 0.55), grain = field(w, h, 22, 64, 64, 3, 0.7), big = field(w, h, 23, 5, 5, 6, 0.55), img = g.createImageData(w, h), d = img.data;
+    if (layered) {   // sandstone: beds of uneven thickness, each with its own hardness, cut by upright joints
+      const beds = []; let y = 0; while (y < h) { const t = 7 + R() * R() * 62; beds.push({ y, t: Math.min(t, h - y), hard: R(), c: R() }); y += t; }
+      const bedAt = new Uint8Array(h); beds.forEach((q, i) => { for (let j = Math.floor(q.y); j < Math.min(h, q.y + q.t); j++) bedAt[j] = i; });
+      const joint = field(w, h, 31, 9, 2, 4, 0.6), side = field(w, h, 32, 20, 10, 4, 0.6), P = ['#a9603c', '#c17a50', '#cf9166', '#b56a44', '#dcae86', '#96502f'].map(rgb);
+      for (let yy = 0; yy < h; yy++) for (let x = 0; x < w; x++) {
+        const k = yy * w + x, yw = ((yy + (warp[k] - 0.5) * 46) % h + h) % h, q = beds[bedAt[Math.floor(yw)]], t = (yw - q.y) / q.t, lip = Math.min(1, t * q.t / 3.5) * Math.min(1, (1 - t) * q.t / 5), jn = Math.abs(joint[k] - 0.5), cut = Math.min(1, jn * 26);
+        const z = 0.25 + 0.5 * q.hard * lip + 0.3 * (side[k] - 0.5) + 0.16 * (grain[k] - 0.5) - 0.28 * (1 - cut) * (0.4 + q.hard); H[(h - 1 - yy) * w + x] = z;
+        const c = P[Math.floor(q.c * 5.99)], c2 = P[2], n = (0.62 + 0.5 * big[k] + 0.32 * (grain[k] - 0.5)) * (0.72 + 0.28 * lip) * (0.8 + 0.2 * cut), m = 0.45; const o = k * 4;
+        for (let j = 0; j < 3; j++) d[o + j] = (c[j] * (1 - m) + c2[j] * m) * n * 1.12; d[o + 3] = 255;
       }
-      g.putImageData(img, 0, 0);
-      g.strokeStyle = 'rgba(60,20,8,0.35)'; g.lineWidth = 1.5;
-      for (let k = 0; k < 30; k++) { let x = R() * w, y = R() * h; g.beginPath(); g.moveTo(x, y); for (let s = 0; s < 5; s++) { x += (R() - 0.5) * 12; y += R() * 26; g.lineTo(x, y); } g.stroke(); }
-      return;
+    } else {   // broken stone: tilted blocks with sharp edges, cracks between them
+      const pts = Array.from({ length: 46 }, () => [R() * w, R() * h, R() * 0.5, (R() - 0.5) * 0.006, (R() - 0.5) * 0.008, R()]), P = b.rock.map(rgb);
+      const near = new Int16Array(w * h), edge = new Float32Array(w * h);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = y * w + x, wx = x + (warp[k] - 0.5) * 90, wy = (y + (warp[(k + 7001) % warp.length] - 0.5) * 90) * 1.5; let a = 1e9, c = 1e9, n = 0; for (let i = 0; i < pts.length; i++) { let dx = Math.abs(wx - pts[i][0]) % w, dy = Math.abs(wy - pts[i][1] * 1.5) % (h * 1.5); if (dx > w / 2) dx = w - dx; if (dy > h * 0.75) dy = h * 1.5 - dy; const q = dx * dx + dy * dy; if (q < a) { c = a; a = q; n = i; } else if (q < c) c = q; } near[k] = n; edge[k] = Math.sqrt(c) - Math.sqrt(a); }
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = y * w + x, p = pts[near[k]], e = Math.min(1, edge[k] / 9); const z = 0.2 + p[2] * e + 0.5 * (big[k] - 0.5) + 0.22 * (grain[k] - 0.5) - 0.2 * (1 - e); H[(h - 1 - y) * w + x] = z; const c = P[Math.floor(p[5] * 3.99)], m = (0.6 + 0.6 * big[k] + 0.34 * (grain[k] - 0.5)) * (0.72 + 0.28 * e), o = k * 4; for (let j = 0; j < 3; j++) d[o + j] = (c[j] * 0.45 + P[0][j] * 0.55) * m; d[o + 3] = 255; }
     }
-    noiseFill(g, w, h, 77 + id.length, [shade(b.rock[3], 0.7), b.rock[1], b.rock[0], b.rock[2], shade(b.rock[2], 1.15)], 5, 6, 1.4);
-    speckle(g, w, h, R, b.rock, 3000, 1.8, [0.2, 0.6]);
-    // cracks
-    g.strokeStyle = 'rgba(25,25,25,0.4)'; g.lineWidth = 1.4;
-    for (let k = 0; k < 22; k++) { let x = R() * w, y = R() * h; g.beginPath(); g.moveTo(x, y); for (let s = 0; s < 7; s++) { x += (R() - 0.5) * 40; y += (R() - 0.5) * 40; g.lineTo(x, y); } g.stroke(); }
-    if (id === 'pine' || id === 'autumn') speckle(g, w, h, R, ['#9aa84a', '#c8c890', '#7a8a3a'], 120, 9, [0.25, 0.5]); // lichen
+    g.putImageData(img, 0, 0); if (id === 'pine' || id === 'autumn') speckle(g, w, h, R, ['#7f8a4a', '#a8a878', '#6a7a3a'], 260, 7, [0.1, 0.3]); // lichen
   });
 }
 
@@ -204,74 +244,44 @@ export function noiseTexture() {
 // ------------------------------------------------------------------ bark
 export function barkTexture(kind) {
   return mk('bark_' + kind, 128, 256, (g, w, h) => {
-    const R = mulberry(kind.length * 13);
-    if (kind === 'birch') {
-      g.fillStyle = '#e8e4da'; g.fillRect(0, 0, w, h);
-      speckle(g, w, h, R, ['#d8d2c4', '#f4f0e8', '#c8c0b0'], 400, 4, [0.3, 0.7]);
-      for (let i = 0; i < 40; i++) { const y = R() * h, x = R() * w, l = 6 + R() * 22; g.fillStyle = `rgba(30,25,20,${0.5 + R() * 0.4})`; g.fillRect(x, y, l, 1.5 + R() * 3); }
-      return;
-    }
-    const base = kind === 'pine' ? ['#4a3122', '#6a4630', '#3a251a', '#7a5238'] : kind === 'olive' ? ['#6a6458', '#7d776a', '#4e4a42', '#8f897a'] : ['#4a3a2c', '#5e4a38', '#352a20', '#6e5844'];
-    g.fillStyle = base[0]; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 90; i++) {
-      const x = R() * w, wd = 3 + R() * 8; g.fillStyle = shade(base[Math.floor(R() * 4)], 0.8 + R() * 0.4); g.globalAlpha = 0.7;
-      g.beginPath(); let y = 0; g.moveTo(x, 0); while (y < h) { y += 10 + R() * 20; g.lineTo(x + (R() - 0.5) * 6, y); } g.lineTo(x + wd, h); g.lineTo(x + wd, 0); g.fill();
-    }
-    g.globalAlpha = 1;
-    g.strokeStyle = 'rgba(15,8,4,0.55)'; g.lineWidth = 1.6;
-    for (let i = 0; i < 26; i++) { const x = R() * w; g.beginPath(); g.moveTo(x, 0); let y = 0, xx = x; while (y < h) { y += 8 + R() * 14; xx += (R() - 0.5) * 5; g.lineTo(xx, y); } g.stroke(); }
+    const R = mulberry(kind.length * 13), birch = kind === 'birch', img = g.createImageData(w, h), d = img.data, H = barkH[kind] = new Float32Array(w * h);
+    const warp = field(w, h, 41, 4, 3, 4), ridge = field(w, h, 42, birch ? 3 : kind === 'pine' ? 12 : 16, birch ? 20 : kind === 'pine' ? 9 : 4, 4, 0.6), fine = field(w, h, 43, 32, 32, 2), tone = field(w, h, 44, 3, 5, 4);
+    const P = (birch ? ['#8f8a80', '#dedad0'] : kind === 'pine' ? ['#3a2a20', '#8a6a52'] : kind === 'olive' ? ['#3e3a33', '#8f887a'] : ['#2e2720', '#7d6c5b']).map(rgb);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = y * w + x, x1 = (Math.floor(x + (warp[k] - 0.5) * 30) % w + w) % w, r = ridge[y * w + x1], f = birch ? 0.75 + 0.3 * (r - 0.5) + 0.12 * (fine[k] - 0.5) : Math.min(1, Math.abs(r - 0.5) * 7) * 0.75 + 0.35 * (fine[k] - 0.3); H[(h - 1 - y) * w + x] = f; const m = Math.max(0, Math.min(1, f * (0.7 + 0.6 * tone[k]))); for (let j = 0; j < 3; j++) d[k * 4 + j] = P[0][j] + (P[1][j] - P[0][j]) * m; d[k * 4 + 3] = 255; }
+    g.putImageData(img, 0, 0); if (!birch) return;
+    for (let i = 0; i < 46; i++) { const y = R() * h, x = R() * w, l = 5 + R() * 24; g.fillStyle = `rgba(38,32,27,${0.35 + R() * 0.45})`; for (const o of [0, -w]) { g.beginPath(); g.ellipse(x + o + l / 2, y, l / 2, 0.8 + R() * R() * 4, 0, 0, 7); g.fill(); } }
   });
 }
+const barkH = {};
+export const barkMap = (kind) => { barkTexture(kind); return keep('barkmap_' + kind, () => packMap(barkH[kind], 128, 256, kind === 'birch' ? 2 : 3.5)); };
 
 // ------------------------------------------------------------------ foliage cards (alpha)
+/** one half of a hanging bough: the stem runs along the top edge, twigs full of needles hang from it, longest near the trunk */
 export function pineBranchTexture() {
   return mk('pinebranch', 256, 256, (g, w, h) => {
-    const R = mulberry(5);
-    g.clearRect(0, 0, w, h);
-    // branch drawn left->right (u along branch), centred on v=0.5
-    const cols = ['#33602c', '#427535', '#558a40', '#3a6b31', '#6a9c4a'];
-    g.lineCap = 'round';
-    const twig = (x0, y0, ang, len, wd, depth) => {
-      const x1 = x0 + Math.cos(ang) * len, y1 = y0 + Math.sin(ang) * len;
-      g.strokeStyle = '#3a2a1a'; g.lineWidth = wd; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
-      // needles
-      const n = Math.floor(len / 2.2);
-      for (let i = 0; i < n; i++) {
-        const t = i / n, px = x0 + (x1 - x0) * t, py = y0 + (y1 - y0) * t; const nl = (1 - t * 0.5) * (9 + R() * 5) * (depth ? 0.75 : 1);
-        for (const sgn of [-1, 1]) {
-          const a = ang + sgn * (0.9 + R() * 0.4);
-          g.strokeStyle = cols[Math.floor(R() * cols.length)]; g.lineWidth = 1.6 + R();
-          g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(a) * nl, py + Math.sin(a) * nl); g.stroke();
-        }
-      }
-      if (depth < 1) for (let k = 0; k < 6; k++) { const t = 0.15 + k * 0.13; twig(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, ang + (k % 2 ? 0.7 : -0.7) * (0.8 + R() * 0.4), len * (0.42 - t * 0.2), wd * 0.5, depth + 1); }
+    const R = mulberry(5); g.clearRect(0, 0, w, h); g.lineCap = 'round';
+    const cols = ['#24401f', '#2f5228', '#3d6632', '#4b763a', '#2a4a2a', '#5c8446'];
+    const sprig = (x0, y0, ang, len, k0) => {   // a twig with needles on both sides, drawn from the dark inside out
+      const n = Math.max(4, Math.floor(len / 2)), bend = (R() - 0.5) * 0.35 + 0.25; let x = x0, y = y0, a = ang; g.strokeStyle = '#3b2a1c'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(x, y); const P = [];
+      for (let i = 0; i < n; i++) { x += Math.cos(a) * len / n; y += Math.sin(a) * len / n; a += bend / n; P.push([x, y, a]); g.lineTo(x, y); } g.stroke();
+      P.forEach(([px, py, pa], i) => { const t = i / n, nl = (5.5 + R() * 4) * (1 - t * 0.45); for (const q of [-1, 1]) { const b = pa + q * (0.55 + R() * 0.5); g.strokeStyle = shade(cols[Math.floor(R() * cols.length)], k0 * (0.72 + 0.5 * t + R() * 0.25)); g.lineWidth = 1.1 + R() * 0.8; g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(b) * nl, py + Math.sin(b) * nl); g.stroke(); } });
     };
-    twig(6, h / 2, 0, w - 16, 4, 0);
-    // tip highlight
-    g.globalCompositeOperation = 'source-atop';
-    const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, 'rgba(0,0,0,0.25)'); gr.addColorStop(1, 'rgba(160,200,90,0.25)');
-    g.fillStyle = gr; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over';
+    for (let pass = 0; pass < 2; pass++) for (let i = 0; i < 34; i++) { const t = i / 34, x = 2 + t * (w - 26), L = (h - 22) * Math.pow(1 - t, 0.62) * (0.62 + R() * 0.38) * (pass ? 0.72 : 1) + 12, a = 1.32 - t * 0.55 + (R() - 0.5) * 0.3; sprig(x, 5, a, L, pass ? 1.25 : 0.8); for (let j = 0; j < 4; j++) { const f = 0.25 + j * 0.18; sprig(x + Math.cos(a) * L * f, 5 + Math.sin(a) * L * f, a + (j % 2 ? 0.75 : -0.75), L * (0.34 - f * 0.18) + 6, pass ? 1.3 : 0.85); } }
+    g.strokeStyle = '#3b2a1c'; g.lineWidth = 4; g.beginPath(); g.moveTo(0, 3); g.lineTo(w * 0.86, 4); g.stroke();
   }, { repeat: false });
 }
 export function leafClusterTexture(kind) {
   return mk('leaf_' + kind, 256, 256, (g, w, h) => {
-    const R = mulberry(kind.length * 31);
-    g.clearRect(0, 0, w, h);
-    const cols = kind === 'olive' ? ['#6f7f4e', '#8a9a62', '#56663e', '#a3ae7a', '#7a8a58'] : kind === 'bush' ? ['#4e7a2a', '#5e8a32', '#3e6a22', '#76a040'] : kind === 'bougain' ? ['#e0287a', '#f04a9a', '#c01a62', '#ff74b4', '#3e6a22'] : ['#ffffff', '#f0f0f0', '#d8d8d8', '#e8e8e8', '#c8c8c8'];
-    // twigs
-    g.strokeStyle = 'rgba(70,50,30,0.9)'; g.lineWidth = 2.5; g.lineCap = 'round';
-    for (let k = 0; k < 7; k++) { g.beginPath(); g.moveTo(w / 2, h * 0.95); g.quadraticCurveTo(w / 2 + (R() - 0.5) * 60, h * 0.6, w * (0.15 + R() * 0.7), h * (0.1 + R() * 0.5)); g.stroke(); }
-    const n = kind === 'olive' ? 520 : 380;
-    for (let i = 0; i < n; i++) {
-      const a = R() * 6.283, r = Math.sqrt(R()) * w * 0.44; const x = w / 2 + Math.cos(a) * r, y = h * 0.47 + Math.sin(a) * r * 0.9;
-      const s = kind === 'olive' ? 5 + R() * 4 : 7 + R() * 6; const rot = R() * 7;
-      g.save(); g.translate(x, y); g.rotate(rot);
-      g.fillStyle = shade(cols[Math.floor(R() * cols.length)], 0.75 + R() * 0.45);
-      g.beginPath();
-      if (kind === 'autumn') { // maple-ish lobed leaf
-        for (let k = 0; k < 5; k++) { const aa = k / 5 * 6.283; g.lineTo(Math.cos(aa) * s, Math.sin(aa) * s); g.lineTo(Math.cos(aa + 0.63) * s * 0.45, Math.sin(aa + 0.63) * s * 0.45); }
-      } else { g.ellipse(0, 0, s, s * (kind === 'olive' ? 0.28 : 0.5), 0, 0, 7); }
-      g.fill(); g.restore();
+    const R = mulberry(kind.length * 31), olive = kind === 'olive', maple = kind === 'autumn', boug = kind === 'bougain'; g.clearRect(0, 0, w, h);
+    const cols = olive ? ['#5f6e45', '#7c8a5c', '#4b5a38', '#98a478', '#6c7a50'] : kind === 'bush' ? ['#4a6e2c', '#5b7f34', '#3a5c24', '#718f42', '#86984e'] : boug ? ['#c42a6c', '#d8488c', '#a81e58', '#e06aa0', '#4a6a2a'] : ['#ffffff', '#f6ead2', '#e6d2b4', '#fff2d0', '#d9c8a0', '#e8dcb0'];
+    // short twigs lying every which way carry their leaves on both sides: the outline is ragged and light falls through the gaps
+    const leaf = (x, y, a, s, k) => { g.save(); g.translate(x, y); g.rotate(a); g.scale(1, 0.55 + R() * 0.45); g.fillStyle = shade(cols[Math.floor(R() * cols.length)], k); g.beginPath();
+      if (maple) { for (let q = 0; q <= 8; q++) { const b = -2.3 + q / 8 * 4.6, l = q % 2 ? 0.55 : 0.8 + 0.25 * Math.cos(b); g.lineTo(Math.cos(b) * s * l, Math.sin(b) * s * l); } g.lineTo(-s * 0.35, 0); } else { const t = olive ? 0.2 : boug ? 0.55 : 0.42; g.moveTo(-s, 0); g.quadraticCurveTo(0, -s * t * 2, s, 0); g.quadraticCurveTo(0, s * t * 2, -s, 0); } g.fill();
+      g.strokeStyle = 'rgba(40,24,8,.22)'; g.lineWidth = 0.7; g.beginPath(); g.moveTo(-s * 0.6, 0); g.lineTo(s * 0.7, 0); g.stroke(); g.restore(); };
+    const n = olive ? 46 : 40;
+    for (let pass = 0; pass < 3; pass++) for (let i = 0; i < n; i++) {
+      const a0 = R() * 6.283, r0 = Math.sqrt(R()) * w * 0.3, L = w * (0.14 + 0.14 * R()); let x = w / 2 + Math.cos(a0) * r0, y = h / 2 + Math.sin(a0) * r0, a = a0 + (R() - 0.5) * 3.4; const m = 7; g.strokeStyle = 'rgba(66,48,32,.9)'; g.lineWidth = 1.5;
+      for (let q = 0; q < m; q++) { const nx = x + Math.cos(a) * L / m, ny = y + Math.sin(a) * L / m; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke(); x = nx; y = ny; a += (R() - 0.5) * 0.3; const s = (olive ? 5 : maple ? 6.5 : 5.5) * (0.75 + R() * 0.5); if (x < s || y < s || x > w - s || y > h - s) break; for (const k of [-1, 1]) leaf(x + Math.cos(a + k * 1.3) * s * 0.8, y + Math.sin(a + k * 1.3) * s * 0.8, a + k * (0.7 + R() * 0.6), s, (0.58 + pass * 0.17) + 0.25 * (q / m) + R() * 0.12); }
     }
   }, { repeat: false });
 }
@@ -317,6 +327,7 @@ export function woodTexture() {
     }
   });
 }
+export const woodMap = () => keep('woodmap', () => { const c = woodTexture().image; return packMap(heightOf(c), c.width, c.height, 2.4); });
 export function tapeTexture() {
   return mk('tape', 128, 16, (g, w, h) => {
     for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#1a1a1a' : '#ffd21a'; g.beginPath(); g.moveTo(i * 16, 0); g.lineTo(i * 16 + 16, 0); g.lineTo(i * 16 + 8, h); g.lineTo(i * 16 - 8, h); g.fill(); }
@@ -342,43 +353,49 @@ export function flagTexture() {
 }
 
 // ------------------------------------------------------------------ white-washed house facade atlas (4 variants, 1 unit = 3 m tile)
-export function houseTexture() {
-  return mk('house', 512, 512, (g, w, h) => {
-    const R = mulberry(303);
-    const N = 2, cw = w / N, ch = h / N;
+const HS = 1024;
+function facade(relief) {   // relief: the same drawing as a height picture
+  return (g, w, h) => {
+    const R = mulberry(303), N = 2, cw = w / N, ch = h / N, f = w / 512, hc = (c, z) => (relief ? `rgb(${z},${z},${z})` : c);
+    if (relief) { g.fillStyle = 'rgb(128,128,128)'; g.fillRect(0, 0, w, h); }
     for (let vy = 0; vy < N; vy++) for (let vx = 0; vx < N; vx++) {
-      const x0 = vx * cw, y0 = vy * ch; const v = vy * N + vx;
-      // plaster
-      const gr = g.createLinearGradient(0, y0, 0, y0 + ch); gr.addColorStop(0, '#fbfaf6'); gr.addColorStop(1, '#ece8de');
-      g.fillStyle = gr; g.fillRect(x0, y0, cw, ch);
-      for (let i = 0; i < 220; i++) { g.fillStyle = `rgba(${180 + R() * 40},${170 + R() * 40},${150 + R() * 40},${0.08 + R() * 0.1})`; g.beginPath(); g.arc(x0 + R() * cw, y0 + R() * ch, 2 + R() * 9, 0, 7); g.fill(); }
-      // grime at bottom
-      const gb = g.createLinearGradient(0, y0 + ch * 0.8, 0, y0 + ch); gb.addColorStop(0, 'rgba(120,110,90,0)'); gb.addColorStop(1, 'rgba(120,110,90,0.35)'); g.fillStyle = gb; g.fillRect(x0, y0 + ch * 0.8, cw, ch * 0.2);
-      const blue = ['#1f5fbf', '#2a78d6', '#1a4f9e', '#3a8ad8'][v];
-      if (v === 0 || v === 2) { // window with shutters
-        const ww = cw * 0.3, wh = ch * 0.34, wx = x0 + cw * 0.35, wy = y0 + ch * 0.28;
-        g.fillStyle = '#1a2230'; g.fillRect(wx, wy, ww, wh);
-        g.fillStyle = 'rgba(140,180,220,0.35)'; g.fillRect(wx + 4, wy + 4, ww - 8, wh * 0.45);
-        g.fillStyle = blue; g.fillRect(wx - ww * 0.42, wy, ww * 0.4, wh); g.fillRect(wx + ww + 2, wy, ww * 0.4, wh);
-        g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 2; for (let k = 1; k < 6; k++) { g.beginPath(); g.moveTo(wx - ww * 0.42, wy + wh * k / 6); g.lineTo(wx - 2, wy + wh * k / 6); g.moveTo(wx + ww + 2, wy + wh * k / 6); g.lineTo(wx + ww * 1.42, wy + wh * k / 6); g.stroke(); }
-        g.fillStyle = '#d8d2c4'; g.fillRect(wx - 6, wy + wh, ww + 12, 8);
-        if (v === 2) { g.fillStyle = '#e83a8a'; for (let k = 0; k < 40; k++) { g.beginPath(); g.arc(wx + R() * ww, wy + wh + 4 + R() * 12, 3 + R() * 4, 0, 7); g.fill(); } g.fillStyle = '#3e6a22'; for (let k = 0; k < 14; k++) { g.beginPath(); g.arc(wx + R() * ww, wy + wh + 8 + R() * 8, 3, 0, 7); g.fill(); } }
-      } else if (v === 1) { // door
-        const dw = cw * 0.3, dh = ch * 0.58, dx = x0 + cw * 0.35, dy = y0 + ch - dh;
-        g.fillStyle = '#e4ded0'; g.fillRect(dx - 8, dy - 8, dw + 16, dh + 8);
-        g.fillStyle = blue; g.beginPath(); g.roundRect(dx, dy, dw, dh, [dw / 2, dw / 2, 0, 0]); g.fill();
-        g.strokeStyle = 'rgba(0,0,0,0.3)'; g.lineWidth = 2; g.strokeRect(dx + 8, dy + dh * 0.3, dw - 16, dh * 0.3); g.strokeRect(dx + 8, dy + dh * 0.66, dw - 16, dh * 0.28);
-        g.fillStyle = '#c9a23a'; g.beginPath(); g.arc(dx + dw * 0.8, dy + dh * 0.6, 3, 0, 7); g.fill();
-      } else { // small arched window + vent
-        const ww = cw * 0.22, wh = ch * 0.26, wx = x0 + cw * 0.39, wy = y0 + ch * 0.32;
-        g.fillStyle = '#1a2230'; g.beginPath(); g.roundRect(wx, wy, ww, wh, [ww / 2, ww / 2, 0, 0]); g.fill();
-        g.strokeStyle = blue; g.lineWidth = 5; g.beginPath(); g.roundRect(wx, wy, ww, wh, [ww / 2, ww / 2, 0, 0]); g.stroke();
+      const x0 = vx * cw, y0 = vy * ch, v = vy * N + vx; g.save(); g.beginPath(); g.rect(x0, y0, cw, ch); g.clip();
+      if (!relief) {
+        g.fillStyle = ['#f3efe6', '#efe9dc', '#f4f0e9', '#ece4d4'][v]; g.fillRect(x0, y0, cw, ch);
+const Q = mulberry(9 + v);
+        for (let i = 0; i < 260; i++) { const r = (4 + Q() * Q() * 70) * f, x = x0 + Q() * cw, y = y0 + Q() * ch, gr = g.createRadialGradient(x, y, 0, x, y, r), a = 0.03 + Q() * 0.07; gr.addColorStop(0, Q() < 0.35 ? `rgba(255,255,255,${a * 1.6})` : `rgba(150,132,104,${a})`); gr.addColorStop(1, 'rgba(150,132,104,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+        for (let i = 0; i < 16; i++) { const x = x0 + Q() * cw, l = (30 + Q() * 130) * f, gr = g.createLinearGradient(0, y0, 0, y0 + l); gr.addColorStop(0, `rgba(120,104,82,${0.1 + Q() * 0.12})`); gr.addColorStop(1, 'rgba(120,104,82,0)'); g.fillStyle = gr; g.fillRect(x, y0, (1.5 + Q() * 6) * f, l); }   // rain streaks
       }
+      // bare stones where the plaster has come off, and a stone foot
+      const stone = (x, y, a, b) => { const z = 96 + R() * 60; g.fillStyle = hc(shade(['#b9a98c', '#a8997e', '#c6b89c', '#978a72'][Math.floor(R() * 4)], 0.85 + R() * 0.25), z); g.beginPath(); g.roundRect(x, y, a, b, 3 * f); g.fill(); };
+      for (let i = 0; i < 2; i++) { const px = x0 + (0.06 + R() * 0.2 + (i ? 0.62 : 0)) * cw, py = y0 + (0.05 + R() * 0.35) * ch; if (R() < 0.45) continue; g.save(); g.beginPath(); for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283, r = (16 + R() * 20) * f; g.lineTo(px + Math.cos(a) * r * 1.3, py + Math.sin(a) * r); } g.clip(); g.fillStyle = hc('#8d8068', 84); g.fillRect(px - 60 * f, py - 60 * f, 120 * f, 120 * f); for (let yy = -40; yy < 40; yy += 11) for (let xx = -50 + R() * 12; xx < 50; xx += 19) stone(px + xx * f, py + yy * f, 17 * f, 9.5 * f); g.restore(); }
+      for (let yy = 0; yy < 2; yy++) for (let xx = -R() * 20; xx < 256; ) { const l = 20 + R() * 22; stone(x0 + xx * f, y0 + ch - (26 - yy * 13) * f, (l - 2) * f, 11.5 * f); xx += l; }
+      g.strokeStyle = hc('rgba(96,84,66,.5)', 88); for (let i = 0; i < 5; i++) { g.lineWidth = (0.6 + R() * 0.7) * f; let x = x0 + R() * cw, y = y0 + R() * ch * 0.8; g.beginPath(); g.moveTo(x, y); for (let q = 0; q < 9; q++) { x += (R() - 0.5) * 18 * f; y += R() * 12 * f; g.lineTo(x, y); } g.stroke(); }
+      const blue = ['#2f5f9e', '#3a6fa8', '#28508a', '#4a7fb0'][v], B = (x, y, a, b, c, z) => { g.fillStyle = hc(c, z); g.fillRect(x, y, a, b); };
+      const under = (x, y, a, b, k = 0.4) => { if (relief) return; const gr = g.createLinearGradient(0, y, 0, y + b); gr.addColorStop(0, `rgba(40,34,26,${k})`); gr.addColorStop(1, 'rgba(40,34,26,0)'); g.fillStyle = gr; g.fillRect(x, y, a, b); };
+      const glass = (x, y, a, b) => { B(x, y, a, b, '#141b24', 40); if (!relief) { const gr = g.createLinearGradient(x, y, x + a, y + b); gr.addColorStop(0, 'rgba(150,185,215,.55)'); gr.addColorStop(0.45, 'rgba(90,120,150,.15)'); gr.addColorStop(1, 'rgba(170,190,200,.3)'); g.fillStyle = gr; g.fillRect(x, y, a, b); } under(x, y, a, b * 0.35, 0.75); };
+      if (v === 0 || v === 2) {
+        const ww = cw * 0.28, wh = ch * 0.36, wx = x0 + cw * 0.36, wy = y0 + ch * 0.26; B(wx - 7 * f, wy - 7 * f, ww + 14 * f, wh + 12 * f, '#ddd5c4', 150); glass(wx, wy, ww, wh); B(wx + ww / 2 - 2.5 * f, wy, 5 * f, wh, '#e9e5da', 120); B(wx, wy + wh * 0.36, ww, 4 * f, '#e9e5da', 118);
+        for (const sx of [wx - ww * 0.56, wx + ww * 1.06]) { const sw = ww * 0.5; if (!relief) { g.fillStyle = 'rgba(40,34,26,.3)'; g.fillRect(sx + 4 * f, wy + 5 * f, sw, wh); } B(sx, wy - 2 * f, sw, wh + 4 * f, blue, 182); B(sx + 5 * f, wy + 4 * f, sw - 10 * f, wh - 8 * f, shade(blue, 0.7), 150); for (let k = 0; k < 15; k++) { B(sx + 5 * f, wy + (4 + k * (wh / f - 8) / 15) * f, sw - 10 * f, 3.2 * f, shade(blue, 1 + (k % 3) * 0.06), 190); } }
+        B(wx - 10 * f, wy + wh + 3 * f, ww + 20 * f, 9 * f, '#cfc6b3', 215); under(wx - 10 * f, wy + wh + 12 * f, ww + 20 * f, 16 * f);
+      } else if (v === 1) {
+        const dw = cw * 0.3, dh = ch * 0.62, dx = x0 + cw * 0.35, dy = y0 + ch - dh; g.fillStyle = hc('#d6cbb6', 165); g.beginPath(); g.roundRect(dx - 10 * f, dy - 10 * f, dw + 20 * f, dh + 20 * f, [dw / 2 + 10 * f, dw / 2 + 10 * f, 0, 0]); g.fill(); g.fillStyle = hc(shade(blue, 0.85), 92); g.beginPath(); g.roundRect(dx, dy, dw, dh, [dw / 2, dw / 2, 0, 0]); g.fill();
+        for (let k = 0; k < 6; k++) B(dx + (k + 0.08) * dw / 6, dy + dh * 0.3, dw / 6 * 0.84, dh * 0.7, shade(blue, 0.92 + (k * 7 % 4) * 0.06), 112); B(dx, dy + dh * 0.42, dw, 7 * f, shade(blue, 0.7), 130); B(dx, dy + dh * 0.8, dw, 7 * f, shade(blue, 0.7), 130); under(dx, dy, dw, dh * 0.4, 0.5);
+        g.fillStyle = hc('#a88a4a', 220); g.beginPath(); g.arc(dx + dw * 0.84, dy + dh * 0.62, 3.4 * f, 0, 7); g.fill(); B(dx - 14 * f, y0 + ch - 7 * f, dw + 28 * f, 7 * f, '#c9bfa9', 200);
+      } else {
+        const ww = cw * 0.2, wh = ch * 0.27, wx = x0 + cw * 0.4, wy = y0 + ch * 0.3; g.fillStyle = hc('#d9d0be', 160); g.beginPath(); g.roundRect(wx - 8 * f, wy - 8 * f, ww + 16 * f, wh + 12 * f, [ww / 2 + 8 * f, ww / 2 + 8 * f, 0, 0]); g.fill(); g.save(); g.beginPath(); g.roundRect(wx, wy, ww, wh, [ww / 2, ww / 2, 0, 0]); g.clip(); glass(wx, wy, ww, wh); g.restore(); for (let k = 1; k < 4; k++) B(wx + ww * k / 4 - 1.5 * f, wy, 3 * f, wh, '#3a3a3c', 130); B(wx - 10 * f, wy + wh + 2 * f, ww + 20 * f, 8 * f, '#cfc6b3', 210); under(wx - 10 * f, wy + wh + 10 * f, ww + 20 * f, 14 * f);
+      }
+      const gb = g.createLinearGradient(0, y0 + ch * 0.72, 0, y0 + ch); gb.addColorStop(0, 'rgba(110,98,76,0)'); gb.addColorStop(1, 'rgba(110,98,76,.34)'); if (!relief) { g.fillStyle = gb; g.fillRect(x0, y0 + ch * 0.72, cw, ch * 0.28); } g.restore();
     }
-  });
+  };
 }
+export const houseTexture = () => mk('house', HS, HS, facade(false));
+export const houseMap = () => keep('housemap', () => { const c = document.createElement('canvas'); c.width = c.height = HS / 2; facade(true)(c.getContext('2d', { willReadFrequently: true }), HS / 2, HS / 2); const H = heightOf(c), n = HS / 2, P = field(n, n, 61, 24, 24, 4, 0.6), q = field(n, n, 62, 5, 5, 3); for (let i = 0; i < H.length; i++) H[i] = H[i] * 1.3 + P[i] * 0.16 + q[i] * 0.3; return packMap(H, n, n, 2.6); });
+/** hand-trowelled plaster for the low walls: grey picture (multiplied by the colour) and relief */
+export const plasterTexture = () => mk('plaster', 256, 256, (g, w, h) => { const A = field(w, h, 71, 3, 3, 5), B = field(w, h, 72, 40, 3, 3), img = g.createImageData(w, h), d = img.data; for (let i = 0; i < w * h; i++) { const y = Math.floor(i / w) / h, v = 214 + 44 * (A[i] - 0.5) * 2 - 34 * Math.max(0, B[i] - 0.52) * 2 * (1 - y) - 30 * Math.pow(y, 6); d[i * 4] = v + 3; d[i * 4 + 1] = v; d[i * 4 + 2] = v - 9 - 14 * (0.5 - A[i]); d[i * 4 + 3] = 255; } g.putImageData(img, 0, 0); });
+export const plasterMap = () => keep('plastermap', () => { const a = field(256, 256, 73, 12, 12, 5, 0.6); return packMap(a, 256, 256, 3.2); });
 export function domeTexture() {
-  return mk('dome', 64, 64, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#2f7ae0'); gr.addColorStop(1, '#1a4fa8'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+  return mk('dome', 64, 64, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#3f74b4'); gr.addColorStop(1, '#2a5590'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
 }
 export function cactusTexture() {
   return mk('cactus', 128, 128, (g, w, h) => {

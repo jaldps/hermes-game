@@ -5,8 +5,9 @@ import { mergeGeometries as mergeRaw } from 'three/addons/utils/BufferGeometryUt
 import { mulberry, clamp, smoothstep } from './rng.js';
 import { nearest, trackY, lerpArr } from './track.js';
 import { heightAt, addOccluder, U } from './terrain.js';
-import { woodTexture, tapeTexture, bannerTexture, houseTexture, domeTexture, barkTexture, rockTexture, flagTexture } from './textures.js';
-import { windMaterial } from './foliage.js';
+import { woodTexture, woodMap, tapeTexture, bannerTexture, houseTexture, houseMap, plasterTexture, plasterMap, domeTexture, barkTexture, rockTexture, rockMap, flagTexture } from './textures.js';
+import { R as VIEW } from './render.js';
+import { windMaterial, boardGeo } from './foliage.js';
 
 const mergeGeometries = arr => mergeRaw(arr.map(g => g.index ? g.toNonIndexed() : g));
 const CH = 100;
@@ -129,7 +130,7 @@ function inst(scene, geo, mat, items, mk, opts = {}) {
   const m = new THREE.InstancedMesh(geo, mat, items.length);
   items.forEach((p, k) => { mk(p, _m); m.setMatrixAt(k, _m); if (opts.color) { opts.color(p, _c); m.setColorAt(k, _c); } });
   m.castShadow = opts.shadow !== false; m.receiveShadow = opts.receive !== false;
-  m.computeBoundingSphere(); m.matrixAutoUpdate = false; m.userData.small = !!opts.small;
+  m.computeBoundingSphere(); m.matrixAutoUpdate = false; m.userData.small = !!opts.small; if (opts.lod) m.userData.lod = opts.lod;   // { c, min, max }: shown while the lens is between these distances from c
   scene.add(m); return m;
 }
 const place = (p, sc, rot, sink = 0, m = _m) => { _p.set(p.x, p.y - sink, p.z); _qq.setFromEuler(_e.set(0, rot, 0)); _s.set(sc, sc, sc); return m.compose(_p, _qq, _s); };
@@ -138,27 +139,30 @@ export function buildScenery(scene, T, bio, biomeId, S, P, seed) {
   const R = mulberry(seed * 7 + 3), rr = (a, b) => a + (b - a) * R();
   const nCh = Math.ceil(T.N / CH); const out = { meshes: [], spectators: [], arches: [] };
   const by = (arr, c) => arr.filter(p => p.ch === c);
-  const tintAutumn = ['#e8741e', '#d0401a', '#f0b02a', '#c25a1c', '#e8962a', '#b8b03a', '#f2c84a'];
+  const tintAutumn = ['#d9823c', '#b9502c', '#e0aa48', '#c06a30', '#d8933c', '#a8a04a', '#dcb95a', '#8f9a4c'];
+  const colTree = biomeId === 'autumn' ? (p, col) => { const k = p.tint * 97; col.set(tintAutumn[Math.floor(k) % tintAutumn.length]).offsetHSL(((k * 7) % 1 - 0.5) * 0.03, 0, ((k * 13) % 1 - 0.5) * 0.08); } : (p, col) => col.setRGB(0.84 + p.tint * 0.3, 0.86 + ((p.tint * 7) % 1) * 0.24, 0.84 + p.tint * 0.2);
+  const SWAP = 125;   // metres from the middle of a stretch where its detailed trees give way to their pictures
   for (let c = 0; c < nCh; c++) {
-    const trees = by(P.trees, c);
-    // trees by the trail are detailed and cast shadows; the forest behind them uses a light version without shadows
-    for (const near of S.far ? [true, false] : [true]) for (let k = 0; k < (near ? 2 : 1); k++) { // two shapes per stretch by the trail, one behind
-      const v = (c + k) % S.trees.length;
-      const list = trees.filter(p => (!near || p.v % 2 === k) && (!S.far || (p.d < p.tw + 10) === near)), tg = (near ? S.trees : S.far)[v], so = near ? {} : { shadow: false };
-      const tm = biomeId === 'desert' ? S.cactusMat : S.trunkMat;
-      if (biomeId === 'autumn') {
-        out.meshes.push(inst(scene, tg.trunk, (near ? k === 1 : c % 3 === 0) ? S.birchMat : tm, list, p => place(p, p.sc, p.rot, 0.2), so));
-      } else out.meshes.push(inst(scene, tg.trunk, tm, list, p => place(p, p.sc, p.rot, 0.15), so));
-      if (tg.cards) out.meshes.push(inst(scene, tg.cards, S.cardMat, list, p => place(p, p.sc, p.rot, 0.15), { ...so,
-        color: biomeId === 'autumn' ? (p, col) => col.set(tintAutumn[Math.floor(p.tint * 97) % tintAutumn.length]) : (p, col) => col.setScalar(0.85 + p.tint * 0.3),
-      }));
+    const i = Math.min(T.N - 1, Math.round((c + 0.5) * CH)), mid = new THREE.Vector3(T.X[i], T.Y[i], T.Z[i]), near = { c: mid, min: 0, max: SWAP }, far = { c: mid, min: SWAP, max: 1e9 };
+    const grow = (p) => place(p, p.sc, p.rot, 0.15), all = by(P.trees, c), pines = by(P.pines, c), cyp = by(P.cypress, c);
+    if (!S.far) { for (let k = 0; k < 2; k++) { const v = (c + k) % 2, l = all.filter((p) => p.v % 2 === k), by2 = l.filter((p) => p.d < 45); out.meshes.push(inst(scene, S.trees[v].trunk, S.cactusMat, by2, grow, { lod: near }), inst(scene, S.slim[v].trunk, S.cactusMat, by2, grow, { lod: far, shadow: false }), inst(scene, S.slim[v].trunk, S.cactusMat, l.filter((p) => p.d >= 45), grow, { shadow: false })); } }
+    else {
+      // detailed trees stand by the road and cast shadows; behind them, and wherever the road is still far off, stand pictures of the same trees
+      const close = (p) => p.d < p.tw + 11, kind = (k) => (c + k) % S.trees.length, shots = [[], []], pic = (box, list, opts = {}) => { for (const p of list) shots[opts.lod ? 1 : 0].push({ p, box, color: opts.color || colTree }); }, sun = (p, col) => col.setScalar(0.85 + p.tint * 0.3);
+      for (let k = 0; k < 2; k++) {
+        const list = all.filter((p) => p.v % 2 === k), by2 = list.filter(close), tg = S.trees[kind(k)], tm = biomeId === 'autumn' && kind(k) === 1 ? S.birchMat : S.trunkMat;
+        out.meshes.push(inst(scene, tg.trunk, tm, by2, grow, { lod: near }), inst(scene, tg.cards, S.cardMat, by2, grow, { lod: near, color: colTree })); pic(S.far[kind(k)], by2, { lod: far });
+      }
+      pic(S.far[kind(0)], all.filter((p) => !close(p) && p.v % 2 === 0)); pic(S.far[kind(1)], all.filter((p) => !close(p) && p.v % 2 === 1));
+      if (S.pines) { const l = pines.filter(close); out.meshes.push(inst(scene, S.pines[0].trunk, S.trunkMat, l, grow, { lod: near }), inst(scene, S.pines[0].cards, S.pineCard, l, grow, { lod: near })); pic(S.far[S.farPine], l, { lod: far, color: sun }); pic(S.far[S.farPine], pines.filter((p) => !close(p)), { color: sun }); }
+      if (S.cypress) { const v = c % 2, l = cyp.filter((p) => p.d < p.tw + 16); out.meshes.push(inst(scene, S.cypress[v].trunk, S.trunkMat, l, grow, { lod: near }), inst(scene, S.cypress[v].cards, S.cypMat, l, grow, { lod: near })); pic(S.far[S.farCyp + v], l, { lod: far, color: sun }); pic(S.far[S.farCyp + v], cyp.filter((p) => p.d >= p.tw + 16), { color: sun }); }
+      shots.forEach((l, k) => { if (l.length) out.meshes.push(inst(scene, boardGeo(l.map((q) => q.box)), S.farMat, l, (q, m) => grow(q.p, m), { shadow: false, receive: false, color: (q, col) => q.color(q.p, col), lod: k ? far : undefined })); });
     }
-    if (S.pines) { const l = by(P.pines, c); out.meshes.push(inst(scene, S.pines[0].trunk, S.trunkMat, l, p => place(p, p.sc, p.rot, 0.15)), inst(scene, S.pines[0].cards, S.pineCard, l, p => place(p, p.sc, p.rot, 0.15))); }
-    if (S.cypress) for (let v = 0; v < 2; v++) { const l = by(P.cypress, c).filter(p => p.v % 2 === v); out.meshes.push(inst(scene, S.cypress[v].trunk, S.trunkMat, l, p => place(p, p.sc, p.rot, 0.1)), inst(scene, S.cypress[v].cards, S.cypMat, l, p => place(p, p.sc, p.rot, 0.1))); }
     if (S.bougMat) out.meshes.push(inst(scene, S.bush.cards, S.bougMat, by(P.boug, c), p => place(p, p.sc * 1.3, p.rot, 0.1)));
     out.meshes.push(inst(scene, S.bush.cards, S.bushMat, by(P.bushes, c), p => place(p, p.sc, p.rot, 0.1), { small: true,
-      color: (p, col) => biomeId === 'desert' ? col.set(p.tint > 0.5 ? '#c8c088' : '#a8b080') : biomeId === 'autumn' ? col.set(p.tint > 0.5 ? '#e0a040' : '#b0a040') : col.setScalar(0.8 + p.tint * 0.4) }));
-    out.meshes.push(inst(scene, S.rocks[c % 3], S.rockMat, by(P.rocks, c), p => { place(p, 1, p.rot, p.sink * p.sc); _s.set(p.sc * 1.2, p.sc, p.sc); return _m.compose(_p, _qq, _s); }, { small: true }));
+      color: (p, col) => biomeId === 'desert' ? col.set(p.tint > 0.5 ? '#e6d8b0' : '#cfcaa0') : biomeId === 'autumn' ? col.set(p.tint > 0.5 ? '#e0b070' : '#c0b070') : col.setScalar(0.85 + p.tint * 0.3) }));
+    const lie = (p) => { place(p, 1, p.rot, p.sink * p.sc); _s.set(p.sc * 1.2, p.sc, p.sc); return _m.compose(_p, _qq, _s); }, big = by(P.rocks, c).filter((p) => p.sc > 0.55), lit = by(P.rocks, c).filter((p) => p.sc <= 0.55);
+    out.meshes.push(inst(scene, S.rocks[c % 3], S.rockMat, big, lie, { lod: near }), inst(scene, S.pebbles[c % 3], S.rockMat, big, lie, { lod: far, shadow: false }), inst(scene, S.pebbles[(c + 1) % 3], S.rockMat, lit, lie, { small: true, shadow: false }));
     out.meshes.push(inst(scene, S.grass, S.grassMat, by(P.grass, c), p => place(p, p.sc, p.rot, 0.04), { shadow: false, small: true, color: (p, col) => col.setScalar(0.8 + (p.rot % 1) * 0.35) }));
   }
   out.meshes = out.meshes.filter(Boolean);
@@ -169,20 +173,22 @@ export function buildScenery(scene, T, bio, biomeId, S, P, seed) {
 // ------------------------------------------------------------------ props (merged per chunk per material)
 function buildProps(scene, T, bio, biomeId, P, R, out, seed) {
   const rr = (a, b) => a + (b - a) * R();
+  const hi = VIEW.quality !== 'low', M = (p, map, k = 1) => { const m = new THREE.MeshStandardMaterial(p); if (hi && map) { m.normalMap = map(); m.normalScale.set(k, k); } return m; };
   const mats = {
-    wood: new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.85 }),
-    post: new THREE.MeshStandardMaterial({ color: '#f4f1ea', roughness: 0.6, vertexColors: true }),
-    tape: new THREE.MeshStandardMaterial({ map: tapeTexture(), roughness: 0.6, side: THREE.DoubleSide }),
-    bark: new THREE.MeshStandardMaterial({ map: barkTexture('pine'), roughness: 0.95 }),
-    stone: new THREE.MeshStandardMaterial({ map: rockTexture(bio, biomeId), roughness: 0.9, color: biomeId === 'village' ? '#ffffff' : '#dddddd' }),
-    plaster: new THREE.MeshStandardMaterial({ map: houseTexture(), roughness: 0.92 }),
-    dome: new THREE.MeshStandardMaterial({ map: domeTexture(), roughness: 0.35, metalness: 0.0 }),
-    white: new THREE.MeshStandardMaterial({ color: '#f6f3ec', roughness: 0.9 }),
-    water: new THREE.MeshStandardMaterial({ color: '#3a7a8a', roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.85 }),
-    arch: new THREE.MeshStandardMaterial({ color: '#ff5a1a', roughness: 0.35 }),
-    arch2: new THREE.MeshStandardMaterial({ color: '#1f6fe0', roughness: 0.35 }),
-    metal: new THREE.MeshStandardMaterial({ color: '#8a8f96', roughness: 0.4, metalness: 0.8 }),
+    wood: M({ map: woodTexture(), roughness: 0.82 }, woodMap, 0.9),
+    post: M({ color: '#f4f1ea', roughness: 0.6, vertexColors: true }),
+    tape: M({ map: tapeTexture(), roughness: 0.6, side: THREE.DoubleSide }),
+    bark: M({ map: barkTexture('pine'), roughness: 0.95 }),
+    stone: M({ map: rockTexture(bio, biomeId), roughness: 0.9, color: biomeId === 'village' ? '#ffffff' : '#dddddd' }, () => rockMap(bio, biomeId)),
+    plaster: M({ map: houseTexture(), roughness: 0.9 }, houseMap, 1.1),
+    dome: M({ color: '#2f5f9e', roughness: 0.55 }, plasterMap, 0.6),
+    white: M({ color: '#f4efe4', map: plasterTexture(), roughness: 0.92 }, plasterMap, 1),
+    water: M({ color: '#3a7a8a', roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.85 }),
+    arch: M({ color: '#d9481c', roughness: 0.5 }), arch2: M({ color: '#2a62b4', roughness: 0.5 }),
+    metal: M({ color: '#a9adb2', roughness: 0.42, metalness: 0.85 }),
+    cloth: M({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }),
   };
+  VIEW.shiny = [mats.metal, mats.water];   // these mirror the sky once it exists (render.js)
   const nCh = Math.ceil(T.N / CH);
   const G = Array.from({ length: nCh }, () => ({}));
   const add = (s, key, g) => { const c = clamp(Math.floor(s / CH), 0, nCh - 1); (G[c][key] || (G[c][key] = [])).push(g); };
@@ -202,7 +208,8 @@ function buildProps(scene, T, bio, biomeId, P, R, out, seed) {
     for (let s = 20; s < T.N - 20; s += 2) for (const side of [-1, 1]) {
       const i = Math.round(s); const tw = T.W[i] * 0.5 + 0.25; const a = fr(s, side * tw), b = fr(s + 2, side * tw);
       const ya = heightAt(a.x, a.z), yb = heightAt(b.x, b.z); const mid = a.clone().add(b).multiplyScalar(0.5); mid.y = Math.min(ya, yb) + 0.25;
-      const len = a.distanceTo(b) + 0.05; const g = new THREE.BoxGeometry(0.32, 0.95 + Math.abs(ya - yb), len); g.rotateY(Math.atan2(b.x - a.x, b.z - a.z)); g.translate(mid.x, mid.y, mid.z); add(s, 'white', g);
+      const len = a.distanceTo(b) + 0.05, tall = 0.95 + Math.abs(ya - yb), ry = Math.atan2(b.x - a.x, b.z - a.z), g = new THREE.BoxGeometry(0.32, tall, len), uv = g.attributes.uv; for (let k = 0; k < 8; k++) uv.setX(k, (uv.getX(k) * (k < 4 ? -1 : 1) + s / 2 * 1) * 0.5); g.rotateY(ry); g.translate(mid.x, mid.y, mid.z); add(s, 'white', g);
+      const cap = new THREE.BoxGeometry(0.42, 0.07, len); cap.rotateY(ry); cap.translate(mid.x, mid.y + tall / 2 + 0.03, mid.z); add(s, 'white', cap);
     }
   }
   out.tapeRuns = tapeRuns;
@@ -298,16 +305,16 @@ function buildProps(scene, T, bio, biomeId, P, R, out, seed) {
     }
   }
   // ---- arches: start, checkpoints, finish ----
+  // a steel lattice over the road with printed cloth on both faces, each reading the right way round
+  const beam = (a, b, r, s, seg = 5) => { const d = b.clone().sub(a), g = new THREE.CylinderGeometry(r, r, d.length(), seg, 1, true); g.applyQuaternion(_qq.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())); g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); add(s, 'metal', g); };
   const arch = (s, text, key, bannerBg) => {
-    const i = Math.round(s); const tw = T.W[i] * 0.5 + 1.0; const th = thAt(s);
-    const isStart = text === 'START', rise = 4.6, tube = 0.42;
-    const pts = []; for (let k = 0; k <= 16; k++) { const a = Math.PI * k / 16; const p = fr(s, -Math.cos(a) * tw); p.y = trackY(T, s) + Math.sin(a) * rise - 0.2; pts.push(p); }
-    add(s, key, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, tube, 10));
-    const c = fr(s, 0); c.y = trackY(T, s) + 3.7;
-    const bannerH = 0.85;
-    const bm = new THREE.MeshStandardMaterial({ map: bannerTexture(text, bannerBg, '#ffffff', 512, 96), roughness: 0.6, side: THREE.DoubleSide });
-    const bg = new THREE.PlaneGeometry(tw * 1.3, bannerH); bg.rotateY(th + Math.PI); bg.translate(c.x, c.y, c.z);
-    const bmesh = new THREE.Mesh(bg, bm); bmesh.castShadow = true; scene.add(bmesh); out.meshes.push(bmesh);
+    const i = Math.round(s), tw = T.W[i] * 0.5 + 1.15, th = thAt(s), c = fr(s, 0), y0 = trackY(T, s), along = new THREE.Vector3(Math.sin(th), 0, Math.cos(th)), q = 0.3, hi0 = 4.55, hi1 = 5.45;
+    const at = (u, z, y) => fr(s, u, 0).addScaledVector(along, z).setY(y), foot = (u) => heightAt(at(u, 0, 0).x, at(u, 0, 0).z) - 0.2;
+    for (const e of [-1, 1]) { const g = foot(e * tw); for (const du of [-q, q]) for (const z of [-q, q]) beam(at(e * tw + du, z, g), at(e * tw + du, z, y0 + hi1), 0.045, s); for (let k = 0, y = g + 0.3; y < y0 + hi1 - 0.7; y += 0.78, k++) { const f = k % 2 ? 1 : -1; for (const z of [-q, q]) beam(at(e * tw - q * f, z, y), at(e * tw + q * f, z, y + 0.78), 0.02, s, 4); for (const du of [-q, q]) beam(at(e * tw + du, -q * f, y), at(e * tw + du, q * f, y + 0.78), 0.02, s, 4); } const pad = fr(s, e * tw, g + 0.2); box(1.05, 0.34, 1.05, pad, th, key, s); }
+    for (const y of [hi0, hi1]) for (const z of [-q, q]) beam(at(-tw, z, y0 + y), at(tw, z, y0 + y), 0.045, s); const n = Math.round(tw * 2 / 0.95); for (let k = 0; k < n; k++) { const u0 = -tw + k * 2 * tw / n, u1 = u0 + 2 * tw / n, f = k % 2; beam(at(u0, 0, y0 + (f ? hi0 : hi1)), at(u1, 0, y0 + (f ? hi1 : hi0)), 0.022, s, 4); }
+    const bm = new THREE.MeshStandardMaterial({ map: bannerTexture(text, bannerBg, '#ffffff', 1024, 128), roughness: 0.75 }), sheets = [];
+    for (const f of [0, 1]) { const g = new THREE.PlaneGeometry(tw * 1.72, 1.12, 10, 1), p = g.attributes.position; for (let k = 0; k < p.count; k++) p.setZ(k, 0.02 * Math.sin(p.getX(k) * 2.1 + f) * (p.getY(k) > 0 ? 0.3 : 1)); g.translate(0, 0, q + 0.06); g.rotateY(th + (f ? 0 : Math.PI)); g.translate(c.x, y0 + (hi0 + hi1) / 2, c.z); sheets.push(g); }
+    const bmesh = new THREE.Mesh(mergeGeometries(sheets), bm); bmesh.castShadow = true; bmesh.receiveShadow = true; scene.add(bmesh); out.meshes.push(bmesh);
     out.arches.push({ s, text });
   };
   arch(T.start + 2, 'START', 'arch', '#1f6fe0');
@@ -342,6 +349,14 @@ function buildProps(scene, T, bio, biomeId, P, R, out, seed) {
       else { const horiz = Math.abs(nor.getX(k)) > 0.5 ? z : x; uv.setXY(k, (horiz + 50) / 3 * 0.5, ((y + H / 2 - 2.2) / 3) * 0.5 + h.vrow * 0.5); }
     }
     g.rotateY(th); g.translate(h.x, base + H / 2, h.z); add(h.s, 'plaster', g);
+    // things that stand out of the wall facing the road: awnings, a balcony, ledges that throw a shadow
+    const o = (gg, lx, ly, lz, key) => { gg.translate(lx, ly, lz); gg.rotateY(th); gg.translate(h.x, h.y, h.z); add(h.s, key, gg); return gg; };
+    if (h.row === 0) {
+      const fx = h.side * h.w / 2, sg = Math.sign(fx), z0 = (R() - 0.5) * Math.max(0, h.dep - 2.6), q = R();
+      if (q < 0.42) { const cl = [['#b8452e', '#efe6d6'], ['#2f5f9e', '#efe9dc'], ['#8a8f4a', '#efe6d6']][Math.floor(R() * 3)].map((c) => new THREE.Color(c)); for (let k = 0; k < 8; k++) { const gg = new THREE.PlaneGeometry(1.15, 0.27); gg.rotateX(-Math.PI / 2); gg.rotateZ(-sg * 0.5); const n = gg.attributes.position.count, col = new Float32Array(n * 3); for (let j = 0; j < n; j++) cl[k % 2].toArray(col, j * 3); gg.setAttribute('color', new THREE.BufferAttribute(col, 3)); o(gg, fx + sg * 0.5, 2.55, z0 - 0.95 + k * 0.27, 'cloth'); const v = new THREE.PlaneGeometry(0.27, 0.2); v.rotateY(Math.PI / 2); v.setAttribute('color', gg.attributes.color.clone()); o(v, fx + sg * 1.01, 2.17, z0 - 0.95 + k * 0.27, 'cloth'); } for (const e of [-1.07, 1.19]) { const r = new THREE.CylinderGeometry(0.018, 0.018, 1.05, 4); r.rotateZ(Math.PI / 2); o(r, fx + sg * 0.5, 2.27, z0 + e, 'metal'); } }
+      else if (q < 0.66 && h.hgt > 5) { o(new THREE.BoxGeometry(0.95, 0.14, 2.3), fx + sg * 0.47, 2.95, z0, 'white'); for (let k = 0; k <= 10; k++) o(new THREE.BoxGeometry(0.03, 0.9, 0.03), fx + sg * 0.9, 3.45, z0 - 1.1 + k * 0.22, 'metal'); o(new THREE.BoxGeometry(0.06, 0.05, 2.26), fx + sg * 0.9, 3.92, z0, 'metal'); }
+      o(new THREE.BoxGeometry(0.22, 0.16, h.dep + 0.1), fx + sg * 0.05, 2.98, 0, 'white');
+    }
     // parapet
     const pg = new THREE.BoxGeometry(h.w + 0.2, 0.3, h.dep + 0.2); pg.rotateY(th); pg.translate(h.x, base + H + 0.15, h.z); add(h.s, 'white', pg);
     if (h.dome) { const dg = new THREE.SphereGeometry(Math.min(h.w, h.dep) * 0.36, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2); dg.translate(h.x, base + H + 0.3, h.z); add(h.s, 'dome', dg);
@@ -350,9 +365,9 @@ function buildProps(scene, T, bio, biomeId, P, R, out, seed) {
   }
   // merge
   for (let c = 0; c < nCh; c++) for (const key in G[c]) {
-    const geo = mergeGeometries(G[c][key].map(g => { for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(a)) g.deleteAttribute(a); if (key !== 'post' && g.attributes.color) g.deleteAttribute('color'); return g; }));
+    const geo = mergeGeometries(G[c][key].map(g => { for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(a)) g.deleteAttribute(a); if (key !== 'post' && key !== 'cloth' && g.attributes.color) g.deleteAttribute('color'); return g; }));
     if (!geo) continue;
-    const m = new THREE.Mesh(geo, mats[key]); m.castShadow = key !== 'water' && key !== 'tape'; m.receiveShadow = true; m.matrixAutoUpdate = false;
+    const m = new THREE.Mesh(geo, mats[key]); m.castShadow = key !== 'water' && key !== 'tape'; m.receiveShadow = true; m.matrixAutoUpdate = false; m.userData.small = key === 'cloth' || key === 'metal' || key === 'tape';
     scene.add(m); out.meshes.push(m);
   }
   // flags

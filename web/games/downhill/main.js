@@ -7,7 +7,7 @@ import { buildTrack, lerpArr } from './track.js';
 import { initTerrain, makeTerrainMaterial, makeTrailMaterial, buildTerrain, buildTrail, clearOccluders, U } from './terrain.js';
 import { foliageSet } from './foliage.js';
 import { planScenery, buildScenery, planTape, setBoards } from './scenery.js';
-import { initRender, applyBiome, updateAtmosphere, updateSun, setSeaLevel, renderFrame, resize, adaptResolution, R } from './render.js';
+import { initRender, applyBiome, updateAtmosphere, updateSun, setSeaLevel, renderFrame, resize, adaptResolution, cheapShadow, dressCar, R } from './render.js';
 import { Race } from './race.js';
 import { planItems, planHurdles, ItemView } from './pickups.js';
 import { buildRider } from './riders/rider.js';
@@ -47,7 +47,7 @@ function buildWorld(i) {
   buildTerrain(world, makeTerrainMaterial(bio, c.biome, quality), quality); buildTrail(world, makeTrailMaterial(bio, c.biome, quality));
   buildScenery(world, T, bio, c.biome, foliageSet(c.biome, bio), plan, c.seed); tape = planTape(T, bio, c.seed);
   applyBiome(bio, c.seed); if (bio.mountains === 'sea') setSeaLevel(T.Y[T.N - 1] - 9);
-  world.updateMatrixWorld(true); chunks = []; world.children.forEach((m) => { if (m.isMesh) { const s = m.boundingSphere || m.geometry.boundingSphere || (m.geometry.computeBoundingSphere(), m.geometry.boundingSphere); if (s.radius < 260) chunks.push([m, s.center, s.radius + bio.fogFar * (quality === 'low' ? 0.5 : m.userData.small ? 0.42 : 0.92), m.castShadow, s.radius + 30]); } });
+  world.updateMatrixWorld(true); chunks = []; world.children.forEach((m) => { if (m.isMesh) { const s = m.boundingSphere || m.geometry.boundingSphere || (m.geometry.computeBoundingSphere(), m.geometry.boundingSphere); if (s.radius < 260) chunks.push([m, s.center, s.radius + bio.fogFar * (quality === 'low' ? 0.5 : m.userData.small ? 0.42 : 0.92), m.castShadow, s.radius + 30, m.userData.lod]); } });
   warm(); dustCol.set(bio.dirt[2]).multiplyScalar(0.8); UI.buildMap(T); built = i; race && race.dispose(R.scene); race = null;
 }
 /** draws the whole road once behind the curtain, so its pieces are already on the graphics chip and none has to be sent in the middle of a race */
@@ -71,9 +71,9 @@ function newRace(full = false) {
   seedRng(Q.seed ?? (Math.random() * 1e9) | 0);
   const sp = sponsor(), up = { ...S.up }; for (const k in sp?.up) up[k] += sp.up[k]; if (sp) setBoards(sp.name.toUpperCase(), ...sp.col); else setBoards();
   race = new Race({ cop: full && COURSES[built].road && S.mode !== 'show' ? { rider: copRider(), paint: COP } : null, power: sp?.power, T, course: COURSES[built], scene: R.scene, quality, rider: myRider(), paint: PAINTS[paint], up, tapeRuns: tape, on, rivals: full ? rivals.slice(0, 4) : [], mode: S.mode, level: S.level, goal: goalOf() });
-  if (full && race.traffic) { cars = new TrafficView(R.scene, race.traffic); lit(cars.mat); }
+  if (full && race.traffic) { cars = new TrafficView(R.scene, race.traffic); lit(cars.mat); dressCar(cars.mat); }
   if (race.cop) { const c = race.cop; c.bikeRoot.visible = c.riderRoot.visible = false; lamp = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 8), new THREE.MeshBasicMaterial({ color: 0x3060ff })); lamp.position.set(0, 1.12, -0.86); c.bikeRoot.add(lamp); }
-  [...race.racers, ...(race.cop ? [race.cop] : [])].forEach((r) => { [...r.bike.mats, ...r.rider.mats].forEach(lit); r.pose(1 / 60, 0); }); Fx.clearFx(); Cam.snap();
+  [...race.racers, ...(race.cop ? [race.cop] : [])].forEach((r) => { [...r.bike.mats, ...r.rider.mats].forEach(lit); cheapShadow(r.rider); r.pose(1 / 60, 0); }); Fx.clearFx(); Cam.snap();
 }
 /** the side goal changes with every race; goals about rivals only where there are rivals */
 function goalOf() { const l = GOALS.map((g, i) => i).filter((i) => { const g = GOALS[i], rd = !!COURSES[built].road; return !(g.race && S.mode === 'show') && !(g.trail && rd) && !(g.only && !rd); }); return l[(S.races + sel) % l.length]; }
@@ -82,7 +82,7 @@ let podium = null;   // the winner's scene, see podium.js
 const shown = () => { mode = 'over'; UI.show('over'); };
 let cullT = 0;
 function cull(dt) { cullT -= dt; if (cullT > 0) return; cullT = 0.2; const p = R.camera.position; const q = race ? race.player.world : p; // only what stands near the player can drop a shadow inside the shadow map
-  for (const [m, c, r, sh, sr] of chunks) { m.visible = p.distanceToSquared(c) < r * r; if (sh) m.castShadow = q.distanceToSquared(c) < sr * sr; } }
+  for (const [m, c, r, sh, sr, l] of chunks) { m.visible = p.distanceToSquared(c) < r * r; if (l) { const d = p.distanceToSquared(l.c); m.visible &&= d >= l.min * l.min && d < l.max * l.max; } if (sh) m.castShadow = q.distanceToSquared(c) < sr * sr; } }
 
 // ------------------------------------------------------------------ flow
 const busy = (fn) => { UI.veil(true); setTimeout(() => { try { fn(); } finally { UI.veil(false); last = performance.now(); } }, 40); };
@@ -221,8 +221,8 @@ const BOOST = new THREE.Color('#ff9a2e'), focus = new THREE.Vector3();
 function draw(dt) {
   if (!race) return; const p = race.player;
   if (podium) podium.look(R.camera, clock); else if (mode === 'menu' && stage()) Cam.stage(R.camera, p, clock, spin, tab === 'body' ? (part.body === 'shape' ? 'shape' : 'head') : part.wear === 'shoes' ? 'feet' : 'full'); else if (intro > 0) Cam.grid(R.camera, T, race.racers, 1 - intro / 4.2); else if (mode === 'menu') Cam.orbit(R.camera, T, p, clock, tab === 'bike' ? { base: 1.3, swing: 0.3, dist: 1.12, y: 0.2 } : tab === 'up' ? { y: 0.05, dist: 1.08 } : { y: 0.3 }); else if (race.over && !p.dnf && race.overT > 0.35) Cam.orbit(R.camera, T, p, clock, { base: 0.35, swing: 0.45, dist: 1.35 }); else Cam.chase(R.camera, T, p, dt, clock);
-  if (!paused) Fx.updateFx(dt, race.cop?.on ? [...race.racers, race.cop] : race.racers, R.renderer.domElement.height);
-  R.camera.getWorldDirection(focus).multiplyScalar(mode === 'menu' ? 4 : 15).add(R.camera.position); focus.y = p.world.y; updateSun(focus); updateAtmosphere(R.camera, clock); cull(dt); renderFrame(clock);
+  if (!paused) Fx.updateFx(dt, race.cop?.on ? [...race.racers, race.cop] : race.racers, R.renderer.domElement.height, cars?.m);
+  R.camera.getWorldDirection(focus).multiplyScalar(mode === 'menu' ? 4 : 15).add(R.camera.position); focus.y = p.world.y; updateSun(focus); updateAtmosphere(R.camera, clock); cull(dt); R.closeUp = mode !== 'play' || intro > 0; renderFrame(clock);
 }
 let last = performance.now(), fN = 0, fT = 0, slow = 0; window.__fps = 0;
 function loop(now) {
