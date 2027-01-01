@@ -34,6 +34,7 @@ export function power(t) { return t.count * (t.horn > 0 ? 1.6 : 1) * (t.high ? H
 export function resetSim() {
   A.team.fill(-2); A.leader.fill(0); A.pend.fill(-1); A.ctT.fill(-1); A.ct.fill(0); A.hop.fill(0); A.cool.fill(0); A.px.fill(0); A.pz.fill(0); A.flash.fill(0); A.fade.fill(0);
   teams.length = 0; S.time = 0; S.events.length = 0; S.neutral = 0; S.respawnAcc = 0; S.groupN = 7; S.fieldRR = 0; slotHint = 0; tick = 0;
+  A.pendAt.fill(0); A.tch.fill(0); cellStart.fill(0);      // nothing of the previous round may leak into this one
 }
 let slotHint = 0;
 function allocSlot() {
