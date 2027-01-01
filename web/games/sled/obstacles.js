@@ -93,7 +93,7 @@ function artPine() {
 function artCrack() {
   const B = new Builder(), W = 0.92, L = 1.3, rim = (k, j) => { const a = k / 18 * Math.PI * 2, n = 1 + 0.13 * Math.sin(k * 2.9 + j) + 0.07 * Math.sin(k * 5.3); return [Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.6 * W * n, Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.6 * L * n]; };
   const pool = (s, y, c) => { const v = []; for (let k = 0; k < 18; k++) { const p = rim(k, 0), q = rim(k + 1, 0); v.push(0, y, 0, q[0] * s, y, q[1] * s, p[0] * s, y, p[1] * s); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); B.add('pine', g, c); };
-  pool(1.12, 0.035, '#3f7fb5'); pool(1, 0.045, '#0c3566'); pool(0.74, 0.055, '#051a38');
+  pool(1.16, 0.035, '#a5d8f7'); pool(1, 0.045, '#0c3566'); pool(0.74, 0.055, '#051a38');
   for (let k = 0; k < 18; k += 1.5) { const p = rim(k, 0), a = Math.atan2(p[0], p[1]), h = 0.13 + 0.1 * Math.abs(Math.sin(k * 3.1)); B.add('ice', G.box(0.4, 0.07, h * 2), '#fff', [p[0] * 1.1, 0.09, p[1] * 1.08], [-0.42, a, 0.2 * Math.sin(k * 7)]); }
   for (const [x, z, r] of [[-0.35, 0.2, 0.5], [0.4, -0.55, 1.3]]) B.add('ice', G.box(0.3, 0.08, 0.22), '#fff', [x, 0.09, z], [0.1, r, 0.08]);
   for (const s of [-1, 1]) { B.add('paint', G.cyl(0.03, 0.03, 0.95, 5), '#5b3a22', [s * 0.94, 0.47, 1.28]); const f = new THREE.BufferGeometry(); f.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0.42, -0.13, 0, 0, -0.3, 0, 0, 0, 0, 0, -0.3, 0, 0.42, -0.13, 0], 3)); f.computeVertexNormals(); B.add('gloss', f, '#e2352f', [s * 0.94, 0.95, 1.28], [0, s > 0 ? Math.PI * 0.9 : 0.1, 0]); }

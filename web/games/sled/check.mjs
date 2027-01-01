@@ -6,6 +6,7 @@ import { PATTERNS, KIT, Patterns, gapAt } from './patterns.js';
 import { Route } from './route.js';
 import { makeRng } from './rng.js';
 import { SLEDS, speedAt, WARN } from './config.js';
+import * as P from './progress.js';
 const RUNS = +process.argv[2] || 8, SECS = +process.argv[3] || 360, DEEP = +process.argv[4] || 6; let bad = 0;
 const RIDES = SLEDS.filter((s, i) => !SLEDS.slice(0, i).some((q) => q.speed === s.speed && q.grav === s.grav));      // sleds that move differently
 const say = (ok, t) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + t); };
@@ -46,5 +47,11 @@ if (process.argv[1]?.endsWith('check.mjs')) {
   const pass = (when) => { const f = new Field(), g = new Game(f, () => {}); g.reset(1); g.pat.fill = () => {}; f.reset(); f.add('snowman', 1, -40); let moved = false; while (g.z > -60) { if (!moved && (g.z + 40) / g.speed < when) { g.move(1); moved = true; } g.tick(1 / 60); } return Math.round(g.score); }; const safe = pass(1.2), risky = pass(0.18); say(risky > safe, `dodging at the last moment scores ${risky}, dodging early ${safe}`);
   // 6. doing nothing still loses quickly
   const idle = []; for (let i = 0; i < 40; i++) { const g = new Game(new Field(), () => {}); g.reset(i * 7 + 1); while (g.mode === 'play' && g.time < 120) g.tick(1 / 60); idle.push(g.time); } idle.sort((a, b) => a - b); say(idle[39] < 40, `doing nothing ends after ${Math.round(idle[20])} s, ${Math.round(idle[39])} s at most`);
+  // 7. saves, missions, days
+  const S = { best: 45678, coins: 1234, owned: ['pip', 'classic', 'racer'], sled: 'racer', missions: { coins: { i: 1, v: 40 }, jumps: { i: 3, v: 0 } }, multLevel: 8 }, was = JSON.stringify([S.best, S.coins, S.owned, S.missions.coins, S.multLevel]); P.upgrade(S); P.today(S, 100); say(JSON.stringify([S.best, S.coins, S.owned, S.missions.coins, S.multLevel]) === was && P.baseMult(S) === 3, 'an older save opens with everything it had');
+  const run = { coins: 30, dist: 900, score: 100, stats: { jumps: 0, rolls: 4, powers: 1, tops: 1, kites: 0, lanes: 9, close: 2, hops: 2, drifts: 1, moments: 0 } }, seen = {}; let told = 0; P.track(S, run, seen, () => told++); const once = JSON.stringify(S), n1 = told; P.track(S, run, seen, () => told++); P.track(S, run, seen, () => told++); say(JSON.stringify(S.missions) === JSON.stringify(JSON.parse(once).missions) && JSON.stringify(S.daily) === JSON.stringify(JSON.parse(once).daily), `counting the same run three times pays once (${n1} notices)`);
+  const week = Array.from({ length: 30 }, (_, i) => P.challenges(20800 + i).map((c) => c.t).join(' / ')); say(new Set(week).size >= 25 && week.every((w, i) => w === P.challenges(20800 + i).map((c) => c.t).join(' / ')), `30 days bring ${new Set(week).size} different sets of challenges, always the same for one date`);
+  const go = (days) => { const T = { coins: 0, streak: { n: 0, last: 0 } }; for (const d of days) P.stamp(T, d); return T.streak.n; }; say(go([1, 2, 3]) === 3 && go([1, 1, 2]) === 2 && go([1, 2, 3, 5]) === 4 && go([1, 2, 3, 4, 5, 9]) === 4 && go([1, 2, 1, 2]) >= 2, 'day streak: one day off is free, a longer break costs a step a day, never everything');
+  say(P.dayOf(new Date(2027, 2, 28, 0, 5)) - P.dayOf(new Date(2027, 2, 27, 23, 55)) === 1, 'the day turns at local midnight');
   console.log(bad ? `${bad} problem(s)` : 'all good'); process.exit(bad ? 1 : 0);
 }
