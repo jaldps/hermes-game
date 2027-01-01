@@ -80,18 +80,26 @@ function sporty(P, J) {
 
 /** Riding shorts span the seat in one piece: it gets one even, flatter curve from the waist down to where the legs part. */
 function seat(P, J) {
-  const top = J.hips[1] + 0.1, low = J.thighL[1] - 0.16, own = []; for (let i = 0; i < N; i++) if (scalp.KIND[i] === 1 && scalp.armW[i] < 0.05 && P[i * 3 + 1] > low - 0.03 && P[i * 3 + 1] < top + 0.03) own.push(i);
+  let far = 0, xp = 0; for (let i = 0; i < N; i++) if (scalp.KIND[i] === 1 && scalp.armW[i] < 0.05 && Math.abs(P[i * 3 + 1] - J.thighL[1]) < 0.14 && P[i * 3 + 2] < far) { far = P[i * 3 + 2]; xp = Math.abs(P[i * 3]); }
+  const big = Math.min(1, Math.max(0, (-far - 0.15) / 0.06)), R = Math.max(0.1, 0.1 + (xp + 0.015 - 0.1) * big), top = J.hips[1] + 0.1 + 0.05 * big, low = J.thighL[1] - 0.16, own = []; for (let i = 0; i < N; i++) if (scalp.KIND[i] === 1 && scalp.armW[i] < 0.05 && P[i * 3 + 1] > low - 0.03 && P[i * 3 + 1] < top + 0.03) own.push(i);
   let fork = 9; for (const i of own) if (Math.abs(P[i * 3]) < 0.006 && P[i * 3 + 1] < fork) fork = P[i * 3 + 1];
   const n = 40, h = (top - low) / n, B = [], at = (y) => { const t = Math.min(n - 0.001, Math.max(0, (y - low) / h)), k = Math.floor(t); return B[k] + (B[k + 1] - B[k]) * (t - k); };
   for (let k = 0; k <= n; k++) { let b = 0.02; for (const i of own) if (Math.abs(P[i * 3 + 1] - low - k * h) < 0.014) b = Math.max(b, -P[i * 3 + 2]); B.push(b); }
   const a = B[0], z = B[n]; for (let k = 0; k <= n; k++) { const l = a + (z - a) * (k / n); B[k] = Math.min(B[k], l + (B[k] - l) * 0.93); }
-  const s = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); }, e = (y) => s((y - low) / 0.05) * s((top - y) / 0.06);
-  for (const i of own) {
+  const s = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); }, e = (y) => s((y - low) / 0.05) * s((top - y) / (0.06 + 0.03 * big));
+  const span = (dip, k) => { for (const i of own) {
     const q = i * 3, x = Math.abs(P[q]), y = P[q + 1], b = at(y); if (P[q + 2] > -0.01) continue;
-    const fill = s((y - fork + 0.005) / 0.035) * s((0.1 - x) / 0.03), d = Math.max(Math.min(-P[q + 2], b), fill * b * (1 - 1.2 * (x / 0.2) ** 2)); P[q + 2] += (-d - P[q + 2]) * e(y);
-  }
-  const soft = own.map((i) => [i, 0.6 * e(P[i * 3 + 1]) * s((-P[i * 3 + 2] - 0.02) / 0.04) * s((P[i * 3 + 1] - fork) / 0.03) * s((0.09 - Math.abs(P[i * 3])) / 0.05)]).filter((v) => v[1] > 0);
+    const fill = s((y - fork + 0.005) / 0.035) * s((R - x) / (R * 0.3)), d = Math.max(Math.min(-P[q + 2], b), fill * (b * (1 - 1.2 * (x / (2 * R)) ** 2) - dip)); P[q + 2] += (-d - P[q + 2]) * e(y) * k(y);
+  } };
+  span(0, () => 1);
+  const soft = own.map((i) => [i, 0.6 * e(P[i * 3 + 1]) * s((-P[i * 3 + 2] - 0.02) / 0.04) * s((P[i * 3 + 1] - fork) / 0.03) * s((R * 0.9 - Math.abs(P[i * 3])) / (R * 0.5))]).filter((v) => v[1] > 0);
   for (let it = 0; it < 40; it++) { const nx = soft.map(([i, w]) => { let t = 0; for (let j = NO[i]; j < NO[i + 1]; j++) t += P[NL[j] * 3 + 2]; return (t / (NO[i + 1] - NO[i]) - P[i * 3 + 2]) * w; }); soft.forEach(([i], k) => { P[i * 3 + 2] += nx[k]; }); }
+  span(0.006, (y) => Math.max(big, s((y - J.hips[1]) / 0.03)));   // what shows above any waistband is one plain back
+  const calmB = own.map((i) => { const y = P[i * 3 + 1], x = Math.abs(P[i * 3]); return [i, 0.6 * s((-P[i * 3 + 2] - 0.02) / 0.03) * s((R * 1.3 - x) / (R * 0.5)) * s((y - J.hips[1] + 0.08 * big) / 0.03) * s((top + 0.03 - y) / 0.03)]; }).filter((v) => v[1] > 0);
+  for (let it = 0; it < 30; it++) { const nx = calmB.map(([i, w]) => { let t = 0; for (let j = NO[i]; j < NO[i + 1]; j++) t += P[NL[j] * 3 + 2]; return (t / (NO[i + 1] - NO[i]) - P[i * 3 + 2]) * w; }); calmB.forEach(([i], k) => { P[i * 3 + 2] += nx[k]; }); }
+  const mid = own.filter((i) => Math.abs(P[i * 3]) < 0.035 && P[i * 3 + 2] < -0.02 && P[i * 3 + 1] > J.hips[1] - 0.03 - 0.05 * big), ring = own.filter((i) => Math.abs(P[i * 3]) > 0.03 && Math.abs(P[i * 3]) < 0.085 && P[i * 3 + 2] < -0.02);   // the middle line keeps level with both sides of it
+  const level = mid.map((i) => { let t = 0, w = 0; for (const j of ring) { const d = (P[j * 3 + 1] - P[i * 3 + 1]) / 0.016, k = Math.exp(-d * d); t += P[j * 3 + 2] * k; w += k; } return w > 0.3 ? t / w : null; });
+  mid.forEach((i, k) => { if (level[k] !== null) P[i * 3 + 2] += (level[k] + 0.002 - P[i * 3 + 2]) * s((0.035 - Math.abs(P[i * 3])) / 0.02) * s((P[i * 3 + 1] - J.hips[1] + 0.03 + 0.05 * big) / 0.03) * s((top + 0.02 - P[i * 3 + 1]) / 0.05); });
 }
 
 /** men's legs were baked as one step: here the part above the knee or the one below it */
@@ -101,7 +109,9 @@ export function makeBody(id, g, shape, face, close = false) {
   const S = meta[g], B = base(g), P = B.slice(), J = {}, sl = shapeOf(g, shape), { steps: w, sculpt } = amounts(g, sl), F = S.faces[FACES[g][face]] ?? S.faces[FACES[g][0]]; for (const k in S.J) J[k] = S.J[k].slice();
   for (const k in w) { const leg = g === 'm' && (k === 'thighs' || k === 'calves'), e = leg ? S.steps.legs : S.steps[k] ?? S.steps[k + (w[k] < 0 ? '-' : '+')], two = !leg && !S.steps[k]; add(P, e, two ? Math.abs(w[k]) : w[k], leg && half(B, S.J.shinL[1], k === 'calves')); for (const j in e?.J) for (let c = 0; c < 3; c++) J[j][c] += e.J[j][c] * w[k]; }
   add(P, F, 1); for (let c = 0; c < 3; c++) { J.eyeL[c] += F.eye[c]; J.eyeR[c] += F.eye[c] * (c ? 1 : -1); }
-  figure(P, J, sculpt, g === 'f' ? tipsOf() : null); const look = features(P, J, sl);
+  const was = P.slice(); figure(P, J, sculpt, g === 'f' ? tipsOf() : null);
+  for (let i = 0; i < N; i++) { const q = i * 3, a = was[q], b = P[q]; if (scalp.armW[i] < 0.05 && Math.abs(a) < 0.03 && a * b <= 0) P[q] = a * 0.5; }   // nothing crosses the middle
+  const look = features(P, J, sl);
   if (g === 'f') { calm(P); bridge(P, J, 1); if (!close) sporty(P, J); seat(P, J); calm(P, 0.045, 0.075); calm(P, 0.04, 0.07); } else { calm(P, 0.035, 0.07); even(P, J); calm(P, 0.03, 0.06); }
   const r = registerBody(id, P, J, 0, g === 'f' ? 70 : 24); r.look = look; r.s = sl; return g === 'f' ? evenCloth(r) : r;
 }

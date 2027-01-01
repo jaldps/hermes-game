@@ -123,8 +123,8 @@ vec4 folds(vec3 p, float px){
             if (vBind.z > .01) { ln = abs(length(h - vec2(.185, .075)) - .068); ln = min(ln, max(abs(vBind.x - .021), -h.y - .045)); ln = min(ln, max(abs(vBind.x), -h.y - .075) + .0006); } else { vec2 p = abs(h - vec2(.088, -.012)) - vec2(.036, .038); p.y += max(0., -(h.y + .012)) > .03 ? abs(h.x - .088) * .3 : 0.; ln = abs(max(p.x, p.y)); ln = min(ln, abs(vBind.x) + .0006); }
             float sh = smoothstep(.0042, .0012, ln), st = smoothstep(.0017, .0006, abs(ln - .0026)) * smoothstep(-.2, .3, sin((vBind.x + vBind.y) * 1500.)); diffuseColor.rgb *= 1. - .3 * sh * smoothstep(.0035, .001, px); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.5, .27, .09), st * .8 * smoothstep(.0016, .0005, px)); bump -= sh * .0006 * mid; }
         } else if (hide) {                                         // leather: grain, creases where it bends, a dull bloom over a soft shine
-          float g1 = n3(vBind * 520.), g2 = n3(vBind * 190.), cr = abs(n3(vec3(vBind.x * 30., vBind.y * 75., vBind.z * 30.)) - .5); bump += (g1 * .00022 * smoothstep(.0012, .0004, px) + g2 * .0004 * mid) - smoothstep(.06, 0., cr) * .0007 * mid * smoothstep(uKne.y, uAnk.y, vBind.y);
-          fxR += (g2 - .5) * .22 - .04; diffuseColor.rgb *= .84 + .3 * n3(vBind * 26.); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.5 + .01, .25 * smoothstep(.06, 0., cr) * mid);
+          float g1 = n3(vBind * 520.), g2 = n3(vBind * 190.), cr = abs(n3(vec3(vBind.x * 30., vBind.y * 75., vBind.z * 30.)) - .5); bump += (g1 * .00012 * smoothstep(.001, .0003, px) + g2 * .0003 * mid) - smoothstep(.25, 0., cr) * .0003 * mid * smoothstep(uKne.y, uAnk.y, vBind.y);
+          fxR += (g2 - .5) * .22 - .04; diffuseColor.rgb *= .84 + .3 * n3(vBind * 26.); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.5 + .01, .2 * smoothstep(.14, 0., cr) * mid);
         } else if (knit) {                                         // ribs running down the body and down the arms
           float side = smoothstep(uShl.x - .045, uShl.x - .035, abs(vBind.x)) * step(uThi.y - .1, vBind.y), a = side > .5 ? atan(abs(vBind.x) - uShl.x, vBind.z - uShl.z) * .05 : atan(vBind.x, vBind.z + .02) * .13, rb = sin(a * 1500.), nr = smoothstep(.0016, .0005, px); bump += rb * .00042 * nr; diffuseColor.rgb *= 1. + .1 * rb * nr; fxR += .12;
         }
@@ -158,6 +158,6 @@ vec4 folds(vec3 p, float px){
         outgoingLight = mix(outgoingLight, uFlash, uFlashAmt);
         #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'ridge-rider-v4';
+  mat.customProgramCacheKey = () => 'ridge-rider-v5b';
   return mat;
 }

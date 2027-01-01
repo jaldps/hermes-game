@@ -8,12 +8,14 @@ import { ball, box, torus, xf } from './base/parts.js';
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const kit = (ctx) => {
   const f = ctx.def.gender === 'f', R = f ? reference() : ctx.real, P = R.P, J = ctx.real.J, arm = ctx.armShare, X = (i) => Math.abs(P[i * 3]), Y = (i) => P[i * 3 + 1], Z = (i) => P[i * 3 + 2];
-  return { J, P, arm, X, Y, Z, x: (i) => P[i * 3], body: (i) => (0.45 - arm(i)) * 0.12, legs: (i) => 0.05 - arm(i), sh: J.upperArmL[1], hip: J.hips[1] };
+  return { J, P, arm, X, Y, Z, x: (i) => P[i * 3], back: (i, d) => Math.max(clamp01((0.01 - Z(i)) / d), clamp01((0.115 - X(i)) / 0.03) * clamp01(-Z(i) / 0.02)),   // 0 in front .. 1 at the back, the same all across the seat
+    body: (i) => (0.45 - arm(i)) * 0.12, legs: (i) => 0.05 - arm(i), sh: J.upperArmL[1], hip: J.hips[1] };
 };
 /** One garment F cut into coloured panels along clean lines: parts = [colour, field or fields, options]. */
 function panels(ctx, F, inf, parts, o) {
   for (const [c, f, more] of parts) ctx.garment([...F, ...[].concat(f ?? [])], inf, c, { ...o, ...more });
-  for (let i = 0; i < scalp.N; i++) if (scalp.KIND[i] === 1 && F.every((g) => g(i) > 0.014)) ctx.covered[i] = 1;
+  const sunk = ctx.sunk ??= new Float32Array(scalp.N);   // skin just inside the edge gives way a little, so it never comes through when the cloth moves differently
+  for (let i = 0; i < scalp.N; i++) { if (scalp.KIND[i] !== 1) continue; let m = 9; for (const g of F) { m = Math.min(m, g(i)); if (m <= 0.001) break; } if (m > 0.014) ctx.covered[i] = 1; if (m > 0.001) sunk[i] = Math.max(sunk[i], (ctx.bare ? 0.016 : 0.009) * clamp01((m - 0.001) / 0.013)); }
 }
 const not = (f) => (i) => -f(i);
 const side = (k, w, x = 0.09) => (i) => Math.min(w - Math.abs(k.Z(i) + 0.005), k.X(i) - x);
@@ -44,12 +46,12 @@ const striped = (a, b, w) => (k) => { const s = side(k, w); return [[a, not(s)],
 
 // ------------------------------------------------------------------ cuts
 const fem = (c) => c.def.gender === 'f';
-const manTop = (c, o) => { const k = kit(c); panels(c, [(i) => k.Y(i) - (k.hip + (o.low ?? -0.02)) + (o.drop ?? 0) * clamp01((0.01 - k.Z(i)) / 0.09), (i) => k.J.neck[1] + (o.collar ?? -0.01) - k.Y(i), (i) => ((o.arm ?? 0.45) - k.arm(i)) * 0.12, ...(o.cut ? [o.cut(k)] : [])], (i) => (o.inf ?? 0.012) + (o.flare ?? 0.014) * clamp01((k.hip + 0.07 - k.Y(i)) / 0.05), o.parts(k), { rough: 0.6, relax: 6, ...o.mat }); return k; };
+const manTop = (c, o) => { const k = kit(c); panels(c, [(i) => k.Y(i) - (k.hip + (o.low ?? -0.02)) + (o.drop ?? 0) * k.back(i, 0.09), (i) => k.J.neck[1] + (o.collar ?? -0.01) - k.Y(i), (i) => ((o.arm ?? 0.58) - k.arm(i)) * 0.12, ...(o.cut ? [o.cut(k)] : [])], (i) => (o.inf ?? 0.012) + (o.flare ?? 0.014) * clamp01((k.hip + 0.07 - k.Y(i)) / 0.05), o.parts(k), { rough: 0.6, relax: 6, ...o.mat }); return k; };
 /** women's tops: a softer cloth, a hem that is a little longer at the back */
-const shirt = (c, o) => (fem(c) ? manTop(c, { low: 0, drop: 0.07, arm: 0.6, flare: 0.017, ...o, mat: { rough: 0.65, relax: 30, ...o.mat } }) : manTop(c, o));
+const shirt = (c, o) => (fem(c) ? manTop(c, { low: 0, drop: 0.07, arm: 0.67, flare: 0.017, ...o, mat: { rough: 0.65, relax: 30, ...o.mat } }) : manTop(c, o));
 /** trousers end inside tall boots: how far down the leg they go there */
 const SHAFT = { shin: 0.57, guard: 0.83, knee: 0.6, riding: 0.62, combat: 0.84 };
-const legs = (c, to, o) => { const k = kit(c), th = k.J.thighL[1], tuck = to > (SHAFT[c.shoesId] ?? 1), y0 = th - (th - k.J.footL[1]) * Math.min(to, SHAFT[c.shoesId] ?? 1), y1 = k.hip + (o.rise ?? (fem(c) ? 0.04 : 0.03)), wide = (i) => (o.inf ?? 0.012) + (o.loose ?? 0) * clamp01((y1 - 0.12 - k.Y(i)) / 0.3) * clamp01((k.X(i) - 0.015) / 0.06); panels(c, [(i) => k.Y(i) - y0, (i) => y1 + (o.back ?? 0) * clamp01((0.01 - k.Z(i)) / 0.07) - k.Y(i), k.legs], tuck || o.taper ? (i) => 0.006 + (wide(i) - 0.006) * clamp01((k.Y(i) - y0 - 0.05) / 0.1) : wide, o.parts(k), { rough: 0.7, relax: 8, ...o.mat }); return k; };
+const legs = (c, to, o) => { const k = kit(c), th = k.J.thighL[1], tuck = to > (SHAFT[c.shoesId] ?? 1), y0 = th - (th - k.J.footL[1]) * Math.min(to, SHAFT[c.shoesId] ?? 1), y1 = k.hip + (o.rise ?? (fem(c) ? 0.04 : 0.03)), wide = (i) => (o.inf ?? 0.012) * (c.bare ? 1 : 1 - 0.7 * clamp01((k.Y(i) - k.hip + 0.085) / 0.04)) + (o.loose ?? 0) * clamp01((y1 - 0.12 - k.Y(i)) / 0.3) * clamp01((k.X(i) - 0.015) / 0.06); panels(c, [(i) => k.Y(i) - y0, (i) => y1 + (o.back ?? 0) * k.back(i, 0.07) - k.Y(i), k.legs], tuck || o.taper ? (i) => 0.006 + (wide(i) - 0.006) * clamp01((k.Y(i) - y0 - 0.05) / 0.1) : wide, o.parts(k), { rough: 0.7, relax: 8, ...o.mat }); return k; };
 /** close-fitting riding tights from the waist to `to` (1 = ankle) */
 const tights = (c, to, o) => legs(c, to, { inf: 0.009, ...o, mat: { rough: 0.5, relax: 10, ...o.mat } });
 const sleeves = (c, to, col, inf = 0.017) => { c.limbShell('upperArm', -0.05, Math.min(1.03, to), col, inf, { rough: 0.6 }); if (to > 1) c.limbShell('foreArm', -0.03, to - 1, col, inf, { rough: 0.6 }); };
@@ -58,10 +60,10 @@ const tank = (c, o) => {
   const k = kit(c), f = fem(c), mid = f ? k.P[tipsOf()[0] * 3 + 1] : k.sh - 0.13, lo = o.crop !== undefined ? mid - o.crop : k.hip + (o.low ?? 0), nk = k.J.neck[1] + 0.02, w = (o.wide ?? 0.082) * (f ? 1 : 1.15), sx = (o.strap ?? 0.128) * (f ? 1 : 1.16);
   const hole = (i) => { const front = clamp01((k.Z(i) + 0.03) / 0.05), d = (o.back ?? 0.1) + ((o.neck ?? 0.13) - (o.back ?? 0.1)) * front; return (Math.hypot(k.X(i) / w, Math.min(0, k.Y(i) - nk) / d) - 1) * 0.07; };
   const arm = (i) => { const up = clamp01((k.Y(i) - mid - 0.02) / 0.1); return Math.min((0.3 - k.arm(i)) * 0.12, sx + (1 - up) * 0.09 - k.X(i)); };
-  panels(c, [(i) => k.Y(i) - lo + (o.drop ?? 0) * clamp01((0.01 - k.Z(i)) / 0.09), (i) => k.J.neck[1] + (o.collar ?? 0.005) - k.Y(i), hole, arm], (i) => (o.inf ?? 0.009) + (o.flare ?? 0) * clamp01((k.hip + 0.07 - k.Y(i)) / 0.05), o.parts({ ...k, lo, mid }), { rough: 0.55, relax: f ? 34 : 6, ...o.mat }); return { ...k, lo, mid };
+  panels(c, [(i) => k.Y(i) - lo + (o.drop ?? 0) * k.back(i, 0.09), (i) => k.J.neck[1] + (o.collar ?? 0.005) - k.Y(i), hole, arm], (i) => (o.inf ?? 0.009) + (o.flare ?? 0) * clamp01((k.hip + 0.07 - k.Y(i)) / 0.05), o.parts({ ...k, lo, mid }), { rough: 0.55, relax: f ? 34 : 6, ...o.mat }); return { ...k, lo, mid };
 };
 /** a cropped tee or jersey: ends above the waist */
-const crop = (c, o) => { const k = kit(c), mid = fem(c) ? k.P[tipsOf()[0] * 3 + 1] : k.sh - 0.13; return manTop(c, { low: mid - o.crop - k.hip, collar: -0.02, arm: 0.6, inf: 0.011, flare: 0, ...o, mat: { rough: 0.6, relax: 34, ...o.mat } }); };
+const crop = (c, o) => { const k = kit(c), mid = fem(c) ? k.P[tipsOf()[0] * 3 + 1] : k.sh - 0.13; return manTop(c, { low: mid - o.crop - k.hip, collar: -0.02, arm: 0.67, inf: 0.011, flare: 0, ...o, mat: { rough: 0.6, relax: 34, ...o.mat } }); };
 /** a contrasting band along the hem */
 const band = (a, b, h) => (k) => [[a, (i) => k.Y(i) - k.lo - h], [b, (i) => k.lo + h - k.Y(i)]];
 const cuffs = (c, col) => c.limbShell('foreArm', 0.84, 0.93, col, 0.025, { rough: 0.6, coverAt: 9 });
@@ -77,11 +79,11 @@ const cap = (c, bone, r, col, dx = 0, dz = 0) => { const J = c.real.J; for (cons
 /** A skirt: rings around the hips, each the tightest loop around the body at its height, never narrower than the one above, so the cloth falls from the fullest point.
     o: to (how far down the thigh), flare, pleats, amp (depth of the folds), rise, band (height of the waistband), colours: main, belt. Shorts are always worn under it. */
 function skirt(c, o) {
-  const { P, J } = c.real, T = J.thighL[1], y1 = J.hips[1] + (o.rise ?? 0.045), y0 = T - (T - J.shinL[1]) * (o.to ?? 0.34), H = o.pleats ? 7 : 6, K = o.pleats ? o.pleats * 4 : 60, own = [];
+  const { P, J } = c.real, T = J.thighL[1], y1 = J.hips[1] + (o.rise ?? 0.045), y0 = T - (T - J.shinL[1]) * (o.to ?? 0.34), H = 9, K = o.pleats ? o.pleats * 4 : 60, own = [];
   for (let i = 0; i < scalp.N; i++) if (scalp.KIND[i] === 1 && scalp.armW[i] < 0.05 && P[i * 3 + 1] > y0 - 0.06 && P[i * 3 + 1] < y1 + 0.04) own.push(i);
   const ang = (k) => k / K * Math.PI * 2, band = o.band ?? 0.03, ys = [y1, y1 - band]; for (let r = 1; r <= H; r++) ys.push(y1 - band - (y1 - band - y0) * r / H);
   const rings = []; for (const [n, y] of ys.entries()) {
-    const near = own.filter((i) => Math.abs(P[i * 3 + 1] - y) < 0.016), D = 48, sup = Array.from({ length: D }, (_, d) => { const a = d / D * Math.PI * 2, sx = Math.sin(a), cz = Math.cos(a); let m = 0.05; for (const i of near) m = Math.max(m, P[i * 3] * sx + (P[i * 3 + 2] + 0.01) * cz); return m; });
+    const lo = n && n < ys.length - 1 ? (y - ys[n + 1]) * 0.8 : 0.016, near = own.filter((i) => P[i * 3 + 1] - y < 0.016 && y - P[i * 3 + 1] < Math.max(0.016, lo)), D = 48, sup = Array.from({ length: D }, (_, d) => { const a = d / D * Math.PI * 2, sx = Math.sin(a), cz = Math.cos(a); let m = 0.05; for (const i of near) m = Math.max(m, P[i * 3] * sx + (P[i * 3 + 2] + 0.01) * cz); return m; });
     const t = Math.max(0, (y1 - band - y) / (y1 - band - y0)), R = new Float32Array(K); for (let k = 0; k < K; k++) { let m = 9; for (let d = 0; d < D; d++) { const q = Math.cos(ang(k) - d / D * Math.PI * 2); if (q > 0.3) m = Math.min(m, sup[d] / q); } R[k] = m + (!c.bare && y > J.hips[1] - 0.075 ? 0.0095 : n < 2 ? 0.014 : 0.019); }
     for (let it = 0; it < 3; it++) { const q = R.slice(); for (let k = 0; k < K; k++) R[k] = Math.max(q[k], (q[(k + K - 1) % K] + q[k] * 2 + q[(k + 1) % K]) / 4); } if (n > 1) for (let k = 0; k < K; k++) R[k] = Math.max(R[k], rings[n - 1].R[k] + (o.flare ?? 0.03) * (ys[n - 1] - y) / (y1 - y0)); rings.push({ y, R, t });
   }
@@ -117,9 +119,17 @@ function boot(c, col, to, o = {}) {
 /** a small buckle on the outside of the shin */
 function buckle(c, t, col) { const { P, J } = c.real, y = J.shinL[1] + (J.footL[1] - J.shinL[1]) * t; for (const s of [1, -1]) { let m = 0; for (let i = 0; i < scalp.N; i++) if (scalp.KIND[i] === 1 && P[i * 3] * s > 0 && Math.abs(P[i * 3 + 1] - y) < 0.014 && Math.abs(P[i * 3 + 2] - 0.0) < 0.03) m = Math.max(m, P[i * 3] * s); c.rig.add(s > 0 ? 'shinL' : 'shinR', xf(box(0.008, 0.026, 0.022, 0.003), [s * (m + 0.027), y, 0]), col, { rough: 0.3, metal: 0.8 }); } }
 /** the folded hood lying on the back of the neck */
-const hood = (c, col) => { const J = c.real.J; c.rig.add('chest', xf(torus(0.088, 0.03, 22, 9), [0, J.neck[1] - 0.006, J.neck[2] - 0.03], [Math.PI / 2 + 0.62, 0, 0], [1.1, 1.25, 1.15]), col, { rough: 0.85 }); };
+function hood(c, col) {
+  const J = c.real.J, { P } = c.real, back = (y) => { let z = 0; for (let i = 0; i < scalp.N; i++) if (scalp.KIND[i] === 1 && scalp.armW[i] < 0.3 && Math.abs(P[i * 3]) < 0.05 && Math.abs(P[i * 3 + 1] - y) < 0.012) z = Math.min(z, P[i * 3 + 2]); return z; }, N = 28, M = 9, pos = [], idx = [], y0 = J.neck[1] + 0.004, zn = J.neck[2] + 0.004;
+  // one sheet: up from the collar, over a soft roll, down the back to a rounded point and in again
+  for (let a = 0; a <= N; a++) { const u = (a / N) * 2 - 1, th = u * 2.25, k = Math.cos(u * Math.PI / 2) ** 0.45, sx = Math.sin(th), cz = -Math.cos(th);
+    for (let b = 0; b < M; b++) { const [r, h] = [[0.062, -0.012], [0.07, 0.014], [0.088, 0.026], [0.112, 0.022], [0.128, -0.008], [0.13, -0.05], [0.122, -0.092], [0.1, -0.122], [0.06, -0.126]][b], rr = 0.066 + (r - 0.066) * (0.18 + 0.82 * k), y = y0 + h * (0.3 + 0.7 * k) * (b > 3 ? 1 - 0.25 * Math.abs(u) : 1) + 0.016 * (1 - k) * (b < 4 ? 1 : 0) - 0.02 * Math.max(0, -cz * -1) * (1 - k); let x = sx * rr * (b > 3 ? 1.12 - 0.25 * (b - 3) / 5 : 1.05), z = zn + cz * rr; if (b > 4 && cz < 0) z = Math.min(z, back(y) * (1 - 0.35 * Math.abs(sx)) - 0.018 - 0.03 * Math.sin(Math.PI * (8.3 - b) / 4.6) * k); pos.push(x, y, z); } }
+  for (let a = 0; a < N; a++) for (let b = 0; b < M - 1; b++) { const i = a * M + b, j = i + M; idx.push(i, i + 1, j, j, i + 1, j + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); let out = 0; const n = g.attributes.normal; for (let a = 0; a <= N; a++) out += n.getZ(a * M + 4) * -Math.cos((a / N * 2 - 1) * 2.25); if (out < 0) { for (let i = 0; i < idx.length; i += 3) [idx[i], idx[i + 1]] = [idx[i + 1], idx[i]]; g.setIndex(idx); g.computeVertexNormals(); }
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); c.rig.add('chest', g, col, { rough: 0.9 });
+}
 /** shorts under a skirt: opaque, snug, shorter than the skirt */
-const under = (c, to = 0.15) => tights(c, to, { rise: 0.01, inf: 0.004, parts: () => [[0x24252c]] });
+const under = (c, col, to = 0.15) => tights(c, to, { rise: 0.01, inf: 0.004, parts: () => [[col]] });   // of the same cloth as the skirt
 
 // ------------------------------------------------------------------ the catalogue: name, price, [swatch], build(ctx, colours)
 /** [women's colours, men's colours]: only the paint differs */
@@ -158,7 +168,7 @@ Object.assign(TOP, {
   ribtank: ['Ribbed Tank', 180, [0xa997c9, 0xa997c9], (c) => tank(c, { low: -0.005, drop: 0.02, neck: 0.105, back: 0.07, strap: 0.13, inf: 0.012, flare: 0.016, parts: () => [[0xa997c9]], mat: { rough: 0.8 } }), 0, { fab: 0.3 }],
   denim: ['Denim Jacket', 460, [0x5f83ad, STITCH], (c) => {
     const f = fem(c), k0 = kit(c), lo = f ? k0.P[tipsOf()[0] * 3 + 1] - 0.19 - k0.hip : 0.0;
-    manTop(c, { low: lo, collar: 0.024, arm: 0.6, inf: 0.018, flare: f ? 0 : 0.01, mat: { rough: 0.85, relax: f ? 34 : 8 }, parts: (k) => { const z = zip(k), l = (i) => k.Y(i) - k.hip - lo - 0.035, d = (i) => k.Y(i) - k.J.neck[1] + 0.022; return [[0x5f83ad, [not(z), l, not(d)]], [0x7c9cc0, [z, l, not(d)]], [0x7c9cc0, not(l)], [0x7c9cc0, [l, d]]]; } });
+    manTop(c, { low: lo, collar: 0.024, arm: 0.67, inf: 0.018, flare: f ? 0 : 0.01, mat: { rough: 0.85, relax: f ? 34 : 8 }, parts: (k) => { const z = zip(k), l = (i) => k.Y(i) - k.hip - lo - 0.035, d = (i) => k.Y(i) - k.J.neck[1] + 0.022; return [[0x5f83ad, [not(z), l, not(d)]], [0x7c9cc0, [z, l, not(d)]], [0x7c9cc0, not(l)], [0x7c9cc0, [l, d]]]; } });
     sleeves(c, 1.9, 0x5f83ad, 0.018); c.limbShell('foreArm', 0.8, 0.9, 0x7c9cc0, 0.025, { rough: 0.85, coverAt: 9 }); const J = c.real.J; for (let n = 0; n < (f ? 3 : 5); n++) button(c, 0, J.neck[1] - 0.06 - n * 0.062, 0xc9a66a, 0.007, 0.022, 'chest');
   }, 0, { fab: 0.1, pal: 'denim' }],
   hoodie: ['Hoodie', 380, [0xcdb898, 0x8d7c60], (c) => { shirt(c, { inf: 0.022, collar: 0.016, flare: 0.012, drop: 0.02, mat: { rough: 0.9, relax: fem(c) ? 40 : 12 }, parts: (k) => { const l = (i) => k.hip + (fem(c) ? 0.045 : 0.025) - k.Y(i); return [[0xcdb898, not(l)], [0xb7a383, l, { fab: 0.3 }]]; } }); sleeves(c, 1.86, 0xcdb898, 0.022); c.limbShell('foreArm', 0.84, 0.95, 0xb7a383, 0.019, { rough: 0.85, coverAt: 9, fab: 0.3 }); hood(c, 0xcdb898); }, 0, { fab: 0.4 }],
@@ -181,10 +191,10 @@ const BOTTOM = {
 /** jeans and denim shorts: fly button, and a turn-up in the lighter inside of the cloth */
 const turnUp = (c, bone, a, b, col, inf) => c.limbShell(bone, a, b, col, inf, { rough: 0.9, coverAt: 9, fab: 0.1 });
 Object.assign(BOTTOM, {
-  pleated: ['Pleated Mini Skirt', 240, [0x232f55, 0x1b2444], (c) => { under(c); skirt(c, { to: 0.42, flare: 0.075, pleats: 26, amp: 0.011, col: 0x232f55, belt: 0x1b2444, rough: 0.78 }); }, 'f'],
-  denimskirt: ['Denim Mini Skirt', 260, [0x5f83ad, STITCH], (c) => { under(c, 0.14); skirt(c, { to: 0.39, flare: 0.016, amp: 0.003, col: 0x5f83ad, belt: 0x56799f, lining: 0x8fa9c6, fab: 0.1, rough: 0.88, rise: 0.048, band: 0.034 }); button(c, 0, c.real.J.hips[1] + 0.024, 0xc9a66a, 0.009, 0.02); }, 'f', { fab: 0.1, pal: 'denim' }],
-  skater: ['Flared Mini Skirt', 220, [0xc2302e, 0xa02624], (c) => { under(c); skirt(c, { to: 0.41, flare: 0.1, amp: 0.012, col: 0xc2302e, belt: 0xa02624, rough: 0.7 }); }, 'f'],
-  lowrise: ['Low-Rise Cuffed Shorts', 220, [0x5f83ad, 0xa9c0d8], (c) => { legs(c, 0.17, { rise: 0.022, back: 0.035, inf: 0.013, loose: 0.01, mat: { rough: 0.88 }, parts: (k) => { const b = (i) => k.Y(i) - k.hip + 0.012 - 0.03 * clamp01((0.01 - k.Z(i)) / 0.07); return [[0x5f83ad, not(b)], [0x56799f, b]]; } }); turnUp(c, 'thigh', 0.285, 0.362, 0xa9c0d8, 0.031); button(c, 0, c.real.J.hips[1] + 0.005, 0xc9a66a, 0.009, 0.02); }, 'f', { fab: 0.1, pal: 'denim' }],
+  pleated: ['Pleated Mini Skirt', 240, [0x232f55, 0x1b2444], (c) => { under(c, 0x232f55); skirt(c, { to: 0.42, flare: 0.075, pleats: 26, amp: 0.011, col: 0x232f55, belt: 0x1b2444, rough: 0.78 }); }, 'f'],
+  denimskirt: ['Denim Mini Skirt', 260, [0x5f83ad, STITCH], (c) => { under(c, 0x5f83ad, 0.14); skirt(c, { to: 0.39, flare: 0.016, amp: 0.003, col: 0x5f83ad, belt: 0x56799f, lining: 0x8fa9c6, fab: 0.1, rough: 0.88, rise: 0.048, band: 0.034 }); button(c, 0, c.real.J.hips[1] + 0.024, 0xc9a66a, 0.009, 0.02); }, 'f', { fab: 0.1, pal: 'denim' }],
+  skater: ['Flared Mini Skirt', 220, [0xc2302e, 0xa02624], (c) => { under(c, 0xc2302e); skirt(c, { to: 0.41, flare: 0.1, amp: 0.012, col: 0xc2302e, belt: 0xa02624, rough: 0.7 }); }, 'f'],
+  lowrise: ['Low-Rise Cuffed Shorts', 220, [0x5f83ad, 0xa9c0d8], (c) => { legs(c, 0.17, { rise: 0.022, back: 0.035, inf: 0.013, loose: 0.01, mat: { rough: 0.88 }, parts: (k) => { const b = (i) => k.Y(i) - k.hip + 0.012 - 0.03 * k.back(i, 0.07); return [[0x5f83ad, not(b)], [0x56799f, b]]; } }); turnUp(c, 'thigh', 0.285, 0.362, 0xa9c0d8, 0.031); button(c, 0, c.real.J.hips[1] + 0.005, 0xc9a66a, 0.009, 0.02); }, 'f', { fab: 0.1, pal: 'denim' }],
   jeans: ['Slim Jeans', 300, [0x2f4468, STITCH], (c) => { legs(c, 0.95, { rise: fem(c) ? 0.05 : 0.03, inf: 0.011, loose: 0.006, mat: { rough: 0.88 }, parts: (k) => { const b = (i) => k.Y(i) - k.hip - (fem(c) ? 0.018 : -0.002); return [[0x2f4468, not(b)], [0x2a3d5e, b]]; } }); if (!SHAFT[c.shoesId]) turnUp(c, 'shin', 0.82, 0.912, 0x8ca2bd, 0.03); button(c, 0, c.real.J.hips[1] + (fem(c) ? 0.032 : 0.012), 0xc9a66a, 0.009, 0.018); }, 0, { fab: 0.1, pal: 'denim' }],
   denimshort: ['Denim Shorts', 220, [0x5f83ad, 0xa9c0d8], (c) => { legs(c, 0.46, { inf: 0.014, loose: 0.02, mat: { rough: 0.88 }, parts: (k) => { const b = (i) => k.Y(i) - k.hip + 0.002; return [[0x5f83ad, not(b)], [0x56799f, b]]; } }); turnUp(c, 'thigh', 0.85, 0.95, 0xa9c0d8, 0.044); button(c, 0, c.real.J.hips[1] + 0.012, 0xc9a66a, 0.009, 0.02); }, 'm', { fab: 0.1, pal: 'denim' }],
   chino: ['Chino Shorts', 180, [0xcdb898, 0xb7a383], (c) => legs(c, 0.44, { inf: 0.013, loose: 0.018, mat: { rough: 0.82 }, parts: (k) => { const b = (i) => k.Y(i) - k.hip + 0.002; return [[0xcdb898, not(b)], [0xb7a383, b]]; } }), 'm'],

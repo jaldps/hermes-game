@@ -165,7 +165,7 @@ export function makeRealCtx(rig, def, colors) {
       for (const side of opts.side ? [opts.side] : arm ? ['L', 'R'] : ['LR']) {
         const both = side === 'LR', j = J[sg + side[0]], s = side === 'R' ? -1 : 1, oj = OJ[sg + side[0]], y0 = j[1] - to * M.L, y1 = from <= 0 && sg === "upperArm" ? 99 : j[1] - from * M.L;
         const un = (X, Y, Z) => [both && X < 0 ? -oj[0] + (X + j[0]) / M.k : oj[0] + (X - j[0]) / M.k, oj[1] + (Y - j[1]) * M.oL / M.L, oj[2] + (Z - j[2]) / M.k];
-        garment([(i) => y(i) - y0, (i) => y1 - y(i), (i) => (arm ? (armS[i] - 0.4) * 0.12 : 0.05 - handW[i] - armW[i]), ...(both ? [] : [(i) => (s * x(i) > 0 ? 1 : -1)])],
+        garment([(i) => y(i) - y0, (i) => y1 - y(i), (i) => (arm ? (armS[i] - 0.33) * 0.12 : 0.05 - handW[i] - armW[i]), ...(both ? [] : [(i) => (s * x(i) > 0 ? 1 : -1)])],
           (i) => inf * 0.6 + (arm ? 1 : Math.min(1, Math.max(0, (Math.abs(x(i)) - 0.012) / 0.05))) * (opts.flare ? opts.flare * 0.8 * (j[1] - from * M.L - y(i)) / ((to - from) * M.L) : 0), wrapCol(color, un), { ...opts, flare: undefined });
       }
     },
@@ -215,7 +215,8 @@ export function buildSkin(ctx) {
   for (let t = 0; t < TRI.length; t += 3) if (!(covered[TRI[t]] && covered[TRI[t + 1]] && covered[TRI[t + 2]])) idx.push(TRI[t], TRI[t + 1], TRI[t + 2]);
   const fx = new Float32Array(N * 2), sw = new Float32Array(N * 4), out = new Float32Array(N); for (let i = 0; i < N * 4; i++) sw[i] = SW[i] / 255;
   for (let i = 0; i < N; i++) { fx[i * 2] = KIND[i]; fx[i * 2 + 1] = LIP[i] / 255; out[i] = KIND[i] === 1 ? 1 : 0; }
-  rig.addSkinned({ pos: R.P.slice(), nor: R.N.slice(), idx, si: SI, sw, src: ctx.track === 'all' ? Array.from({ length: N }, (_, i) => [[i, 1]]) : null }, C.skin, { rough: 0.5, fx, out });
+  const skin = R.P.slice(); if (ctx.sunk) for (let i = 0; i < N; i++) if (ctx.sunk[i]) for (let c = 0; c < 3; c++) skin[i * 3 + c] -= R.N[i * 3 + c] * ctx.sunk[i];
+  rig.addSkinned({ pos: skin, nor: R.N.slice(), idx, si: SI, sw, src: ctx.track === 'all' ? Array.from({ length: N }, (_, i) => [[i, 1]]) : null }, C.skin, { rough: 0.5, fx, out });
 }
 /** Bind-space corner of the mouth (left side): anchor of the smile in the character shader. */
 export function mouthOf(id) { const { P } = bodyOf(id); let c = [0, 0, 0]; for (let i = 0; i < N; i++) if (LIP[i] > 120 && P[i * 3] > c[0]) c = [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]; return c; }

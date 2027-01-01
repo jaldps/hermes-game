@@ -34,8 +34,13 @@ function hang(d, seat, [gap, fall], J) {
     for (let j = i * 4; j < i * 4 + 4; j++) { if (!d.sw[j]) free = j; else if (d.si[j] === BI.hips) h = j; else if (d.si[j] === BI.thighL || d.si[j] === BI.thighR) m += d.sw[j] * k; }
     if (h < 0) h = free; if (h < 0 || !m) continue; for (let j = i * 4; j < i * 4 + 4; j++) if (d.sw[j] && (d.si[j] === BI.thighL || d.si[j] === BI.thighR)) d.sw[j] *= 1 - k; d.si[h] = BI.hips; d.sw[h] += m;
   }
+  const arm = (i) => [0, 1, 2, 3].some((j) => d.sw[i * 4 + j] > 0.05 && ARM.has(d.si[i * 4 + j]));
+  if (fall) {   // the hem of a top runs level across the back, at its lowest point
+    const H = [...new Set(inner.values())].filter((o) => !arm(o) && d.pos[o * 3 + 1] < J.hips[1] + 0.03 && d.pos[o * 3 + 1] > seat.fork && d.pos[o * 3 + 2] < -0.03), ys = H.map((o) => d.pos[o * 3 + 1]).sort((a, b) => a - b), y = ys[Math.floor(ys.length * 0.15)];
+    for (const o of H) { const q = o * 3, e = ease((-d.pos[q + 2] - 0.03) / 0.05), w = seat.width(y) + gap; d.pos[q + 1] += (y - d.pos[q + 1]) * e; if (Math.abs(d.pos[q]) < w * 0.97) { const to = Math.min(to0(Math.abs(d.pos[q]), y, w), Math.max(d.pos[q + 2], to0(0, y, w))); dz.set(o, (dz.get(o) ?? 0) + to - d.pos[q + 2]); d.pos[q + 2] = to; } }
+  }
   for (const [i, o] of inner) {   // the turned-in edge goes along with the edge
-    if (dz.has(o)) d.pos[i * 3 + 2] += dz.get(o); for (let j = 0; j < 4; j++) { d.si[i * 4 + j] = d.si[o * 4 + j]; d.sw[i * 4 + j] = d.sw[o * 4 + j]; }
+    if (dz.has(o)) d.pos[i * 3 + 2] += dz.get(o); if (!arm(o) && d.pos[o * 3 + 1] < seat.top && d.pos[o * 3 + 1] > seat.fork && d.pos[o * 3 + 2] < -0.02) { d.pos[i * 3 + 1] = d.pos[o * 3 + 1] + 0.003; d.pos[i * 3 + 2] = Math.max(d.pos[i * 3 + 2], d.pos[o * 3 + 2] + 0.004); } for (let j = 0; j < 4; j++) { d.si[i * 4 + j] = d.si[o * 4 + j]; d.sw[i * 4 + j] = d.sw[o * 4 + j]; }
   }
   return moved;
 }
@@ -140,8 +145,8 @@ export function buildRider(look, slot = 'p', o = {}) {
   const cut = g === 'f' ? id : cutBody(), cr = new RideRig(realProps({ ...def, id: cut })), cx = makeRealCtx(cr, { ...def, id: cut }, colors); cx.track = true; cr.exact = true;
   cx.shoesId = shoes.id; cx.bare = BARE.has(top.id); cx.longLegs = LONG[bottom.id]; if (g === 'f') { cr.seat = seatOf(real); if (BARE.has(top.id)) cr.seat = { ...cr.seat, full: cr.seat.top, top: real.J.hips[1] + 0.04 }; }   // with a bare midriff the waistband lies on the skin
   const wear = (p, slot) => { cr.dye = dyeOf(p, look.dye?.[slot] | 0); cr.fab = p.fab; p.build(cx); };
-  cr.lay = [0.013, 0]; wear(bottom, 'bottom'); if (cr.seat?.full) cr.seat.top = cr.seat.full; cr.lay = [0.03, 1]; wear(top, 'top'); cr.seat = null; wear(shoes, 'shoes');
-  rig.hems = []; rig.eyeY = real.J.eyeL[1]; rig.parts.push(...transfer(cr.parts, cx.real, real, g === 'f', rig.hems)); ctx.covered.set(cx.covered);
+  cr.lay = [cx.bare ? 0.013 : 0.006, 0]; wear(bottom, 'bottom'); if (cr.seat?.full) cr.seat.top = cr.seat.full; cr.lay = [0.034, 1]; wear(top, 'top'); cr.seat = null; wear(shoes, 'shoes');
+  rig.hems = []; rig.eyeY = real.J.eyeL[1]; rig.parts.push(...transfer(cr.parts, cx.real, real, g === 'f', rig.hems)); ctx.covered.set(cx.covered); ctx.sunk = cx.sunk;
   buildStyle(ctx, g, look.hair, { len: real.s.hairL, vol: real.s.hairV }); buildSkin(ctx);
   const mat = riderMaterial({ eye: real.J.eyeL, mouth: mouthOf(id), iris: colors.eyes, lip: LIPS[look.lips] ?? colors.lips, paint: LIPS[look.lips] !== undefined, eyeK: real.look.eye, browY: real.look.brow, hair: colors.hair, brow: colors.brow ?? colors.hair, shadow: colors.shadow, fem: g === 'f', J: real.J, stubble: colors.stubble ? 0.4 : 0, photo: who.photo ? who.id : null, brows: who.photo === 2, dark: lum(colors.skin) < 0.32, style: ctx.style });
   const parts = rig.build(mat); parts.fingers = knuckles(parts, real.J); return new Rider(parts, real, colors.platform, g, o);
