@@ -1,6 +1,6 @@
 // One race: rules, contact between bikes, positions, checkpoints and finish. No drawing in here.
 import { Racer } from './racer.js';
-import { RIVALS, GOALS, LEVEL, TUNE } from './config.js';
+import { RIVALS, GOALS, LEVEL, TUNE, PACK, CP_PAY } from './config.js';
 import { clamp, rand } from './rng.js';
 import { stepFight, strike, would, nearest, angry, WEAPONS } from './fight.js';
 import { Traffic } from './traffic.js';
@@ -32,8 +32,8 @@ export class Race {
   get all() { return this.cop?.on ? [...this.racers, this.cop] : this.racers; }
   reset() {
     this.go = false; this.count = 3; this.time = 0; this.clock = 0; this.over = false; this.overT = 0; this.finished = []; this.cp = 0; this.order = this.racers.slice(); this.stats = { tricks: 0, air: 0, bumps: 0, hops: 0, downs: 0, berms: 0, pops: 0, drifts: 0, boosts: 0, close: 0, smooth: 0, passes: 0, hits: 0, grabs: 0, escapes: 0, copDowns: 0 };
-    this.taken = new Uint8Array(this.items.length); this.itemI = 0; this.score = 0; this.mult = 1; this.multT = 0; this.passed = [0, 0, 0]; this.goalDone = false; this.knocked = false; this.busted = false; this.bust = 0; this.heat = 0; this.turn = 0; this.near = null; this.nearT = 0; this.nearQ = 0; this.copT = 0; this.copGone = false; this.spread = false; this.traffic?.reset(); for (const r of this.racers) r.slamT = 0; if (this.cop) { this.cop.reset(this.T.start, 0); this.cop.on = false; } this.told = false;
-    this.racers.forEach((r, i) => { r.reset(this.T.start, GRID[i]); r.power = r === this.player ? this.power0 : 1; r.itemI = 0; if (r !== this.player && this.mode !== 'show' && rand() < r.char.armed * (0.5 + this.level * 0.1)) { const id = Object.keys(WEAPONS)[Math.floor(rand() * 3)]; r.weapon = { id, uses: WEAPONS[id].uses }; } r.pace = 1; r.draft = 0; r.events.length = 0; r.prevPhi = null; r.lean = 0; r.rag = null; });
+    this.taken = new Uint8Array(this.items.length); this.itemI = 0; this.score = 0; this.mult = 1; this.multT = 0; this.passed = [0, 0, 0]; this.goalDone = false; this.knocked = false; this.busted = false; this.bust = 0; this.heat = 0; this.turn = 0; this.near = null; this.nearT = 0; this.nearQ = 0; this.copT = 0; this.copGone = false; this.purse = 0; this.cpFalls = 0; this.copLuck = this.goal.get(this) === 0 && this.goal.only ? 1 : rand() < 0.12 ? 1 : 0; this.spread = false; this.traffic?.reset(); for (const r of this.racers) r.slamT = 0; if (this.cop) { this.cop.reset(this.T.start, 0); this.cop.on = false; } this.told = false;
+    const lead = 2 + Math.floor(rand() * 3); this.racers.forEach((r, i) => { r.reset(this.T.start, GRID[i]); r.front = i === 1 || i === lead; r.form = (r.front ? 1 : PACK.slower) * (0.4 + 0.6 * r.skill) * (1 + (rand() - 0.5) * PACK.form); r.power = r === this.player ? this.power0 : 1; r.itemI = 0; if (r !== this.player && this.mode !== 'show' && rand() < r.char.armed * (0.5 + this.level * 0.1)) { const id = Object.keys(WEAPONS)[Math.floor(rand() * 3)]; r.weapon = { id, uses: WEAPONS[id].uses }; } r.pace = 1; r.draft = 0; r.events.length = 0; r.prevPhi = null; r.lean = 0; r.rag = null; });
   }
   get place() { return this.order.indexOf(this.player) + 1; }
   tick(dt, input) {
@@ -55,7 +55,7 @@ export class Race {
       while (r.events.length) { const e = r.events.shift(); if (r === p) this.credit(e); this.on(e.t, e, r); }
       if (!r.finished && r.s >= this.T.finish) { r.finished = true; r.finishTime = this.clock; this.finished.push(r); if (r === p) { this.over = true; } }
       if (this.mode === 'out' && this.go && !this.over) for (let j = 0; j < this.T.cps.length; j++) if (sp < this.T.cps[j] && r.s >= this.T.cps[j] && r.lastCp !== j) { r.lastCp = j; this.passed[j]++; this.knock(j); }
-      if (r === p && this.cp < this.T.cps.length && sp < this.T.cps[this.cp] && r.s >= this.T.cps[this.cp]) { this.cp++; p.hp = Math.min(100, p.hp + 40); this.on('checkpoint', this.cp); }
+      if (r === p && this.cp < this.T.cps.length && sp < this.T.cps[this.cp] && r.s >= this.T.cps[this.cp]) { this.cp++; p.hp = Math.min(100, p.hp + 40); this.split(p); }
     }
     if (this.go) { this.mate(dt); stepFight(this.all, this, dt); this.contact(); this.collect(dt); }
     if (!this.goalDone && this.go && !p.dnf && this.goal.test(this, p)) { this.goalDone = true; this.on('goal', this.goal); }
@@ -63,6 +63,10 @@ export class Race {
     if (this.over && !this.told) { this.told = true; this.on('finish', this.place); }
     if (p.dnf && !this.over) { this.over = true; this.told = true; this.on('wrecked'); }
     if (this.over) this.overT += dt;
+  }
+  /** a checkpoint pays for the place held there, and a stretch without a fall fills one nitro: riding well counts all along the road, not only at the end */
+  split(p) {
+    const place = this.place, pay = this.mode === 'race' ? CP_PAY[place - 1] ?? 0 : 0, clean = p.crashes === this.cpFalls; this.cpFalls = p.crashes; this.purse += pay; if (clean) p.gain(1, true); this.on('checkpoint', { cp: this.cp, place, pay, clean }, p);
   }
   /** points and counters for what the player does; a combo grows while things keep happening */
   credit(e) {
@@ -98,42 +102,47 @@ export class Race {
     const n = this.near; if (n && (n.crashT > 0 || n.out || n.finished || p.crashT > 0 || this.nearT <= 0)) { this.near = null; this.nearQ = 0.3 + rand() * 0.5; this.last = n; }
     if (this.near || (this.nearQ -= dt) > 0 || p.crashT > 0) return;
     let best = null, m = 1e9; for (const r of this.racers) { if (r === p || r.out || r.crashT > 0 || r.finished || (r.foe && r.foe !== p)) continue; const d = Math.abs(r.s - p.s) + (r === this.last ? 45 : 0) - (r.char.temper === 'racer' ? 0 : 12) - (r.foe === p ? 60 : 0); if (d < m) { m = d; best = r; } }
-    if (best && Math.abs(best.s - p.s) < 90) { this.near = best; this.nearT = 9 + rand() * 5; }
+    if (best && best.s - p.s > -60 && best.s - p.s < (best.front ? 14 : 40) && this.T.finish - p.s > PACK.end) { this.near = best; this.nearT = 9 + rand() * 5; }
   }
-  /** Rivals ride by the same rules as the player, but as a pack: each has a place around the player that it drifts back to, a little ahead or a little behind. Getting too far away in front they ease off and wait, too far behind they push.
-   *  How good they are (course, level, rider) decides where in the pack they sit and what they have left for the last stretch, where the waiting stops. */
+  /** Rivals ride their own race. Each has its own pace, so a gap is real: what a fall or a slow stretch costs has to be won back on the road.
+   *  Two ride at the front and two chase. Only so much is evened out: one that gets away eases off a little (a lot once it would be out of sight), one that drops back pushes a little, and in the last stretch nobody waits. */
   setPace(r, dt = 1 / 60) {
-    const p = this.player, base = this.course.pace * LEVEL.pace(this.level) * (0.4 + 0.6 * r.skill), gap = r.s - p.s, end = this.T.finish - Math.max(p.s, r.s) < 420, i = r.idx, mine = this.near === r || r.foe === p;
+    const p = this.player, B = PACK, base = this.course.pace * LEVEL.pace(this.level) * r.form, gap = r.s - p.s, end = this.T.finish - Math.max(p.s, r.s) < B.end, mine = r.foe === p || this.near === r;
     let f = 1; if (this.mode !== 'show' && !p.finished) {
-      const place = mine ? 0 : [0, 16, 6, -8, 27][i] + (this.level - 4) * 2.7 + 7 * Math.sin(this.clock * (0.17 + i * 0.03) + i * 2.1), e = gap - place;
-      f = e > 0 ? 1 - Math.min(0.55, e * (end ? 0.004 : 0.011)) : 1 + Math.min(0.42, -e * 0.012);
-      if (p.crashT > 0 && gap > -12) f = Math.min(f, gap > 14 ? 0.3 : 0.45);   // they look back and wait
+      const hi = r.front ? B.hi + this.level * B.hiL : B.chase, far = r.front ? B.far : B.farChase, k = end ? 0.3 : 1, help = 1 + Math.max(0, 4 - this.level) * 0.15;   // the first levels wait a little more for a beginner
+      if (gap > hi) f = 1 - k * help * Math.min(B.ease, (gap - hi) * B.easeK) - (gap > far ? Math.min(0.17, (gap - far) * 0.002) : 0);
+      else if (gap < (r.front ? B.lo : B.loChase)) f = 1 + k * Math.min(B.push, ((r.front ? B.lo : B.loChase) - gap) * B.pushK);
+      if (p.crashT > 0 && gap > -5) f *= end ? B.waitEnd : B.wait;   // they look back, and ride on
     }
     let ahead = 1e9; for (const o of this.racers) if (o !== r && !o.out && !o.dnf && o.s > r.s) ahead = Math.min(ahead, o.s - r.s);
     r.effort += ((ahead < 60 ? 0.6 : 0) - r.effort) * Math.min(1, dt * 0.8); r.pace = base * f; r.push = Math.max(1, f);
-    if (mine && p.crashT <= 0 && gap < 6 && gap > -60) { r.pace = Math.max(r.pace, (p.v + clamp(-gap * 0.9, -5, 16)) / TUNE.top); r.push = Math.max(r.push, 1.3); }   // the one alongside keeps up
+    if (mine && p.crashT <= 0 && gap < 6 && gap > -45 && (!end || r.foe === p)) { r.pace = Math.max(r.pace, Math.min(r.pace * 1.16, (p.v + clamp(-gap * 0.5, -5, 9)) / TUNE.top)); r.push = Math.max(r.push, 1.15); }   // the one alongside keeps up
   }
+  /** the calm air behind another bike, and behind a car or a lorry even more so; pulling out of it after a while gives a push */
   slipstream(r, dt) {
-    let d = 0; for (const o of this.racers) { if (o.out) continue; const g = o.s - r.s; if (o !== r && g > 1.8 && g < 16 && Math.abs(o.u - r.u) < 1 && r.v > 15 && !r.air) d = 1; }
-    r.draft += (d - r.draft) * Math.min(1, dt * 2.5);
-    if (d) { r.power = Math.min(5, r.power + dt * 0.08); }
+    let d = 0; if (r.v > 15 && !r.air && r.crashT <= 0) {
+      for (const o of this.racers) { if (o === r || o.out || o.crashT > 0) continue; const g = o.s - r.s; if (g > 1.8 && g < 16 && Math.abs(o.u - r.u) < 1) d = 1; }
+      if (this.traffic) for (const c of this.traffic.cars) if (c.on && c.dir > 0) { const g = c.s - c.len / 2 - r.s; if (g > 1 && g < 10 + c.h * 5 && Math.abs(c.u - r.u) < c.w * 0.5) d = 1; }
+    }
+    r.draft += (d - r.draft) * Math.min(1, dt * (d ? 2.5 : 1.4)); if (d) { r.towT = (r.towT || 0) + dt; r.power = Math.min(5, r.power + dt * 0.12); }
+    else if (r.towT) { if (r.towT > 0.9 && r.crashT <= 0 && !r.air && !r.braking) { r.v += TUNE.sling; if (r === this.player) this.on('slingshot', {}, r); } r.towT = 0; }
     if (r === this.player) { const on = r.draft > 0.7; if (on && !this.drafting) this.on('draft'); if (on || r.draft < 0.2) this.drafting = on; }
   }
   /** cars: hitting one throws you off, brushing past one pays */
   cars(r, dt) {
     if (r.crashT > 0 || r.finished) return; const h = r.ghostT > 0 ? null : this.traffic.hit(r);
-    if (h) {   // a clip on the corner or a slow nudge only shakes the bike; square on is a fall
+    if (h) { if (r === this.player) this.heat += 0.5;   // a clip on the corner or a slow nudge only shakes the bike; square on is a fall
       const du = r.u - h.u, side = Math.sign(du) || 1, closing = r.v - h.dir * h.v, over = h.w / 2 + 0.3 - Math.abs(du);
       if (closing < 9 || over < 0.5 || Math.abs(h.s - r.s) < h.len / 2 - 0.4) { r.u = h.u + side * (h.w / 2 + 0.34); r.v = Math.max(6, r.v * (closing < 9 ? 0.9 : 0.8)); r.shove = side * 2.5; r.wob = Math.max(r.wob, 0.45); r.ghostT = 0.35; h.passed = true; r.events.push({ t: 'scrape' }); } else r.crash('car');
       return;
     }
     if (r === this.player && r.v > 20 && !r.air) for (const c of this.traffic.cars) if (c.on && !c.passed && Math.abs(c.s - r.s) < 2.2) { const g = Math.abs(c.u - r.u) - c.w / 2 - 0.24; if (g > 0 && g < 0.9) { c.passed = true; r.gain(0.5); this.credit({ t: 'close' }); this.on('close', { car: true }, r); } }
   }
-  /** the patrol: comes when there has been trouble, sticks to the player, and wins if they stand still or let themselves be held */
+  /** the patrol: comes when there has been trouble (hits, rivals knocked off, cars clipped), otherwise only now and then, sticks to the player, and wins if they stand still or let themselves be held */
   patrol(dt) {
     const c = this.cop, p = this.player; if (this.over || p.finished) { if (c.on && !this.busted) c.on = false; this.bust = 0; return; }
-    if (!c.on) { if (this.copGone || p.crashT > 0 || p.s < 600 || p.s > this.T.finish - 700) return; const f = p.s / this.T.finish; if (this.heat >= 4 || (f > 0.35 && this.heat >= 1.5) || f > 0.62) { c.reset(Math.max(20, p.s - 50), p.u * 0.5); c.on = true; c.v = p.v; c.power = 1; c.foe = p; c.foeT = 1e9; this.copT = 0; this.on('patrol', {}, c); } return; }
-    this.copT += dt; c.foe = p; c.foeT = 9; c.effort = 0; const gap = p.s - c.s; c.pace = this.course.pace * (gap > 45 ? 1.04 : gap > 4 ? 1.12 : 0.98) * (p.crashT > 0 ? 0.6 : 1);
+    if (!c.on) { if (this.copGone || p.crashT > 0 || p.s < 600 || p.s > this.T.finish - 700) return; const f = p.s / this.T.finish; this.heat = Math.max(0, this.heat - dt * 0.05); if (this.heat >= 5 || (f > 0.35 && this.heat >= 2.5) || (this.copLuck && f > 0.6)) { c.reset(Math.max(20, p.s - 50), p.u * 0.5); c.on = true; c.v = p.v; c.power = 1; c.foe = p; c.foeT = 1e9; this.copT = 0; this.on('patrol', {}, c); } return; }
+    this.copT += dt; c.foe = p; c.foeT = 9; c.effort = 0; const gap = p.s - c.s; c.pace = this.course.pace * (gap > 45 ? 1.1 : gap > 4 ? 1.13 : 0.98) * (p.crashT > 0 ? 0.6 : 1);
     c.step(dt, c.think(dt, this, p), this); c.power = Math.max(c.power, gap > 30 ? 1 : 0); this.cars(c, dt); while (c.events.length) { const e = c.events.shift(); if (e.t !== 'place') this.on(e.t, e, c); }
     const px = p.crashT > 0 && p.rag ? p.rag.sCrash : p.s, ds = Math.abs(px - c.s), beside = c.crashT <= 0 && c.stun <= 0 && ds < 2 && Math.abs(p.u - c.u) < 1.75, still = c.crashT <= 0 && ds < 9 && (p.crashT > 0 || p.v < 8);
     this.bust = clamp(this.bust + (still ? 0.35 : beside ? 0.15 + 0.03 * this.level : -0.5) * dt, 0, 1); c.grabbing = beside && p.crashT <= 0 ? Math.sign(p.u - c.u) || 1 : 0;

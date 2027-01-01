@@ -1,7 +1,7 @@
 // Ridgeline: joins the course, the race rules, camera, effects, sound and interface.
 import { setOrientation, vibrate as buzz, goHome, onBack, onPauseResume, params } from '../../shared/platform.js';
 import * as THREE from 'three';
-import { bioOf, COURSES, PAINTS, UP_COST, UP_MAX, GOALS, MODES, SHOW, SPONSORS, LEVEL, DEAL_MAX, dealOf, COSTS } from './config.js';
+import { bioOf, COURSES, PAINTS, UP_COST, UP_MAX, GOALS, MODES, SHOW, SPONSORS, LEVEL, DEAL_MAX, dealOf, COSTS, POS_NAMES } from './config.js';
 import { clamp, damp, seedRng } from './rng.js';
 import { buildTrack, lerpArr } from './track.js';
 import { initTerrain, makeTerrainMaterial, makeTrailMaterial, buildTerrain, buildTrail, clearOccluders, U } from './terrain.js';
@@ -115,7 +115,7 @@ function pauseOff() { UI.show(null); if (mode !== 'play') { UI.show('menu'); ret
 const won = () => !race.player.dnf && !race.knocked && (race.mode === 'show' ? race.score >= SHOW.map((n) => Math.round(n * COURSES[built].len / 1e4) * 10)[2] : race.place === 1 && !race.busted);
 function results(wrecked) {
   const c = COURSES[built], p = race.player, place = race.place, show = race.mode === 'show', out = race.knocked, bust = race.busted, road = !!race.traffic, need = SHOW.map((n) => Math.round(n * c.len / 1e4) * 10), st = wrecked || out || bust ? 0 : show ? need.filter((n) => race.score >= n).length : Math.max(0, 4 - place), nextOpen = sel + 1 < COURSES.length && open(sel + 1);
-  const prize = Math.round((wrecked || out || bust ? 20 + race.cp * 10 : show ? [40, 120, 200, 300][st] : [300, 210, 150, 90, 60][place - 1]) * (sponsor()?.prize ?? 1)), dl = payDeal(), goalPay = race.goalDone ? race.goal.pay : 0, coins = prize + race.stats.hops * 10 + race.stats.tricks * 8 + race.stats.downs * (road ? COSTS.down : 25) + goalPay + (dl?.paid ?? 0), cost = road ? Math.min(S.coins + coins, p.crashes * COSTS.crash + (bust ? COSTS.bust : 0)) : 0;
+  const prize = Math.round((wrecked || out || bust ? 20 + race.cp * 10 : show ? [40, 120, 200, 300][st] : [300, 210, 150, 90, 60][place - 1]) * (sponsor()?.prize ?? 1)), dl = payDeal(), goalPay = race.goalDone ? race.goal.pay : 0, coins = prize + race.stats.hops * 10 + race.stats.tricks * 8 + race.stats.downs * (road ? COSTS.down : 25) + (wrecked || out || bust ? 0 : race.purse) + goalPay + (dl?.paid ?? 0), cost = road ? Math.min(S.coins + coins, p.crashes * COSTS.crash + (bust ? COSTS.bust : 0)) : 0;
   const record = !wrecked && !bust && race.mode === 'race' && (!S.best[c.id] || p.finishTime < S.best[c.id]); if (record) S.best[c.id] = p.finishTime;
   const book = race.mode === 'race' ? S.stars : (S.medals[race.mode] ??= {}); book[c.id] = Math.max(book[c.id] | 0, st); S.coins += coins - cost; S.races++; if (race.stats.drifts || S.tutorial && lesson > LESSON.length - 1) S.driftTip = true; S.tutorial = true; S.res = R.prScale;
   // the rivals of the next race are matched to how this one went, and that is said out loud; nothing changes in the middle of a race
@@ -158,7 +158,7 @@ function on(t, e, r) {
   const me = r === race?.player;
   if (t === 'count') { UI.count(String(e)); A.sfx('count'); } else if (t === 'go') { UI.count('GO!'); A.sfx('go'); if (!Q.auto) vibrate(25); }
   else if (t === 'place') { UI.pop(e.to < e.from ? (e.close ? `Passed ${e.name}` : 'Overtake!') : e.name ? `${e.name} got past` : 'Passed', e.to < e.from && e.close ? '+ Nitro' : '', e.to < e.from ? '#7dffa8' : '#ff9d8f'); A.sfx(e.to < e.from ? 'up' : 'down'); }
-  else if (t === 'checkpoint') { UI.pop('Checkpoint', 'Motorcycle repaired'); A.sfx('checkpoint'); } else if (t === 'draft') { UI.pop('Slipstream', '', '#9fdcff'); A.sfx('draft'); }
+  else if (t === 'checkpoint') { UI.pop(race.mode === 'race' ? `Checkpoint: ${POS_NAMES[e.place - 1].toLowerCase()}` : 'Checkpoint', [e.pay && `+${e.pay} prize`, e.clean && '+1 Nitro'].filter(Boolean).join(' · ') || 'Motorcycle repaired', e.place === 1 ? '#ffc933' : '#fff'); A.sfx('checkpoint'); } else if (t === 'slingshot') { UI.pop('Slingshot', '+ Speed', '#9fdcff'); A.sfx('whoosh'); } else if (t === 'draft') { UI.pop('Slipstream', '', '#9fdcff'); A.sfx('draft'); }
   else if (t === 'bolt') { UI.pop('Energy', '+1 Nitro', '#7fe6ff'); A.sfx('draft'); }
   else if (t === 'goal') { UI.pop('Goal done!', `+${e.pay} prize`, '#7dffa8'); A.sfx('checkpoint'); UI.goal(race); } else if (t === 'takedown') { UI.pop('Knocked off!', `${e.name} is down`, '#ffc933'); A.sfx('trick'); Cam.shake(0.5); if (!Q.auto) vibrate(50); }
   else if (t === 'out') { UI.pop(`${e.name} is out`, '', '#ff9d8f'); A.sfx('up'); } else if (t === 'knocked') { UI.hint(null); UI.turn(0); A.sfx('down'); }
@@ -177,7 +177,7 @@ function on(t, e, r) {
   else if (t === 'smooth') { UI.pop('Smooth landing', '+ Speed', '#7dffa8'); A.sfx('pop'); } else if (t === 'close') { UI.pop(e.car ? 'Between cars' : 'Close call', '+ Nitro', '#9fdcff'); A.sfx(e.car ? 'whoosh' : 'hop'); if (!Q.auto) vibrate(12); }
   else if (t === 'drift') A.sfx('trickStart'); else if (t === 'sling') { UI.pop('Drift!', '+ Speed', '#7dffa8'); A.sfx('pop'); Cam.shake(0.12); }
   else if (t === 'scrape') { A.sfx('wall'); Cam.shake(0.45); Fx.burst(p0().world, HITC, 8, 3, true); if (!Q.auto) vibrate(30); } else if (t === 'barrel') { A.sfx('bump'); Cam.shake(0.5); Fx.burst(p0().world, HITC, 10, 3.5, true); if (!Q.auto) vibrate(40); }
-  else if (t === 'boost') { A.sfx('boost'); if (!Q.auto) vibrate(30); } else if (t === 'trick') { UI.pop(e.name, '+ Nitro', '#ffc933'); A.sfx('trick'); } else if (t === 'pop') { UI.pop('Perfect jump', '+ Height', '#7dffa8'); A.sfx('pop'); } else if (t === 'over') { UI.pop('Clean hop', '+ Nitro', '#7dffa8'); A.sfx('pop'); } else if (t === 'berm') { UI.pop('Berm!', '+ Speed', '#7dffa8'); A.sfx('pop'); } else if (t === 'hop' || t === 'trickStart') A.sfx(t); else if (t === 'tape' || t === 'wall' || t === 'rail' || t === 'edge') { A.sfx('wall'); Cam.shake(0.3); }
+  else if (t === 'boost') { A.sfx('boost'); if (!Q.auto) vibrate(30); } else if (t === 'trick') { UI.pop(e.name, '+ Nitro', '#ffc933'); A.sfx('trick'); } else if (t === 'pop') { UI.pop('Perfect jump', '+ Height', '#7dffa8'); A.sfx('pop'); } else if (t === 'over') { UI.pop('Clean hop', '+ Nitro', '#7dffa8'); A.sfx('pop'); } else if (t === 'berm') { UI.pop('Berm!', '+ Speed', '#7dffa8'); A.sfx('pop'); } else if (t === 'hop' || t === 'trickStart') A.sfx(t); else if (t === 'wall') { A.sfx('wall'); Cam.shake(0.4); Fx.burst(p0().world, HITC, 8, 3, true); UI.pop('Mind the wall', '- Speed', '#ff9d8f'); if (!Q.auto) vibrate(25); } else if (t === 'tape' || t === 'rail' || t === 'edge') { A.sfx('wall'); Cam.shake(0.3); }
 }
 
 // ------------------------------------------------------------------ first race lesson, taught when each thing matters
@@ -210,10 +210,12 @@ function tick(dt) {
   cars?.update(); if (race.cop) { const c = race.cop, near = c.on && c.crashT <= 0; if (!c.on) c.out = true; else c.out = false; lamp.material.color.setHex(Math.floor(clock * 7) % 2 ? 0xff2a3a : 0x2f6bff); lamp.scale.setScalar(1 + 0.5 * Math.abs(Math.sin(clock * 22))); if (near && mode === 'play' && (sirenT -= dt) <= 0) { sirenT = 0.62; A.sfx('siren', clamp(1 - Math.abs(p.s - c.s) / 60, 0.1, 1)); } }
   for (const r of race.cop ? [...race.racers, race.cop] : race.racers) { if (r.out) { r.bikeRoot.visible = r.riderRoot.visible = false; continue; } r.pose(dt, clock); const cd = R.camera.position.distanceToSquared(r.world); r.rider.setLod(r.isPlayer ? 1 : cd < 16 && !low ? 1 : 2); if (!r.isPlayer) { const d = p.s - r.s; r.setFade(mode === 'play' && d > (r.foe === p || r.cop ? 2.1 : 1.6) && d < 9 && Math.abs(r.u - p.u) < 1.5 ? 0.18 : 1); if (mode === 'play' && R.camera.position.distanceToSquared(r.world) < 9) r.bikeRoot.visible = r.riderRoot.visible = false; } if (r.v > 5 && !r.air && r.crashT <= 0 && near(r) && Math.random() < dt * (r.isPlayer ? 26 : 12) * (T.road && !r.offTrail ? 0.3 : 1) * (0.4 + (r.drifting ? 2.2 : 0) + r.skid * 1.6 + (r.braking ? 1 : 0) + (r.offTrail ? 0.8 : 0) + r.v / 70)) Fx.dust(r, dustCol, 1, 0.75 + r.skid * 0.5); }
   if (p.boostT > 0 && Math.random() < dt * 40) { const a = p.phi; Fx.emit(p.world.x - Math.sin(a) * 0.95 - Math.cos(a) * 0.23, p.world.y + 0.66, p.world.z - Math.cos(a) * 0.95 + Math.sin(a) * 0.23, Math.sin(a) * p.v * 0.8, 0.4, Math.cos(a) * p.v * 0.8, 0.3, 0.22, BOOST); }
-  if (mode === 'play') { pace(p); teach(dt); hudT -= dt; UI.hudUpdate(race); UI.fight(race, WEAPONS); UI.el('hud').classList.toggle('end', race.over); if (hudT <= 0) { hudT = 0.1; UI.mapUpdate(race); } A.ride(p, dt, race.all); if (race.over && race.overT > (p.dnf || race.busted ? 1.8 : won() ? 1.5 : 2.6)) results(p.dnf); } items?.update(race, clock);
+  if (mode === 'play') { pace(p); teach(dt); hudT -= dt; UI.hudUpdate(race); if (UI.fight(race, WEAPONS, above) && clock - rearT > 3) { rearT = clock; A.sfx('no'); } UI.el('hud').classList.toggle('end', race.over); if (hudT <= 0) { hudT = 0.1; UI.mapUpdate(race); } A.ride(p, dt, race.all); if (race.over && race.overT > (p.dnf || race.busted ? 1.8 : won() ? 1.5 : 2.6)) results(p.dnf); } items?.update(race, clock);
   R.fx.speed = damp(R.fx.speed, p.crashT > 0 ? 0 : clamp((p.v - 26) / 34, 0, 0.62) + (p.boostT > 0 ? 0.6 : 0), 6, dt); R.fx.blur = damp(R.fx.blur, p.boostT > 0 ? 1 : 0, 7, dt); R.fx.flash = 0;
 }
-let sirenT = 0, idleT = 0, fresh = false, freshN = 0; const stage = () => tab === 'body' || tab === 'wear';
+/** the spot over a rider's head, in screen pixels; null when it is behind the lens */
+const _ab = new THREE.Vector3(), above = (r) => { _ab.copy(r.world); _ab.y += 1.9; _ab.project(R.camera); return _ab.z < 1 ? [(_ab.x + 1) / 2 * innerWidth, (1 - _ab.y) / 2 * innerHeight] : null; };
+let rearT = -9, sirenT = 0, idleT = 0, fresh = false, freshN = 0; const stage = () => tab === 'body' || tab === 'wear';
 function endIntro() { intro = 0; UI.lineup(null); UI.count('3'); A.sfx('count'); Cam.snap(); }
 const BOOST = new THREE.Color('#ff9a2e'), focus = new THREE.Vector3();
 function draw(dt) {

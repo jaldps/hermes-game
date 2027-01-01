@@ -45,7 +45,7 @@ export class Racer {
     this.s = s; this.u = u; this.v = 0; this.psi = 0; this.y = trackY(this.T, s); this.vy = 0; this.air = false; this.airT = 0;
     this.crashT = 0; this.ghostT = 0; this.hp = 100; this.power = 0; this.boostT = 0; this.finished = false; this.finishTime = 0; this.dnf = false;
     this.cp = 0; this.trick = null; this.trickQueue = 0; this.tricks = 0; this.totalAir = 0; this.topSpeed = 0; this.crashes = 0; this.place = 1;
-    this.steerIn = 0; this.bar = 0; this.slide = 0; this.wob = 0; this.bermT = 0; this.out = false; this.lastCp = -1; this.braking = false; this.pedaling = false; this.jumpBuf = 0; this.lastTape = 0; this.offTrail = false; this.surfaceKind = 0; this.drifting = false; this.driftT = 0; this.driftA = 0; this.combo = 0; this.hopped = null;
+    this.steerIn = 0; this.bar = 0; this.slide = 0; this.wob = 0; this.bermT = 0; this.out = false; this.lastCp = -1; this.braking = false; this.pedaling = false; this.jumpBuf = 0; this.lastTape = this.rub = 0; this.offTrail = false; this.surfaceKind = 0; this.towT = 0; this.drifting = false; this.driftT = 0; this.driftA = 0; this.combo = 0; this.hopped = null;
     fresh(this); this.started = false; this.raceTime = 0; this.splits = []; this.heavy = 0; this.load = 1; this.flow = 0; this.kick = 0; this.effort = 0;
     this.ai = { kick: rand() < 0.65, err: 0, mistake: 0, kind: '', think: 0, plan: '', planT: 0, side: 0, cool: 1, grudge: 0 };
   }
@@ -70,7 +70,7 @@ export class Racer {
     if (this.crashT > 0) { if (input.jump && this.rag.t > 0.5 && !T.road) this.crashT = Math.min(this.crashT, dt); this.rag.hurry = !!(input.jump || input.boost); this.updateCrash(dt); return; }
     if (this.stun > 0) input = { ...input, steer: input.steer * 0.3, brake: false, boost: false };
     if (!race.go) { this.steerIn = 0; this.y = this.groundAt(this.s, this.u); return; }
-    if (this.ghostT > 0) this.ghostT -= dt;
+    if (this.ghostT > 0) this.ghostT -= dt; this.lastTape -= dt; this.rub = Math.max(0, this.rub - dt * 0.5);
     frameAt(T, this.s, _f);
     const k = _f.k, tw = _f.w * 0.5, bank = _f.bank;
     const grip = 1 + this.up.grip * 0.06;
@@ -89,7 +89,7 @@ export class Racer {
     // the rider leans in, the bike settles on a line across the trail: input asks for a sideways speed, not for a spin
     const sdot = this.v * Math.cos(this.psi) / (1 + k * this.u);
     this.bar = damp(this.bar, st, TUNE.leanK, dt); this.wob = Math.max(0, this.wob - dt * 0.5);
-    this.slide = damp(this.slide, this.air ? 0 : Math.sign(k) * clamp(over - 1, 0, 0.7) * TUNE.slide * (this.drifting ? 0.3 : 1), 4, dt);   // too fast for the corner: pushed to the outside
+    this.slide = damp(this.slide, this.air ? 0 : Math.sign(k) * (clamp(over - 1, 0, 0.7) + (T.road ? TUNE.carry * Math.min(1, over * over) : 0)) * TUNE.slide * (this.drifting ? 0.3 : 1), 4, dt);   // every corner carries the bike outward, so it has to be steered; too fast for it and it runs wide
     const latT = this.bar * this.latMax() + this.slide + (this.wob > 0.15 ? Math.sin(this.raceTime * 17) * this.wob * 1.6 : 0) + this.shove; this.raceTime += dt;
     this.psi = damp(this.psi, -Math.asin(clamp(latT / Math.max(this.v, 4), -0.7, 0.7)), this.air && this.airT > 0.25 ? 6 : TUNE.turnK, dt);
     // riding the banked outside of a corner without sliding carries speed and fills the boost bar
@@ -100,7 +100,7 @@ export class Racer {
     const gy0 = this.groundAt(this.s + 0.6, this.u), gy1 = this.groundAt(this.s - 0.6, this.u);
     const slope = (gy0 - gy1) / 1.2;
     const uPrev = this.u, sPrev = this.s;
-    const top = TUNE.top * this.pace * (1 + this.up.speed * 0.018) * (1 + this.draft * 0.05) * (1 + 0.04 * this.flow) * (this.boostT > 0 ? TUNE.boostV : 1);
+    const top = TUNE.top * this.pace * (1 + this.up.speed * 0.018) * (1 + this.draft * TUNE.tow) * (1 + 0.04 * this.flow) * (this.boostT > 0 ? TUNE.boostV : 1);
     let a = 0;
     this.offTrail = Math.abs(this.u) > tw + 0.35;
     this.pedaling = false;
@@ -121,7 +121,7 @@ export class Racer {
     // ---- boundaries ----
     const tapeU = tw + 1.25;
     if (race.tapeAt && race.tapeAt(this.s) && Math.abs(this.u) > tapeU) this.bounce(Math.sign(this.u) * tapeU, 0.92, 'tape');
-    if (race.walls && Math.abs(this.u) > tw - 0.15) this.bounce(Math.sign(this.u) * (tw - 0.15), 0.93, 'wall');
+    if (race.walls && Math.abs(this.u) > tw - 0.15 && this.scrapeWall(dt, Math.sign(this.u) * (tw - 0.15))) return;
     propOffset(T, this.s, this.u, _po);
     if (_po.wall > 0 && Math.abs(this.u) > _po.wall) this.bounce(Math.sign(this.u) * _po.wall, 0.9, 'rail');
     if (Math.abs(this.u) > tw + 1.9) this.bounce(Math.sign(this.u) * (tw + 1.9), 0.92, 'edge');
@@ -140,7 +140,7 @@ export class Racer {
         }
         const d = Math.hypot(ds, du);
         if (d < o.r + 0.32) {
-          if (o.hurdle) { if (this.barrel !== o) { this.barrel = o; this.v *= 0.72; this.wob = Math.max(this.wob, 0.5); this.kick = 5; this.events.push({ t: 'barrel', o }); } continue; }
+          if (o.hurdle) { if (this.barrel !== o) { const c = o.kind === 'cone'; this.barrel = o; this.v *= c ? 0.93 : 0.72; this.wob = Math.max(this.wob, c ? 0.3 : 0.5); this.kick = c ? 2 : 5; this.events.push({ t: 'barrel', o }); } continue; }
           if (this.v > 4.5 && this.ghostT <= 0) { this.crash(o.kind); return; }
           this.u -= Math.sign(du || 1) * (o.r + 0.33 - d); this.v *= 0.9;
         }
@@ -160,7 +160,7 @@ export class Racer {
       if (input.jump && race.go && !this.air) {
         const fi = T.FI[Math.floor(this.s)]; const f = fi >= 0 ? T.feats[fi] : null;
         let perfect = false, late = 0;   // the closer to the lip, the higher
-        if (f && f.lip !== undefined) { const dl = f.lip - this.s; const win = Math.max(3.2, this.v * 0.2); if (dl > -1 && dl < win && (f.type !== 'kicker' || Math.abs(this.u - f.u0) < f.half + 0.1)) { late = 1 - clamp(dl, 0, win) / win; perfect = dl < win * 0.6; } }
+        if (f && f.lip !== undefined) { const dl = f.lip - this.s; const win = Math.max(3.2, this.v * 0.2); if (dl > -1 && dl < win && ((f.type !== 'kicker' && f.type !== 'truck') || Math.abs(this.u - f.u0) < f.half + 0.1)) { late = 1 - clamp(dl, 0, win) / win; perfect = dl < win * 0.6; } }
         this.vy = Math.max(this.vy, late ? 0 : this.v * slope) + TUNE.hop + (late ? 0.6 + TUNE.pop * late : 0); // a hop is measured from the slope, only a ramp gives real height
         this.pumpT = 0.25;
         this.takeoff();
@@ -179,6 +179,13 @@ export class Racer {
   bounce(uLim, keep, kind) {
     this.u = uLim; this.psi = -this.psi * 0.3 + Math.sign(uLim) * 0.08; this.v *= keep;
     if (this.lastTape <= 0) { this.events.push({ t: kind }); this.lastTape = 0.4; }
+  }
+  /** a stone wall: thrown at it at an angle is a fall; leaning on it grinds away speed and the motorcycle, shakes more and more and ends in a fall as well. True when the rider fell. */
+  scrapeWall(dt, uLim) {
+    const W = TUNE.wall, sd = Math.sign(uLim), into = Math.max(0, this.lat * sd); this.u = uLim; this.psi = sd * 0.02; this.rub += dt * 1.5;
+    if (this.v > W.slow && this.ghostT <= 0 && (into > W.fall || this.rub > W.hold)) { this.crash('wall'); return true; }
+    if (this.lastTape <= 0) { this.v *= 1 - W.knock - W.bite * into; this.hp = Math.max(Math.min(this.hp, 8), this.hp - W.dent - into * 0.7); this.events.push({ t: 'wall', into }); }
+    this.lastTape = 0.4; this.wob = Math.max(this.wob, 0.25 + this.rub * 0.4); if (this.v > W.slow) this.v -= Math.min(this.v - W.slow, W.drag * dt); this.hp = Math.max(Math.min(this.hp, 8), this.hp - W.grind * dt); return false;
   }
   takeoff() { this.air = true; this.airT = 0; }
   land(gy, slope) {
@@ -217,7 +224,7 @@ export class Racer {
   }
   crash(kind) {
     this.crashT = 1.2; this.crashes++; this.barrel = null; this.drifting = false; this.driftT = 0; this.trick = null; this.combo = 0; this.boostT = 0;
-    const dmg = (kind === 'ko' ? 0.35 : 1) * (13 + 1.7 * (this.lvl ?? 4)); if (this.T.road) this.crashT = 9; this.act = null; this.shove = 0; this.hp = Math.max(0, this.hp - dmg * (1 - this.up.armor * 0.12));
+    const dmg = (kind === 'ko' ? 0.35 : 1) * (13 + 1.7 * (this.lvl ?? 4)); if (this.T.road) this.crashT = 9; this.act = null; this.shove = this.rub = 0; this.hp = Math.max(0, this.hp - dmg * (1 - this.up.armor * 0.12));
     this.events.push({ t: 'crash', kind });
     frameAt(this.T, this.s, _f); this.world.set(_f.x - Math.cos(_f.th) * this.u, this.y, _f.z + Math.sin(_f.th) * this.u);
     // tumble state: rider & bike get world velocities + spins
@@ -298,7 +305,7 @@ export class Racer {
       if (Math.abs(target - o.u) < o.r + 0.75 && !slip) { const side = Math.sign(target - o.u || -o.u || 1); target = o.u + (side * o.u > 0 && Math.abs(o.u) + o.r + 0.9 > tw - 0.4 ? -side : side) * (o.r + 0.9); }   // never squeeze past where there is no room
     }
     // kickers: hit them (for power) or avoid
-    for (const f of T.feats) if (f.type === 'kicker' && f.s0 > this.s && f.s0 < this.s + far) { target = A.kick ? f.u0 : (Math.abs(target - f.u0) < f.half + 0.4 ? f.u0 - Math.sign(f.u0 || 1) * (f.half + 0.6) : target); }
+    for (const f of T.feats) if ((f.type === 'kicker' || f.type === 'truck') && f.s0 > this.s && f.s0 < this.s + far) { target = A.kick ? f.u0 : (Math.abs(target - f.u0) < f.half + 0.4 ? f.u0 - Math.sign(f.u0 || 1) * (f.half + 0.6) : target); }
     // rock gardens: line up with the clear lane early
     for (const f of T.feats) if (f.type === 'rocks' && f.s0 < this.s + 26 && f.s1 > this.s) { target = f.lane + A.err * 0.45; rocks = true; }
     // logs, barrels and the like: pass the nearest one on the side with room
@@ -310,6 +317,8 @@ export class Racer {
     }
     // cars: look as far ahead as they close in
     if (race.traffic && this.stun <= 0) for (const c of race.traffic.cars) { if (!c.on) continue; const d = c.s - this.s, close = this.v - c.dir * c.v; if (d < -2.5 || d > 9 + Math.max(0, close) * 1.7) continue; const w = c.w / 2 + 0.95; if (Math.abs(target - c.u) < w || (Math.abs(this.u - c.u) < w && d > 0)) { const a = c.u + w + 0.15, b = c.u - w - 0.15; target = b < -tw + 0.4 || (a < tw - 0.4 && Math.abs(a - this.u) < Math.abs(b - this.u)) ? a : b; } }
+    // roadworks: in time to the open side
+    if (T.works) for (const w of T.works) if (this.s > w.s0 - 20 - this.v * 1.3 && this.s < w.s1 && w.side * target > w.u - 0.75) target = w.side * (w.u - 0.75);
     // ---- mistakes: more of them when pushing or with someone on the rear wheel ----
     const skill = this.skill * race.rivalSkill, e = this.isPlayer ? 0 : this.effort;
     if (A.think <= 0) {
