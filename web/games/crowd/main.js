@@ -264,7 +264,9 @@ function startRound(cityIdx, challenge) {
   });
 }
 // the pill under the clock: challenge progress, who is about to drop out, or the time trial target
+let goalT = -1;
 function goalHud() {
+  if (S.time >= goalT && S.time < goalT + 0.1 && S.time > 0) return; goalT = S.time;      // ten times a second is plenty
   const ch = RD.challenge, P = G.player; if (!P) return;
   if (RD.mode.id === 'last') { const l = RD.last, me = l === P && P.alive; H.setGoal('goal', me ? 'YOU ARE LAST!' : l ? `LAST: ${l.name} ${l.count}` : 'LAST ONE WINS', me); }
   else if (RD.mode.id === 'trial') H.setGoal('goal', `GATHER ${Math.min(P.maxCount, RD.mode.target)}/${RD.mode.target}`);

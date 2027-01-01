@@ -47,7 +47,7 @@ button{font:inherit;border:0;cursor:pointer;color:#fff;padding:0}
 #banner small{display:block;font-size:22px;-webkit-text-stroke:6px var(--ink)}
 #banner.show{animation:banner 1.6s ease-out forwards}
 @keyframes banner{0%{opacity:0;transform:scale(.4)}12%{opacity:1;transform:scale(1.15)}22%{transform:scale(1)}78%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translateY(-30px)}}
-#milestone{position:absolute;left:50%;top:calc(120px + var(--sat));transform:translateX(-50%) scale(0);font-size:30px;white-space:nowrap;paint-order:stroke fill;-webkit-text-stroke:7px var(--ink);text-shadow:0 5px 0 rgba(0,0,0,.2);transition:transform .2s cubic-bezier(.3,1.8,.5,1),opacity .3s}
+#milestone{position:absolute;left:50%;top:calc(158px + var(--sat));transform:translateX(-50%) scale(0);font-size:30px;white-space:nowrap;paint-order:stroke fill;-webkit-text-stroke:7px var(--ink);text-shadow:0 5px 0 rgba(0,0,0,.2);transition:transform .2s cubic-bezier(.3,1.8,.5,1),opacity .3s}
 #milestone.on{transform:translateX(-50%) scale(1)}
 #fxbar{position:absolute;left:0;right:0;bottom:calc(84px + var(--sab));display:flex;justify-content:center;gap:8px}
 #fxbar .f{display:flex;align-items:center;gap:6px;background:rgba(27,33,64,.86);border-radius:14px;padding:4px 11px 7px 6px;font-size:14px;letter-spacing:.5px;position:relative;overflow:hidden;box-shadow:inset 0 0 0 2px var(--c);animation:fxin .3s cubic-bezier(.3,1.8,.5,1)}
@@ -61,12 +61,12 @@ button{font:inherit;border:0;cursor:pointer;color:#fff;padding:0}
 #duel .bar{height:17px;border-radius:10px;overflow:hidden;box-shadow:0 0 0 3px #fff,0 4px 10px 2px rgba(0,0,0,.35);position:relative}
 #duel .bar i{position:absolute;inset:0 auto 0 0;transition:width .15s linear;box-shadow:3px 0 0 #fff}
 #duel .bar u{position:absolute;left:0;right:0;top:0;height:45%;background:rgba(255,255,255,.28)}
-#toast{position:absolute;left:50%;top:calc(170px + var(--sat));transform:translateX(-50%) translateY(-14px);display:flex;align-items:center;gap:9px;background:rgba(27,33,64,.9);border-radius:18px;padding:7px 16px 7px 9px;box-shadow:inset 0 0 0 2.5px var(--c,#fff),0 5px 14px rgba(0,0,0,.25);opacity:0;transition:opacity .25s,transform .25s cubic-bezier(.3,1.7,.5,1);white-space:nowrap}
+#toast{position:absolute;left:50%;top:calc(206px + var(--sat));transform:translateX(-50%) translateY(-14px);display:flex;align-items:center;gap:9px;background:rgba(27,33,64,.9);border-radius:18px;padding:7px 16px 7px 9px;box-shadow:inset 0 0 0 2.5px var(--c,#fff),0 5px 14px rgba(0,0,0,.25);opacity:0;transition:opacity .25s,transform .25s cubic-bezier(.3,1.7,.5,1);white-space:nowrap}
 #toast.on{opacity:1;transform:translateX(-50%)}
 #toast svg{width:30px;height:30px;fill:var(--c)}
 #toast b{display:block;font-weight:400;font-size:18px;color:var(--c);line-height:1.1}
 #toast span{display:block;font-family:'Nunito';font-weight:900;font-size:12px}
-#feed{position:absolute;left:calc(12px + var(--sal));top:calc(104px + var(--sat));display:flex;flex-direction:column;gap:5px;align-items:flex-start}
+#feed{position:absolute;left:calc(12px + var(--sal));top:calc(139px + var(--sat));display:flex;flex-direction:column;gap:5px;align-items:flex-start}
 #feed .f{font-family:'Nunito';font-weight:900;font-size:12.5px;background:rgba(27,33,64,.76);padding:4px 10px;border-radius:10px;animation:feedin .3s ease-out;display:flex;gap:5px;align-items:center}
 #feed .f i{display:inline-block;width:10px;height:10px;border-radius:3px;box-shadow:0 0 0 1.5px #fff inset}
 @keyframes feedin{from{opacity:0;transform:translateX(-20px)}}
@@ -74,7 +74,7 @@ button{font:inherit;border:0;cursor:pointer;color:#fff;padding:0}
 #hint .hand{width:64px;height:64px;animation:drag 1.6s ease-in-out infinite}
 @keyframes drag{0%,100%{transform:translateX(-46px) rotate(-8deg)}50%{transform:translateX(46px) rotate(8deg)}}
 #hint .txt{font-size:22px;paint-order:stroke fill;-webkit-text-stroke:6px var(--ink);margin-top:6px;letter-spacing:.5px}
-#hint .sub{font-family:'Nunito';font-weight:900;font-size:14px;margin-top:4px;text-shadow:0 1px 0 var(--ink),0 0 6px rgba(27,33,64,.8)}
+#hint .sub{font-family:'Nunito';font-weight:900;font-size:13.5px;line-height:1.35;margin-top:6px;text-align:center;background:rgba(27,33,64,.82);padding:6px 14px;border-radius:14px;max-width:min(320px,86vw)}
 #count{position:absolute;left:0;right:0;top:36%;text-align:center;font-size:100px;paint-order:stroke fill;-webkit-text-stroke:10px var(--ink);text-shadow:0 8px 0 rgba(0,0,0,.25);opacity:0}
 #count.pop{animation:cnt .8s ease-out forwards}
 @keyframes cnt{0%{opacity:0;transform:scale(2)}20%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:scale(.8)}}
@@ -174,7 +174,7 @@ button{font:inherit;border:0;cursor:pointer;color:#fff;padding:0}
 #chCard .n em{font-style:normal;display:flex;align-items:center;gap:5px;font-size:17px;color:#ffe14d}#chCard .coin{width:20px;height:20px}#chCard .coin::after{inset:5px 8px}
 #chCard .g{font-family:'Nunito';font-weight:900;font-size:14px;margin-top:3px}#chCard .c{font-family:'Nunito';font-weight:900;font-size:12px;opacity:.75;margin-top:2px}
 #pauseInfo{width:100%;display:flex;flex-direction:column;gap:5px}
-#goal{position:absolute;left:calc(78px + var(--sal));top:calc(66px + var(--sat));height:28px;display:flex;align-items:center;gap:5px;background:rgba(27,33,64,.8);padding:0 10px 0 6px;border-radius:16px;font-size:14px;white-space:nowrap;box-shadow:inset 0 0 0 2px #ffd23f}
+#goal{position:absolute;left:calc(13px + var(--sal));top:calc(103px + var(--sat));height:28px;display:flex;align-items:center;gap:5px;background:rgba(27,33,64,.8);padding:0 10px 0 6px;border-radius:16px;font-size:14px;white-space:nowrap;box-shadow:inset 0 0 0 2px #ffd23f}
 #goal svg{width:17px;height:17px;fill:#ffd23f}
 #goal.bad{background:rgba(214,38,64,.94);box-shadow:inset 0 0 0 2px #fff;animation:pulse .4s ease-in-out infinite alternate}#goal.bad svg{fill:#fff}
 .rhead{font-size:30px;color:var(--ink);letter-spacing:1px}

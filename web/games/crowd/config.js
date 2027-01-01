@@ -87,7 +87,7 @@ export const CITIES = [
   {
     id: 'pastel', name: 'Pastel Bay', price: 0, rule: 'traffic', ruleTxt: 'Traffic scatters small mobs',
     blocks: { park: 6, plaza: 5, deck: 6, lot: 4, hill: 0 }, tall: 1, bots: 7, roles: ['gatherer', 'gatherer', 'opportunist', 'gatherer', 'hunter', 'opportunist', 'gatherer'],
-    prof: { react: 0.85, aware: 6, focus: 0.3, speed: 0.82, hunt: 0.3, grace: 35 },
+    prof: { react: 0.85, aware: 6, focus: 0.24, speed: 0.8, hunt: 0.25, grace: 35 },
     sky: ['#9fd3ff', '#eaf6ff'], fog: '#d9ecf8', sun: '#fff1dc', sunI: 3.6, hemiSky: '#dcecff', hemiGround: '#c8b9a6', hemiI: 1.15, exposure: 1.0,
     sunDir: [-0.5, 0.78, 0.38],
     road: [0.66, 0.68, 0.74], walk: [0.93, 0.92, 0.9], walk2: [0.86, 0.87, 0.9], grass: [0.47, 0.78, 0.38], grass2: [0.62, 0.86, 0.42],
@@ -100,7 +100,7 @@ export const CITIES = [
   {
     id: 'sunset', name: 'Sunset Harbor', price: 600, rule: 'canals', ruleTxt: 'Canals: fight for the bridges',
     blocks: { park: 4, plaza: 6, deck: 4, lot: 9, hill: 0 }, tall: 0.7, bots: 8, roles: ['gatherer', 'hunter', 'opportunist', 'gatherer', 'hunter', 'opportunist', 'gatherer', 'opportunist'],
-    prof: { react: 0.5, aware: 11, focus: 0.6, speed: 0.92, hunt: 0.8, grace: 20 },
+    prof: { react: 0.6, aware: 10, focus: 0.45, speed: 0.89, hunt: 0.6, grace: 25 },
     sky: ['#ff9f7a', '#ffe1b8'], fog: '#ffd6b8', sun: '#ffc48a', sunI: 3.9, hemiSky: '#ffd8c0', hemiGround: '#9a7aa0', hemiI: 1.0, exposure: 1.02,
     sunDir: [-0.75, 0.42, 0.25],
     road: [0.62, 0.6, 0.66], walk: [0.95, 0.88, 0.8], walk2: [0.9, 0.82, 0.76], grass: [0.52, 0.72, 0.32], grass2: [0.7, 0.8, 0.36],
@@ -113,7 +113,7 @@ export const CITIES = [
   {
     id: 'blossom', roofs: ['#e07f9d', '#7f97cf', '#d9806a', '#9a83c9', '#5fa8a0'], name: 'Blossom Hills', price: 1400, rule: 'hills', ruleTxt: 'High ground wins fights',
     blocks: { park: 6, plaza: 3, deck: 0, lot: 2, hill: 15 }, tall: 0.55, bots: 9, roles: ['hunter', 'gatherer', 'opportunist', 'hunter', 'gatherer', 'opportunist', 'hunter', 'opportunist', 'gatherer'],
-    prof: { react: 0.3, aware: 17, focus: 0.85, speed: 1, hunt: 1.2, grace: 10 },
+    prof: { react: 0.45, aware: 13, focus: 0.55, speed: 0.92, hunt: 0.9, grace: 18 },
     sky: ['#b8c8ff', '#fbefff'], fog: '#efe4fa', sun: '#fff4f0', sunI: 3.4, hemiSky: '#efe2ff', hemiGround: '#c0b0b8', hemiI: 1.2, exposure: 1.0,
     sunDir: [0.45, 0.8, 0.42],
     road: [0.7, 0.68, 0.76], walk: [0.96, 0.93, 0.95], walk2: [0.9, 0.86, 0.92], grass: [0.5, 0.8, 0.5], grass2: [0.66, 0.88, 0.55],
