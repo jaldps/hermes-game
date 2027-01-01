@@ -111,7 +111,7 @@ export const CITIES = [
     sat: 1.1, warm: [1.05, 0.99, 0.94],
   },
   {
-    id: 'blossom', name: 'Blossom Hills', price: 1400, rule: 'hills', ruleTxt: 'High ground wins fights',
+    id: 'blossom', roofs: ['#e07f9d', '#7f97cf', '#d9806a', '#9a83c9', '#5fa8a0'], name: 'Blossom Hills', price: 1400, rule: 'hills', ruleTxt: 'High ground wins fights',
     blocks: { park: 6, plaza: 3, deck: 0, lot: 2, hill: 15 }, tall: 0.55, bots: 9, roles: ['hunter', 'gatherer', 'opportunist', 'hunter', 'gatherer', 'opportunist', 'hunter', 'opportunist', 'gatherer'],
     prof: { react: 0.3, aware: 17, focus: 0.85, speed: 1, hunt: 1.2, grace: 10 },
     sky: ['#b8c8ff', '#fbefff'], fog: '#efe4fa', sun: '#fff4f0', sunI: 3.4, hemiSky: '#efe2ff', hemiGround: '#c0b0b8', hemiI: 1.2, exposure: 1.0,
