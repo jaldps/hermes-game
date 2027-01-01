@@ -148,6 +148,53 @@ Los porcentajes de los puntos 2, 8 y 9 son objetivos propuestos, no resultados m
 
 ## 6. Estado
 
-**Ninguno de estos arreglos está aplicado** a 1 de enero de 2027. El código revisado es idéntico al del APK de `dist/`.
+Actualizado el 1 de enero de 2027, en la rama `work/crowd`. **Fases 1 y 2 aplicadas.** La fase 3 y las ideas creativas no se han tocado: quedan a decisión del dueño. Las notas y críticas de arriba describen la versión anterior; falta una nueva revisión independiente.
 
-No se pudo comprobar: fluidez y temperatura en un móvil real, el sonido de oído, la comparación con el juego de referencia ni una ronda entera jugada por una persona. Las pantallas de derrota y de victoria se revisaron solo en el código. La dificultad sale de simulaciones de 12 a 16 rondas por caso: sirve para ver tendencias grandes, no diferencias de pocos puntos.
+| # | Estado | Comprobación |
+|---|---|---|
+| 1 Tiempo cero | Aplicado | El primer menú enseña las multitudes, también a 360x640 |
+| 2 Rivales | Aplicado | Caminar al azar gana 0 de 48 (antes 12 de 16 en Easy) |
+| 3 Peatones | Aplicado | Ropa oscura, piel y pelo; visibles en las 3 ciudades |
+| 4 Modo falso | Aplicado | Las pruebas ven el juego real. `?lite=1` solo baja calidad y resolución. `tools/shot.sh`: 16 s con `lite=1`, 21 s sin él |
+| 5 Más gente y grupos | Aplicado | 25 personas a los 8-12 s; 134 a los 60 s (jugador casual, Easy); máximo medio 243 (casual) y 416 (ordenado) |
+| 6 Edificios | Aplicado | Se abre un hueco punteado alrededor del jugador y de los rivales cercanos |
+| 7 Miniatura | Aplicado | Dos multitudes de 300 chocando (escena preparada con el motor del juego) |
+| 8 Batallas | Aplicado | De 1,5 a 4,3 eliminaciones por ronda entre todos; el jugador hace de 1,0 a 1,7 si juega bien y casi ninguna si es casual |
+| 9 Papeles | Aplicado | Jugador ordenado: 69 / 44 / 38 % por ciudad (objetivo 70 / 50 / 35) |
+| 10 Ciudades | Aplicado | Tráfico en Pastel, canales y puentes en Sunset, terrazas con ventaja de altura en Blossom |
+| 11 Mejoras del mapa | Aplicado | Unas 4 o 5 por ronda; los rivales compiten por ellas |
+| 12 Retos y misiones | Aplicado | 24 retos en orden y 3 misiones; la primera cuenta reclutados, así que avanza en cuanto se recluta a alguien |
+| 13 Modos | Aplicado | Last Mob y Time Trial en el menú, con récord propio |
+| 14-17 (fase 3) | No aplicado | Fuera del encargo |
+
+### Victorias por nivel de juego (simuladas)
+
+Jugadores artificiales que solo ven lo que cabe en la pantalla; 16 rondas por caso (6 en "quieto"). El margen es de unos 12 puntos arriba o abajo.
+
+| Jugador | Pastel (Easy) | Sunset (Medium) | Blossom (Hard) |
+|---|---|---|---|
+| Quieto | 0 % | 0 % | 0 % |
+| Al azar | 0 % | 0 % | 0 % |
+| Casual | 50 % | 6 % | 6 % |
+| Ordenado | 69 % | 44 % | 38 % |
+| Bueno | 75 % | 50 % | 38 % |
+
+El salto de Easy a Medium es duro para el jugador casual. Si molesta, los perfiles están en `prof`, dentro de `config.js`.
+
+### Retos
+
+Simulados con el jugador ordenado, de 4 a 6 intentos cada uno: la mayoría se superan entre 2 y 6 veces de 6. Los más duros son el 10, el 19 y el 24 (2 de 6). El 23 salía 1 de 6, se suavizó después y **no se volvió a medir**.
+
+### Coste (alta calidad, 390x844, segundo 30)
+
+| | Antes | Ahora |
+|---|---|---|
+| Pastel | 73 llamadas, 1,25 M triángulos | 74 y 1,31 M |
+| Sunset | sin medir | 71 y 1,25 M |
+| Blossom | 77 y 1,25 M | 66 y 1,03 M |
+| Calidad baja, Pastel | 39 y 0,64 M | 40 y 0,67 M |
+| Simulación, por segundo de juego | 35 ms | 51 ms |
+
+### Sin comprobar
+
+Fluidez y temperatura en un móvil real, los sonidos nuevos de oído, una ronda entera jugada por una persona y la dificultad real de los retos.
