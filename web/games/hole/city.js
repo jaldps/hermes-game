@@ -5,7 +5,7 @@ import { rand, range, irange, pick, chance } from './rng.js';
 import * as G from './geom.js';
 import { paintMaterial, facadeMaterial, decalMaterial, U } from './materials.js';
 import { Pool, addObject, objects, DECAL, initParts, writeObject, gridInsert, initGrid, resetObjects, hideObject } from './objects.js';
-import { reserveSites } from './sites.js';
+import { reserveSites, stuff } from './sites.js';
 
 const _c = new THREE.Color();
 const M = (x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, ry = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), new THREE.Vector3(sx, sy, sz));
@@ -388,7 +388,7 @@ function promenade() {
 export function buildCity(scene) {
   resetObjects(); initGrid();
   for (const k in P) delete P[k];
-  city.blocks = []; city.peds = []; city.cars = []; city.movers = [city.peds, city.cars]; city.buildings = []; city.feast = [];
+  city.blocks = []; city.peds = []; city.cars = []; city.movers = [city.peds, city.cars, stuff]; city.buildings = []; city.feast = [];
   makePools();
   buildRoadGraph();
   const blocks = chooseTypes(); city.blocks = blocks;

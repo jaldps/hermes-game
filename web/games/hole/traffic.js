@@ -145,8 +145,8 @@ const alive = list => { let n = 0; for (const o of list) if (o.state === 0) n++;
 
 // Recycle eaten pedestrians / cars so the streets stay alive. The smaller the dry city, the fewer and the closer to the holes.
 export function respawnLife(holes) {
-  const half = dryHalf(), k = Math.min(1, half / CITY.HALF), crowd = Math.max(0.45, k), near = 6 + 16 * k * k;
-  for (let n = 0; n < (k < 0.8 ? 2 : 1); n++) {
+  const half = dryHalf(), k = Math.min(1, half / CITY.HALF), crowd = Math.max(0.45, k), near = 4 + 18 * k * k;
+  for (let n = 0; n < (k < 0.5 ? 5 : k < 0.8 ? 3 : 1); n++) {
     if (alive(city.peds) < city.pedTarget * 0.8 * crowd) {
       const p = gone(city.peds), b = city.blocks[Math.floor(rand() * city.blocks.length)];
       if (p && ringOf(b.cx, b.cz) <= half && far(holes, b.cx, b.cz, near)) {
@@ -154,7 +154,7 @@ export function respawnLife(holes) {
         loopPos(w, _a); p.x = _a.x; p.z = _a.z; p.base = CITY.CURB_H; p.animSpd = -1; revive(p);
       }
     }
-    if (alive(city.cars) < city.carTarget * 0.7 * crowd * crowd) {
+    if (alive(city.cars) < city.carTarget * 0.7 * crowd) {
       const c = gone(city.cars, small), a = city.nodes[Math.floor(rand() * city.nodes.length)];
       if (c && ringOf(a.x, a.z) <= half && waterEta(ringOf(a.x, a.z)) === Infinity && far(holes, a.x, a.z, near)) {
         const b = nextNode(null, a, half); if (b) { c.drive.a = a; c.drive.b = b; c.drive.cur = 0; startCar(c); revive(c); }

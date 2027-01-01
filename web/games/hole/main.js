@@ -12,7 +12,7 @@ import { Hole, holes, events, RULES, updateHoles, updateUniforms, clearHoles, se
 import { makeBrain, updateBrain } from './bots.js';
 import { initBoosts, resetBoosts, updateBoosts, rescueBoosts, drawBoosts, pads } from './boost.js';
 import { TD, initTide, resetTide, updateTide, drawTide, dryHalf, nextSiren, ringOf } from './tide.js';
-import { demolish, updateSites } from './sites.js';
+import { demolish, openSites, updateSites } from './sites.js';
 import { initFeast, drawFeast, nextPiece, sizeNeeded, pieceName } from './feast.js';
 import { roundCoins, addXp, LEVEL_COINS, leagueIndex, leagueResult, reportJobs, jobs, xpNeed } from './progress.js';
 import { initFx, updateFx, spark, puff, sparkleRing, burst, resetFx, stars, splash, thump } from './fx.js';
@@ -66,7 +66,7 @@ function buildWorld(withPlayer) {
   seedRng(Q.seed + G.round * 7919);
   buildCity(R.scene);
   const nb = withPlayer ? NUM_BOTS : NUM_BOTS + 1, lg = LEAGUES[league()];
-  RULES.botGrow = lg.grow; RULES.bite = withPlayer && G.rules === 'bite'; RULES.tempo = (withPlayer ? TEMPO[G.duration] : 1) * (RULES.bite ? 1.2 : 1); RULES.eatRatio = withPlayer && G.rules === 'standing' ? 1.15 : HOLE.EAT_HOLE_RATIO;
+  RULES.botGrow = lg.grow; RULES.bite = withPlayer && G.rules === 'bite'; RULES.tempo = (withPlayer ? TEMPO[G.duration] : 1) * (RULES.bite ? 1.35 : 1); RULES.eatRatio = withPlayer && G.rules === 'standing' ? 1.15 : HOLE.EAT_HOLE_RATIO;
   const spots = spawnSpots(nb + 1);
   const names = [...BOT_NAMES].sort(() => rand() - 0.5);
   if (withPlayer) {
@@ -81,7 +81,7 @@ function buildWorld(withPlayer) {
     holes.push(h);
   }
   if (G.player && Q.autoplay) G.player.ai = makeBrain(1.0);
-  resetTide(withPlayer, G.rules === 'standing', G.duration);
+  resetTide(withPlayer, G.rules, G.duration);
   resetBoosts(G.player); H.setBoost(0); boostWas = 0;
   updateUniforms();
 }
@@ -103,7 +103,7 @@ function sim(dt, fx = true) {
     G.clock += dt;
     updateTide(dt, city.movers, holes, events, G.roundT);
     updateBoosts(dt); updateSites(dt, holes, events);
-    if (play && !G.feast && G.clock >= FEAST[G.duration]) { G.feast = true; if (city.feast.some(o => o.state === 0)) events.push({ type: 'feast', hole: null }); }
+    if (play && !G.feast && G.clock >= FEAST[G.duration]) { G.feast = true; openSites(city.blocks, city.buildings); if (city.feast.some(o => o.state === 0)) events.push({ type: 'feast', hole: null }); }
   }
   respawnClock -= dt; if (respawnClock <= 0) { respawnClock = 0.4; respawnLife(holes); }
   for (const e of events) tally(e);

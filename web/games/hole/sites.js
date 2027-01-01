@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { CITY } from './config.js';
 import { U } from './materials.js';
-import { trackObject, dryHalf, ringOf, waterEta } from './tide.js';
+import { dryHalf, ringOf, waterEta } from './tide.js';
 import { revive } from './traffic.js';
 import { rand, range } from './rng.js';
 
@@ -21,12 +21,13 @@ export function scar(x, z, w, d) {
 }
 
 // ---- building sites
-const DELIVERY = { crane: 9, digger: 22, mixer: 18, pipes: 26, rubble: 38, roadblock: 46 };
+const DELIVERY = { crane: 10, digger: 32, mixer: 26, pipes: 38, rubble: 54, roadblock: 60 };
 const free = {}; const sites = [], drops = [];
+export const stuff = [];   // every thing of every site, on duty or not (the flood has to know them)
 /** Called while the city is being built: everything the sites will need gets its place in the GPU buffers now. */
 export function reserveSites(make) {
-  data.fill(0); tex.needsUpdate = true; sites.length = 0; drops.length = 0;
-  for (const type in DELIVERY) { free[type] = []; for (let k = 0; k < DELIVERY[type]; k++) { const o = make(type); o.state = 2; free[type].push(o); } }
+  data.fill(0); tex.needsUpdate = true; sites.length = 0; drops.length = 0; stuff.length = 0;
+  for (const type in DELIVERY) { free[type] = []; for (let k = 0; k < DELIVERY[type]; k++) { const o = make(type); o.state = 2; free[type].push(o); stuff.push(o); } }
 }
 const BIG = [['crane', 0, 0], ['digger', -5.2, 3.6], ['mixer', 5, -3.8], ['pipes', 4.6, 4.8], ['rubble', -5, -4.6], ['roadblock', -3, 8.4], ['roadblock', 3, 8.4], ['roadblock', -3, -8.4], ['roadblock', 3, -8.4]];
 const MID = [[['digger', -0.4, -0.6], ['rubble', 2.4, 2.4], ['roadblock', -1.4, 3.6]], [['mixer', 0, -0.4], ['roadblock', -1.3, 3.5], ['roadblock', 1.5, 3.5]], [['pipes', -1.2, -1.2], ['rubble', 1.9, 1.5], ['rubble', -1.8, 2], ['roadblock', 0, 3.7]], [['crane', 0, 0], ['rubble', 2.6, 2.4], ['pipes', -2.4, 2.2]]];
@@ -37,6 +38,18 @@ export function demolish(o) {
   const big = o.size > 6, low = o.type === 'house';
   sites.push({ x: o.x, z: o.z, r: big ? 9 : 4.5, t: range(2.5, 4.5), set: big ? BIG : low ? LOW[Math.floor(rand() * LOW.length)] : MID[Math.floor(rand() * MID.length)], items: [] });
 }
+/** The last stretch: works start on every free corner of the blocks that stay dry, so nobody runs out of food. */
+export function openSites(blocks, buildings) {
+  const half = dryHalf();
+  for (const b of blocks) {
+    if (ringOf(b.cx, b.cz) > half) continue;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const x = b.cx + sx * 6, z = b.cz + sz * 6;
+      if (sites.some(s => Math.hypot(s.x - x, s.z - z) < s.r + 2.5) || buildings.some(o => o.state === 0 && Math.hypot(o.x - x, o.z - z) < o.size + 4)) continue;
+      sites.push({ x, z, r: 4.5, t: range(0.5, 7), fresh: true, set: MID[Math.floor(rand() * MID.length)], items: [] });
+    }
+  }
+}
 export function updateSites(dt, holes, events) {
   for (const s of sites) {
     s.t -= dt; if (s.t > 0) continue;
@@ -45,13 +58,13 @@ export function updateSites(dt, holes, events) {
     if (s.items.some(o => o.state === 0)) continue;   // still something left to eat
     let near = false; for (const h of holes) if (h.alive && Math.hypot(h.x - s.x, h.z - s.z) < h.r + 1.5) near = true;
     if (near) continue;
-    s.items.length = 0;
+    s.items.length = 0; if (s.fresh) { s.fresh = false; scar(s.x, s.z, 8, 8); }
     for (const [type, dx, dz] of s.set) {
       const o = free[type].find(q => q.state >= 2); if (!o) continue;
       o.x = s.x + dx + range(-0.4, 0.4); o.z = s.z + dz + range(-0.4, 0.4); o.yaw = type === 'roadblock' ? 0 : range(0, 6.28);
-      revive(o); o.y = 9 + s.items.length * 2.5; o.dirty = true; s.items.push(o); drops.push(o); trackObject(o);
+      revive(o); o.y = 9 + s.items.length * 2.5; o.dirty = true; s.items.push(o); drops.push(o);
     }
-    s.t = 5;
+    s.t = 3;
   }
   // deliveries land with a thump
   let n = 0;

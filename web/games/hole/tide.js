@@ -24,9 +24,10 @@ export function waterEta(m) {
 /** Seconds until the next siren, or -1 when no more floods are coming. */
 export const nextSiren = () => (TD.next < TD.stages.length ? TD.stages[TD.next][0] - TD.clock : TD.king > 0 && !TD.kingUp ? TD.king - TD.clock : -1);
 
-export function resetTide(on, standing, duration) {
+export function resetTide(on, rules, duration) {
+  const standing = rules === 'standing';
   Object.assign(TD, { on, standing, clock: 0, next: 0, line: CITY.HALF, to: CITY.HALF, warnL: 0, warnT: 0, warn: TIDE.WARN[duration] || 12, level: TIDE.SEA, king: standing ? TIDE.KING[duration] || 0 : 0, kingT: 0, kingUp: false,
-    stages: on ? (standing ? TIDE.STANDING : TIDE.CALM)[duration] || [] : [] });
+    stages: on ? (standing ? TIDE.STANDING : rules === 'bite' ? TIDE.BITE : TIDE.CALM)[duration] || [] : [] });
   washing.length = 0; head = 0;
   order = on ? objects.filter(o => !o.moving && o.state === 0).sort((a, b) => ringOf(b.x, b.z) - ringOf(a.x, a.z) || a.id - b.id) : [];
   syncUniforms(0);
@@ -52,13 +53,6 @@ export function updateTide(dt, movers, holes, events, timeLeft) {
   if (TD.line < CITY.HALF) for (const list of movers) for (const o of list) if (o.state === 0 && ringOf(o.x, o.z) > TD.line) wash(o);
   stepHoles(dt, holes, events, timeLeft);
   stepWash(dt, events);
-}
-
-/** Things that arrive later (building sites) have to be known to the flood as well. */
-export function trackObject(o) {
-  const m = ringOf(o.x, o.z); let i = order.length;
-  while (i > head && ringOf(order[i - 1].x, order[i - 1].z) < m) i--;
-  order.splice(i, 0, o);
 }
 
 // ---- holes in the water
