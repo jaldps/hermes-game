@@ -7,9 +7,9 @@ import { PEOPLE } from './base/people.js';
 import { makeBody, cutBody, FACES } from './body.js';
 import { unfold } from './cards.js';
 import { transfer } from './transfer.js';
-import { gesture } from './victory.js';
-import { buildStyle, HAIR_COLORS, SKINS } from './hair.js';
-import { pieceOf, LONG, CLOSE, BARE } from './wardrobe.js';
+import { gesture, idle, AT } from './victory.js';
+import { buildStyle, HAIR_COLORS, LIPS, SKINS } from './hair.js';
+import { pieceOf, dyeOf, LONG, CLOSE, BARE } from './wardrobe.js';
 
 const BI = Object.fromEntries(BONES.map((b, i) => [b, i])), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Qn = () => new THREE.Quaternion();
 /** the shared material darkens colours; the new clothes should look like their swatch */
@@ -34,8 +34,13 @@ function hang(d, seat, [gap, fall], J) {
     for (let j = i * 4; j < i * 4 + 4; j++) { if (!d.sw[j]) free = j; else if (d.si[j] === BI.hips) h = j; else if (d.si[j] === BI.thighL || d.si[j] === BI.thighR) m += d.sw[j] * k; }
     if (h < 0) h = free; if (h < 0 || !m) continue; for (let j = i * 4; j < i * 4 + 4; j++) if (d.sw[j] && (d.si[j] === BI.thighL || d.si[j] === BI.thighR)) d.sw[j] *= 1 - k; d.si[h] = BI.hips; d.sw[h] += m;
   }
+  const arm = (i) => [0, 1, 2, 3].some((j) => d.sw[i * 4 + j] > 0.05 && ARM.has(d.si[i * 4 + j]));
+  if (fall) {   // the hem of a top runs level across the back, at its lowest point
+    const H = [...new Set(inner.values())].filter((o) => !arm(o) && d.pos[o * 3 + 1] < J.hips[1] + 0.03 && d.pos[o * 3 + 1] > seat.fork && d.pos[o * 3 + 2] < -0.03), ys = H.map((o) => d.pos[o * 3 + 1]).sort((a, b) => a - b), y = ys[Math.floor(ys.length * 0.15)];
+    for (const o of H) { const q = o * 3, e = ease((-d.pos[q + 2] - 0.03) / 0.05), w = seat.width(y) + gap; d.pos[q + 1] += (y - d.pos[q + 1]) * e; if (Math.abs(d.pos[q]) < w * 0.97) { const to = Math.min(to0(Math.abs(d.pos[q]), y, w), Math.max(d.pos[q + 2], to0(0, y, w))); dz.set(o, (dz.get(o) ?? 0) + to - d.pos[q + 2]); d.pos[q + 2] = to; } }
+  }
   for (const [i, o] of inner) {   // the turned-in edge goes along with the edge
-    if (dz.has(o)) d.pos[i * 3 + 2] += dz.get(o); for (let j = 0; j < 4; j++) { d.si[i * 4 + j] = d.si[o * 4 + j]; d.sw[i * 4 + j] = d.sw[o * 4 + j]; }
+    if (dz.has(o)) d.pos[i * 3 + 2] += dz.get(o); if (!arm(o) && d.pos[o * 3 + 1] < seat.top && d.pos[o * 3 + 1] > seat.fork && d.pos[o * 3 + 2] < -0.02) { d.pos[i * 3 + 1] = d.pos[o * 3 + 1] + 0.003; d.pos[i * 3 + 2] = Math.max(d.pos[i * 3 + 2], d.pos[o * 3 + 2] + 0.004); } for (let j = 0; j < 4; j++) { d.si[i * 4 + j] = d.si[o * 4 + j]; d.sw[i * 4 + j] = d.sw[o * 4 + j]; }
   }
   return moved;
 }
@@ -53,12 +58,16 @@ function shade(g, hems, wide = 0.02, deep = 0.42, from = -1) {
   for (let i = 0; i < p.length; i += 3) { if (p[i + 1] < from) continue; let m = R; for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) for (let w = -1; w < 2; w++) for (const h of cells.get(key(p[i] + u * R, p[i + 1] + v * R, p[i + 2] + w * R)) ?? []) m = Math.min(m, Math.hypot(p[i] - h[0], p[i + 1] - h[1], p[i + 2] - h[2])); if (m < R) { const k = Math.exp(-((m / wide) ** 2)); c[i] *= 1 - deep * k; c[i + 1] *= 1 - (deep + 0.1) * k; c[i + 2] *= 1 - (deep + 0.13) * k; } }
 }
 class RideRig extends RigBuilder {
+  /** the colour a piece is dyed in, and what cloth it is: 0.1 denim, 0.2 leather, 0.3 knit, 0.4 pressed (no baked creases), kept in the fraction of aFx.x */
+  tone(c) { return this.dye && typeof c === 'number' ? this.dye(c) : c; }
+  weave(g, o) { const f = o?.fab ?? this.fab; if (f && this.exact) { const a = g.attributes.aFx.array; for (let i = 0; i < a.length; i += 2) if (a[i] < 0.5) a[i] = f; } return g; }
   addSkinned(d, color, o) {
+    color = this.tone(color);
     let map = d.uv; if (o?.fx && !map && d.pos.length === scalp.N * 3) { const s = unfold(d, o); d = s.d; o = s.o; map = d.uv; }
     const loose = o?.kind === 4 && d.hem?.length ? thin(d) : null;
-    const moved = this.seat ? hang(d, this.seat, this.lay, this.J) : null;
+    const moved = this.seat && !o?.loose ? hang(d, this.seat, this.lay, this.J) : null;
     const r = super.addSkinned(d, this.exact ? exact(color) : color, o);
-    if (moved?.length) { const n = r.attributes.normal.array; for (const [i, e, gx, gy] of moved) { const l = Math.hypot(gx, gy, 1), m = [gx / l, gy / l, -1 / l].map((v, c) => n[i * 3 + c] * (1 - e) + v * e), q = Math.hypot(...m) || 1; for (let c = 0; c < 3; c++) n[i * 3 + c] = m[c] / q; } }
+    this.weave(r, o); if (moved?.length) { const n = r.attributes.normal.array; for (const [i, e, gx, gy] of moved) { const l = Math.hypot(gx, gy, 1), m = [gx / l, gy / l, -1 / l].map((v, c) => n[i * 3 + c] * (1 - e) + v * e), q = Math.hypot(...m) || 1; for (let c = 0; c < 3; c++) n[i * 3 + c] = m[c] / q; } }
     if (o?.kind === 4 || o?.fx?.[0] === 4) { const e = this.eyeY - 0.02; this.hairAt ??= []; for (let i = 0; i < d.pos.length; i += 3) if (d.pos[i + 1] > e) this.hairAt.push([d.pos[i], d.pos[i + 1], d.pos[i + 2]]); }
     else if (map && this.hems) { shade(r, this.hems); if (this.hairAt) shade(r, this.hairAt, 0.011, 0.5, this.eyeY + 0.005); }   // the hairline: roots darken the skin
     if (map) r.setAttribute('aUv', new THREE.BufferAttribute(map, 2));
@@ -66,7 +75,7 @@ class RideRig extends RigBuilder {
     if (d.src) { r.userData.src = d.src; r.userData.hem = d.hem; r.userData.rim = d.rim; } return r; }
   build(m) { for (const g of this.parts) if (!g.attributes.aUv) g.setAttribute('aUv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); return super.build(m); }
   add(bone, geo, color, o = {}) {
-    if (this.exact && !o.seen) return this.add(bone, geo, exact(color), { ...o, seen: 1 });
+    if (this.exact && !o.seen) return this.weave(this.add(bone, geo, exact(this.tone(color)), { ...o, seen: 1 }), o);
     if (bone === 'hips' && !o.bind) { geo.computeBoundingBox(); const T = this.J.thighL[1]; if (geo.boundingBox.min.y < T - 0.12) return super.add(bone, geo, color, { ...o, bind: (x, y) => { const w = Math.min(1, Math.max(0, (T + 0.02 - y) / 0.16)), side = Math.min(1, Math.abs(x) / 0.05); return ['hips', x >= 0 ? 'thighL' : 'thighR', w * (0.55 + 0.45 * side)]; } }); }
     return super.add(bone, geo, color, o);
   }
@@ -86,49 +95,61 @@ function coarse(geo, cell) {
 const lum = (c) => { const k = new THREE.Color(c); return k.r * 0.3 + k.g * 0.6 + k.b * 0.1; };
 const HEAD = BONES.indexOf('head'), CELLS = [0, 0.013, 0.028];
 function riderMaterial(look) {
-  const m = createRiderMaterial(look), base = m.onBeforeCompile, w = m.userData.w = { uWind: { value: new THREE.Vector3() }, uSeen: { value: 1 } };
+  const m = createRiderMaterial(look), base = m.onBeforeCompile, w = m.userData.w = { uWind: { value: new THREE.Vector3() }, uSwing: { value: new THREE.Vector3() }, uSeen: { value: 1 } };
   m.onBeforeCompile = (s) => {
     base(s); Object.assign(s.uniforms, w);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uWind;').replace('#include <begin_vertex>', `#include <begin_vertex>
-      if (aFx.x > 3.5) { float hd = max(0., uEye.y - .02 - position.y), hs = uWind.y * hd * sin(uWind.z * 7. + position.y * 9. + position.x * 5.); transformed.z -= uWind.x * hd * hd; transformed.x += hs; transformed.z += hs * .5; }`);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uWind, uSwing;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      if (aFx.x > 3.5) { float hd = max(0., uEye.y - .02 - position.y), hs = uWind.y * hd * sin(uWind.z * 7. + position.y * 9. + position.x * 5.); transformed.z -= uWind.x * hd * hd; transformed.x += hs; transformed.z += hs * .5; transformed += uSwing * hd * min(1.6, .5 + hd * 1.6); }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSeen;').replace('#include <color_fragment>', 'if (uSeen < 1. && fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584)))) > uSeen) discard;\n#include <color_fragment>');
   };
-  m.customProgramCacheKey = () => 'ridge-rider-v5'; return m;
+  m.customProgramCacheKey = () => 'ridge-rider-v7'; return m;
 }
 
-/** Two extra joints per hand (fingers, thumb), so that a hand can close around the handlebar. The points of the hand are told apart by where they lie. */
+/** Nine extra joints per hand: two in each finger and one in the thumb, so that it can hold the handlebar, lie open or make a V. Fingers are found by walking along the skin from the wrist: each one is a
+    branch with its own far end, whatever pose the hand was modelled in. Returns per hand and finger how far it is bent at rest. */
 function knuckles({ mesh, bones }, J) {
-  const G = mesh.geometry, p = G.attributes.position.array, si = G.attributes.skinIndex.array, sw = G.attributes.skinWeight.array;
+  const G = mesh.geometry, p = G.attributes.position.array, si = G.attributes.skinIndex.array, sw = G.attributes.skinWeight.array, ix = G.index.array, out = {};
   for (const n of ['L', 'R']) {
-    const h = BI['hand' + n], sd = n === 'L' ? 1 : -1, [x0, y0, z0] = J['hand' + n], at = []; let low = 0;
-    for (let i = 0; i < si.length; i += 4) { let w = 0; for (let j = 0; j < 4; j++) if (si[i + j] === h) w += sw[i + j]; if (w > 0.97) { at.push(i); low = Math.min(low, p[i / 4 * 3 + 1] - y0); } }
-    const L = -low, k = bones.length, X = (i) => (p[i / 4 * 3] - x0) * sd / L, up = new Map(at.filter((i) => X(i) < -0.32).map((i) => [i, i])), top = (i) => { while (up.get(i) !== i) i = up.get(i); return i; }, ix = G.index.array;
-    for (let t = 0; t < ix.length; t += 3) for (const [a, b] of [[0, 1], [1, 2]]) { const i = ix[t + a] * 4, j = ix[t + b] * 4; if (up.has(i) && up.has(j)) up.set(top(i), top(j)); }   // past the palm every finger is a piece of its own; the thumb is the one that reaches nearest to the wrist
-    const seen = new Map(), same = new Map(); for (const i of up.keys()) { const q = i / 4 * 3, key = p[q] + ',' + p[q + 1] + ',' + p[q + 2]; if (same.has(key)) up.set(top(i), top(same.get(key))); else same.set(key, i); }
-    for (const i of up.keys()) { const r = top(i), m = seen.get(r) ?? [0, -9]; m[0]++; m[1] = Math.max(m[1], p[i / 4 * 3 + 1]); seen.set(r, m); } let front = -1, fz = -9; for (const [r, [c, z]] of seen) if (c > 12 && z > fz) { fz = z; front = r; }
-    for (const [x, y] of [[-0.02, -0.76], [-0.14, -0.42]]) { const b = new THREE.Bone(); b.position.set(x * L * sd, y * L, 0); bones[h].add(b); bones.push(b); mesh.skeleton.bones.push(b); mesh.skeleton.boneInverses.push(new THREE.Matrix4().makeTranslation(-(x0 + x * L * sd), -(y0 + y * L), -z0)); }
-    for (const i of at) {
-      const x = X(i), y = (p[i / 4 * 3 + 1] - y0) / L, thumb = up.has(i) ? top(i) === front : x < -0.2 && y > -0.56, w = thumb ? ease((-0.2 - x) / 0.2) : ease((0.02 - x) / 0.12) * ease((-0.6 - y) / 0.1); if (w < 0.01) continue;
-      si[i] = k + (thumb ? 1 : 0); sw[i] = w; si[i + 1] = h; sw[i + 1] = 1 - w; sw[i + 2] = sw[i + 3] = 0;
+    const h = BI['hand' + n], sd = n === 'L' ? 1 : -1, [x0, y0, z0] = J['hand' + n], id = new Map(), key = new Map(), P = [], own = [], nb = [];
+    for (let i = 0; i < si.length; i += 4) { let w = 0; for (let j = 0; j < 4; j++) if (si[i + j] === h) w += sw[i + j]; if (w < 0.97) continue; const q = i / 4 * 3, k = p[q] + ',' + p[q + 1] + ',' + p[q + 2]; let v = key.get(k); if (v === undefined) { v = P.length; key.set(k, v); P.push([p[q], p[q + 1], p[q + 2]]); nb.push(new Set()); own.push([]); } id.set(i, v); own[v].push(i); }
+    for (let t = 0; t < ix.length; t += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) { const i = id.get(ix[t + a] * 4), j = id.get(ix[t + b] * 4); if (i !== undefined && j !== undefined && i !== j) { nb[i].add(j); nb[j].add(i); } }
+    const N = P.length, far = (a, b) => Math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1], P[a][2] - P[b][2]), D = new Float32Array(N).fill(9); let wave = [], hi = -9; for (const q of P) hi = Math.max(hi, q[1]); for (let i = 0; i < N; i++) if (P[i][1] > hi - 0.012) { D[i] = Math.max(0, y0 - P[i][1]); wave.push(i); }
+    while (wave.length) { const nx = new Set(); for (const i of wave) for (const j of nb[i]) { const d = D[i] + far(i, j); if (d < D[j] - 1e-6) { D[j] = d; nx.add(j); } } wave = [...nx]; }
+    // from the far ends inwards: a branch ends where it meets another one
+    const up = new Int32Array(N).fill(-1), top = (i) => { while (up[i] !== i) i = up[i]; return i; }, br = new Map(), done = [], order = [...Array(N).keys()].filter((i) => D[i] < 8).sort((a, b) => D[b] - D[a]);
+    for (const i of order) { up[i] = i; br.set(i, { tip: D[i], end: 0, v: [i] }); for (const j of nb[i]) { if (up[j] < 0) continue; const a = top(i), b = top(j); if (a === b) continue; const A = br.get(a), B = br.get(b), [lo, hi, r] = A.tip < B.tip ? [A, B, a] : [B, A, b]; if (lo.tip - D[i] > 0.022) { done.push(lo.cut ? { tip: lo.tip, d: lo.cut, v: lo.keep } : { tip: lo.tip, d: D[i], v: lo.v.slice() }); if (!hi.cut) { hi.cut = D[i]; hi.keep = hi.v.slice(); } lo.v = []; } up[r] = r === a ? b : a; for (const q of lo.v) hi.v.push(q); hi.v.length < 9999 && br.delete(r); } }
+    for (const A of br.values()) if (A.cut) done.push({ tip: A.tip, d: A.cut, v: A.keep });
+    if (done.length !== 5) { out[n] = null; continue; }
+    const mid = (f, u0, u1) => { const c = [0, 0, 0]; let k = 0; for (const i of f.v) { const u = (D[i] - f.d) / (f.tip - f.d); if (u >= u0 && u <= u1) { k++; for (let a = 0; a < 3; a++) c[a] += P[i][a]; } } return k ? c.map((v) => v / k) : null; };
+    done.sort((a, b) => a.d - b.d); const th = done[0], fs = done.slice(1).map((f) => [f, mid(f, 0, 0.2)[2]]).sort((a, b) => b[1] - a[1]).map((f) => f[0]), k0 = bones.length, lab = new Int8Array(N).fill(-1), info = [];
+    const bone = (par, at, from) => { const b = new THREE.Bone(); b.position.set(at[0] - from[0], at[1] - from[1], at[2] - from[2]); par.add(b); bones.push(b); mesh.skeleton.bones.push(b); mesh.skeleton.boneInverses.push(new THREE.Matrix4().makeTranslation(-at[0], -at[1], -at[2])); return b; }, O = [x0, y0, z0], flex = (a, b) => [Math.atan2((a[0] - b[0]) * sd, a[1] - b[1]), Math.atan2(b[2] - a[2], Math.hypot(a[0] - b[0], a[1] - b[1]))];
+    fs.forEach((f, j) => { const a = mid(f, 0, 0.14), m = mid(f, 0.34, 0.46), t = mid(f, 0.8, 1), A = bone(bones[h], a, O); bone(A, m, a); const q = flex(a, m), r = flex(m, t); info.push([q[0], r[0], q[1]]); for (const i of f.v) lab[i] = j; f.m = 0.4; });
+    const ta = mid(th, 0, 0.2); bone(bones[h], ta, O); for (const i of th.v) lab[i] = 4; info.at = k0; out[n] = info;
+    for (let i = 0; i < N; i++) {
+      let j = lab[i], w = 0, m = 0; if (D[i] > 8) continue;
+      if (j < 0) { let b = 0.02; for (let q = 0; q < 5; q++) { const f = q < 4 ? fs[q] : th; if (D[i] < f.d - 0.014) continue; for (const o of f.v) if (D[o] < f.d + 0.008) { const e = far(i, o); if (e < b) { b = e; j = q; } } } if (j < 0) continue; }
+      const f = j < 4 ? fs[j] : th, u = (D[i] - f.d) / (f.tip - f.d); w = ease((D[i] - f.d + 0.014) / 0.026); m = j < 4 ? ease((u - f.m + 0.09) / 0.18) : 0; if (w < 0.01) continue;
+      for (const o of own[i]) { si[o] = k0 + (j < 4 ? j * 2 : 8); sw[o] = w * (1 - m); si[o + 1] = h; sw[o + 1] = 1 - w; si[o + 2] = j < 4 ? k0 + j * 2 + 1 : h; sw[o + 2] = w * m; sw[o + 3] = 0; }
     }
   }
-  mesh.skeleton.init();
+  mesh.skeleton.init(); return out;
 }
 
 /** look: { g, body, face, skin, hair, color, top, bottom, shoes }. An unknown skin number means the face's own skin. */
 export function buildRider(look, slot = 'p', o = {}) {
   const g = look.g, part = (s) => pieceOf(g, s, look[s]), top = part('top'), bottom = part('bottom'), shoes = part('shoes'), id = 'rider:' + slot; makeBody(id, g, look.body, look.face, CLOSE.has(top.id));
   const real = bodyOf(id), src = PEOPLE[FACES[g][0]], who = PEOPLE[FACES[g][look.face]] ?? src, face = who.palette, hc = HAIR_COLORS[look.color] ?? HAIR_COLORS[0];
-  const colors = { skin: skinTone(SKINS[look.skin] ?? face.skin), eyes: face.eyes, lips: face.lips ?? 0xc04050, shadow: face.shadow ?? face.lips ?? 0x8a3a4a, hair: hc[1], hair2: hc[2], streak: 0, brow: hc[3], gold: 0xf2c14e, stubble: g === 'm' ? face.stubble : 0, platform: 0.024 };
+  const colors = { skin: skinTone(SKINS[look.skin] ?? face.skin), eyes: face.eyes, lips: face.lips ?? 0xc04050, shadow: face.shadow ?? face.lips ?? 0x8a3a4a, hair: hc[1], hair2: hc[2], streak: 0, brow: hc[3], gold: 0xf2c14e, stubble: g === 'm' ? face.stubble : 0, platform: shoes.lift ?? 0.024 };
   const def = { ...src, id }, rig = new RideRig(realProps(def)), ctx = makeRealCtx(rig, def, colors);
   // women's clothes are cut straight on the rider; men's on a fixed body and then carried over
   const cut = g === 'f' ? id : cutBody(), cr = new RideRig(realProps({ ...def, id: cut })), cx = makeRealCtx(cr, { ...def, id: cut }, colors); cx.track = true; cr.exact = true;
-  cx.shoesId = shoes.id; cx.longLegs = LONG[bottom.id]; if (g === 'f') { cr.seat = seatOf(real); if (BARE.has(top.id)) cr.seat = { ...cr.seat, full: cr.seat.top, top: real.J.hips[1] + 0.04 }; }   // with a bare midriff the waistband lies on the skin
-  cr.lay = [0.013, 0]; bottom.build(cx); if (cr.seat?.full) cr.seat.top = cr.seat.full; cr.lay = [0.03, 1]; top.build(cx); cr.seat = null; shoes.build(cx);
-  rig.hems = []; rig.eyeY = real.J.eyeL[1]; rig.parts.push(...transfer(cr.parts, cx.real, real, g === 'f', rig.hems)); ctx.covered.set(cx.covered);
-  buildStyle(ctx, g, look.hair); buildSkin(ctx);
-  const mat = riderMaterial({ eye: real.J.eyeL, mouth: mouthOf(id), iris: colors.eyes, lip: colors.lips, brow: colors.brow ?? colors.hair, shadow: colors.shadow, fem: g === 'f', J: real.J, stubble: colors.stubble ? 0.4 : 0, photo: who.photo ? who.id : null, brows: who.photo === 2, dark: lum(colors.skin) < 0.32, style: ctx.style });
-  const parts = rig.build(mat); knuckles(parts, real.J); return new Rider(parts, real, colors.platform, g, o);
+  cx.shoesId = shoes.id; cx.bare = BARE.has(top.id); cx.longLegs = LONG[bottom.id]; if (g === 'f') { cr.seat = seatOf(real); if (BARE.has(top.id)) cr.seat = { ...cr.seat, full: cr.seat.top, top: real.J.hips[1] + 0.04 }; }  else cr.seat = seatOf(real);   // with a bare midriff the waistband lies on the skin
+  const wear = (p, slot) => { cr.dye = dyeOf(p, look.dye?.[slot] | 0); cr.fab = p.fab; p.build(cx); };
+  cr.lay = [cx.bare ? 0.013 : 0.006, 0]; wear(bottom, 'bottom'); if (cr.seat?.full) cr.seat.top = cr.seat.full; cr.lay = [0.034, 1]; wear(top, 'top'); cr.seat = null; wear(shoes, 'shoes');
+  rig.hems = []; rig.eyeY = real.J.eyeL[1]; rig.parts.push(...transfer(cr.parts, cx.real, real, g === 'f', rig.hems)); ctx.covered.set(cx.covered); ctx.sunk = cx.sunk;
+  buildStyle(ctx, g, look.hair, { len: real.s.hairL, vol: real.s.hairV }); buildSkin(ctx);
+  const mat = riderMaterial({ eye: real.J.eyeL, mouth: mouthOf(id), iris: colors.eyes, lip: LIPS[look.lips] ?? colors.lips, paint: LIPS[look.lips] !== undefined, eyeK: real.look.eye, browY: real.look.brow, hair: colors.hair, brow: colors.brow ?? colors.hair, shadow: colors.shadow, fem: g === 'f', J: real.J, stubble: colors.stubble ? 0.4 : 0, photo: who.photo ? who.id : null, brows: who.photo === 2, dark: lum(colors.skin) < 0.32, style: ctx.style });
+  const parts = rig.build(mat); parts.fingers = knuckles(parts, real.J); return new Rider(parts, real, colors.platform, g, o);
 }
 
 const _a = V(), _b = V(), _c = V(), _d = V(), _x = V(), _y = V(), _z = V(), _m = new THREE.Matrix4(), _q = Qn(), _e = new THREE.Euler();
@@ -139,7 +160,8 @@ export class Rider {
     this.g = g; this.mesh = parts.mesh; this.bones = parts.bones; this.outline = parts.outline; this.J = real.J; this.lift = lift; this.mats = [parts.mesh.material];
     const J = real.J, d = (a, b) => Math.hypot(J[a][0] - J[b][0], J[a][1] - J[b][1], J[a][2] - J[b][2]); this.L = { ua: d('upperArmL', 'foreArmL'), fa: d('foreArmL', 'handL'), th: d('thighL', 'shinL'), sh: d('shinL', 'footL') };
     this.s = 0.89 / (this.L.th + this.L.sh); this.mesh.scale.setScalar(this.s);
-    this.rest = this.bones.map((b) => b.position.clone()); this.Q = BONES.map(Qn); this.P = BONES.map(() => V());
+    this.fingers = parts.fingers; this.rest = this.bones.map((b) => b.position.clone()); this.Q = BONES.map(Qn); this.P = BONES.map(() => V());
+    this.rows = real.rows; this.hipW = Math.max(...real.rows.filter((r) => r[0] < J.chest[1]).map((r) => r[1])) * this.s; this.bulk = Math.max(0, Math.max(...real.rows.filter((r) => r[0] > J.chest[1] && r[0] < J.upperArmL[1]).map((r) => r[4])) * this.s - 0.15);   // half the width of the hips, and how far the chest reaches out
     this.ankle = J.footL[1] + lift; this.ball = 0.105; this.w = this.mesh.material.userData.w; this.u = this.mesh.material.userData.u; this.u.uSmile.value = o.smile ?? 0.2;
     this.fine = this.mesh.geometry.index; this.lods = [this.fine]; this.lod = 0; if (this.outline) { this.outline.visible = !!o.outline; }
     this.tris = this.fine.count / 3;
@@ -168,7 +190,7 @@ export class Rider {
   }
   /** r: { pel, ta (torso angle), lean, look, grip[2], pedal[2], hand[2] / foot[2] optional overrides 0..1 toward a free target } in bike space, index 0 = rider's right (-x) */
   ride(r) {
-    const s = 1 / this.s, ta = r.ta, L = r.lean ?? 0; this._spine(_d.copy(r.pel).multiplyScalar(s), { hips: [ta * 0.62, 0, L * 0.5], spine: [ta * 0.92, 0, L * 0.75], chest: [ta * 1.06, (r.look ?? 0) * 0.25, L * 0.95], neck: [ta * 0.5, (r.look ?? 0) * 0.6, L * 1.2], head: [ta * 0.16 + (r.nod ?? 0), r.look ?? 0, L * 1.5] });
+    this._still(); const s = 1 / this.s, ta = r.ta, L = r.lean ?? 0; this._spine(_d.copy(r.pel).multiplyScalar(s), { hips: [ta * 0.62, 0, L * 0.5], spine: [ta * 0.92, 0, L * 0.75], chest: [ta * 1.06, (r.look ?? 0) * 0.25, L * 0.95], neck: [ta * 0.5, (r.look ?? 0) * 0.6, L * 1.2], head: [ta * 0.16 + (r.nod ?? 0), r.look ?? 0, L * 1.5] });
     for (let k = 0; k < 2; k++) {
       const n = k ? 'L' : 'R', sd = k ? 1 : -1;
       const w = _T.copy(r.grip[k]).multiplyScalar(s); w.y += 0.045; w.z -= 0.075; w.x -= sd * 0.01; const hk = r.hk ? r.hk[k] : r.handK || 0; if (r.hand) w.lerp(_U.copy(r.hand[k]).multiplyScalar(s), hk);
@@ -188,29 +210,45 @@ export class Rider {
     this._euler({ hips: [0.18 + 0.7 * low, 0.12 * s * w, 0], spine: [0.1 + 0.3 * low, 0, 0], chest: [0.05, -0.22 * s * w, 0], head: [-0.2 - 0.3 * low, 0, 0], thighL: [leg(-s) * w - 1.3 * low, 0, 0.04], thighR: [leg(s) * w - 1.1 * low - 0.9 * up, 0, -0.04 - 0.5 * up], shinL: [shin(c) * w + 1.7 * low, 0, 0], shinR: [shin(-c) * w + 1.5 * low + 0.9 * up, 0, 0], upperArmL: [0.9 * s * w - 0.7 * up, 0, 0.18], upperArmR: [-0.9 * s * w - 0.7 * up, 0, -0.18], foreArmL: [-1.35 * k, 0, 0], foreArmR: [-1.35 * k, 0, 0] });
     this.bones[1].position.copy(this.rest[1]); this.bones[1].position.y += this.lift - 0.05 - 0.45 * low + 0.045 * Math.abs(c) * w;
   }
-  /** hand k (0 = right) closes around the bar: 0 open .. 1 closed */
-  close(k, v) { const i = BONES.length + (k ? 0 : 2), sd = k ? 1 : -1; if (!this.bones[i]) return; this.bones[i].rotation.z = -sd * CURL[0] * v; this.bones[i + 1].rotation.z = sd * CURL[1] * v; }
-  /** next to the bike after a win. kind: f / m = the winner, f2 / m2 = the others on the podium; grip = the near end of the handlebar as seen by the rider; mirror: the bike is on the left */
-  win(kind, t, grip, mirror) {
-    const p = gesture(kind, t), s = 1 / this.s, x = mirror ? -1 : 1, n = ['L', 'R'], rot = (i) => [p[i], p[i + 1] * x, p[i + 2] * x], br = Math.sin(t * 2.1) * 0.006, ankle = this.ankle;
-    this._spine(_d.set(p[0] * x * s, this.rest[1].y + this.lift + p[1] * s, 0), { hips: rot(2), spine: [p[5] * 0.5 + br, (p[3] + p[6]) / 2 * x, (p[4] + p[7]) / 2 * x], chest: rot(5), neck: [(p[5] + p[8]) / 2, (p[6] + p[9]) / 2 * x, (p[7] + p[10]) / 2 * x], head: rot(8) });
+  /** hand k (0 = right): v 0 relaxed .. 1 closed around the bar; flat 0..1: fingers straight; sign 0..1: index and middle finger up and apart, the others folded */
+  close(k, v, sign = 0, flat = 0) {
+    const F = this.fingers?.[k ? 'L' : 'R'], sd = k ? 1 : -1; if (!F) return; const i0 = F.at;
+    for (let j = 0; j < 4; j++) { const [a, b, z] = F[j], V2 = sign > 0 && j < 2, o = V2 ? Math.max(flat, sign) : flat * (1 - sign), fold = j > 1 ? sign : 0, da = (0.08 + 0.03 * j - a) * o, db = 0.14 - b - da, go = V2 ? [0.17, -0.15][j] : [0.07, 0.01, -0.05, -0.12][j], A = this.bones[i0 + j * 2], B = this.bones[i0 + j * 2 + 1];
+      A.rotation.set(-(go - z) * o, 0, -sd * ((CURL[0] * v * (V2 ? 1 - sign : 1)) * (1 - o) * (1 - fold) + da + Math.max(0.3, 2.2 - a) * fold)); B.rotation.set(0, 0, -sd * (db * o + 0.75 * fold)); }
+    this.bones[i0 + 8].rotation.set(0, 0, sd * CURL[1] * (v * (1 - sign) + 1.5 * sign - 0.35 * flat * (1 - sign)));
+  }
+  /** pushes a hand out of the torso: w in metres, seen from between the feet; pel = where the hips are shifted to */
+  _clear(w, px, gap) {
+    const R = this.rows, s = this.s, t = Math.min(R.length - 1.001, Math.max(0, ((w.y - this.lift * s) / s - R[0][0]) / 0.02)), a = R[Math.floor(t)], b = R[Math.floor(t) + 1], f = t - Math.floor(t), rx = (a[1] + (b[1] - a[1]) * f) * s + gap, rz = (a[2] + (b[2] - a[2]) * f) * s + gap, cz = (a[3] + (b[3] - a[3]) * f) * s;
+    if (w.y > this.J.upperArmL[1] * s + 0.03 || w.y < (R[0][0] - 0.3) * s) return; const X = (w.x - px) / rx, Z = (w.z - cz) / rz, d = Math.hypot(X, Z) || 1; if (d < 1) { w.x = px + X / d * rx; w.z = cz + Z / d * rz; }
+  }
+  /** loose hair lags behind the head and hangs straight when it tilts */
+  _swing(t) {
+    const H = this.hairS ??= { q: V(), v: V(), t: null }, i = BI.head, c = _T.set(0, -0.2, -0.12).applyQuaternion(this.Q[i]).add(this.P[i]).multiplyScalar(this.s).applyAxisAngle(UPV, this.mesh.rotation.y); let dt = H.t === null ? 9 : t - H.t; H.t = t;
+    if (dt > 0.25 || dt < 0) { H.q.copy(c); H.v.set(0, 0, 0); } else for (let n = Math.ceil(dt * 120); n > 0; n--) { const h = 1 / 120; _U.copy(c).sub(H.q).multiplyScalar(85).addScaledVector(H.v, -9); H.v.addScaledVector(_U, h); H.q.addScaledVector(H.v, h); }
+    const o = _U.copy(H.q).sub(c).multiplyScalar(1.5 / this.s).applyAxisAngle(UPV, -this.mesh.rotation.y); _q.copy(this.Q[i]).invert(); o.applyQuaternion(_q); _c.set(0, -1, 0).applyQuaternion(_q); o.x += _c.x * 0.3; o.y += Math.max(0, _c.y + 1) * 0.1; o.z += Math.max(-0.5, Math.min(0.12, _c.z * 0.3)); o.clampLength(0, 0.34); this.w.uSwing.value.copy(o);
+  }
+  /** next to the bike after a win. kind: f / m = the winner, f2 / m2 = the others on the podium; pick = which celebration; grip = the near end of the handlebar as seen by the rider; mirror: the bike is on the left */
+  win(kind, t, grip, mirror, pick) { this._act(gesture(kind, t, pick), t, grip, mirror ? -1 : 1); }
+  /** menu: standing, weight on one leg */
+  stand(t) { this._act(idle(this.g === 'f', t), t, null, 1); }
+  _act(p, t, grip, x) {
+    const s = 1 / this.s, n = (k) => p[AT[k]], rot = (i) => [p[i], p[i + 1] * x, p[i + 2] * x], br = Math.sin(t * 2.1) * 0.006, ankle = this.ankle, lean = n('lean'), px = (p[0] * (1 - lean) - (0.6 - this.hipW) * lean) * x, cross = n('cross');
+    this.mesh.rotation.y = n('turn') * x; this.mesh.updateMatrix();
+    this._spine(_d.set(px * s, this.rest[1].y + this.lift + p[1] * s, n('z') * s), { hips: rot(2), spine: [p[5] * 0.5 + br, (p[3] + p[6]) / 2 * x, (p[4] + p[7]) / 2 * x], chest: rot(5), neck: [(p[5] + p[8]) / 2, (p[6] + p[9]) / 2 * x, (p[7] + p[10]) / 2 * x], head: rot(8) });
     for (let k = 0; k < 2; k++) {   // k 0 = the hand away from the bike
-      const sd = k ? -x : x, b = sd > 0 ? 'L' : 'R', i = 11 + k * 3, hold = k ? p[22] : 0, rest = k ? 0 : p[21];
-      const w = _T.set(p[i] * x, p[i + 1], p[i + 2]); if (hold) w.lerp(_U.copy(grip).add(_c.set(-x * 0.02, 0.03, -0.085)), hold); w.multiplyScalar(s);
-      this._limb('upperArm' + b, 'foreArm' + b, 'hand' + b, 'chest', w, _pole.set(sd * 0.95, -0.3 - 0.2 * hold, -0.45 - 0.25 * rest), this.L.ua, this.L.fa, _f1.set(-sd * 0.2, 0.2, 1), _f2.set(-sd * 0.5, 0.3, 0.8));
-      this.close(sd > 0 ? 1 : 0, hold * 0.8); const e = this.P[BI['hand' + b]], f = this.P[BI['foreArm' + b]], d = _d.copy(e).sub(f).normalize(); if (hold) d.lerp(_c.set(0, -0.35, 1).normalize(), hold); if (rest) d.lerp(_c.set(-sd * 0.12, -0.75, 0.62).normalize(), rest); this._aim('hand' + b, d, hold > 0.5 ? _f1.set(-sd, 0.1, 0) : _f1.set(-sd * 0.4, 0.2, 1));
-      const fx = p[17 + k * 2] * x * s, fz = p[18 + k * 2] * s; this._limb('thigh' + b, 'shin' + b, 'foot' + b, 'hips', _T.set(fx, ankle, fz), _pole.set(sd * 0.18, 0, 1), this.L.th, this.L.sh, _f1.set(sd * 0.12, 0.2, 1), _f2.set(sd * 0.12, 0, 1)); this.Q[BI['foot' + b]].setFromEuler(_e.set(0, sd * (this.g === 'f' ? 0.12 : 0.24), 0));
+      const sd = k ? -x : x, b = sd > 0 ? 'L' : 'R', i = 11 + k * 3, hold = k && grip ? n('hold') : 0, rest = k ? n('restR') : n('rest'), palm = k ? n('palmR') : n('palm'), sign = k ? 0 : n('sign'), self = k ? 0 : n('self'), give = k ? 0 : n('give');
+      const w = _T.set(p[i] * x + px * (cross || rest ? 1 : 0.5), p[i + 1], p[i + 2] + cross * this.bulk); if (!cross) this._clear(w, px, rest > 0.5 ? 0.035 : 0.06); if (hold) w.lerp(_U.copy(grip).add(_c.set(-x * 0.02, 0.03, -0.085)), hold); w.multiplyScalar(s);
+      this._limb('upperArm' + b, 'foreArm' + b, 'hand' + b, 'chest', w, _pole.set(sd * (0.95 - 0.35 * cross), -0.3 - 0.2 * hold - 0.9 * cross, -0.45 - 0.25 * rest + 0.35 * cross), this.L.ua, this.L.fa, _f1.set(-sd * 0.2, 0.2, 1), _f2.set(-sd * 0.5, 0.3, 0.8));
+      this.close(sd > 0 ? 1 : 0, Math.max(hold * 0.8, 0.22 * (1 - palm)), sign, Math.max(palm * 0.9, self * 0.9, (1 - hold) * (rest || cross ? 0.3 : 0.5))); const e = this.P[BI['hand' + b]], f = this.P[BI['foreArm' + b]], d = _d.copy(e).sub(f).normalize(); if (hold) d.lerp(_c.set(0, -0.35, 1).normalize(), hold); if (rest) d.lerp(_c.set(-sd * 0.12, -0.75, 0.62).normalize(), rest); if (palm) d.lerp(_c.set(sd * 0.06, 1, -0.05).normalize(), palm * 0.85); if (cross) d.lerp(_c.set(-sd * 0.8, 0.3, -0.5).normalize(), cross * 0.75); if (self) d.lerp(_c.set(-sd * 0.3, 1, -0.2).lerp(_U.set(sd * 0.1, 0.3, 1), give).normalize(), self);
+      _f1.set(-sd * 0.4, 0.2, 1); if (hold > 0.5) _f1.set(-sd, 0.1, 0); if (palm) _f1.lerp(_c.set(-sd, 0.05, 0.1), palm); if (self) _f1.lerp(_c.set(sd, 0.05, 0.1), self); if (cross) _f1.lerp(_c.set(0, 1, 0.15), cross); this._aim('hand' + b, d, _f1);
+      const hl = k ? n('heelR') : n('heelL'), tw = (k ? n('twR') : n('twL')) * x, fx = (p[17 + k * 2] * (1) + Math.max(0, this.hipW - 0.19) * 0.35 * (k ? -1 : 1) * (1 - lean)) * x * s, fz = p[18 + k * 2] * s, fy = (k ? n('upR') : n('upL')) * s, ya = sd * (this.g === 'f' ? 0.12 : 0.24) + tw;
+      this._limb('thigh' + b, 'shin' + b, 'foot' + b, 'hips', _T.set(fx, ankle + fy + Math.sin(hl) * 0.13, fz - (1 - Math.cos(hl)) * 0.13), _pole.set(sd * 0.18 + Math.sin(tw) * 0.7, 0, 1), this.L.th, this.L.sh, _f1.set(sd * 0.12 + Math.sin(tw) * 0.5, 0.2, 1), _f2.set(sd * 0.12 + Math.sin(tw) * 0.8, 0, 1)); this.Q[BI['foot' + b]].setFromEuler(_e.set(hl + fy * 1.2, ya, 0));
     }
-    this._write();
+    this._swing(t); this._write();
   }
-  _euler(e) { this.close(0, 0.12); this.close(1, 0.12); for (const b of BONES) { const v = e[b] ?? ZERO; this.bones[BI[b]].rotation.set(v[0], v[1], v[2], 'YXZ'); } }
-  /** menu: standing, weight on one leg, hand on the hip */
-  stand(t) {
-    const br = Math.sin(t * 2.1), f = this.g === 'f', aw = f ? 0.16 : 0.1, sw = Math.sin(t * 0.8);
-    this._euler({ hips: [0, 0, 0.05 + 0.01 * sw], spine: [0.02 * br, 0, -0.04], chest: [0.02 * br, -0.06, -0.02], neck: [0, 0, 0], head: [-0.04 + 0.03 * Math.sin(t * 0.9), 0.1 * Math.sin(t * 0.37), 0.06],
-      upperArmR: f ? [0.18, 0, -0.64 - aw] : [0.1, 0, -0.1 - aw], foreArmR: f ? [-0.22, 0, 1.4] : [-0.22, 0, 0.04], upperArmL: [0.08, 0, 0.16 + aw], foreArmL: [-0.3, 0, 0], thighL: [-0.1, 0, 0.09], thighR: [0.02, 0, -0.14], shinL: [0.12, 0, 0], shinR: [0.03, 0, 0], footL: [-0.02, 0, 0] });
-    this.bones[1].position.copy(this.rest[1]); this.bones[1].position.y += this.lift - 0.012 + 0.004 * br;
-  }
+  _still() { if (this.hairS?.t != null) { this.hairS.t = null; this.w.uSwing.value.set(0, 0, 0); this.mesh.rotation.y = 0; } }
+  _euler(e) { this._still(); this.close(0, 0.12); this.close(1, 0.12); for (const b of BONES) { const v = e[b] ?? ZERO; this.bones[BI[b]].rotation.set(v[0], v[1], v[2], 'YXZ'); } }
   /** crash: loose limbs; t = seconds since the fall */
   tumble(t) {
     const k = Math.max(0.12, 1 - t * 0.45), s = (a, b) => Math.sin(t * a + b) * k;
@@ -219,4 +257,4 @@ export class Rider {
   }
   dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.outline?.geometry.dispose(); this.outline?.material.dispose(); this.mats.forEach((m) => m.dispose()); this.mesh.skeleton.dispose(); }
 }
-const ZERO = [0, 0, 0], _T = V(), _U = V(), _pole = V(), _f1 = V(), _f2 = V();
+const ZERO = [0, 0, 0], UPV = V(0, 1, 0), _T = V(), _U = V(), _pole = V(), _f1 = V(), _f2 = V();

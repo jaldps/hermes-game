@@ -49,7 +49,11 @@ const STYLES = {
 const REAL = { f: [['Long', 'long01'], ['Bob', 'bob01'], ['Ponytail', 'ponytail01'], ['Sleek Bob', 'bob02'], ['Braid', 'braid01'], ['Side Part', 'short03'], ['Pixie', 'short04'], ['Afro', 'afro01'], ['Crop', 'short01'], ['Tousled', 'short02']],
   m: [['Crop', 'short01'], ['Tousled', 'short02'], ['Swept Back', 'short04'], ['Long', 'long01'], ['Afro', 'afro01']] };
 export const HAIR = { f: REAL.f.map((s) => s[0]), m: REAL.m.map((s) => s[0]) };
-export const buildStyle = (ctx, g, i) => cards(ctx, g, (REAL[g][i] ?? REAL[g][0])[1]);
+/** size: { len, vol }, 0..1 each, 0.5 = as the model was cut */
+export const buildStyle = (ctx, g, i, size) => cards(ctx, g, (REAL[g][i] ?? REAL[g][0])[1], size);
 /** name, base, highlight, brow */
-export const HAIR_COLORS = [['Copper', 0x9a3c1c, 0xd47a44, 0x5a2614], ['Black', 0x141218, 0x2f2b38, 0x100e14], ['Blonde', 0xc09a62, 0xeedcb0, 0x6e5232], ['Chestnut', 0x5a2f1a, 0x9a5a30, 0x34190c], ['Platinum', 0xd4d8e2, 0xffffff, 0x6e6a72], ['Burgundy', 0x5c2036, 0x9c3a5a, 0x3a1420], ['Pink', 0xe05a98, 0xffb0d4, 0x7a2a50], ['Blue', 0x2456c8, 0x62b4ff, 0x16306a], ['Violet', 0x4a2690, 0x9a62ea, 0x2a1650], ['Mint', 0x2aa88a, 0x9af0d0, 0x14564a]];
+export const HAIR_COLORS = [['Copper', 0x9a3c1c, 0xd47a44, 0x5a2614], ['Black', 0x141218, 0x2f2b38, 0x100e14], ['Blonde', 0xc09a62, 0xeedcb0, 0x6e5232], ['Chestnut', 0x5a2f1a, 0x9a5a30, 0x34190c], ['Platinum', 0xd4d8e2, 0xffffff, 0x6e6a72], ['Burgundy', 0x5c2036, 0x9c3a5a, 0x3a1420], ['Pink', 0xe05a98, 0xffb0d4, 0x7a2a50], ['Blue', 0x2456c8, 0x62b4ff, 0x16306a], ['Violet', 0x4a2690, 0x9a62ea, 0x2a1650], ['Mint', 0x2aa88a, 0x9af0d0, 0x14564a],
+  ['Ash Brown', 0x5e4e42, 0x948272, 0x3a2e26], ['Honey', 0x9a6428, 0xdca658, 0x5a3a18], ['Auburn', 0x6e2a18, 0xb05a34, 0x42180e], ['Strawberry', 0xc27850, 0xf0bc94, 0x7a4a30], ['Silver', 0x8e949e, 0xd6dae2, 0x50545c], ['Rose Gold', 0xc88a84, 0xf4c8be, 0x7a4c48], ['Red', 0xa81c1c, 0xe85a44, 0x5a1414], ['Teal', 0x146a78, 0x4ec0cc, 0x0e3a44], ['Lavender', 0x9a86c8, 0xdccdf4, 0x524470], ['Sun-Tipped', 0x4a2c1c, 0xf0cc8c, 0x30190e]];
+/** lipstick, as paint on the lips; the first place in the menu is the face's own colour */
+export const LIPS = [0xc98a7c, 0xb8606a, 0xd8506a, 0xe0342e, 0xa81c34, 0x7a1830, 0x5a2434, 0xe8745c, 0xf09aa8, 0x8a4a3c];
 export const SKINS = [0xf7d2bc, 0xf0cdb2, 0xdcab88, 0xd0a482, 0xc48e6a, 0xb07a58, 0x966448];

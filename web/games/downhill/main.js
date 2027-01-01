@@ -13,10 +13,10 @@ import { planItems, planHurdles, ItemView } from './pickups.js';
 import { buildRider } from './riders/rider.js';
 import { randomRival } from './riders/lineup.js';
 import { WARDROBE, pieceOf } from './riders/wardrobe.js';
-import { SLIDERS, PRESETS, FACES } from './riders/body.js';
+import { PAGES, PRESETS, FACES } from './riders/body.js';
 import { PEOPLE } from './riders/base/people.js';
 import { skinTone } from './riders/look.js';
-import { HAIR, HAIR_COLORS, SKINS } from './riders/hair.js';
+import { HAIR, HAIR_COLORS, LIPS, SKINS } from './riders/hair.js';
 import { touch } from './touch.js';
 import { TrafficView } from './traffic.js';
 import { WEAPONS } from './fight.js';
@@ -64,7 +64,7 @@ const sponsor = () => SPONSORS.find((s) => s.id === S.sponsor), deal = (s) => { 
 function payDeal() { const s = sponsor(); if (!s) return null; const d = (S.deals[s.id] ??= { lvl: 0, n: 0 }), q = dealOf(s, d.lvl); d.n += s.get(race); const o = { name: s.name, goal: s.goal, n: q.n, have: Math.min(d.n, q.n), paid: d.n >= q.n ? q.pay : 0 }; if (o.paid) { d.n = 0; d.lvl = Math.min(DEAL_MAX - 1, d.lvl + 1); } return o; }
 /** the patrol's rider: made up uniform, on a white and blue bike with a lamp */
 let copMe = null; const COP = { frame: '#f4f6fa', acc: '#2456d8', fork: '#2456d8', rim: '#20242c' };
-function copRider() { return (copMe ??= buildRider({ ...structuredClone(LOOKS.m), face: 1, hair: 0, color: 1, top: 'patrol', bottom: 'track', body: { ...structuredClone(LOOKS.m).body, build: 0.7, shoulders: 0.7 } }, 'cop', { low })); }
+function copRider() { return (copMe ??= buildRider({ ...structuredClone(LOOKS.m), face: 1, hair: 0, color: 1, top: 'patrol', bottom: 'track', body: { ...structuredClone(LOOKS.m).body, build: 0.58, shoulders: 0.58, chest: 0.54, arms: 0.55 } }, 'cop', { low })); }
 let cars = null, lamp = null;
 function newRace(full = false) {
   podium = null; if (race) race.dispose(R.scene); cars?.dispose(); cars = null; if (full && S.mode !== 'show') while (rivals.length < 4) addRival();
@@ -101,12 +101,12 @@ const key = (slot, id) => look.g + ':' + slot + ':' + id, owns = (slot, p) => !p
 const SLOTS = [['top', 'Tops'], ['bottom', 'Bottoms'], ['shoes', 'Shoes']];
 /** pieces worn now that still have to be paid for */
 const unpaid = () => ['top', 'bottom', 'shoes'].map((s) => [s, pieceOf(look.g, s, look[s])]).filter(([s, p]) => p && !owns(s, p));
-function keep() { S.g = look.g; const w = unpaid(), o = S.looks[look.g]; for (const k of ['body', 'face', 'skin', 'hair', 'color']) o[k] = structuredClone(look[k]); if (!w.length) for (const k of ['top', 'bottom', 'shoes']) o[k] = look[k]; save(); }
+function keep() { S.g = look.g; const w = unpaid(), o = S.looks[look.g]; for (const k of ['body', 'face', 'skin', 'hair', 'color', 'lips']) o[k] = structuredClone(look[k]); if (!w.length) { for (const k of ['top', 'bottom', 'shoes']) o[k] = look[k]; o.dye = { ...look.dye }; } save(); }
 let dealsOpen = false, dressT = 0; function dress(now) { clearTimeout(dressT); const go = () => { newRace(); drawMenu(); }; if (now) go(); else dressT = setTimeout(go, 60); }
 function drawMenu() {
   const c = COURSES[sel], st = S.mode === 'race' ? S.stars : S.medals[S.mode] || {}, w = tab === 'wear' ? unpaid() : [], pay = w.reduce((a, [, p]) => a + p.cost, 0), g = look.g;
-  const wear = tab !== 'wear' ? null : { slots: SLOTS, slot: part.wear, pay, list: WARDROBE[g][part.wear].map((p) => ({ id: p.id, name: p.name, sw: p.sw, cost: p.cost, owned: owns(part.wear, p), on: look[part.wear] === p.id })) };
-  const body = tab !== 'body' ? null : { g, part: part.body, sliders: SLIDERS[g].map(([k, n]) => [k, n, look.body[k]]), presets: PRESETS[g], faces: FACES[g].map((f) => PEOPLE[f].name), face: look.face, skins: [skinTone((PEOPLE[FACES[g][look.face]] ?? PEOPLE[FACES[g][0]]).palette.skin), ...SKINS], skin: look.skin + 1, hairs: HAIR[g], hair: look.hair, colors: HAIR_COLORS.map((h) => [h[0], h[1], h[2]]), color: look.color };
+  const wear = tab !== 'wear' ? null : { slots: SLOTS, slot: part.wear, pay, list: WARDROBE[g][part.wear].map((p) => ({ id: p.id, name: p.name, sw: p.sw, cost: p.cost, owned: owns(part.wear, p), on: look[part.wear] === p.id })), dye: look.dye[part.wear] | 0, dyes: (({ sw, dyes }) => [['', ...sw], ...dyes])(pieceOf(g, part.wear, look[part.wear])) };
+  const body = tab !== 'body' ? null : { g, part: part.body, sliders: PAGES[g][part.body].map(([k, n]) => [k, n, look.body[k]]), presets: part.body === 'shape' ? PRESETS[g].map((p) => p[0]) : ['Reset'], faces: FACES[g].map((f) => PEOPLE[f].name), face: look.face, skins: [skinTone((PEOPLE[FACES[g][look.face]] ?? PEOPLE[FACES[g][0]]).palette.skin), ...SKINS], skin: look.skin + 1, hairs: HAIR[g], hair: look.hair, colors: HAIR_COLORS.map((h) => [h[0], h[1], h[2]]), color: look.color, paints: ['natural', ...LIPS], lips: look.lips + 1 };
   UI.menu({ tab, wear, body, deals: { open: dealsOpen, list: SPONSORS.map(deal) }, modes: MODES, mode: S.mode, coins: S.coins, stars: totalStars(), up: S.up, course: { ...c, locked: !open(sel), prev: sel ? COURSES[sel - 1].name : '', level: S.mode === 'show' ? 0 : S.level, stars: st[c.id] | 0, best: S.mode === 'race' ? S.best[c.id] : 0 }, dots: COURSES.map((d, i) => (S.stars[d.id] ? 'done' : open(i) ? 'open' : '') + (i === sel ? ' cur' : '')), item: { ...PAINTS[paint], owned: S.ownedPaints.includes(paint) } });
 }
 function pauseOn() { if (mode !== 'play' || paused || race.over) return; if (intro > 0) { endIntro(); } paused = true; resumeT = 0; release(); edges(false); UI.pause(S, true); UI.show('pause'); A.ride(null); A.music(false); }
@@ -138,10 +138,11 @@ function act(a, v) {
   else if (a === 'mode') { S.mode = v; save(); drawMenu(); }
   else if (a === 'part') { part[tab] = v; spin = 0; drawMenu(); }
   else if (a === 'gender') { if (v !== look.g) { S.g = v; save(); revert(); dress(true); } }
-  else if (a === 'face' || a === 'skin' || a === 'hair' || a === 'color') { const x = a === 'skin' ? v - 1 : +v; if (look[a] !== x) { look[a] = x;   /* skin -1: the face's own */ keep(); drawMenu(); dress(); } }
+  else if (a === 'face' || a === 'skin' || a === 'hair' || a === 'color' || a === 'lips') { const x = a === 'skin' || a === 'lips' ? v - 1 : +v; if (look[a] !== x) { look[a] = x;   /* skin and lips -1: the face's own */ keep(); drawMenu(); dress(); } }
   else if (a === 'slide') { const [k, x] = v.split(':'); if (look.body[k] !== +x) { look.body[k] = +x; keep(); dress(); } }
-  else if (a === 'shape') { for (const k in look.body) look.body[k] = look.g === 'f' && k === 'build' ? 0.5 : look.g === 'f' && k === 'waist' && +v > 0.5 ? 0.4 : +v; keep(); drawMenu(); dress(); }
-  else if (a === 'try') { look[part.wear] = v; keep(); drawMenu(); dress(); }
+  else if (a === 'shape') { const to = part.body === 'shape' ? PRESETS[look.g][v][1] : {}; for (const [k] of PAGES[look.g][part.body]) look.body[k] = to[k] ?? 0.5; keep(); drawMenu(); dress(); }
+  else if (a === 'try') { look[part.wear] = v; look.dye[part.wear] = S.tint[key(part.wear, v)] | 0; keep(); drawMenu(); dress(); }
+  else if (a === 'dye') { look.dye[part.wear] = S.tint[key(part.wear, look[part.wear])] = +v; keep(); drawMenu(); dress(); }
   else if (a === 'pay') { const w = unpaid(), sum = w.reduce((n, [, p]) => n + p.cost, 0); if (S.coins < sum) { A.sfx('no'); return; } S.coins -= sum; for (const [s, p] of w) S.wear.push(key(s, p.id)); keep(); A.sfx('buy'); drawMenu(); }
   else if (a === 'tab') { tab = v; dealsOpen = false; spin = 0; const b = JSON.stringify(look), q = paint; revert(); if (q !== paint || b !== JSON.stringify(look)) newRace(); drawMenu(); }
   else if (a === 'step') {
@@ -220,7 +221,7 @@ function endIntro() { intro = 0; UI.lineup(null); UI.count('3'); A.sfx('count');
 const BOOST = new THREE.Color('#ff9a2e'), focus = new THREE.Vector3();
 function draw(dt) {
   if (!race) return; const p = race.player;
-  if (podium) podium.look(R.camera, clock); else if (mode === 'menu' && stage()) Cam.stage(R.camera, p, clock, spin, tab === 'body' ? (part.body === 'shape' ? 'shape' : 'head') : part.wear === 'shoes' ? 'feet' : 'full'); else if (intro > 0) Cam.grid(R.camera, T, race.racers, 1 - intro / 4.2); else if (mode === 'menu') Cam.orbit(R.camera, T, p, clock, tab === 'bike' ? { base: 1.3, swing: 0.3, dist: 1.12, y: 0.2 } : tab === 'up' ? { y: 0.05, dist: 1.08 } : { y: 0.3 }); else if (race.over && !p.dnf && race.overT > 0.35) Cam.orbit(R.camera, T, p, clock, { base: 0.35, swing: 0.45, dist: 1.35 }); else Cam.chase(R.camera, T, p, dt, clock);
+  if (podium) podium.look(R.camera, clock); else if (mode === 'menu' && stage()) Cam.stage(R.camera, p, clock, spin, tab === 'body' ? (part.body === 'shape' || part.body === 'hair' ? part.body : 'head') : part.wear === 'shoes' ? 'feet' : 'full', dt); else if (intro > 0) Cam.grid(R.camera, T, race.racers, 1 - intro / 4.2); else if (mode === 'menu') Cam.orbit(R.camera, T, p, clock, tab === 'bike' ? { base: 1.3, swing: 0.3, dist: 1.12, y: 0.2 } : tab === 'up' ? { y: 0.05, dist: 1.08 } : { y: 0.3 }); else if (race.over && !p.dnf && race.overT > 0.35) Cam.orbit(R.camera, T, p, clock, { base: 0.35, swing: 0.45, dist: 1.35 }); else Cam.chase(R.camera, T, p, dt, clock);
   if (!paused) Fx.updateFx(dt, race.cop?.on ? [...race.racers, race.cop] : race.racers, R.renderer.domElement.height, cars?.m);
   R.camera.getWorldDirection(focus).multiplyScalar(mode === 'menu' ? 4 : 15).add(R.camera.position); focus.y = p.world.y; updateSun(focus); updateAtmosphere(R.camera, clock); cull(dt); R.closeUp = mode !== 'play' || intro > 0; renderFrame(clock);
 }

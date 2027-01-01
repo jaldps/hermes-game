@@ -442,7 +442,7 @@ export class Racer {
     this.rag = null; this.crashT = this.ghostT = this.boostT = 0; this.trick = null; this.air = this.pedaling = this.braking = false; this.v = this.vy = this.steerIn = this.yawRateS = this.lean = 0; this.prevPhi = null; this.s = at.s; this.u = at.u; this.psi = at.yaw; this.y = this.groundAt(at.s, at.u);
     this.setFade(1); this.pose(dt, time); const f = at.side, d = 0.82 * f, a = this.phi, ru = this.riderRoot; ru.position.set(this.world.x + Math.cos(a) * d, this.world.y, this.world.z - Math.sin(a) * d);
     ru.position.y = this.groundAt(at.s, at.u - d * Math.cos(at.yaw)); ru.quaternion.setFromAxisAngle(_ay, a + at.face);
-    gripPos(this.vsteer, f, _tmp).x -= d; _tmp.y += this.world.y - ru.position.y; _tmp.applyAxisAngle(_ay, -at.face); this.rider.win(at.kind, t, _tmp, f < 0); this.rider.wind(0.02, 0.012, time * 0.4);
+    gripPos(this.vsteer, f, _tmp).x -= d; _tmp.y += this.world.y - ru.position.y; _tmp.applyAxisAngle(_ay, -at.face); this.rider.win(at.kind, t, _tmp, f < 0, at.pick); this.rider.wind(0.02, 0.012, time * 0.4);
   }
   poseCrash(dt, time) {
     const r = this.rag; this.showWeapon();

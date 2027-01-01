@@ -1,4 +1,4 @@
-// Saves from before the riding wardrobe (fit 0 to 2): sliders become the new four, clothes that are no longer made go back
+// Saves from before the riding wardrobe (fit 0 to 2): sliders become the five of fit 3 (store.js then spreads them over today's), clothes that are no longer made go back
 // to the starter kit, and every coin paid for them is returned. Changes the save in place.
 import { shapeOf } from './riders/shape.js';
 
