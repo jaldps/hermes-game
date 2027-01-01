@@ -1,7 +1,8 @@
 // Shared pure match-rule helpers; kept separate so winner logic is easy to verify.
-export function countStaticEdibles(objects) {
+/** Last Bite: buildings that are still standing. What the sea has taken no longer counts. */
+export function countBuildings(buildings) {
   let count = 0;
-  for (const object of objects) if (object.state === 0 && !object.moving) count++;
+  for (const building of buildings) if (building.state === 0) count++;
   return count;
 }
 
@@ -19,6 +20,7 @@ export function matchEndReason({ mode, aliveCount, staticLeft, lastEater, clockE
 export function rankMatchHoles(holes, mode, reason, winner) {
   return [...holes].sort((a, b) => {
     if (mode === 'standing' && a.alive !== b.alive) return a.alive ? -1 : 1;
+    if (mode === 'standing' && !a.alive && a.outAt !== b.outAt) return b.outAt - a.outAt;   // who held out longer
     if (mode === 'bite' && reason === 'last-bite' && a === winner) return -1;
     if (mode === 'bite' && reason === 'last-bite' && b === winner) return 1;
     return b.score - a.score;

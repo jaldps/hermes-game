@@ -92,7 +92,7 @@ let nextId = 0;
 export function addObject(def) {
   const o = Object.assign({
     id: nextId++, y: 0, yaw: 0, state: 0, cell: -1, q: new THREE.Quaternion(), lean: 0, leanX: 0, leanZ: 0,
-    fall: null, moving: false, dirty: true, base: 0,
+    fall: null, moving: false, dirty: true, base: 0, sq: 1, leanT: 0, fade: 0, fadeT: 0, ring: false, wt: 0, wk: 0, wy: 0,
   }, def);
   for (const p of o.parts) p.id = p.pool.reserve(o);
   if (o.decal) { o.decalId = DECAL.pool.reserve(o); }
@@ -110,7 +110,7 @@ export function writeObject(o) {
   _q.multiply(_qy);
   // rotate about COM: M = T(pos + com) * R * T(-com)
   _com.set(0, o.h * 0.5, 0);
-  _m.compose(_p.set(o.x, o.y + o.base, o.z), _q, _s.set(1, 1, 1));
+  _m.compose(_p.set(o.x, o.y + o.base, o.z), _q, _s.set(o.sq, 1, o.sq));
   // adjust so rotation pivots around com: pos' = pos + com - R*com
   const rc = _rc.copy(_com).applyQuaternion(_q);
   _m.elements[12] += _com.x - rc.x; _m.elements[13] += _com.y - rc.y; _m.elements[14] += _com.z - rc.z;

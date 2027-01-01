@@ -322,6 +322,58 @@ export function prop(kind) {
       for (let i = 0; i < 9; i++) b.ico(0.2, 0, { p: [-1 + (i % 5) * 0.5, 0.42, i < 5 ? -0.2 : 0.2], c: ['#ff4d6d', '#ffd23f', '#ff8fab', '#ffffff', '#b06bff', '#ff7b25'][i % 6] });
       b.box(2.2, 0.08, 0.8, { p: [0, 0.3, 0], c: '#4b8a2e' });
       break;
+    case 'crate':
+      b.box(0.56, 0.34, 0.44, { c: '#b98250', grad: [0.75, 1.05] });
+      for (const z of [-0.23, 0.23]) b.box(0.6, 0.07, 0.03, { p: [0, 0.2, z], c: '#8f5f36' });
+      for (let i = 0; i < 6; i++) b.ico(0.11, 0, { p: [-0.18 + (i % 3) * 0.18, 0.38, i < 3 ? -0.1 : 0.1], paint: 1, grad: [0.8, 1.1] });
+      break;
+    case 'roadblock':
+      for (const x of [-0.75, 0.75]) { b.box(0.08, 1.0, 0.08, { p: [x, 0, 0], c: METAL }); b.box(0.1, 0.07, 0.7, { p: [x, 0, 0], c: METAL }); b.cyl(0.09, 0.09, 0.14, 6, { p: [x, 1.0, 0], c: '#ffb01f' }); }
+      for (const y of [0.34, 0.68]) for (let i = 0; i < 6; i++) b.box(0.32, 0.24, 0.06, { p: [-0.8 + i * 0.32, y, 0], c: (i + (y > 0.5 ? 1 : 0)) % 2 ? '#ffffff' : '#f0542d' });
+      break;
+    case 'rubble':
+      b.add(new THREE.ConeGeometry(1.25, 0.6, 9), { p: [0, 0.28, 0], c: '#8d6a4c', grad: [0.7, 1.0], jitter: 0.16 });
+      for (const [x, y, z, s, c] of [[-0.5, 0.42, 0.3, 0.34, '#c9c2b6'], [0.4, 0.5, -0.2, 0.3, '#b3aca1'], [0.1, 0.62, 0.35, 0.24, '#d8d2c6'], [0.75, 0.24, 0.45, 0.26, '#c06a4c'], [-0.75, 0.2, -0.5, 0.28, '#b55a40'], [0.1, 0.3, -0.8, 0.26, '#c9c2b6']]) b.ico(s, 0, { p: [x, y, z], s: [1.2, 0.8, 1], c, grad: [0.75, 1.05], jitter: 0.1 });
+      b.add(new THREE.CylinderGeometry(0.03, 0.03, 1.1, 4), { p: [0.3, 0.8, 0.1], r: [0.5, 0, 0.5], c: '#7a4a35' });
+      break;
+    case 'pipes':
+      for (const z of [-0.95, 0.95]) b.box(1.9, 0.14, 0.16, { p: [0, 0, z], c: WOOD });
+      for (const [x, y] of [[-0.62, 0.42], [0, 0.42], [0.62, 0.42], [-0.31, 0.93], [0.31, 0.93]]) {
+        b.add(new THREE.CylinderGeometry(0.29, 0.29, 2.7, 10, 1, true), { p: [x, y, 0], r: [Math.PI / 2, 0, 0], c: '#4f9fd0', flat: false });
+        for (const z of [-1.3, 1.3]) b.add(new THREE.CylinderGeometry(0.32, 0.32, 0.16, 10), { p: [x, y, z], r: [Math.PI / 2, 0, 0], c: '#3a7fae' });
+        for (const z of [-1.39, 1.39]) b.add(new THREE.CylinderGeometry(0.22, 0.22, 0.01, 8), { p: [x, y, z], r: [Math.PI / 2, 0, 0], c: '#15232e' });
+      }
+      break;
+    case 'digger': {
+      const Y = '#ffb81f', Y2 = '#e79a06';
+      for (const x of [-0.85, 0.85]) { b.rbox(0.5, 0.62, 2.9, 0.2, { p: [x, 0, 0], c: '#2b2d33' }); for (let i = 0; i < 4; i++) b.add(new THREE.CylinderGeometry(0.2, 0.2, 0.54, 7), { p: [x, 0.31, -0.96 + i * 0.64], r: [0, 0, Math.PI / 2], c: '#6b7078' }); }
+      b.cyl(0.7, 0.8, 0.22, 10, { p: [0, 0.58, 0], c: '#3b3e45' });
+      b.rbox(2.0, 0.85, 2.3, 0.14, { p: [0, 0.78, -0.35], c: Y, grad: [0.85, 1.05] });
+      b.rbox(2.05, 0.5, 0.6, 0.12, { p: [0, 0.8, -1.5], c: Y2 });
+      b.rbox(0.95, 1.15, 1.15, 0.08, { p: [-0.48, 1.55, 0.15], c: Y }); b.box(1.0, 0.68, 0.9, { p: [-0.48, 1.82, 0.16], c: GLASS }); b.box(0.78, 0.68, 1.2, { p: [-0.48, 1.82, 0.16], c: GLASS });
+      b.box(0.26, 0.4, 2.1, { p: [0.5, 1.95, 1.0], r: [-0.62, 0, 0], c: Y }); b.box(0.22, 0.34, 1.6, { p: [0.5, 1.75, 2.35], r: [0.95, 0, 0], c: Y2 });
+      b.add(new THREE.CylinderGeometry(0.06, 0.06, 1.2, 6), { p: [0.5, 2.45, 1.45], r: [1.2, 0, 0], c: '#d5d9df' });
+      b.box(0.8, 0.55, 0.6, { p: [0.5, 0.55, 2.75], c: '#4a4e57', grad: [0.8, 1.1] }); for (const x of [0.2, 0.4, 0.6, 0.8]) b.box(0.08, 0.1, 0.22, { p: [x, 0.5, 3.1], c: '#cfd3d9' });
+      break; }
+    case 'mixer':
+      b.rbox(2.1, 1.7, 1.7, 0.18, { p: [0, 0.5, 2.1], c: '#f4f1ea', grad: [0.85, 1.05] }); b.box(1.9, 0.65, 0.06, { p: [0, 1.35, 2.96], c: GLASS }); b.box(2.14, 0.5, 0.9, { p: [0, 1.4, 2.1], c: GLASS });
+      b.box(1.9, 0.3, 5.6, { p: [0, 0.45, 0.1], c: '#2b2c31' }); b.box(2.14, 0.22, 1.74, { p: [0, 0.75, 2.1], c: '#ff7a2a' });
+      b.add(new THREE.CylinderGeometry(0.62, 1.15, 1.5, 12), { p: [0, 2.15, -1.55], r: [-1.25, 0, 0], c: '#ffffff', flat: false }); b.add(new THREE.CylinderGeometry(1.16, 1.16, 0.7, 12), { p: [0, 1.82, -0.5], r: [-1.25, 0, 0], c: '#ff7a2a', flat: false }); b.add(new THREE.CylinderGeometry(1.15, 0.7, 0.9, 12), { p: [0, 1.56, 0.26], r: [-1.25, 0, 0], c: '#ffffff', flat: false });
+      b.box(0.7, 0.9, 0.12, { p: [0, 1.5, -2.6], r: [0.5, 0, 0], c: '#8a919b' });
+      for (const z of [-1.9, -0.8, 2.1]) for (const x of [-0.95, 0.95]) b.add(new THREE.CylinderGeometry(0.46, 0.46, 0.36, 9), { p: [x, 0.46, z], r: [0, 0, Math.PI / 2], c: '#1e1f24' });
+      break;
+    case 'crane': {
+      const Y = '#ffc22b';
+      b.box(3.0, 0.5, 3.0, { c: '#b9b2a6', grad: [0.8, 1] });
+      for (const x of [-0.5, 0.5]) for (const z of [-0.5, 0.5]) b.box(0.14, 13.5, 0.14, { p: [x, 0.5, z], c: Y });
+      for (let i = 0; i < 9; i++) { const y = 1.25 + i * 1.5, r = i % 2 ? 0.96 : -0.96; for (const z of [-0.5, 0.5]) b.box(0.08, 1.75, 0.08, { base: false, p: [0, y, z], r: [0, 0, r * 0.62], c: Y }); for (const x of [-0.5, 0.5]) b.box(0.08, 1.75, 0.08, { base: false, p: [x, y, 0], r: [r * 0.62, 0, 0], c: Y }); }
+      b.rbox(1.3, 1.3, 1.3, 0.1, { p: [0.2, 14, 0.9], c: '#ffffff' }); b.box(1.32, 0.6, 0.9, { p: [0.2, 14.45, 1.15], c: GLASS });
+      b.box(0.16, 2.4, 0.16, { p: [0, 14, 0], c: Y });
+      for (const y of [14.3, 15.1]) b.box(9.5, 0.14, 0.14, { p: [2.4, y, 0], c: Y }); for (let i = 0; i < 9; i++) b.box(0.07, 1.0, 0.07, { p: [-1.9 + i * 1.05, 14.25, 0], r: [0, 0, i % 2 ? 0.6 : -0.6], c: Y });
+      b.box(1.3, 1.3, 1.1, { p: [-2.1, 13.5, 0], c: '#8d949c', grad: [0.8, 1] });
+      b.box(0.05, 4.2, 0.05, { p: [5.6, 10.1, 0], c: '#33363d' }); b.box(1.3, 0.5, 0.5, { p: [5.6, 9.6, 0], c: '#f0542d' });
+      b.sphere(0.16, 6, 4, { p: [0, 16.5, 0], c: '#ff3b30' });
+      break; }
     case 'statue':
       b.box(1.6, 1.0, 1.6, { c: '#d8cfc2', grad: [0.75, 1] });
       b.cyl(0.25, 0.32, 1.2, 8, { p: [0, 1.0, 0], c: '#5e9c8a' });
@@ -329,6 +381,77 @@ export function prop(kind) {
       b.box(0.15, 0.8, 0.15, { p: [0.3, 1.9, 0], r: [0, 0, -0.6], c: '#5e9c8a' });
       break;
   }
+  return b.build();
+}
+
+/** The three great pieces of the last minute. */
+export function great(kind) {
+  const b = new GB(), V = (pts) => pts.map(p => new THREE.Vector2(p[0], p[1]));
+  if (kind === 'stadium') {
+    const Z = [1, 1, 0.86], N = 40;
+    // outer wall, colonnade and the white roof ring
+    b.add(new THREE.LatheGeometry(V([[9.5, 0], [9.5, 0.7], [9.2, 0.7], [9.2, 5.6], [9.75, 5.9], [9.75, 6.5], [9.2, 6.6]]), N), { s: Z, c: '#efe4d2', grad: [0.72, 1.05], flat: false });
+    for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; b.box(0.55, 5.2, 0.5, { p: [Math.cos(a) * 9.35, 0.7, Math.sin(a) * 9.35 * 0.86], r: [0, -a, 0], c: '#fffaf0', grad: [0.8, 1] }); b.box(0.12, 2.6, 1.15, { p: [Math.cos(a + 0.13) * 9.2, 1.1, Math.sin(a + 0.13) * 9.2 * 0.86], r: [0, -a - 0.13, 0], c: i % 2 ? '#2b62b8' : '#274a86' }); }
+    b.add(new THREE.LatheGeometry(V([[9.75, 7.6], [9.9, 8.1], [6.7, 9.3], [6.6, 9.05], [9.75, 7.6]]), N), { s: Z, c: '#f7f9fc', grad: [0.82, 1.05], flat: false });
+    for (let i = 0; i < 16; i++) { const a = (i + 0.5) / 16 * Math.PI * 2; b.box(0.22, 1.9, 0.22, { p: [Math.cos(a) * 9.5, 6.4, Math.sin(a) * 9.5 * 0.86], c: '#aeb8c6' }); }
+    // stands: two tiers in club colours
+    const S = ['#e8433f', '#ffffff', '#2f7de1', '#ffffff', '#ffc531', '#ffffff'];
+    for (let i = 0; i < 18; i++) {
+      const g = k => new THREE.LatheGeometry(V(k), 3, i / 18 * Math.PI * 2, Math.PI * 2 / 18 - 0.03);
+      b.add(g([[9.2, 6.6], [8.9, 6.5], [7.3, 4.6], [7.3, 3.9]]), { s: Z, c: S[i % 6], grad: [0.72, 1.05], flat: false });
+      b.add(g([[7.3, 3.9], [7.1, 3.8], [5.3, 1.4], [5.3, 0.6]]), { s: Z, c: S[(i + 3) % 6], grad: [0.72, 1.05], flat: false });
+    }
+    // the pitch
+    for (let i = 0; i < 8; i++) b.box(1.05, 0.5, 5.6, { p: [-3.68 + i * 1.05, 0, 0], c: i % 2 ? '#4fa83a' : '#63bf49' });
+    b.cyl(5.35, 5.35, 0.42, 28, { s: Z, c: '#c96f4a' });
+    for (const z of [-2.6, 2.6]) b.box(8, 0.03, 0.1, { p: [0, 0.5, z], c: '#ffffff' }); for (const x of [-4, 0, 4]) b.box(0.1, 0.03, 5.2, { p: [x, 0.5, 0], c: '#ffffff' });
+    b.add(new THREE.TorusGeometry(0.95, 0.05, 3, 20), { p: [0, 0.52, 0], r: [Math.PI / 2, 0, 0], c: '#ffffff' });
+    // floodlights and pennants
+    for (const [x, z] of [[-7, -6], [7, -6], [-7, 6], [7, 6]]) {
+      b.cyl(0.13, 0.2, 10.5, 6, { p: [x, 0, z], c: '#8d98a8' }); const yaw = Math.atan2(-x, -z);
+      b.box(2.1, 1.3, 0.2, { p: [x, 10.2, z], r: [0.35, yaw, 0], c: '#3c4450' }); b.box(1.85, 1.05, 0.24, { p: [x * 0.995, 10.3, z * 0.995], r: [0.35, yaw, 0], c: '#fff6cf' });
+    }
+    for (let i = 0; i < 8; i++) { const a = (i + 0.25) / 8 * Math.PI * 2, x = Math.cos(a) * 9.6, z = Math.sin(a) * 9.6 * 0.86; b.cyl(0.05, 0.05, 2.4, 4, { p: [x, 8, z], c: '#f0f0f0' }); b.box(1.1, 0.6, 0.05, { p: [x + 0.55, 9.7, z], c: S[(i % 3) * 2] }); }
+    return b.build();
+  }
+  if (kind === 'ferrisBase') {
+    b.box(18, 0.5, 7.2, { c: '#d8cdbd', grad: [0.8, 1] }); b.box(17.4, 0.16, 6.6, { p: [0, 0.5, 0], c: '#b06a45' });
+    for (const z of [-1.9, 1.9]) {
+      for (const x of [-1, 1]) b.add(new THREE.CylinderGeometry(0.2, 0.34, 11.4, 7), { p: [x * 2.55, 5.5, z], r: [0, 0, x * 0.47], c: '#f6f8fb', grad: [0.85, 1.05], flat: false });
+      b.box(4.4, 0.26, 0.26, { p: [0, 4.4, z], c: '#ff5a5f' }); b.add(new THREE.CylinderGeometry(0.85, 0.85, 0.5, 14), { p: [0, 10.6, z], r: [Math.PI / 2, 0, 0], c: '#ffc531' });
+    }
+    b.add(new THREE.CylinderGeometry(0.3, 0.3, 4.4, 8), { p: [0, 10.6, 0], r: [Math.PI / 2, 0, 0], c: '#8d98a8' });
+    // ticket booth, railings, bulbs along the deck
+    b.rbox(2.2, 2.1, 1.8, 0.08, { p: [-6.6, 0.66, 1.9], c: '#ff5a5f' }); b.box(1.5, 0.8, 0.06, { p: [-6.6, 1.5, 2.82], c: GLASS }); b.cone(1.7, 1.2, 8, { p: [-6.6, 2.76, 1.9], c: '#ffffff' });
+    for (let i = 0; i < 13; i++) { if (i > 4 && i < 8) continue; b.box(0.08, 0.8, 0.08, { p: [-8.4 + i * 1.4, 0.66, 3.3], c: '#ffffff' }); }
+    for (const x of [-5.6, 5.6]) b.box(5.7, 0.07, 0.07, { p: [x, 1.4, 3.3], c: '#ffffff' });
+    for (let i = 0; i < 15; i++) b.sphere(0.14, 5, 4, { p: [-8.4 + i * 1.2, 0.42, 3.64], c: i % 2 ? '#ffe14a' : '#ffffff' });
+    return b.build();
+  }
+  if (kind === 'ferrisWheel') {
+    for (const z of [-1.25, 1.25]) {
+      b.add(new THREE.TorusGeometry(7.6, 0.17, 5, 40), { p: [0, 0, z], c: '#ffffff', flat: false }); b.add(new THREE.TorusGeometry(5.2, 0.1, 4, 32), { p: [0, 0, z], c: '#ffc531', flat: false });
+      for (let i = 0; i < 6; i++) b.box(15.2, 0.13, 0.13, { base: false, p: [0, 0, z], r: [0, 0, i * Math.PI / 6], c: i % 2 ? '#ffffff' : '#ff5a5f' });
+    }
+    b.add(new THREE.CylinderGeometry(1.1, 1.1, 2.9, 14), { r: [Math.PI / 2, 0, 0], c: '#ff5a5f' }); b.add(new THREE.CylinderGeometry(0.6, 0.6, 3.1, 10), { r: [Math.PI / 2, 0, 0], c: '#ffe14a' });
+    // round gondolas look right at any angle, so the wheel can turn as one piece
+    const C = ['#ff5a5f', '#3fa7ff', '#ffd23f', '#43d17a', '#b06bff', '#ff8c42'];
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, x = Math.cos(a) * 7.6, y = Math.sin(a) * 7.6; b.sphere(0.98, 10, 7, { p: [x, y, 0], c: C[i % 6] }); b.add(new THREE.CylinderGeometry(1.02, 1.02, 0.5, 12), { p: [x, y, 0], r: [Math.PI / 2, 0, 0], c: GLASS }); b.add(new THREE.CylinderGeometry(0.09, 0.09, 2.7, 5), { p: [x, y, 0], r: [Math.PI / 2, 0, 0], c: '#e7ecf3' }); }
+    return b.build();
+  }
+  // spire: a stepped plinth, fins that run up the glass shaft, gold rings and a crown
+  b.cyl(9.6, 10.2, 1.0, 8, { c: '#d9cdb9', grad: [0.8, 1] }); b.cyl(8.6, 9.0, 1.2, 8, { p: [0, 1, 0], c: '#eadfcb' }); b.cyl(7.3, 7.9, 3.2, 8, { p: [0, 2.2, 0], c: '#f6eddd', grad: [0.85, 1.05] });
+  for (let i = 0; i < 8; i++) {
+    const a = (i + 0.5) / 8 * Math.PI * 2, cx = Math.cos(a), cz = Math.sin(a);
+    b.box(0.1, 2.4, 2.2, { p: [cx * 7.15, 2.3, cz * 7.15], r: [0, -a, 0], c: '#2c4a78' });
+    b.box(1.5, 41, 0.6, { p: [cx * 6.9, 2, cz * 6.9], r: [0, -a, 0], c: '#f4f7fb', grad: [0.8, 1.05] });
+    b.box(1.2, 30, 0.5, { p: [cx * 5.35, 41, cz * 5.35], r: [0, -a, 0], c: '#f4f7fb', grad: [0.9, 1.05] });
+    b.box(0.9, 20, 0.4, { p: [cx * 3.7, 70, cz * 3.7], r: [0, -a, 0], c: '#f4f7fb' });
+    b.cone(0.5, 3.4, 4, { p: [cx * 3.7, 90, cz * 3.7], c: '#ffc531' });
+  }
+  for (const [y, r] of [[41.6, 7.5], [69.6, 5.9], [88.6, 4.1]]) { b.add(new THREE.CylinderGeometry(r, r, 1.1, 24), { p: [0, y, 0], c: '#ffc531', flat: false }); b.add(new THREE.CylinderGeometry(r * 0.86, r, 0.7, 24), { p: [0, y + 0.9, 0], c: '#fff1b8', flat: false }); }
+  b.add(new THREE.LatheGeometry(V([[3.4, 89], [3.2, 92], [1.9, 95], [0.9, 98], [0.35, 104], [0.05, 112]]), 16), { c: '#ffd34d', grad: [0.85, 1.1], flat: false });
+  b.sphere(0.9, 10, 8, { p: [0, 99.6, 0], c: '#ff5a5f' });
   return b.build();
 }
 

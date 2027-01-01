@@ -1,7 +1,7 @@
 // Renderer, lights, sky/env, sea, ground platform, camera rig.
 import * as THREE from 'three';
-import { CITY } from './config.js';
-import { groundMaterial, U } from './materials.js';
+import { CITY, TIDE } from './config.js';
+import { groundMaterial, U, MAX_HOLES } from './materials.js';
 
 export const R = { renderer: null, scene: null, camera: null, sun: null, hemi: null, water: null, ground: null, pr: 1, quality: 'high', camD: 40, camTarget: new THREE.Vector3(), shake: 0 };
 const FOG_COL = new THREE.Color('#bfe0ee');
@@ -77,18 +77,27 @@ function buildGround(scene) {
 function buildWater(scene) {
   const g = new THREE.PlaneGeometry(3000, 3000, 1, 1); g.rotateX(-Math.PI / 2);
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uTime: U.uTime, uHalf: { value: CITY.HALF }, uFog: { value: FOG_COL }, uFogNear: { value: 100 }, uFogFar: { value: 400 }, uCam: { value: new THREE.Vector3() } },
+    transparent: true, depthWrite: false,
+    uniforms: { uTime: U.uTime, uHalf: { value: CITY.HALF }, uTide: U.uTide, uHoles: U.uHoles, uHoleN: U.uHoleN, uFog: { value: FOG_COL }, uFogNear: { value: 100 }, uFogFar: { value: 400 }, uCam: { value: new THREE.Vector3() } },
     vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }',
-    fragmentShader: `uniform float uTime; uniform float uHalf; uniform vec3 uFog; uniform float uFogNear; uniform float uFogFar; uniform vec3 uCam; varying vec3 vW;
+    fragmentShader: `uniform float uTime; uniform float uHalf; uniform vec4 uTide; uniform vec4 uHoles[${MAX_HOLES}]; uniform int uHoleN; uniform vec3 uFog; uniform float uFogNear; uniform float uFogFar; uniform vec3 uCam; varying vec3 vW;
       float h12(vec2 p){ vec3 p3 = fract(vec3(p.xyx)*.1031); p3 += dot(p3, p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
       float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h12(i),h12(i+vec2(1,0)),f.x),mix(h12(i+vec2(0,1)),h12(i+vec2(1,1)),f.x),f.y); }
       void main(){
         vec2 p = vW.xz;
-        float e = max(abs(p.x), abs(p.y)) - uHalf;   // distance from the sea wall
-        if (e < -0.05) discard;
-        vec3 shallow = vec3(0.30,0.80,0.82), deep = vec3(0.08,0.45,0.68);
-        vec3 c = mix(shallow, deep, smoothstep(0.0, 60.0, e));
+        float m = max(abs(p.x), abs(p.y));
+        float sea = m - uHalf;                       // distance from the sea wall
+        float flood = step(uTide.x, uHalf - 0.01);   // 1 once the tide has come over the wall
         float w1 = vn(p*0.18 + vec2(uTime*0.25, uTime*0.1)), w2 = vn(p*0.42 - vec2(uTime*0.18, -uTime*0.3));
+        float e = m - uTide.x + flood*((w2 - 0.5)*2.2 + sin(uTime*1.7 + (p.x + p.y)*0.35)*0.35);   // distance from the waterline
+        if (e < -0.05) discard;
+        // water pours into every hole that is caught out here
+        float pit = 1e3, swirl = 0.0;
+        for (int i = 0; i < ${MAX_HOLES}; i++) { if (i >= uHoleN) break; vec2 d = p - uHoles[i].xy; float r = length(d)/max(uHoles[i].z, 0.1); if (r < pit) { pit = r; swirl = sin(atan(d.y, d.x)*5.0 + r*9.0 + uTime*7.0); } }
+        if (pit < 1.24) discard;
+        vec3 shallow = vec3(0.30,0.80,0.82), deep = vec3(0.08,0.45,0.68);
+        float depth = mix(smoothstep(0.0, 60.0, sea), 0.16 + 0.5*smoothstep(0.0, 70.0, e), flood);
+        vec3 c = mix(shallow, deep, depth);
         float waves = w1*0.6 + w2*0.4;
         c *= 0.9 + 0.2*waves;
         // caustic-like light lines
@@ -97,30 +106,32 @@ function buildWater(scene) {
         // sparkles
         vec2 sc = p*0.9; vec2 sf = fract(sc) - 0.5; float sp = step(0.992, h12(floor(sc) + floor(uTime*1.5))) * smoothstep(0.2, 0.0, length(sf)) * smoothstep(0.55, 0.75, waves);
         c += sp * 0.45;
-        // foam at the wall
+        // foam at the wall / at the waterline
         float foam = smoothstep(2.2, 0.0, e + (w2 - 0.5)*1.5);
         foam += smoothstep(0.6, 0.0, abs(e - 3.5 - sin(uTime*1.2 + p.x*0.05 + p.y*0.05)*0.8)) * 0.35;
+        foam += flood * smoothstep(0.5, 0.0, abs(e - 7.5 - sin(uTime*0.9 + p.x*0.09 - p.y*0.07)*1.4)) * 0.22;
+        foam += smoothstep(1.55, 1.24, pit)*0.8 + smoothstep(0.35, 0.9, swirl)*smoothstep(2.3, 1.3, pit)*0.7;
         c = mix(c, vec3(0.97,0.99,1.0), clamp(foam, 0., 1.) * 0.85);
+        float a = mix(1.0, mix(0.72, 0.9, smoothstep(0.0, 25.0, e)), flood * step(sea, 0.0));   // the drowned streets show through
         float dist = length(vW - uCam);
         c = mix(c, uFog, smoothstep(uFogNear, uFogFar, dist));
-        gl_FragColor = vec4(c, 1.0);
+        gl_FragColor = vec4(c, max(a, clamp(foam, 0., 1.)));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
   });
-  const w = new THREE.Mesh(g, mat); w.position.y = -1.1; scene.add(w); R.water = w;
+  const w = new THREE.Mesh(g, mat); w.position.y = TIDE.SEA; w.renderOrder = 3.5; scene.add(w); R.water = w;
 }
 
 // Camera framing for a hole of radius r at (x,z)
 export function frameCamera(x, z, r, dt, snap = false) {
   const cam = R.camera; const aspect = cam.aspect;
-  const want = 16.5 + r * (r < 5 ? 5.4 : 4.3) + (r >= 5 ? 5.5 : 0);                     // desired visible ground width (portrait)
+  const want = Math.max(11.5, 5.2 + 6.7 * r - 0.095 * r * r);     // visible ground width: the hole fills 21 % of it at size 1 and 45 % when it is huge
   const vf = THREE.MathUtils.degToRad(cam.fov);
   const hf = 2 * Math.atan(Math.tan(vf / 2) * Math.min(1, aspect));
   const D = want / (2 * Math.tan(hf / 2));
   R.camD = snap ? D : R.camD + (D - R.camD) * Math.min(1, dt * 1.8);
-  const climX = Math.max(0, CITY.HALF - want * 0.42), climZ = Math.max(0, CITY.HALF - want * 0.6);
-  const tx = Math.max(-climX, Math.min(climX, x)), tz = Math.max(-CITY.HALF + want * 1.6, Math.min(CITY.HALF - want * 1.05, z - r * 0.6 - 2));
+  const tx = x, tz = z - r * 0.6 - Math.min(2, want * 0.05);     // always on the hole, also along the shore
   if (snap) R.camTarget.set(tx, 0, tz); else { const k = Math.min(1, dt * 6); R.camTarget.x += (tx - R.camTarget.x) * k; R.camTarget.z += (tz - R.camTarget.z) * k; }
   const pitch = THREE.MathUtils.degToRad(R.pitch ?? 42);
   const d = R.camD;
@@ -129,6 +140,7 @@ export function frameCamera(x, z, r, dt, snap = false) {
   cam.position.set(R.camTarget.x + sx, Math.sin(pitch) * d + sy, R.camTarget.z + Math.cos(pitch) * d);
   cam.lookAt(R.camTarget.x + sx, 0, R.camTarget.z);
   cam.near = Math.max(0.5, d * 0.05); cam.far = d * 6 + 200; cam.updateProjectionMatrix();
+  R.water.position.y = U.uTide.value.w;
   // fog + shadows follow the zoom
   R.scene.fog.near = d * 1.35; R.scene.fog.far = d * 3.6;
   const wu = R.water.material.uniforms; wu.uFogNear.value = R.scene.fog.near; wu.uFogFar.value = R.scene.fog.far; wu.uCam.value.copy(cam.position);
@@ -188,11 +200,22 @@ export function setupGrade(on) {
     gradeScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m));
   } else gradeRT.setSize(sz.x, sz.y);
 }
+const _size = new THREE.Vector2();
 export function renderFrame() {
   const r = R.renderer;
   if (!R.grade || !gradeRT) { r.render(R.scene, R.camera); return; }
-  const sz = new THREE.Vector2(); r.getDrawingBufferSize(sz);
+  const sz = r.getDrawingBufferSize(_size);
   if (gradeRT.width !== sz.x || gradeRT.height !== sz.y) gradeRT.setSize(sz.x, sz.y);
   r.setRenderTarget(gradeRT); r.render(R.scene, R.camera);
   r.setRenderTarget(null); r.render(gradeScene, gradeCam);
+}
+
+/** Compile every shader before the first round, in the state they will be drawn in. */
+export async function warmUp() {
+  const r = R.renderer;
+  try {
+    if (R.grade && gradeRT) r.setRenderTarget(gradeRT);
+    const ready = r.compileAsync(R.scene, R.camera); r.setRenderTarget(null);
+    await Promise.race([ready, new Promise(ok => setTimeout(ok, 4000))]);
+  } catch (e) { r.setRenderTarget(null); }
 }

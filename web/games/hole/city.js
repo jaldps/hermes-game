@@ -4,7 +4,8 @@ import { CITY, PAL } from './config.js';
 import { rand, range, irange, pick, chance } from './rng.js';
 import * as G from './geom.js';
 import { paintMaterial, facadeMaterial, decalMaterial, U } from './materials.js';
-import { Pool, addObject, objects, DECAL, initParts, writeObject, gridInsert, initGrid, resetObjects } from './objects.js';
+import { Pool, addObject, objects, DECAL, initParts, writeObject, gridInsert, initGrid, resetObjects, hideObject } from './objects.js';
+import { reserveSites, stuff } from './sites.js';
 
 const _c = new THREE.Color();
 const M = (x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, ry = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), new THREE.Vector3(sx, sy, sz));
@@ -12,11 +13,11 @@ const col = hex => new THREE.Color(hex);
 const jit = (hex, a = 0.06) => { _c.set(hex); const hsl = {}; _c.getHSL(hsl); return new THREE.Color().setHSL(hsl.h + (rand() - .5) * a * 0.5, Math.min(1, hsl.s * (1 + (rand() - .5) * a * 2)), Math.min(0.95, hsl.l * (1 + (rand() - .5) * a))); };
 
 export const P = {};      // pools
-export const city = { blocks: [], nodes: [], peds: [], cars: [], blockTex: null, spawnPoints: [] };
+export const city = { blocks: [], nodes: [], peds: [], cars: [], movers: [], buildings: [], feast: [], spawn: [0, 0], blockTex: null };
 
 // Object tiers: size = footprint radius used for "fits in the hole" test, value = points & growth mass
 const T = {
-  person: { size: 0.32, h: 1.75, value: 1 }, hydrant: { size: 0.3, h: 0.8, value: 2 }, bin: { size: 0.36, h: 0.95, value: 2 },
+  person: { size: 0.42, h: 2.28, value: 1 }, hydrant: { size: 0.3, h: 0.8, value: 2 }, bin: { size: 0.36, h: 0.95, value: 2 },
   cone: { size: 0.3, h: 0.75, value: 1 }, mailbox: { size: 0.36, h: 1.2, value: 2 }, lamp: { size: 0.42, h: 4.3, value: 3 },
   bench: { size: 0.85, h: 0.9, value: 4 }, bush: { size: 0.75, h: 1.0, value: 3 }, flowerbed: { size: 1.1, h: 0.5, value: 5 },
   booth: { size: 0.65, h: 2.4, value: 5 }, signal: { size: 0.45, h: 3.8, value: 4 }, table: { size: 1.05, h: 2.6, value: 5 },
@@ -25,25 +26,38 @@ const T = {
   car: { size: 1.72, h: 1.5, value: 18 }, van: { size: 1.85, h: 1.9, value: 22 }, truck: { size: 3.0, h: 3.2, value: 40 },
   bus: { size: 3.6, h: 3.0, value: 55 }, kiosk: { size: 1.8, h: 3.1, value: 28 }, busstop: { size: 1.6, h: 2.4, value: 12 },
   fountain: { size: 2.9, h: 2.9, value: 45 }, billboard: { size: 2.3, h: 4.2, value: 16 }, fence: { size: 1.9, h: 0.9, value: 3 },
+  crate: { size: 0.36, h: 0.62, value: 2 }, roadblock: { size: 0.95, h: 1.1, value: 5 }, rubble: { size: 1.2, h: 0.95, value: 10 },
+  pipes: { size: 1.5, h: 1.35, value: 16 }, digger: { size: 2.0, h: 3.3, value: 34 }, mixer: { size: 2.5, h: 3.3, value: 46 }, crane: { size: 2.3, h: 17, value: 75 },
 };
 
-function makePools() {
+// The three great pieces in the middle of the city: food for the end of a round
+export const FEAST_NAMES = { ferris: 'FERRIS WHEEL', stadium: 'STADIUM', spire: 'GREAT SPIRE' };
+const PROPS = ['hydrant', 'bin', 'bench', 'lamp', 'mailbox', 'cone', 'booth', 'busstop', 'table', 'kiosk', 'cart', 'fountain', 'planter', 'signal', 'ac', 'tank', 'heli', 'antenna', 'chimney', 'billboard', 'fence', 'flowerbed', 'statue', 'solar', 'hut', 'garden', 'crate', 'roadblock', 'rubble', 'pipes', 'digger', 'mixer', 'crane'];
+let stock = null;   // geometry and materials are made once and shared by every round
+function makeStock() {
+  const list = [], add = (name, geo, mat, extra) => list.push([name, geo, mat, extra]);
   const mProp = paintMaterial({ rough: 0.65 });
   const mPeople = paintMaterial({ anim: 'walk', aoH: 0.001, aoMin: 1, rough: 0.75 });
   const mTree = paintMaterial({ anim: 'wind', aoH: 2.2, aoMin: 0.72, rough: 0.9, env: 0.4 });
   const mCar = paintMaterial({ rough: 0.32, metal: 0.15, env: 1.3, aoH: 0.75, aoMin: 0.55 });
   const mRoof = paintMaterial({ shingles: true, rough: 0.85, aoH: 0.001, aoMin: 1 });
-  const mFac = facadeMaterial();
-  const add = (name, geo, mat, extra) => (P[name] = new Pool(name, geo, mat, extra));
+  const mFac = facadeMaterial(), mGreat = paintMaterial({ rough: 0.45, metal: 0.1, env: 1, aoH: 3, darkK: 0.22 });
   add('facade', G.facadeBox(), mFac, { aSty: 4 });
   add('fcyl', G.facadeCyl(), mFac, { aSty: 4 });
   add('roof', G.gableRoof(), mRoof);
   for (let v = 0; v < 3; v++) add('person' + v, G.person([0, 2, 3][v]), mPeople, { tint2: 3, aAnim: 3 });
   for (const k of ['car', 'taxi', 'police', 'van', 'bus', 'truck']) add(k, G.car(k), mCar);
   for (const k of ['round', 'conifer', 'palm', 'bush']) add(k === 'round' ? 'tree' : k, G.tree(k), mTree);
-  for (const k of ['hydrant', 'bin', 'bench', 'lamp', 'mailbox', 'cone', 'booth', 'busstop', 'table', 'kiosk', 'cart', 'fountain', 'planter', 'signal', 'ac', 'tank', 'heli', 'antenna', 'chimney', 'billboard', 'fence', 'flowerbed', 'statue', 'solar', 'hut', 'garden']) add(k, G.prop(k), mProp);
+  for (const k of PROPS) add(k, G.prop(k), mProp);
+  for (const k of ['stadium', 'ferrisBase', 'ferrisWheel', 'spire']) add(k, G.great(k), mGreat);
   const dg = new THREE.PlaneGeometry(1, 1); dg.rotateX(-Math.PI / 2);
-  DECAL.pool = add('decal', dg, decalMaterial());
+  add('decal', dg, decalMaterial());
+  return list;
+}
+function makePools() {
+  stock = stock || makeStock();
+  for (const [name, geo, mat, extra] of stock) P[name] = new Pool(name, geo, mat, extra);
+  DECAL.pool = P.decal;
 }
 
 // ---------- object helpers ----------
@@ -132,7 +146,33 @@ function building(kind, x, z, w, d, base, yaw = 0) {
     parts.push({ pool: P.fcyl, local: M(0, h, 0, w * 0.72, 5, w * 0.72), color: col('#8fc0f5'), attrs: { aSty: styleArr } });
     h += 5; parts.push({ pool: P.antenna, local: M(0, h, 0, 2, 3, 2) }); size = w * 0.54; value = 900;
   }
-  return addObject({ type: kind, kind: 'building', x, z, yaw, base, size, h, value, parts, decal: { w: w * 1.75, d: d * 1.75 } });
+  return addBuilding({ type: kind, kind: 'building', x, z, yaw, base, size, h, value, parts, decal: { w: w * 1.75, d: d * 1.75 } });
+}
+
+function addBuilding(def) { const o = addObject(def); city.buildings.push(o); return o; }
+/** The three great pieces. `size` decides the hole that can take them: size 16 for the wheel, 17 for the stadium, 18 for the spire. */
+function greatPiece(kind, x, z, base) {
+  const parts = []; let size, h, value, foot, dw, dd;
+  if (kind === 'ferris') {
+    size = 8.6; h = 20; value = 900; foot = 9.2; dw = 21; dd = 10;
+    parts.push({ pool: P.ferrisBase, local: M() }, { pool: P.ferrisWheel, local: M(0, 10.6, 0) });
+  } else if (kind === 'stadium') {
+    size = 10.1; h = 11.5; value = 1200; foot = 9.9; dw = 27; dd = 24;
+    parts.push({ pool: P.stadium, local: M() });
+  } else {
+    size = 11.8; h = 112; value = 1800; foot = 10.4; dw = 28; dd = 28;
+    parts.push({ pool: P.spire, local: M() });
+    const glass = [1, 4, 1.35, 33];
+    parts.push({ pool: P.fcyl, local: M(0, 5, 0, 13.2, 37, 13.2), color: col('#7fb9f2'), attrs: { aSty: glass } });
+    parts.push({ pool: P.fcyl, local: M(0, 42, 0, 10.2, 28, 10.2), color: col('#8cc4f7'), attrs: { aSty: glass } });
+    parts.push({ pool: P.fcyl, local: M(0, 70, 0, 7, 18, 7), color: col('#a3d3fb'), attrs: { aSty: glass } });
+  }
+  const o = addBuilding({ type: kind, kind: 'building', great: true, x, z, yaw: 0, base, size, foot, h, value, parts, decal: { w: dw, d: dd } });
+  city.feast.push(o); return o;
+}
+/** Only looks: the wheel keeps turning. */
+export function spinWheel(time) {
+  for (const o of city.feast) if (o.type === 'ferris' && o.vis && o.state !== 2) { o.parts[1].local.makeRotationZ(time * 0.35).setPosition(0, 10.6, 0); o.dirty = true; }
 }
 
 // ---------- layout ----------
@@ -152,13 +192,16 @@ function chooseTypes() {
     else b.kind = 'residential';
   }
   const pickBlocks = (list, n, k) => { for (let c = 0; c < n && list.length; c++) { const b = list.splice(Math.floor(rand() * list.length), 1)[0]; b.kind = k; } };
+  // the great pieces: the spire in the very centre, the wheel and the stadium on two blocks next to it
+  const mid0 = (NX - 1) / 2, at = (i, j) => all[j * NX + i], side = pick([[1, 0], [0, 1], [1, 1], [1, -1]]), flip = chance(0.5) ? 1 : -1;
+  at(mid0, mid0).kind = 'spire'; at(mid0 + side[0] * flip, mid0 + side[1] * flip).kind = 'stadium'; at(mid0 - side[0] * flip, mid0 - side[1] * flip).kind = 'ferris';
   const down = all.filter(b => b.kind === 'downtown'); pickBlocks(down, 1, 'plaza');
-  const mid = all.filter(b => b.kind === 'midtown'); pickBlocks(mid, 2, 'park'); pickBlocks(mid, 1, 'plaza'); pickBlocks(mid, 1, 'parking'); pickBlocks(mid, 3, 'shops');
+  const mid = all.filter(b => b.kind === 'midtown'); pickBlocks(mid, 2, 'park'); { const b = mid.splice(Math.floor(rand() * mid.length), 1)[0]; b.kind = 'plaza'; b.start = true; } pickBlocks(mid, 1, 'parking'); pickBlocks(mid, 3, 'shops');
   const out = all.filter(b => b.kind === 'residential'); pickBlocks(out, 3, 'park'); pickBlocks(out, 6, 'shops'); pickBlocks(out, 2, 'parking'); pickBlocks(out, 1, 'plaza');
   return all;
 }
 
-const GROUND_TYPE = { downtown: 0, midtown: 0, shops: 0, park: 1, plaza: 2, residential: 3, parking: 4 };
+const GROUND_TYPE = { downtown: 0, midtown: 0, shops: 0, park: 1, plaza: 2, residential: 3, parking: 4, spire: 2, stadium: 2, ferris: 1 };
 
 function sidewalkProps(b, bx, bz) {
   const B = CITY.BLOCK, y = CITY.CURB_H;
@@ -168,7 +211,7 @@ function sidewalkProps(b, bx, bz) {
     { ox: bx, oz: bz + B, dx: 0, dz: -1, nx: -1, nz: 0 },    // west
     { ox: bx + B, oz: bz, dx: 0, dz: 1, nx: 1, nz: 0 },      // east
   ];
-  const leafy = b.kind !== 'downtown' && b.kind !== 'parking';
+  const leafy = b.kind !== 'downtown' && b.kind !== 'parking' && b.kind !== 'spire';
   for (const s of sides) {
     const at = (t, inset) => [s.ox + s.dx * t - s.nx * inset, s.oz + s.dz * t - s.nz * inset];
     const faceRoad = Math.atan2(s.nx, s.nz);
@@ -195,7 +238,13 @@ function fillBlock(b) {
   b.x0 = bx; b.z0 = bz; b.cx = cx; b.cz = cz;
   sidewalkProps(b, bx, bz);
   const q = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
-  if (b.kind === 'downtown') {
+  if (b.kind === 'spire' || b.kind === 'stadium' || b.kind === 'ferris') {
+    greatPiece(b.kind, cx, cz, y);
+    if (b.kind === 'ferris') for (const [sx, sz] of q) {
+      simple('kiosk', 'kiosk', cx + sx * 7.3, cz + sz * 6.9, sz > 0 ? Math.PI : 0, y, { color: jit(pick(PAL.walls)) });
+      simple('table', 'table', cx + sx * 3, cz + sz * 7.6, rand() * 6, y, { color: col(pick(['#ff5a5f', '#3fa7ff', '#ffd23f', '#43d17a'])) });
+    }
+  } else if (b.kind === 'downtown') {
     if (chance(0.5)) {
       { const w = range(12.5, 14); building(chance(0.4) ? 'landmark' : 'tower', cx, cz, w, w, y); }
       const tw = objects[objects.length - 1]; tw.decal.d = tw.decal.w;
@@ -273,6 +322,17 @@ function parkedCar(x, z, yaw, base) {
   return simple(kind === 'van' ? 'van' : 'car', kind, x, z, yaw, base, { color: carColor(kind), dw: 2.9, dd: 6.0 });
 }
 
+/** The player starts in the street beside a plaza, with a dozen little things to swallow within eight metres. */
+function snackPocket(b) {
+  const B = CITY.BLOCK, y = CITY.CURB_H, v = Math.abs(b.cz) > Math.abs(b.cx), s = -Math.sign(v ? b.cz : b.cx) || 1;   // the side that faces the centre
+  const at = (t, out) => (v ? [b.cx + t, b.cz + s * (B / 2 + out)] : [b.cx + s * (B / 2 + out), b.cz + t]);
+  city.spawn = at(0, 4.4);
+  const put = (type, t, out, o) => { const [x, z] = at(t, out); simple(type, type, x, z, out > 0 ? 0 : rand() * 6, out > 0 ? 0 : y, o); };
+  for (const [t, out] of [[-2.5, 3.2], [2.5, 3.2], [-4.4, 1.6], [4.4, 1.6]]) put('cone', t, out);
+  for (const [t, out] of [[-0.55, -0.8], [0.55, -0.75], [0, -1.7], [-2.6, -1], [2.7, -1.1]]) put('crate', t, out, { color: col(pick(['#ff8a2a', '#e8433f', '#8acb4a', '#ffd23f'])) });
+  put('hydrant', -3.9, -0.7); put('bin', 1.6, -0.8, { color: col('#2f8f5b') }); put('bin', 3.7, -0.8, { color: col('#27739c') });
+}
+
 // ---------- traffic graph ----------
 function buildRoadGraph() {
   const N = CITY.NX + 1; const nodes = [];
@@ -289,7 +349,7 @@ function spawnCar(kind) {
   const t = T[kind === 'bus' ? 'bus' : kind === 'truck' ? 'truck' : kind === 'van' ? 'van' : 'car'];
   const o = simple(kind === 'bus' ? 'bus' : kind === 'truck' ? 'truck' : kind === 'van' ? 'van' : 'car', kind, a.x, a.z, 0, 0, { color: kind === 'bus' ? jit(pick(['#ffb000', '#e8433f', '#2f7de1', '#35b26b'])) : carColor(kind), dw: kind === 'bus' ? 4 : 2.9, dd: kind === 'bus' ? 13 : 6 });
   o.moving = true; o.kind = 'car';
-  o.drive = { a, b, s: range(0, CITY.BLOCK), turn: null, speed: kind === 'bus' ? 4.4 : range(5.0, 6.4), len: kind === 'bus' ? 10.5 : 4.5, wait: 0, cur: 0 };
+  o.drive = { a, b, s: range(0, CITY.BLOCK), turning: false, speed: kind === 'bus' ? 4.4 : range(5.0, 6.4), len: kind === 'bus' ? 10.5 : 4.5, wait: 0, cur: 0 };
   city.cars.push(o);
   return o;
 }
@@ -297,14 +357,14 @@ function spawnCar(kind) {
 function spawnPed(b, mode) {
   const v = irange(0, 2);
   const o = addObject({ type: 'person', kind: 'person', x: b.cx, z: b.cz, yaw: 0, base: CITY.CURB_H, size: T.person.size, h: T.person.h, value: 1,
-    parts: [{ pool: P['person' + v], local: M(0, 0, 0, 1, 1, 1), color: col(pick(PAL.shirts)), attrs: { tint2: col(pick(PAL.pants)).toArray(), aAnim: [rand() * 6.28, 0, 0] } }],
-    decal: { w: 0.9, d: 0.9 } });
+    parts: [{ pool: P['person' + v], local: M(0, 0, 0, 1.3, 1.3, 1.3), color: col(pick(PAL.shirts)), attrs: { tint2: col(pick(PAL.pants)).toArray(), aAnim: [rand() * 6.28, 0, 0] } }],
+    decal: { w: 1.15, d: 1.15 } });
   o.moving = true;
   if (mode === 'loop') {
     const inset = range(1.0, CITY.WALK - 0.5);
-    o.walk = { mode: 'loop', b, inset, s: rand() * 4 * (CITY.BLOCK - 2 * inset), dir: chance(0.5) ? 1 : -1, speed: range(1.1, 1.7) };
+    o.walk = { mode: 'loop', b, fled: false, inset, s: rand() * 4 * (CITY.BLOCK - 2 * inset), dir: chance(0.5) ? 1 : -1, speed: range(1.1, 1.7) };
   } else {
-    o.walk = { mode: 'wander', b, tx: b.cx, tz: b.cz, idle: range(0, 2), speed: range(0.9, 1.4), wanderR: mode === 'plaza' ? 9 : 8.5 };
+    o.walk = { mode: 'wander', b, inset: 1.6, s: 0, dir: 1, fled: false, tx: b.cx, tz: b.cz, idle: range(0, 2), speed: range(0.9, 1.4), wanderR: mode === 'plaza' ? 9 : 8.5 };
     o.x = b.cx + range(-7, 7); o.z = b.cz + range(-7, 7);
   }
   city.peds.push(o);
@@ -328,12 +388,14 @@ function promenade() {
 export function buildCity(scene) {
   resetObjects(); initGrid();
   for (const k in P) delete P[k];
-  city.blocks = []; city.peds = []; city.cars = [];
+  city.blocks = []; city.peds = []; city.cars = []; city.movers = [city.peds, city.cars, stuff]; city.buildings = []; city.feast = [];
   makePools();
   buildRoadGraph();
   const blocks = chooseTypes(); city.blocks = blocks;
   for (const b of blocks) fillBlock(b);
   promenade();
+  snackPocket(blocks.find(b => b.start));
+  reserveSites(type => simple(type, type, 0, 0, 0, CITY.CURB_H, { decal: false }));
   // pedestrians
   for (const b of blocks) {
     const n = b.kind === 'downtown' ? 12 : b.kind === 'midtown' ? 10 : b.kind === 'shops' ? 9 : 6;
@@ -351,12 +413,12 @@ export function buildCity(scene) {
   for (const b of blocks) { const k = (b.j * CITY.NX + b.i) * 4; data[k] = GROUND_TYPE[b.kind]; data[k + 3] = 255; }
   const tex = new THREE.DataTexture(data, CITY.NX, CITY.NZ, THREE.RGBAFormat);
   tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.needsUpdate = true;
-  U.uBlocks.value = tex; city.blockTex = tex;
+  city.blockTex?.dispose(); U.uBlocks.value = tex; city.blockTex = tex;
   // build GPU pools
-  const noShadow = new Set(['decal', 'heli', 'fence', 'cone', 'hydrant', 'mailbox', 'bin', 'ac', 'chimney', 'flowerbed', 'solar', 'garden', 'antenna']);
+  const noShadow = new Set(['decal', 'heli', 'fence', 'cone', 'hydrant', 'mailbox', 'bin', 'ac', 'chimney', 'flowerbed', 'solar', 'garden', 'antenna', 'crate', 'roadblock', 'rubble', 'pipes']);
   for (const k in P) P[k].build(scene, { cast: !noShadow.has(k), receive: k !== 'decal' });
   P.decal.mesh.renderOrder = 1; P.decal.mesh.castShadow = false; P.decal.mesh.receiveShadow = false;
-  for (const o of objects) { initParts(o); gridInsert(o); writeObject(o); }
+  for (const o of objects) { initParts(o); if (o.state === 2) { hideObject(o); o.dirty = false; } else { gridInsert(o); writeObject(o); } }
   for (const k in P) P[k].flush();
   return city;
 }

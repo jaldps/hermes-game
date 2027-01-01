@@ -2,8 +2,9 @@
 import * as THREE from 'three';
 import { CITY, HOLE, BOOST, levelRadius, levelMass, objectMass } from './config.js';
 import { U, MAX_HOLES } from './materials.js';
-import { gridQuery, gridRemove, writeObject, hideObject } from './objects.js';
+import { gridQuery, gridRemove, hideObject } from './objects.js';
 import { rand, range } from './rng.js';
+import { dryHalf } from './tide.js';
 import { respawnEligible } from './match-rules.js';
 
 export const holes = [];
@@ -12,6 +13,8 @@ const _near = [];
 const leaning = new Set();
 const falling = new Set();
 const _dq = new THREE.Quaternion(), _ax = new THREE.Vector3();
+// Rules that change with the mode, the round length and the league
+export const RULES = { closed: false, tempo: 1, botGrow: 0.78, eatRatio: HOLE.EAT_HOLE_RATIO, bite: false };
 const TOP = CITY.CURB_H + 0.012;
 
 // ---- shared geometries
@@ -22,14 +25,14 @@ const AO_IN = 1.22, AO_OUT = 1.6;
 const aoGeo = new THREE.RingGeometry(AO_IN, AO_OUT, 64, 1); aoGeo.rotateX(-Math.PI / 2);
 const bottomGeo = new THREE.CircleGeometry(1, 32); bottomGeo.rotateX(-Math.PI / 2);
 
-const glowGeo = new THREE.RingGeometry(0.98, 1.5, 64, 1); glowGeo.rotateX(-Math.PI / 2);
-{ const p = glowGeo.attributes.position, uv = glowGeo.attributes.uv; for (let i = 0; i < p.count; i++) { const rr = Math.hypot(p.getX(i), p.getZ(i)); uv.setXY(i, (rr - 0.98) / 0.52, 0.5); } }
+const glowGeo = new THREE.RingGeometry(1.0, 1.42, 64, 1); glowGeo.rotateX(-Math.PI / 2);
+{ const p = glowGeo.attributes.position, uv = glowGeo.attributes.uv; for (let i = 0; i < p.count; i++) { const rr = Math.hypot(p.getX(i), p.getZ(i)); uv.setXY(i, (rr - 1.0) / 0.42, 0.5); } }
 const xrayGeo = new THREE.RingGeometry(1.08, 1.16, 72, 1); xrayGeo.rotateX(-Math.PI / 2);
 let GLOW_TEX = null;
 function glowTexture() {
   const c = document.createElement('canvas'); c.width = 256; c.height = 4; const g = c.getContext('2d');
   const gr = g.createLinearGradient(0, 0, 256, 0);
-  gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.42, 'rgba(255,255,255,0.0)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.55, 'rgba(255,255,255,0.0)'); gr.addColorStop(0.64, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = gr; g.fillRect(0, 0, 256, 4);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; return t;
 }
@@ -41,6 +44,7 @@ function aoTexture() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; return t;
 }
 let AO_TEX = null;
+const GLOW = 0.4;
 
 function wallMaterial(color) {
   return new THREE.ShaderMaterial({
@@ -50,11 +54,13 @@ function wallMaterial(color) {
     fragmentShader: `uniform vec3 uCol; uniform float uR; uniform float uTime; varying vec3 vP; varying vec3 vW;
       void main(){
         float depth = -vW.y;
-        float k = exp(-depth / (0.35 + uR*0.32));
         float ang = atan(vP.z, vP.x);
-        float streak = 0.85 + 0.15*sin(ang*24.0 + depth*0.6);
-        vec3 c = mix(vec3(0.0), uCol*0.42 + vec3(0.02,0.02,0.04), k) * streak;
-        c += uCol * 0.35 * smoothstep(0.08, 0.0, depth);
+        // broken earth just under the lip, then a quick fall into black
+        float k = exp(-depth / (0.3 + uR*0.2));
+        float strata = 0.82 + 0.18*sin(depth*(5.0/(0.4 + uR*0.16)) + sin(ang*5.0)*0.9 + sin(ang*11.0)*0.35);
+        vec3 earth = mix(vec3(0.20,0.13,0.10), uCol*0.34, 0.45) * strata;
+        vec3 c = earth * k;
+        c += uCol * 0.3 * smoothstep(0.07 + uR*0.01, 0.0, depth);
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
       }`,
@@ -100,6 +106,8 @@ export function setRimSkin(h, skin) {
   h.wallMat.uniforms.uCol.value.set(skin.a); h.color = skin.a; h.glow.material.color.set(skin.a); if (h.xray) h.xray.material.color.set(skin.b);
 }
 
+// The meshes and materials of a hole are kept and dressed again for the next round
+const wardrobe = [];
 export class Hole {
   constructor(scene, o) {
     this.name = o.name; this.isPlayer = !!o.isPlayer; this.color = o.skin.a;
@@ -107,26 +115,33 @@ export class Hole {
     this.level = o.level || 1; this.mass = 0; this.r = levelRadius(this.level); this.targetR = this.r;
     this.score = 0; this.eaten = 0; this.holesEaten = 0; this.combo = 0; this.lastEat = -9; this.alive = true; this.respawnT = 0;
     this.boostT = 0; this.invuln = 2.5; this.maxLevel = this.level; this.bestCombo = 0; this.ai = null; this.input = { x: 0, z: 0 };
-    this.group = new THREE.Group(); scene.add(this.group);
-    this.wallMat = wallMaterial(o.skin.a);
+    this.wet = 0; this.wetStep = 0; this.inWater = false; this.outAt = 0; this.eliminated = false;
+    const old = wardrobe.findIndex(v => !!v.xray === this.isPlayer);
+    if (old >= 0) { Object.assign(this, wardrobe.splice(old, 1)[0]); setRimSkin(this, o.skin); } else this.makeVisual(o.skin);
+    scene.add(this.group); this._boosted = null;
+    this.updateVisual();
+  }
+  makeVisual(skin) {
+    this.group = new THREE.Group();
+    this.wallMat = wallMaterial(skin.a);
     this.wall = new THREE.Mesh(wallGeo, this.wallMat); this.wall.position.y = TOP; this.wall.renderOrder = -1;
     this.bottom = new THREE.Mesh(bottomGeo, new THREE.MeshBasicMaterial({ color: 0x000000 }));
-    this.rimMat = rimMaterial(o.skin);
+    this.rimMat = rimMaterial(skin);
     this.rim = new THREE.Mesh(rimGeo, this.rimMat); this.rim.position.y = TOP; this.rim.castShadow = false; this.rim.receiveShadow = true;
     if (!AO_TEX) { AO_TEX = aoTexture(); GLOW_TEX = glowTexture(); }
     this.ao = new THREE.Mesh(aoGeo, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32, alphaMap: AO_TEX, depthWrite: false }));
-    // ring UVs: RingGeometry uv.x isn't radial, so remap
     this.ao.position.y = TOP + 0.002; this.ao.renderOrder = 2;
     this.group.add(this.wall, this.bottom, this.rim, this.ao);
     // glow halo on the ground (additive) and an x-ray outline visible through buildings
-    this.glow = new THREE.Mesh(glowGeo, new THREE.MeshBasicMaterial({ color: o.skin.a, transparent: true, opacity: 0.55, alphaMap: GLOW_TEX, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    this.glow = new THREE.Mesh(glowGeo, new THREE.MeshBasicMaterial({ color: skin.a, transparent: true, opacity: GLOW, alphaMap: GLOW_TEX, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
     this.glow.position.y = TOP + 0.004; this.glow.renderOrder = 3; this.group.add(this.glow);
     if (this.isPlayer) {
-      this.xray = new THREE.Mesh(xrayGeo, new THREE.MeshBasicMaterial({ color: o.skin.b, transparent: true, opacity: 0.55, depthTest: false, depthWrite: false, toneMapped: false }));
+      this.xray = new THREE.Mesh(xrayGeo, new THREE.MeshBasicMaterial({ color: skin.b, transparent: true, opacity: 0.55, depthTest: false, depthWrite: false, toneMapped: false }));
       this.xray.position.y = TOP + 0.15; this.xray.renderOrder = 10; this.group.add(this.xray);
     }
-    this.updateVisual();
   }
+  /** Put the meshes away for the next round. */
+  store(scene) { scene.remove(this.group); const { group, wall, wallMat, bottom, rim, rimMat, ao, glow, xray } = this; wardrobe.push({ group, wall, wallMat, bottom, rim, rimMat, ao, glow, xray }); }
   get depth() { return Math.max(4.5, this.r * 3.2); }
   updateVisual() {
     const r = this.r;
@@ -139,7 +154,7 @@ export class Hole {
     this.ao.scale.set(r, 1, r);
     // boosted: the halo turns electric yellow and beats; it blinks during the last second
     const b = this.boostT > 0, k = b ? 1.12 + Math.sin(this.boostT * (this.boostT < 1 ? 30 : 14)) * 0.08 : 1;
-    if (b !== this._boosted) { this._boosted = b; this.glow.material.color.set(b ? '#ffd21f' : this.color); this.glow.material.opacity = b ? 1 : 0.55; }
+    if (b !== this._boosted) { this._boosted = b; this.glow.material.color.set(b ? '#ffd21f' : this.color); this.glow.material.opacity = b ? 1 : GLOW; }
     this.glow.scale.set(r * k, 1, r * k);
     if (this.xray) this.xray.scale.set(r, 1, r);
     this.group.visible = this.alive;
@@ -152,12 +167,17 @@ export class Hole {
       events.push({ type: 'level', hole: this });
     }
   }
+  /** The sea takes one size away. */
+  shrink() {
+    if (this.level <= 1) return false;
+    this.level--; this.targetR = levelRadius(this.level); this.mass = levelMass(this.level) * 0.5; return true;
+  }
   get progress() { return this.level >= HOLE.MAX_LEVEL ? 1 : Math.min(1, this.mass / levelMass(this.level)); }
 }
 // RingGeometry -> radial alpha uv
 { const p = aoGeo.attributes.position, uv = aoGeo.attributes.uv; for (let i = 0; i < p.count; i++) { const rr = Math.hypot(p.getX(i), p.getZ(i)); uv.setXY(i, (rr - AO_IN) / (AO_OUT - AO_IN), 0.5); } }
 
-export function clearHoles(scene) { for (const h of holes) scene.remove(h.group); holes.length = 0; leaning.clear(); falling.clear(); events.length = 0; }
+export function clearHoles(scene) { for (const h of holes) h.store(scene); holes.length = 0; leaning.clear(); falling.clear(); events.length = 0; }
 
 export function updateUniforms() {
   let n = 0;
@@ -168,12 +188,21 @@ export function updateUniforms() {
   U.uHoleN.value = n;
 }
 
+/** Big things keep their footing: they tip over the lip with the base inside the ring and then go down through the middle. */
+const topples = (o, h) => o.kind === 'building' || (o.h > o.size * 3 && o.size > h.r * 0.2);
+
 function startFall(o, h, time) {
   o.state = 1; gridRemove(o);
   const rx = o.x - h.x, rz = o.z - h.z; const d = Math.hypot(rx, rz) || 1;
-  const inv = Math.max(0, 1 - o.size / h.r);
-  o.fall = { hole: h, vx: h.vx * 0.6 - rx / d * 1.5, vy: 0, vz: h.vz * 0.6 - rz / d * 1.5, wx: (rand() - 0.5) * 3 * inv, wy: (rand() - 0.5) * 2 * inv, wz: (rand() - 0.5) * 3 * inv, t: 0, inv };
   o.lean = 0; leaning.delete(o);
+  if (topples(o, h)) {
+    const foot = o.foot || o.size * 1.26, still = d < h.r * 0.12, sp = Math.hypot(h.vx, h.vz) || 1;
+    o.fall = { hole: h, topple: true, t: 0, rx, rz, dx: still ? h.vx / sp : -rx / d, dz: still ? h.vz / sp : -rz / d, th: o.leanT || 0, max: Math.min(0.3, 0.12 + 0.016 * o.h / o.size), s: 0, v: 0, foot, sq: Math.min(1, h.r / foot) };
+  } else {
+    const inv = Math.max(0, 1 - o.size / h.r);
+    o.fall = { hole: h, vx: h.vx * 0.6 - rx / d * 1.5, vy: 0, vz: h.vz * 0.6 - rz / d * 1.5, wx: (rand() - 0.5) * 3 * inv, wy: (rand() - 0.5) * 2 * inv, wz: (rand() - 0.5) * 3 * inv, t: 0, inv };
+  }
+  o.leanT = 0;
   if (o.kind === 'person') { const p = o.parts[0]; p.pool.setAttr('aAnim', p.id, rand() * 6, 1, 9); }
   falling.add(o);
   // scoring + growth
@@ -181,14 +210,14 @@ function startFall(o, h, time) {
   h.lastEat = time; h.bestCombo = Math.max(h.bestCombo, h.combo);
   const bonus = 1 + Math.min(h.combo, 30) * 0.04;
   const pts = Math.max(1, Math.round(o.value * bonus));
-  h.score += pts; h.eaten++;
-  h.addMass(objectMass(o.size) * (h.isPlayer ? 1 : HOLE.BOT_GROW));
+  if (!RULES.closed) { h.score += pts; h.eaten++; }
+  h.addMass(objectMass(o.size) * RULES.tempo * (h.isPlayer ? 1 : RULES.botGrow));
   events.push({ type: 'eat', hole: h, obj: o, pts });
 }
 
 export function updateHoles(dt, time) {
   // leaning targets reset
-  for (const o of leaning) o.leanT = 0;
+  for (const o of leaning) { o.leanT = 0; if (o.state !== 0) leaning.delete(o); }
   for (const h of holes) {
     if (!h.alive) {
       if (respawnEligible(h)) { h.respawnT -= dt; if (h.respawnT <= 0) respawn(h); }
@@ -231,12 +260,12 @@ export function updateHoles(dt, time) {
   // hole vs hole
   for (const a of holes) for (const b of holes) {
     if (a === b || !a.alive || !b.alive || b.invuln > 0) continue;
-    if (a.r > b.r * HOLE.EAT_HOLE_RATIO) {
+    if (a.r > b.r * RULES.eatRatio) {
       const d = Math.hypot(a.x - b.x, a.z - b.z);
       if (d < a.r - b.r * 0.35) {
         b.alive = false; b.respawnT = 3.0; b.eliminated = !!b.noRespawn; b.group.visible = false;
         const pts = 40 + Math.round(b.score * 0.15);
-        a.score += pts; a.holesEaten++; a.addMass(levelMass(b.level) * 1.5 + 3);
+        if (!RULES.closed) { a.score += pts; a.holesEaten++; } a.addMass(levelMass(b.level) * 1.5 + 3);
         events.push({ type: 'eatHole', hole: a, victim: b, pts });
       }
     }
@@ -254,6 +283,7 @@ export function updateHoles(dt, time) {
 
 function stepFall(o, dt) {
   const f = o.fall, h = f.hole;
+  if (f.topple) { stepTopple(o, f, h, dt); return; }
   f.t += dt;
   const rx = o.x - h.x, rz = o.z - h.z; const d = Math.hypot(rx, rz) || 1e-3;
   const dirX = -rx / d, dirZ = -rz / d;
@@ -284,13 +314,35 @@ function stepFall(o, dt) {
   }
 }
 
+const HANG = 0.34;   // seconds a building hangs over the lip before it lets go
+function stepTopple(o, f, h, dt) {
+  f.t += dt;
+  // the base slides under the middle of the hole and is squeezed until it fits between the walls
+  o.sq += (f.sq - o.sq) * Math.min(1, dt * 12);
+  const d = Math.hypot(f.rx, f.rz), lim = Math.max(0, h.r * 1.04 - f.foot * o.sq);
+  const keep = d > 1e-4 ? Math.max(0, Math.min(d * Math.exp(-dt * (d > lim ? 11 : 3)), d)) / d : 0;
+  f.rx *= keep; f.rz *= keep;
+  // it leans over the pit, creaks, and then drops
+  const want = f.s > o.h * 0.35 ? f.max * 0.45 : f.max;
+  f.th += (want - f.th) * Math.min(1, dt * (f.t < HANG ? 5 : 2.5));
+  if (f.t > HANG && d * keep <= lim + 0.05) { f.v = Math.min(44 + o.h * 0.2, f.v + (24 + o.h * 0.22) * dt); f.s += f.v * dt; }
+  const shake = f.t < HANG + 0.25 ? Math.sin(f.t * 70) * 0.05 * Math.min(1, o.size * 0.2) : 0;
+  // pose: the axis of the building always crosses the street inside the ring
+  const sn = Math.sin(f.th), cs = Math.cos(f.th), ax = f.dx * sn, az = f.dz * sn, half = o.h * 0.5;
+  o.x = h.x + f.rx + shake - ax * (f.s - half); o.z = h.z + f.rz - az * (f.s - half);
+  o.y = -cs * (f.s - half) - half;
+  o.q.setFromAxisAngle(_ax.set(f.dz, 0, -f.dx), f.th);
+  o.dirty = true;
+  if (f.s > o.h + Math.min(h.depth * 0.8, 20)) { o.state = 2; falling.delete(o); hideObject(o); o.dirty = false; }
+}
+
 function respawn(h) {
-  h.alive = true; h.boostT = 0; h.invuln = 3; h.level = Math.max(1, Math.round(h.level * 0.72)); h.mass = 0;
+  h.alive = true; h.boostT = 0; h.invuln = 3; h.wet = 0; h.level = Math.max(1, Math.round(h.level * 0.72)); h.mass = 0;
   h.r = h.targetR = levelRadius(h.level);
   // find a spot away from big holes
   let best = null, bestD = -1;
   for (let k = 0; k < 12; k++) {
-    const x = range(-CITY.SPAN * 0.42, CITY.SPAN * 0.42), z = range(-CITY.SPAN * 0.42, CITY.SPAN * 0.42);
+    const lim = Math.min(CITY.SPAN * 0.42, dryHalf() * 0.85), x = range(-lim, lim), z = range(-lim, lim);
     let md = 1e9; for (const o of holes) if (o !== h && o.alive) md = Math.min(md, Math.hypot(o.x - x, o.z - z) - o.r);
     if (md > bestD) { bestD = md; best = [x, z]; }
   }
@@ -298,9 +350,6 @@ function respawn(h) {
   events.push({ type: 'respawn', hole: h });
 }
 
-export function flushObjectWrites(list) {
-  for (const o of list) if (o.dirty && o.state !== 2) writeObject(o);
-}
 export { falling, leaning };
 
 // Fade buildings standing between the camera and the player's hole (dithered x-ray)

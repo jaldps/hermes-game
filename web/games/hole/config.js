@@ -24,9 +24,39 @@ export const HOLE = {
   FIT: 0.94,             // object size must be < r*FIT to fall in
   SPEED_BASE: 7.2,
   SPEED_PER_R: 0.45,
-  EAT_HOLE_RATIO: 1.22,
-  BOT_GROW: 0.78,        // bots grow a little slower than the player  // radius ratio required to eat another hole
+  EAT_HOLE_RATIO: 1.22,  // radius ratio required to eat another hole
 };
+export const MODES = { classic: 'Classic', standing: 'Last Hole Standing', bite: 'Last Bite' };
+// Growth keeps pace with the clock, so every round length reaches the big pieces at the end
+export const TEMPO = { 60: 1.85, 90: 1.25, 120: 1, 180: 0.78 };
+
+// The tide. Every stage is [seconds into the round when the siren sounds, half-size of the area that stays dry].
+// The water waits `warn` seconds and then advances at SPEED, slower than the slowest hole, so it can always be outrun.
+const RING = k => CITY.SPAN / 2 - k * CITY.PITCH;   // dry half-size once k rings of blocks are under water
+export const TIDE = {
+  SPEED: 6.5, LEVEL: 0.42, SEA: -1.1,
+  GRACE: 1.5, SHRINK: 1.5,         // a hole in the water: seconds before it starts losing sizes, seconds per size lost
+  DROWN: 6,                        // Last Hole Standing: seconds in the water before the hole is swept away
+  SWEEP: 2.4,                      // king tide (Last Hole Standing): the smallest hole is swept away every so many seconds
+  WARN: { 60: 8, 90: 10, 120: 12, 180: 12 },
+  CALM: { 60: [[20, RING(1)]], 90: [[24, RING(1)], [54, RING(2)]], 120: [[30, RING(1)], [64, RING(2)]], 180: [[40, CITY.HALF - 18], [76, RING(1)], [114, RING(2)]] },
+  // Last Bite: the sea leaves only the block of the great spire, so that is where the last bite is taken
+  BITE: { 60: [[8, RING(1)], [21, RING(2)], [35, RING(3)]], 90: [[16, RING(1)], [36, RING(2)], [56, RING(3)]], 120: [[24, RING(1)], [50, RING(2)], [76, RING(3)]], 180: [[40, RING(1)], [80, RING(2)], [122, RING(3)]] },
+  STANDING: { 60: [[4, RING(1)], [18, RING(2)], [32, RING(3)]], 90: [[12, RING(1)], [34, RING(2)], [56, RING(3)]], 120: [[20, RING(1)], [50, RING(2)], [78, RING(3)]], 180: [[30, RING(1)], [74, RING(2)], [118, RING(3)]] },
+  KING: { 60: 48, 90: 74, 120: 100, 180: 158 },   // Last Hole Standing only: the water takes everything
+};
+// Seconds into the round when the three great pieces are announced
+export const FEAST = { 60: 34, 90: 56, 120: 72, 180: 122 };
+
+// Leagues: rivals get better, grow faster and hunt you more. `need` points promote you (1st +3, 2nd +2, 3rd +1, 6th or worse -1)
+export const LEAGUES = [
+  { name: 'PUDDLE', color: '#7fd0f5', skill: [0.25, 0.55], grow: 0.76, hunt: 0 },
+  { name: 'POTHOLE', color: '#8fe36b', skill: [0.32, 0.64], grow: 0.81, hunt: 0.1 },
+  { name: 'CRATER', color: '#ffd23f', skill: [0.38, 0.72], grow: 0.85, hunt: 0.22 },
+  { name: 'CANYON', color: '#ff9a4d', skill: [0.44, 0.77], grow: 0.88, hunt: 0.35 },
+  { name: 'ABYSS', color: '#ff6fb1', skill: [0.5, 0.82], grow: 0.9, hunt: 0.5 },
+];
+export const LEAGUE_NEED = 6;
 // Lightning pads: roll over one and the hole moves SPEED times faster for TIME seconds
 export const BOOST = { COUNT: 16, SPEED: 1.6, TIME: 5, RESPAWN: 10, RADIUS: 2.3 };
 export function levelRadius(L) { return HOLE.R0 * Math.pow(HOLE.LEVEL_GROWTH, L - 1); }

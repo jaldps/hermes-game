@@ -81,6 +81,29 @@ export function sFanfare(win) {
   seq.forEach((f, i) => { tone('triangle', f, f, 0.25, 0.14, sfx, t + i * 0.12); tone('sine', f / 2, f / 2, 0.25, 0.1, sfx, t + i * 0.12); });
 }
 
+/** Air-raid style wail, twice. */
+export function sSiren() {
+  if (!ctx || muted) return;
+  const t = ctx.currentTime;
+  for (const [type, k, v] of [['sawtooth', 1, 0.07], ['triangle', 1.008, 0.16]]) {
+    const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter(); o.type = type; f.type = 'lowpass'; f.frequency.value = 1500;
+    o.frequency.setValueAtTime(300 * k, t);
+    for (let i = 0; i < 2; i++) { o.frequency.exponentialRampToValueAtTime(640 * k, t + i * 1.5 + 0.7); o.frequency.exponentialRampToValueAtTime(330 * k, t + i * 1.5 + 1.5); }
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.15); g.gain.setValueAtTime(v, t + 2.6); g.gain.exponentialRampToValueAtTime(0.0001, t + 3.1);
+    o.connect(f); f.connect(g); g.connect(sfx); o.start(t); o.stop(t + 3.2);
+  }
+}
+export function sFlood() { if (!ctx || muted) return; const t = ctx.currentTime; noise(0.95, 0.3, 300, 0.5, 'lowpass', sfx, t, 1400); noise(0.9, 0.16, 1800, 0.7, 'bandpass', sfx, t + 0.3, 500); tone('sine', 70, 45, 1.2, 0.3, sfx, t); }
+export function sShrink() { if (!ctx || muted) return; const t = ctx.currentTime; tone('triangle', 520, 180, 0.28, 0.2, sfx, t); noise(0.3, 0.2, 900, 0.8, 'lowpass', sfx, t, 250); }
+export function sThump() { if (!ctx || muted) return; const now = ctx.currentTime; if (now - lastThump < 0.06) return; lastThump = now; tone('sine', 120, 45, 0.16, 0.22); noise(0.1, 0.1, 500, 0.8, 'lowpass'); }
+let lastThump = 0;
+export function sFeast() { if (!ctx || muted) return; const t = ctx.currentTime; [392, 523.25, 659.25, 783.99].forEach((f, i) => { tone('sawtooth', f, f, 0.5, 0.05, sfx, t + i * 0.09); tone('triangle', f, f, 0.5, 0.12, sfx, t + i * 0.09); }); }
+export function sGreat() {
+  if (!ctx || muted) return; const t = ctx.currentTime;
+  tone('sine', 110, 24, 1.6, 0.8, sfx, t); noise(0.95, 0.45, 500, 0.5, 'lowpass', sfx, t, 90); noise(0.9, 0.2, 2200, 0.6, 'bandpass', sfx, t + 0.15, 400);
+  [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => tone('triangle', f, f, 0.35, 0.12, sfx, t + 0.35 + i * 0.09));
+}
+
 // ---- music: I–V–vi–IV in C, 116 bpm, kick/hat/clap + bass + pluck arp
 const BPM = 116, SPB = 60 / BPM / 4;
 const CH = [[48, 52, 55], [43, 47, 50], [45, 48, 52], [41, 45, 48]];
