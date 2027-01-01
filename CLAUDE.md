@@ -1,6 +1,6 @@
 # Clearplay Arcade — working rules
 
-One Android APK = a native WebView shell + a hub + 6 ad-free HTML5/WebGL games.
+One Android APK = a native WebView shell + a hub + 7 ad-free HTML5/WebGL games.
 Repo root is this directory. `SPEC.md` is the binding build contract, `CRITIC.md` the review
 procedure, `docs/NEXT_STEPS.md` the remaining work.
 

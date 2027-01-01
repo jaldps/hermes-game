@@ -1,6 +1,6 @@
 # Sobrevive a la isla: plan de trabajo
 
-Juego incremental de supervivencia para Clearplay Arcade. Estado: **plan, nada programado todavía**. 1 de enero de 2027.
+Juego incremental de supervivencia para Clearplay Arcade. Estado: **fase 1 construida y dentro de la app; falta que la pruebe su dueño** (ver apartado 15). 1 de enero de 2027.
 
 ## 1. El juego en pocas palabras
 
@@ -191,3 +191,24 @@ Si no dices nada, uso la primera opción.
 1. **Al morir:** conservas la isla y pierdes la racha (recomendado), o pierdes todo.
 2. **Nombre:** «Sobrevive a la isla» (en inglés, *Survive the Island*), u otro.
 3. **Personaje:** eliges hombre o mujer al empezar y luego lo personalizas, o uno fijo.
+
+## 15. Estado de la fase 1
+
+Hecho en `web/games/isla/`: primer mar hasta la boya (60 m), cuatro peces, pelea, olor y corriente visibles, tiburón con sus estados, soltar un pez, comer en el agua, abrir la captura, seis mejoras, personaje él o ella, tres tiburones para elegir (Pausa → Tiburón), español e inglés, sonido, guardado doble.
+
+Medido con jugadores artificiales (`node docs/isla/prueba-fase1.mjs`, 4.485 salidas):
+
+| | Tranquilo | Normal | Feroz |
+|---|---|---|---|
+| Muertes por salida | 1-2 % | 2-4 % | 4-7 % |
+| Mejoras en 10 minutos | 16-19 | 15-18 | 15-16 |
+
+- Aviso más corto antes de un mordisco: 3,03 segundos. Ninguna muerte sin haber visto antes la aleta y cómo se hunde.
+- Una salida dura entre 17 y 30 segundos.
+
+Cambios respecto al plan:
+- Las mejoras y los precios son los del prototipo; `economia.mjs` sigue siendo la guía para los ocho mares y se recalculará con lo que se aprenda aquí.
+- Aún no hay repetición de los últimos segundos al morir. En su lugar, la pantalla explica por qué te atrapó.
+- Hambre, sed, días, noche y cabaña son de la fase 2. El fuego y el vasito ya se ven, pero son decorado.
+
+Sin comprobar: fluidez y sonido en un teléfono real, y si de verdad dan ganas de «una más». Eso solo lo dice una persona jugando.

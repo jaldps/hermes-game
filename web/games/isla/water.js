@@ -36,8 +36,8 @@ const TINT_GLSL = SHORE_GLSL + DEEP_GLSL + `uniform float uTime; uniform sampler
 vec3 underwater(vec3 c){ float dep=-vWP.y; if(dep<=0.) return c; float s=shoreD(vec2(vWP.x,-vWP.z));
   vec2 p=vWP.xz+vWP.y*vec2(.5,.6); float k=min(texture2D(uCaustic,p*.16+uTime*vec2(.018,.011)).r,texture2D(uCaustic,p*.13-uTime*vec2(.013,.02)+.37).r);
   c*=1.+k*2.6*exp(-dep*.28)*smoothstep(.02,.5,dep);
-  float path=dep/max(normalize(cameraPosition-vWP).y,.3);
-  return c*exp(-path*vec3(.19,.06,.05))+deepCol(s)*(1.-exp(-path*mix(.12,.25,smoothstep(8.,50.,s)))); }\n`;
+  float vy=normalize(cameraPosition-vWP).y, path=dep/max(vy,.3); vec3 dc=mix(vec3(.035,.30,.38),deepCol(s),smoothstep(.16,.5,vy));
+  return c*exp(-path*vec3(.19,.06,.05))+dc*(1.-exp(-path*mix(.12,.25,smoothstep(8.,50.,s)))); }\n`;
 /** Makes a material look submerged below y = 0. wiggle: GLSL that bends `transformed` (fish, sharks, weeds). */
 export function submerge(mat, wiggle = '', uniforms = {}) {
   mat.onBeforeCompile = (sh) => {
@@ -56,7 +56,7 @@ export function makeSurface() {
     vertexShader: `varying vec3 vP; uniform float uTime; void main(){ vec4 w=modelMatrix*vec4(position,1.); w.y+=sin(w.x*.35+uTime*.9)*.05+sin(w.z*.28-uTime*.7+w.x*.12)*.07; vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
     fragmentShader: SHORE_GLSL + DEEP_GLSL + `varying vec3 vP; uniform float uTime; uniform sampler2D uWave,uCaustic; uniform vec3 uSun;
     void main(){ float s=shoreD(vec2(vP.x,-vP.z)); vec2 p=vP.xz; vec3 E=cameraPosition-vP; float far=length(E); vec3 V=E/far;
-      float low=1.-smoothstep(.04,.3,V.y); vec2 n=(texture2D(uWave,p*.11+uTime*vec2(.022,.014)).xy+texture2D(uWave,p*.043-uTime*vec2(.009,.016)).xy-1.)*mix(1.,.06,smoothstep(12.,75.,far));
+      float low=1.-smoothstep(.1,.44,V.y); vec2 n=(texture2D(uWave,p*.11+uTime*vec2(.022,.014)).xy+texture2D(uWave,p*.043-uTime*vec2(.009,.016)).xy-1.)*mix(1.,.06,smoothstep(12.,75.,far));
       vec2 fine=(texture2D(uWave,p*.37+uTime*vec2(-.05,.04)).xy+texture2D(uWave,p*.61+uTime*vec2(.06,.03)).xy-1.)*(1.-smoothstep(10.,45.,far)); n=(n*.55+fine*.5)*(1.-.8*low); vec3 N=normalize(vec3(n.x*.34,1.,n.y*.34)); float f=.02+.98*pow(1.-max(dot(N,V),0.),5.); f=mix(f,.62+n.y*.5,low*.85);
       vec3 R=reflect(-V,N); R.y=abs(R.y); float az=pow(max(dot(normalize(R.xz),normalize(uSun.xz)),0.),10.); vec3 sky=mix(mix(vec3(.36,.68,.78),vec3(1.,.78,.55),az*.8),vec3(.26,.56,.78),smoothstep(0.,.55,R.y));
       float sun=pow(max(dot(R,uSun),0.),900.)*7.*(1.-.5*smoothstep(30.,120.,far))+pow(max(dot(R,uSun),0.),36.)*.16;

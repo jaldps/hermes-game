@@ -1,6 +1,6 @@
 # Clearplay Arcade — shared build spec (every agent reads this fully first)
 
-One Android APK = a native WebView shell (DONE, works) + a hub menu + 6 ad-free HTML5/WebGL games.
+One Android APK = a native WebView shell (DONE, works) + a hub menu + 7 ad-free HTML5/WebGL games.
 Project root `/home/user/game-android`. Web root (becomes the APK's assets): `web/`.
 The user's bar: every game must look and feel **AAA mobile** — better than the ad-riddled original when
 compared side-by-side *blind*. A separate harsh critic agent will judge your screenshots blind against real
@@ -14,6 +14,7 @@ screenshots of the original (`refs/<id>/`). You will keep iterating until the cr
 | archer | Bowbrawl | Bowmasters / "Archers" duel — turn-based side-view duels between artillery tanks, drag to aim (power+angle w/ trajectory hint), wind, turret hits, HP bars, many opponents | landscape |
 | downhill | Ridgeline | Downhill Masters — 3rd-person downhill mountain-bike racing vs rivals on scenic courses, steer/brake/pump, jumps, power boost | portrait |
 | sled | Frostline Dash | Subway-Surfers-style 3-lane endless runner, but on a sled down a snowy winter village/mountain: swipe left/right/up(jump)/down(duck), obstacles, coins, power-ups | portrait |
+| isla | Sobrevive a la isla | Original incremental survival game: fish farther and farther out, touch land before the shark arrives. Plan in `docs/isla/PLAN.md` | portrait |
 | original | (yours to name) | An ORIGINAL game designed by its builder. Visual bar: Alto's Odyssey / Monument Valley tier art direction | builder decides |
 
 ## Hard rules

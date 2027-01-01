@@ -100,7 +100,7 @@ function camera(dt, snap) {
     zoom += ((danger >= 2 ? 1 : danger ? 0.5 : 0) - zoom) * (snap ? 1 : Math.min(1, dt * 1.5)); const h = (15.4 + zoom * 2.2) * tall, back = Math.cos(m.dir) < -0.2 ? 1 : 0; cut += (back - cut) * (snap ? 1 : Math.min(1, dt * 1.6));
     p = [m.x * 0.94, h, -m.d + 7.6 + zoom * 0.7]; l = [m.x * 0.96, 0, -m.d - 3 + cut * 4];      // heading home: show more of what is behind you
   } else if (mode === 'menu') { p = [0.55 + Math.sin(time * 0.12) * 0.3, 3.25, 11.6]; l = [0.2, 2.0, -6]; } else { p = [0.55 + Math.sin(time * 0.15) * 0.25, 3.3, 10.2]; l = [0.35, H0 > W0 ? -1.15 : 0.6, 0]; }
-  camP.x += (p[0] - camP.x) * k; camP.y += (p[1] - camP.y) * k; camP.z += (p[2] - camP.z) * k; look.x += (l[0] - look.x) * k; look.y += (l[1] - look.y) * k; look.z += (l[2] - look.z) * k; shake = Math.max(0, shake - dt * 1.6); cam.position.copy(camP); if (shake > 0) { cam.position.x += Math.sin(time * 61) * shake * 0.28; cam.position.y += Math.cos(time * 53) * shake * 0.22; } cam.lookAt(look);
+  if (W0 > H0 && (mode === 'shop' || mode === 'open')) { p[0] += 2.6; l[0] += 2.6; } camP.x += (p[0] - camP.x) * k; camP.y += (p[1] - camP.y) * k; camP.z += (p[2] - camP.z) * k; look.x += (l[0] - look.x) * k; look.y += (l[1] - look.y) * k; look.z += (l[2] - look.z) * k; shake = Math.max(0, shake - dt * 1.6); cam.position.copy(camP); if (shake > 0) { cam.position.x += Math.sin(time * 61) * shake * 0.28; cam.position.y += Math.cos(time * 53) * shake * 0.22; } cam.lookAt(look);
 }
 function draw(dt, snap) {
   const m = sim.me, s = sim.shark, wet = sim.place === 'water'; U.uTime.value = time; camera(dt, snap);
@@ -142,7 +142,7 @@ function frame(now) {
   // a phone that cannot keep up gets fewer pixels, never fewer animals
   if (!fixed && !navigator.webdriver) { slow = fps < 46 ? slow + raw : 0; if (slow > 3 && ratio > 1) { ratio = Math.max(1, ratio - 0.35); slow = 0; resize(); } }
 }
-window.__game = { sim: () => sim, S, shore, gl, tick, draw, get mode() { return mode; }, get danger() { return danger; }, toSea, toShop, hud: () => hudFrame(), stats: () => statsOf(S.levels), SEA };
+window.__game = { scene, sim: () => sim, S, shore, gl, tick, draw, get mode() { return mode; }, get danger() { return danger; }, toSea, toShop, hud: () => hudFrame(), stats: () => statsOf(S.levels), SEA };
 await document.fonts.ready; snd.setMuted(S.mute);
 if (auto || sceneArg === 'play') toSea(); else if (sceneArg === 'shop') { S.coins = 40; S.trips = 3; toShop(); } else if (sceneArg === 'over') { mode = 'over'; sim.enter(); sim.me.d = 31; sim.place = 'eaten'; ui.over(S, { land: 31, fish: 4, lost: 58, streak: 6, tip: 'tip_smell' }); } else toMenu();
 for (let i = 0, n = (+(params.get('warp') || 0)) * 60; i < n; i++) tick(STEP);
