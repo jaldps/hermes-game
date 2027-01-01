@@ -137,6 +137,32 @@ Música propia que se acelera con la velocidad, cascabeles, viento, bocina y mon
 5. **Tu huella.** El surco de la mejor carrera queda en la nieve para competir contra uno mismo.
 
 ## 6. Estado
-**Ninguna de estas correcciones está aplicada.** Fecha: 1 de enero de 2027.
 
-No se pudo comprobar: comparación a ciegas (faltan las imágenes de referencia, así que no hay veredicto de publicación), fluidez y tacto en un teléfono real, sonido de oído, ni partidas con personas. No había críticas anteriores de este juego. `docs/NEXT_STEPS.md` dice que aún no está construido: ese texto está desactualizado.
+Fecha: 1 de enero de 2027. Puntos 1 a 13 y "Reparto nocturno": **aplicados**. Fase 3 (14 a 18): **no aplicada**, quedaba fuera de este encargo. Falta una segunda ronda de crítica independiente.
+
+Las medidas de tiempo de partida son de jugadores artificiales, no de personas.
+
+| # | Estado | Qué se hizo y cómo se comprobó |
+|---|---|---|
+| 1 | Aplicado | Gestos táctiles de 30, 40, 50, 60, 80, 100, 130 y 200 píxeles: siempre un carril. Dos gestos rápidos: dos carriles. Volver atrás sin levantar el dedo también cuenta |
+| 2 | Aplicado | Pausa y "Restart" con 21 monedas: se guardan una vez. Igual al salir, chocar, seguir, pasar a segundo plano y en la carrera del día. Las misiones tampoco se pierden ni se duplican |
+| 3 | Aplicado | Aviso encima de la locomotora y flechas rojas en su carril. Dura 2,6 s a cualquier velocidad |
+| 4 | Aplicado | El yeti ocupa hasta un 36 % del ancho durante unos 0,7 s. Después quedan su sombra (19 %) y el rugido |
+| 5 | Aplicado | Misiones con cifras, premio y aviso al completarlas; distancia y marca del récord en carrera; causa del choque al final |
+| 6 | Aplicado | Nieve más azul y bordes oscuros. En gris y a 45 m, el contraste medio del muñeco sube de 25 a 38 y el del hielo de 27 a 56 |
+| 7 | Aplicado | Cada escenario tiene sus propios obstáculos y dura entre 200 y 400 m |
+| 8 | Aplicado | 20 patrones que se estrenan poco a poco. `check.mjs` comprueba que siempre hay salida desde cualquier carril |
+| 9 | Aplicado | Olas de tensión y descanso; un gran momento cada 65 s de media |
+| 10 | Aplicado | Obstáculos, huecos y cambios de carril sobre los vagones, con más monedas que por abajo |
+| 11 | Aplicado | Tres retos diarios, racha y carrera del día con la fecha del móvil. Un día libre no rompe la racha; una pausa más larga resta un paso por día |
+| 12 | Aplicado | Cuatro trineos con cifras distintas y cinco niveles por poder. Comprarlo todo lleva unas 8,1 horas (cálculo con el jugador medio simulado) |
+| 13 | Aplicado | Esquivar por poco, encadenar saltos y derrapar dan puntos: 78 por un pase arriesgado y 48 por uno seguro |
+| 14-18 | No aplicado | Yeti rehecho, cielo cambiante, estela, menos de 150 órdenes de dibujo siempre, música y textos en español |
+
+**Reparto nocturno, aplicado.** Una casa con la puerta abierta pide un paquete y se lanza deslizando hacia fuera desde el carril del borde. Avisa al menos 2,47 s antes de poder lanzar. La comprobación automática confirma que ese carril se puede alcanzar y sigue libre. Fallar no cuesta vida ni tropiezo, solo reduce la serie. Cada entrega ilumina más el paisaje. Hay seis pueblos seguidos, con progreso en el menú y en los resultados. Funciona de día y de noche; no obliga a que sea de noche.
+
+**Duración de partida (mediana simulada).** Antes, con la mitad de los gestos dobles: floja 81 s, media 186 s. Ahora: floja 109 s, media 183 s, experta 573 s. No hacer nada termina en unos 7 s (17 s como máximo).
+
+**Órdenes de dibujo en una carrera de prueba (mediana / máximo).** Calidad alta: antes 201 / 233, ahora 152 / 222. Calidad baja: antes 106 / 123, ahora 80 / 119.
+
+No se pudo comprobar: comparación a ciegas (faltan las imágenes de referencia), fluidez y tacto en un teléfono real, sonido de oído, ni partidas con personas. `docs/NEXT_STEPS.md` dice que este juego aún no está construido: ese texto está desactualizado.

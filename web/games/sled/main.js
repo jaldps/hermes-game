@@ -142,7 +142,7 @@ addEventListener('keydown', (e) => {
   if (!live()) return; if (k === 'ArrowLeft' || k === 'a') game.move(-1); else if (k === 'ArrowRight' || k === 'd') game.move(1); else if (k === 'ArrowUp' || k === 'w' || k === ' ') game.jump(); else if (k === 'ArrowDown' || k === 's') game.dive();
 });
 onBack(() => { if (paused) { setPause(false); return true; } if (inRun()) { setPause(true); return true; } if (document.querySelector('#pause.on, #daily.on')) { drawMenu(); UI.show('menu'); return true; } if (game.mode === 'over') { toMenu(); return true; } return false; });
-onPauseResume(() => { if (!paused && inRun() && !Q.auto) setPause(true); settle(); A.suspend(true); }, () => A.suspend(false));
+onPauseResume(() => { if ((!paused || resumeT > 0) && inRun() && !Q.auto) setPause(true); settle(); A.suspend(true); }, () => A.suspend(false));
 addEventListener('resize', resize);
 
 // ---- frame ----
