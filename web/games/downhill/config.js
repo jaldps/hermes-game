@@ -41,8 +41,8 @@ export const BIOMES = {
 
 export const COURSES = [
   { id: 'road1', biome: 'desert', road: true, name: 'Canyon Highway', sub: 'Desert run', seed: 19, len: 3400, skill: 0.92, pace: 0.97, feat: 0.2 },
-  { id: 'pine1', biome: 'pine', road: true, name: 'Pine Pass', sub: 'Alpine road', seed: 11, len: 3500, skill: 0.93, pace: 0.98, feat: 0.2 },
-  { id: 'cliff1', biome: 'village', road: true, name: 'Whitecliff Coast', sub: 'Village by the sea', seed: 23, len: 3500, skill: 0.95, pace: 0.99, feat: 0.18 },
+  { id: 'pine1', biome: 'pine', road: true, name: 'Pine Pass', sub: 'Alpine road', seed: 11, len: 3500, skill: 0.93, pace: 0.985, feat: 0.2 },
+  { id: 'cliff1', biome: 'village', road: true, name: 'Whitecliff Coast', sub: 'Village by the sea', seed: 23, len: 3500, skill: 0.95, pace: 1.005, feat: 0.18 },
   { id: 'ember1', biome: 'autumn', road: true, name: 'Ember Road', sub: 'Autumn woods', seed: 41, len: 3700, skill: 0.97, pace: 1.0, feat: 0.22 },
   { id: 'canyon2', biome: 'desert', road: true, name: 'Mesa Run', sub: 'Pro · long desert', seed: 71, len: 4200, skill: 1.0, pace: 1.02, feat: 0.24 },
 ];
@@ -73,8 +73,12 @@ export const PAINTS = [
 /** att: how readily they try to pass; def: how readily they cover their line; risk: how often it goes wrong; temper: racer (minds its own business), hothead (starts it), grudge (never forgets), gang (hit one and the other comes too); armed: how often they bring something */
 export const RIVALS = [{ name: 'A', skill: 1.0, att: 0.6, def: 0.35, risk: 0.5, temper: 'racer' }, { name: 'B', skill: 0.985, att: 1, def: 0.3, risk: 1.1, temper: 'hothead', armed: 0.7 }, { name: 'C', skill: 0.975, att: 0.5, def: 1, risk: 0.7, temper: 'gang', armed: 0.55 }, { name: 'D', skill: 0.965, att: 0.9, def: 0.6, risk: 1.3, temper: 'gang', armed: 0.35 }, { name: 'E', skill: 0.955, att: 0.7, def: 0.5, risk: 0.9, temper: 'grudge', armed: 0.2 }];
 /** Rival level 1 to 10: set before the start by how the last races went, shown to the player, and never touched during a race. */
-export const LEVEL = { min: 1, max: 10, start: 1, step: 0.02, pace: (l) => 0.87 + (l - 1) * 0.02, corner: (l) => 0.97 + l * 0.01, boost: (l) => Math.min(1.3, 0.1 + l * 0.22), after: (l, r) => Math.max(1, Math.min(10, l + (r.place === 1 ? (r.lead > 40 ? 2 : 1) : r.place >= 4 ? (r.gap > 90 ? -2 : -1) : 0))) };
+export const LEVEL = { min: 1, max: 10, start: 1, step: 0.02, pace: (l) => 0.917 + (l - 1) * 0.0068, corner: (l) => 0.97 + l * 0.01, boost: (l) => Math.min(1.3, 0.1 + l * 0.22), after: (l, r) => Math.max(1, Math.min(10, l + (r.place === 1 ? (r.lead > 40 ? 2 : 1) : r.place >= 4 ? (r.gap > 90 ? -2 : -1) : 0))) };
 
+/** How the pack rides around the player. hi (+ hiL per level) / chase: metres ahead from which the front two / the chasing two ease off, by easeK per metre up to ease; far: beyond this they really wait; lo: metres behind from which they push; end: the last metres, where hardly anything is evened out; wait: pace while the player is down; form: luck of the day */
+export const PACK = { hi: 20, hiL: 3, chase: 4, easeK: 0.0008, ease: 0.1, far: 190, farChase: 95, lo: -12, loChase: -35, pushK: 0.0014, push: 0.12, end: 450, wait: 0.75, slower: 0.985, form: 0.03 };
+/** prize at each checkpoint for the place held there */
+export const CP_PAY = [30, 20, 10];
 /** what a day on the road costs, in coins */
 export const COSTS = { crash: 8, bust: 100, down: 30 };
 
@@ -121,6 +125,9 @@ export const TUNE = {
   latV0: 4.4, latV: 0.115, // sideways speed at full lean: base + share of the speed
   leanK: 16, turnK: 14,  // how fast the bike leans in, and how fast it changes line
   slide: 4.2,            // outward drift when a corner is taken too fast
+  carry: 1.1,            // share of that drift already there below the limit: a corner taken without steering ends at its outer edge
+  wall: { fall: 6.5, hold: 0.8, knock: 0.07, bite: 0.03, dent: 3, grind: 6, drag: 22, slow: 18 },   // stone walls: sideways speed that throws you off, seconds you can lean on one, speed lost on contact, damage, and how fast it grinds you down
+  tow: 0.07, sling: 2.2, // slipstream: higher top speed in it, and the push when pulling out of it
   offRoad: 27,           // on the shoulder the bike falls back to this speed
   drift: { min: 14, lat: 0.55, slow: 5, gain: 0.45, ang: 0.42, kick: 4 },   // brake while steering: it holds the inside of the corner, fills the bar and pays back with a push
   hop: 3.4, earn: 0.3, landSoft: 9, landHard: 14, pop: 2.6,

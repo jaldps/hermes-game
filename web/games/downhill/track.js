@@ -168,6 +168,7 @@ function tryBuild(course, bio, seed) {
     });
   }
   feats.sort((a, b) => a.s0 - b.s0);
+  if (course.road) feats.filter((f) => f.type === 'kicker').forEach((f, i) => { if (i % 4 === 1) { f.type = 'truck'; f.len = 14; f.s1 = f.lip = f.s0 + 14; f.H = 1.75; } });   // now and then a flat trailer stands at the roadside with its ramp down: higher and further than the wooden ones
   // per-sample feature lookup (for lateral-dependent physics: kickers, bridges, stairs)
   const FI = new Int16Array(N).fill(-1);
   feats.forEach((f, k) => { for (let j = Math.max(0, Math.floor(f.s0) - 1); j <= Math.min(N - 1, Math.ceil(f.s1) + 1); j++) FI[j] = k; });
@@ -250,13 +251,15 @@ export function frameAt(t, s, o) {
 export const trackY = (t, s) => { s = clamp(s, 0, t.N - 1.001); const i = Math.floor(s), f = s - i; return t.Y[i] + (t.Y[i + 1] - t.Y[i]) * f + t.GOFF[i] + (t.GOFF[i + 1] - t.GOFF[i]) * f; };
 export const lerpArr = (A, s) => { const n = A.length; s = clamp(s, 0, n - 1.001); const i = Math.floor(s), f = s - i; return A[i] + (A[i + 1] - A[i]) * f; };
 
+/** height of a ramp at q = 0 (foot) to 1 (lip) */
+export const rampY = (f, q) => f.H * Math.pow(q, f.type === 'truck' ? 1.25 : 1.45);
 /** Extra physical height from props (kickers, bridge decks, stair steps) at (s,u). Also returns surface kind in o.kind */
 export function propOffset(t, s, u, o) {
   o.kind = 0; o.wall = 0;
   const j = Math.floor(clamp(s, 0, t.N - 1)); const fi = t.FI[j]; if (fi < 0) return 0;
   const f = t.feats[fi];
-  if (f.type === 'kicker') {
-    if (s >= f.s0 && s <= f.s1 && Math.abs(u - f.u0) < f.half) { o.kind = 2; const q = (s - f.s0) / f.len; return f.H * Math.pow(q, 1.45); }
+  if (f.type === 'kicker' || f.type === 'truck') {
+    if (s >= f.s0 && s <= f.s1 && Math.abs(u - f.u0) < f.half) { o.kind = 2; return rampY(f, (s - f.s0) / f.len); }
   } else if (f.type === 'bridge') {
     if (s >= f.deck[0] && s <= f.deck[1]) {
       const g = lerpArr(t.GOFF, s), g0 = t.GOFF[f.deck[0] - 1] || 0, g1 = t.GOFF[Math.min(t.N - 1, f.deck[1] + 1)];
