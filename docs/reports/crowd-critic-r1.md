@@ -183,7 +183,7 @@ El salto de Easy a Medium es duro para el jugador casual. Si molesta, los perfil
 
 ### Retos
 
-Simulados con el jugador ordenado, de 4 a 6 intentos cada uno: la mayoría se superan entre 2 y 6 veces de 6. Los más duros son el 10, el 19 y el 24 (2 de 6). El 23 salía 1 de 6, se suavizó después y **no se volvió a medir**.
+Simulados con el jugador ordenado, de 4 a 8 intentos cada uno: la mayoría se superan entre 2 y 6 veces de 6. Los más duros son el 10, el 19 y el 24 (2 de 6). El 23 sale 3 de 8 después de suavizarlo.
 
 ### Coste (alta calidad, 390x844, segundo 30)
 
