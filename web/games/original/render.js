@@ -3,7 +3,7 @@
 import { css, mix, hash1, clamp, lerp, fbm1 } from './util.js';
 import { drawSky, drawClouds, drawLayer, drawHaze } from './backdrop.js';
 import { glowPush, glowFlush, glowClear } from './glow.js';
-import { LV, floorY, WATER_Y, isWaterAt } from './level.js';
+import { LV, floorY, WATER_Y, isWaterAt, BOLT_TELE, BOLT_SHOW, BOLT_LIVE, BOLT_HW } from './level.js';
 import { F, HAWKS } from './flock.js';
 import { drawFx, drawWeather, LANT } from './fx.js';
 
@@ -58,9 +58,9 @@ export function drawFrame(P, G) {
   // ---- gameplay layer (with screen shake) ----
   c.setTransform(1, 0, 0, 1, V.shakeX * s, V.shakeY * s);
   const camX = V.camX;
-  drawBolts(P, camX, 0);
   for (const o of LV.obs) drawObstacle(o, P, camX);
   drawFloor(P, camX);
+  drawBolts(P, camX, 0);
   drawStrays(P, camX);
   drawMotes(P, camX);
   drawTouchRings(P, G);
@@ -293,22 +293,47 @@ function drawString(o, P, camX) {
 function drawBolts(P, camX, pass) {
   const s = V.s, h = V.h;
   for (const b of LV.bolts) {
-    const x = (b.x - camX) * s; if (x < -40 || x > V.w + 40) continue;
-    if (b.st === 1 && pass === 0) { // telegraph: flickering charge column
-      const a = 0.12 + 0.18 * Math.abs(Math.sin(b.t * 30)) * (b.t / 1.25);
-      const g = c.createLinearGradient(x - 3 * s, 0, x + 3 * s, 0);
-      g.addColorStop(0, 'rgba(200,230,255,0)'); g.addColorStop(0.5, `rgba(220,240,255,${a.toFixed(3)})`); g.addColorStop(1, 'rgba(200,230,255,0)');
-      c.fillStyle = g; c.fillRect(x - 3 * s, 0, 6 * s, h);
-      glowPush(b.x - camX, WATER_Y - 0.5, 3 * (b.t / 1.25), 0.6);
-    } else if (b.st === 2 && pass === 1) {
-      c.strokeStyle = 'rgba(255,255,255,0.95)'; c.lineWidth = Math.max(2, 0.55 * s); c.lineJoin = 'round';
-      c.beginPath(); let px = x, py = 0; c.moveTo(px, py);
+    const x = (b.x - camX) * s; if (x < -60 || x > V.w + 60) continue;
+    if (pass === 0) {
+      const ch = b.st === 1 ? b.t / BOLT_TELE : 0;
+      if (b.st === 1) { // telegraph: the exact column that will be struck, brighter as it charges
+        const a = 0.1 + 0.3 * ch + 0.12 * Math.abs(Math.sin(b.t * 30)) * ch, hw = BOLT_HW * s;
+        const g = c.createLinearGradient(x - hw, 0, x + hw, 0);
+        g.addColorStop(0, 'rgba(200,230,255,0)'); g.addColorStop(0.18, `rgba(220,240,255,${(a * 0.7).toFixed(3)})`); g.addColorStop(0.5, `rgba(235,246,255,${a.toFixed(3)})`); g.addColorStop(0.82, `rgba(220,240,255,${(a * 0.7).toFixed(3)})`); g.addColorStop(1, 'rgba(200,230,255,0)');
+        c.fillStyle = g; c.fillRect(x - hw, 0, hw * 2, h);
+      }
+      drawMast(b, P, x, ch);
+    } else if (b.st === 2) {
+      const fade = b.t < BOLT_LIVE ? 1 : 1 - (b.t - BOLT_LIVE) / (BOLT_SHOW - BOLT_LIVE);
+      c.strokeStyle = `rgba(255,255,255,${(0.95 * fade * fade).toFixed(3)})`; c.lineWidth = Math.max(1, 0.6 * s * fade); c.lineJoin = 'round';
+      c.beginPath(); let px = x, py = 0; c.moveTo(px, py); const end = (MAST_Y - 8) * s;
       const seed = b.seed + ((b.t * 20) | 0);
-      for (let i = 1; i <= 14; i++) { py = i / 14 * WATER_Y * s; px = x + (hash1(i, seed) - 0.5) * 4 * s; c.lineTo(px, py); if (i === 6 || i === 10) { c.moveTo(px, py); c.lineTo(px + (hash1(i, seed + 1) - 0.5) * 10 * s, py + 6 * s); c.moveTo(px, py); } }
+      for (let i = 1; i <= 14; i++) { py = i / 14 * end; px = i === 14 ? x + 0.5 * s : x + (hash1(i, seed) - 0.5) * 4 * s; c.lineTo(px, py); if (i === 6 || i === 10) { c.moveTo(px, py); c.lineTo(px + (hash1(i, seed + 1) - 0.5) * 10 * s, py + 6 * s); c.moveTo(px, py); } }
       c.stroke();
-      for (let i = 0; i < 6; i++) glowPush(b.x - camX + (hash1(i, seed) - 0.5) * 3, i / 5 * WATER_Y, 5, 0.8, [190, 220, 255]);
+      for (let i = 0; i < 6; i++) glowPush(b.x - camX + (hash1(i, seed) - 0.5) * 3, i / 5 * MAST_Y, 5, 0.8 * fade, BOLT_COL);
     }
   }
+}
+// The mark: a storm-bent mast on a rock, visible long before the strike. Rings close in on it as it charges.
+const MAST_Y = 91, BOLT_COL = [190, 220, 255];
+function drawMast(b, P, x, ch) {
+  const s = V.s, y = MAST_Y * s, t = V.t;
+  if (b.st <= 1) { // landing rings on the water
+    for (let k = 0; k < 2; k++) {
+      const q = b.st === 1 ? 1 - ch : 1, r = (BOLT_HW + (k ? 7 : 3.5) * q) * s;
+      c.strokeStyle = css(P.cap, (b.st === 1 ? 0.5 + 0.45 * ch : 0.3 + 0.1 * Math.sin(t * 3 + k)) * (k ? 0.6 : 1)); c.lineWidth = Math.max(1, 0.28 * s);
+      c.beginPath(); c.ellipse(x, y + 1.6 * s, r, r * 0.2, 0, 0, 6.283); c.stroke();
+    }
+  }
+  mix(P.near, P.rim, 0.1, _a); c.fillStyle = css(_a); c.beginPath();
+  c.moveTo(x - 4.6 * s, y + 3.4 * s); c.lineTo(x - 3.3 * s, y + 0.9 * s); c.lineTo(x - 1.7 * s, y + 0.1 * s); c.lineTo(x - 0.4 * s, y - 0.9 * s); c.lineTo(x + 1.5 * s, y - 0.3 * s); c.lineTo(x + 2.5 * s, y + 1.1 * s); c.lineTo(x + 4.4 * s, y + 3.4 * s); c.closePath();
+  // mast, cross-tree and torn pennant
+  c.moveTo(x - 0.35 * s, y); c.quadraticCurveTo(x - 0.25 * s, y - 5 * s, x + 0.38 * s, y - 8.6 * s); c.lineTo(x + 0.66 * s, y - 8.6 * s); c.quadraticCurveTo(x + 0.2 * s, y - 4.6 * s, x + 0.4 * s, y); c.closePath();
+  c.moveTo(x - 1.5 * s, y - 6.1 * s); c.lineTo(x + 1.9 * s, y - 6.5 * s); c.lineTo(x + 1.9 * s, y - 6.15 * s); c.lineTo(x - 1.5 * s, y - 5.75 * s); c.closePath();
+  const wv = Math.sin(t * 7 + b.x) * 0.35 * s;
+  c.moveTo(x + 0.35 * s, y - 8.2 * s); c.lineTo(x - 1.5 * s, y - 7.9 * s + wv); c.lineTo(x - 2.9 * s, y - 7.3 * s - wv); c.lineTo(x - 1.4 * s, y - 7.1 * s + wv * 0.5); c.lineTo(x + 0.2 * s, y - 7.2 * s); c.closePath();
+  c.fill();
+  if (b.st <= 1) glowPush(b.x - V.camX + 0.5, MAST_Y - 8.9, b.st === 1 ? 1.6 + 2.6 * ch : 1.2 + 0.3 * Math.sin(t * 5), b.st === 1 ? 0.95 : 0.6, BOLT_COL);
 }
 
 // ---------- motes, strays ----------

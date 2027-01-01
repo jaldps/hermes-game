@@ -27,11 +27,11 @@ export function floorY(x) {
 export function isWaterAt(x) { const sb = styleBlendX(x); return (sb[2] < 0.5 ? sb[0] : sb[1]) === 'coast'; }
 
 // ---------------- state ----------------
-export const LV = { obs: [], motes: [], strays: [], bolts: [], spawnX: 0, rng: mulberry32(1), tutorialSplit: false, count: 0 };
+export const LV = { obs: [], motes: [], strays: [], bolts: [], spawnX: 0, rng: mulberry32(1), tutorialSplit: false, firstBolt: false, count: 0 };
 
 export function resetLevel(seed, startX) {
   LV.obs.length = 0; LV.motes.length = 0; LV.strays.length = 0; LV.bolts.length = 0;
-  LV.rng = mulberry32(seed * 7919 + 13); LV.spawnX = startX + 150; LV.count = 0; LV.tutorialSplit = false;
+  LV.rng = mulberry32(seed * 7919 + 13); LV.spawnX = startX + 150; LV.count = 0; LV.tutorialSplit = false; LV.firstBolt = false;
 }
 
 // ---------------- polygon builders ----------------
@@ -194,6 +194,9 @@ function pattern(st, x, D, R, seed, li) {
   for (const p of pool) { r -= p[1] + (p[2] || 0) * D; if (r <= 0) { pick = p[0]; break; } }
   // the first split pillar in a run is a guided tutorial moment
   if (!LV.tutorialSplit && LV.count > 3 && li === 0) { pick = 'island'; LV.tutorialSplit = true; }
+  // the first lightning of a run always comes alone, in open air, so it can be read and learned
+  const lesson = st === 'coast' && !LV.firstBolt && x / LEG_LEN - li > 0.15;
+  if (lesson) pick = 'bolt'; else if (pick === 'bolt' && !LV.firstBolt) pick = 'river';
   const fl = floorY(x);
   switch (pick) {
     case 'spire': {
@@ -289,10 +292,12 @@ function pattern(st, x, D, R, seed, li) {
       return cx - x;
     }
     case 'bolt': {
-      const n = 1 + (D > 0.5 ? 1 : 0) + (R() < 0.4 ? 1 : 0);
-      for (let i = 0; i < n; i++) LV.bolts.push({ x: x + 10 + i * 22, st: 0, t: 0, seed: (R() * 1e6) | 0 });
-      moteLine(x, lerp(30, 60, R()), x + n * 22 + 10, n * 3 + 2, 10);
-      return n * 22 + 12;
+      LV.firstBolt = true;
+      const n = lesson ? 1 : 1 + (D > 0.5 ? 1 : 0) + (R() < 0.4 ? 1 : 0), x0 = x + (lesson ? 48 : 12);
+      const at = lesson ? 0.3 : lerp(0.2, 0.46, R()); // where on screen this storm cell strikes (fraction of the view)
+      for (let i = 0; i < n; i++) LV.bolts.push({ x: x0 + i * 24, at, st: 0, t: 0, seed: (R() * 1e6) | 0, lesson, lost0: 0 });
+      moteLine(x, lerp(30, 60, R()), x0 + n * 24 + (lesson ? 30 : 0), n * 3 + 2, 10);
+      return n * 24 + (lesson ? 96 : 14);
     }
     case 'river': {
       const y = lerp(28, 66, R()); moteLine(x, y, x + 50, 10, 9);
@@ -312,15 +317,17 @@ const POOLS = {
 };
 
 // ---------------- dynamic update ----------------
+// lightning: warning time, visible time, and the instant of it that is lethal within BOLT_HW of the mark
+export const BOLT_TELE = 1.6, BOLT_SHOW = 0.4, BOLT_LIVE = 0.13, BOLT_HW = 2.8;
 export function updateLevel(dt, t, camX, W, speed, audio) {
   for (const o of LV.obs) {
     if (o.type === 'circle') { o.y += o.vy * dt; if (o.y < 18) o.vy = Math.abs(o.vy) * 0.6; if (o.y > 70) o.vy = -Math.abs(o.vy); }
     else if (o.type === 'blade') o.ang += o.spd * dt;
   }
   for (const b of LV.bolts) {
-    if (b.st === 0 && b.x - camX < W * 0.36 + 1.25 * speed) { b.st = 1; b.t = 0; audio && audio.crackle(); }
-    else if (b.st === 1) { b.t += dt; if (b.t > 1.25) { b.st = 2; b.t = 0; audio && audio.thunder(); } }
-    else if (b.st === 2) { b.t += dt; if (b.t > 0.35) { b.st = 3; b.t = 0; } }
+    if (b.st === 0 && b.x - camX < W * b.at + BOLT_TELE * speed) { b.st = 1; b.t = 0; audio && audio.crackle(); }
+    else if (b.st === 1) { b.t += dt; if (b.t > BOLT_TELE) { b.st = 2; b.t = 0; audio && audio.thunder(); } }
+    else if (b.st === 2) { b.t += dt; if (b.t > BOLT_SHOW) { b.st = 3; b.t = 0; } }
     else if (b.st === 3) b.t += dt;
   }
 }
@@ -374,6 +381,6 @@ export function sdf(px, py, margin = 12) {
 }
 // lightning column check
 export function boltAt(px, py) {
-  for (const b of LV.bolts) if (b.st === 2 && Math.abs(px - b.x) < 2.6 && py > 4) return b;
+  for (const b of LV.bolts) if (b.st === 2 && b.t < BOLT_LIVE && Math.abs(px - b.x) < BOLT_HW && py > 4) return b;
   return null;
 }

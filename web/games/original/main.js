@@ -54,7 +54,7 @@ function startPlay(leg) {
   UI.banner(L.roman, L.name, leg === 0 ? 'a migration begins' : 'the flock flies on');
   A.sLeg();
   if (!G.bot) {
-    setTimeout(() => { if (G.mode === 'play') UI.hint('drag', 'Drag anywhere to guide the flock', 4200); }, 900);
+    if (S.seenDrag < 3) setTimeout(() => { if (G.mode === 'play' && G.t < 4) { UI.hint('drag', 'Drag anywhere to guide the flock', 4200); S.seenDrag++; persist('seenDrag'); } }, 900);
   }
 }
 function toMenu() {
@@ -190,6 +190,12 @@ function sim(dt) {
   updateFx(dt, G.speed * 0);
   G.flash = Math.max(0, G.flash - dt * 2.5); G.hurt = Math.max(0, G.hurt - dt * 1.6); G.shake = Math.max(0, G.shake - dt * 3);
   for (const b of LV.bolts) if (b.st === 2 && b.t < dt * 1.5) { G.flash = 0.9; G.shake = Math.max(G.shake, 0.6); }
+  // lightning: first-time lesson, and a reward for every strike the flock slips past
+  for (const b of LV.bolts) {
+    if (b.st === 0 && b.lesson && !b.told && b.x - G.camX < V.W * 0.95) { b.told = true; if (G.mode === 'play' && !G.bot && S.seenBolt < 3) { UI.hint('bolt', 'Lightning strikes the mast — hold back or rush past it', 5200); S.seenBolt++; persist('seenBolt'); } }
+    if (b.st <= 1) b.lost0 = F.lost;
+    else if (b.st === 3 && !b.paid) { b.paid = true; if (G.mode === 'play' && F.lost === b.lost0) { G.score += 100; popupWorld('STORM DODGED  +100', b.x, 70, 'gold'); A.sDeter(); } }
+  }
   // ribbon grows with multiplier
   F.ribbonLen = lerp(F.ribbonLen || 0, (G.mult - 1) * 5 + 4, dt * 2);
   // menu flock never dies

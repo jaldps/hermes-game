@@ -1,5 +1,5 @@
 // Autoplay brain: scores candidate flight lines against the SDF, motes, strays, bolts; splits around islands.
-import { sdf, LV, floorY } from './level.js';
+import { sdf, LV, floorY, BOLT_TELE, BOLT_HW } from './level.js';
 import { F, HAWKS, startSplit, endSplit } from './flock.js';
 import { clamp, lerp } from './util.js';
 
@@ -47,8 +47,9 @@ export function botThink(dt, camX, W, speed) {
   // lightning: hang back or rush past
   let tx = W * 0.3 + Math.sin(B.t * 0.4) * 6;
   for (const b of LV.bolts) {
-    if (b.st !== 1 && b.st !== 2) continue; const rx = b.x - camX;
-    if (Math.abs(rx - tx) < R + 6) tx = rx > tx ? rx - R - 8 : rx + R + 8;
+    if (b.st > 1 || b.x - camX > W * b.at + speed * (BOLT_TELE + 0.9)) continue;
+    const mark = b.at * W, clear = R * 1.7 + BOLT_HW + 4;
+    if (Math.abs(mark - tx) < clear) tx = mark - clear > 20 ? mark - clear : mark + clear;
   }
   B.x = lerp(B.x, tx, Math.min(1, dt * 3));
   F.targets[0].y = B.y; F.targets[0].x = B.x;

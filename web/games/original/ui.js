@@ -35,11 +35,12 @@ const ICONS = {
   drag: `<svg viewBox="0 0 40 40"><g class="hand"><path d="M16 20V9a2.6 2.6 0 0 1 5.2 0v8.4l6.4 1.3a3.2 3.2 0 0 1 2.6 3.6L29 31a4 4 0 0 1-4 3.4h-6.4a4 4 0 0 1-3.1-1.5L10 26.4a2.3 2.3 0 0 1 3.5-3z" fill="#fff"/></g></svg>`,
   split: `<svg viewBox="0 0 44 40"><g class="hand2a"><path d="M9 14V6a2 2 0 0 1 4 0v6l4.6 1a2.4 2.4 0 0 1 2 2.7L19 22a3 3 0 0 1-3 2.6h-4.6a3 3 0 0 1-2.4-1.2l-4-5a1.8 1.8 0 0 1 2.7-2.3z" fill="#fff"/></g><g class="hand2b"><path d="M29 26v-8a2 2 0 0 1 4 0v6l4.6 1a2.4 2.4 0 0 1 2 2.7L39 34a3 3 0 0 1-3 2.6h-4.6a3 3 0 0 1-2.4-1.2l-4-5a1.8 1.8 0 0 1 2.7-2.3z" fill="#fff"/></g></svg>`,
   hawk: `<svg viewBox="0 0 40 40"><path d="M4 20c6-6 12-8 16-3 4-5 10-3 16 3-5-1-9 0-12 4l-4 6-4-6c-3-4-7-5-12-4z" fill="#fff"/></svg>`,
+  bolt: `<svg viewBox="0 0 40 40"><path class="zap" d="M22 3 11 21h7l-3 16 14-20h-8z" fill="#fff"/></svg>`,
 };
 let hintT = 0;
 export function hint(kind, text, dur = 3800) {
   $('hintIco').innerHTML = ICONS[kind] || ''; $('hintTxt').textContent = text;
-  const h = $('hint'); h.classList.add('show'); clearTimeout(hintT); hintT = setTimeout(() => h.classList.remove('show'), dur);
+  const h = $('hint'); h.classList.toggle('up', kind === 'bolt'); h.classList.add('show'); clearTimeout(hintT); hintT = setTimeout(() => h.classList.remove('show'), dur);
 }
 export function hideHint() { $('hint').classList.remove('show'); }
 

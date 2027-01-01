@@ -42,6 +42,7 @@ svg{display:block}
 #hint{position:absolute;left:50%;bottom:calc(22px + var(--sb));transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:10px 20px 10px 14px;border-radius:99px;
   background:var(--glass2);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);opacity:0;transition:opacity .5s}
 #hint.show{opacity:1}
+#hint.up{bottom:auto;top:calc(58px + var(--st))}
 #hint .txt{font-weight:600;font-size:13px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}
 #hint .ico{width:34px;height:34px}
 #hint .ico svg{width:100%;height:100%}
@@ -50,6 +51,9 @@ svg{display:block}
 .hand2a{animation:spl1 1.6s ease-in-out infinite}.hand2b{animation:spl2 1.6s ease-in-out infinite}
 @keyframes spl1{0%,100%{transform:translateY(2px)}50%{transform:translateY(-5px)}}
 @keyframes spl2{0%,100%{transform:translateY(-2px)}50%{transform:translateY(5px)}}
+
+.zap{animation:zap 1.1s steps(1) infinite}
+@keyframes zap{0%,100%{opacity:1}55%{opacity:.35}65%{opacity:1}75%{opacity:.35}}
 
 #popups{position:fixed;inset:0;z-index:3;pointer-events:none;overflow:hidden}
 .pop{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-weight:800;font-size:15px;letter-spacing:.08em;text-shadow:0 1px 8px var(--shadow);animation:pop 1.1s ease-out forwards}

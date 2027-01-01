@@ -6,6 +6,7 @@ export const S = {
   best: load('best', 0), legs: load('legs', 0), light: load('light', 0), species: load('species', 0),
   sound: load('sound', true), music: load('music', true), haptics: load('haptics', true), quality: load('quality', 1),
   seenSplit: load('seenSplit', false), seenDrag: load('seenDrag', false), seenHawk: load('seenHawk', false), startLeg: load('startLeg', 0),
+  seenBolt: load('seenBolt', 0),
 };
 export function persist(...keys) { for (const k of keys) save(k, S[k]); }
 export const SPECIES = [
