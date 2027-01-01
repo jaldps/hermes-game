@@ -37,14 +37,17 @@ export function chase(cam, T, p, dt, time) {
   C.init = true;
 }
 
-/** wardrobe and body editor: the rider stands beside the bike, drag turns the view. view: full | head | feet */
-export function stage(cam, p, time, spin, view) {
-  const r = p.riderRoot.position, portrait = cam.aspect < 1, [y, d] = { full: portrait ? [0.12, 4.75] : [0.95, 4.2], shape: portrait ? [-0.1, 5.5] : [0.95, 4.2], head: portrait ? [1.18, 2.1] : [1.55, 1.9], feet: portrait ? [-0.12, 2.6] : [0.35, 2.3] }[view], a = p.phi - 0.35 - spin + Math.sin(time * 0.4) * 0.06;
-  S.y = S.init ? damp(S.y, y, 6, 1 / 60) : y; S.d = S.init ? damp(S.d, d, 6, 1 / 60) : d; S.init = true;
+const S = { y: 0, d: 4, init: false };
+/** what the editor shows: [lowest point, highest point, nearest, farthest] in metres */
+const VIEW = { full: [0, 1.88, 4.4, 6.2], shape: [0, 1.88, 4.6, 6.6], hair: [0.95, 1.9, 2.6, 3.6], head: [1.42, 1.9, 1.75, 2.2], feet: [0, 0.6, 2, 2.9] }, FLAT = { full: [0.95, 4.2], shape: [0.95, 4.2], hair: [1.35, 2.6], head: [1.55, 1.9], feet: [0.35, 2.3] };
+/** wardrobe and body editor: the rider stands beside the bike, drag turns the view. view: full | shape | hair | head | feet. On a phone the part in question fits between the bar at the top and the panel. */
+export function stage(cam, p, time, spin, view, dt = 1 / 60) {
+  const r = p.riderRoot.position, portrait = cam.aspect < 1, a = p.phi - 0.35 - spin + Math.sin(time * 0.4) * 0.06; let [y, d] = FLAT[view];
+  if (portrait) { const H = innerHeight, end = 0.79 * H - 289, [lo, hi, d0, d1] = VIEW[view], tall = 2 * Math.tan(Math.PI * 25 / 180), room = Math.max(0.12, (end - 62) / H); d = clamp((hi - lo + 0.06) / tall / room, d0, d1); const seen = room * tall * d; y = Math.max((lo + hi) / 2, hi + 0.03 - seen / 2) - (0.5 - (62 + end) / 2 / H) * tall * d; if (view === 'feet') y = Math.min(y, 0.3 - (0.5 - (62 + end) / 2 / H) * tall * d); }
+  S.y = S.init ? damp(S.y, y, 6, dt) : y; S.d = S.init ? damp(S.d, d, 6, dt) : d; S.init = true;
   pos.set(r.x + Math.sin(a) * S.d, r.y + S.y + 0.35, r.z + Math.cos(a) * S.d); pos.y = Math.max(pos.y, heightAt(pos.x, pos.z) + 0.3);
   cam.position.copy(pos); cam.up.set(0, 1, 0); cam.lookAt(look.set(r.x, r.y + S.y, r.z)); if (cam.fov !== 50) { cam.fov = 50; cam.updateProjectionMatrix(); } C.fov = 50; C.init = false;
 }
-const S = { y: 0, d: 4, init: false };
 /** before the start: along the line of riders, looking at their faces. k 0..1 */
 export function grid(cam, T, racers, k) {
   const l = racers.slice().sort((a, b) => a.u - b.u), n = l.length, e = Math.min(0.999, Math.max(0, k)) * (n - 1), i = Math.min(n - 1, Math.floor(e)), j = Math.min(n - 1, i + 1), f = e - i, u = l[i].u + (l[j].u - l[i].u) * f, s = l[0].s;

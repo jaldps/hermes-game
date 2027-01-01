@@ -86,22 +86,23 @@ const TABS = [['race', 'Race'], ['body', 'Body'], ['wear', 'Wear'], ['bike', 'Mo
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
 const chips = (a, list, cur) => `<div class="chips">${list.map(([k, n]) => `<button data-a="${a}" data-v="${k}" class="${cur === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
 const strip = (id, inner) => `<div class="strip" id="${id}">${inner}</div>`;
+const dots = (a, list, cur) => strip('s-' + a, list.map((c, i) => `<button class="dot ${cur === i ? 'on' : ''}" data-a="${a}" data-v="${i}" style="background:${c === 'natural' ? 'none' : Array.isArray(c) ? `linear-gradient(135deg,${hex(c[1])} 50%,${hex(c[2])} 50%)` : hex(c)}" aria-label="${c === 'natural' ? 'Natural' : Array.isArray(c) && c[0] ? c[0] : 'Colour ' + (i + 1)}">${c === 'natural' ? '<svg viewBox="0 0 24 24"><path d="M5 19L19 5" stroke="#fff" stroke-width="2.500"/></svg>' : ''}</button>`).join(''));
+const opts = (a, list, cur) => strip('s-' + a, list.map((n, i) => `<button class="opt ${cur === i ? 'on' : ''}" data-a="${a}" data-v="${i}">${n}</button>`).join(''));
+/** Woman or Man, then four pages: the figure, the face, the mouth, the hair. Whatever does not fit scrolls. */
 function bodyPanel(b) {
-  const top = `<div class="gen">${[['f', 'Woman'], ['m', 'Man']].map(([k, n]) => `<button data-a="gender" data-v="${k}" class="${b.g === k ? 'on' : ''}">${n}</button>`).join('')}${[['shape', 'Shape'], ['hair', 'Hair'], ['face', 'Face']].map(([k, n]) => `<button data-a="part" data-v="${k}" class="pt ${b.part === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
-  const dots = (a, list, cur) => strip('s-' + a, list.map((c, i) => `<button class="dot ${cur === i ? 'on' : ''}" data-a="${a}" data-v="${i}" style="background:${Array.isArray(c) ? `linear-gradient(135deg,${hex(c[1])} 45%,${hex(c[2])} 55%)` : hex(c)}" aria-label="${Array.isArray(c) ? c[0] : 'Skin ' + (i + 1)}"></button>`).join(''));
-  if (b.part === 'hair') return top + strip('s-hair', b.hairs.map((n, i) => `<button class="opt ${b.hair === i ? 'on' : ''}" data-a="hair" data-v="${i}">${n}</button>`).join('')) + dots('color', b.colors, b.color);
-  if (b.part === 'face') return top + strip('s-face', b.faces.map((n, i) => `<button class="opt ${b.face === i ? 'on' : ''}" data-a="face" data-v="${i}">${n}</button>`).join('')) + dots('skin', b.skins, b.skin);
-  return top + `<div class="sl ${b.sliders.length > 4 ? 'six' : ''}">${b.sliders.map(([k, n, v]) => `<label><span>${n}</span><input type="range" min="0" max="1" step="0.05" value="${v}" data-k="${k}"></label>`).join('')}</div><div class="chips lo">${b.presets.map(([n, v]) => `<button data-a="shape" data-v="${v}">${n}</button>`).join('')}</div>`;
+  const top = `<div class="gen">${[['f', 'Woman'], ['m', 'Man']].map(([k, n]) => `<button data-a="gender" data-v="${k}" class="${b.g === k ? 'on' : ''}">${n}</button>`).join('')}<u></u>${[['shape', 'Shape'], ['face', 'Face'], ['mouth', 'Mouth'], ['hair', 'Hair']].map(([k, n]) => `<button data-a="part" data-v="${k}" class="pt ${b.part === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+  const more = { shape: '', face: opts('face', b.faces, b.face) + dots('skin', b.skins, b.skin), mouth: dots('lips', b.paints, b.lips), hair: opts('hair', b.hairs, b.hair) + dots('color', b.colors, b.color) }[b.part];
+  return top + `<div class="scroll" id="page-${b.part}">${more}<div class="sl duo">${b.sliders.map(([k, n, v]) => `<label><span>${n}</span><input type="range" min="0" max="1" step="0.05" value="${v}" data-k="${k}" aria-label="${n}"></label>`).join('')}</div></div><div class="chips lo">${b.presets.map((n, i) => `<button data-a="shape" data-v="${i}">${n}</button>`).join('')}</div>`;
 }
 function wearPanel(w, coins) {
-  return chips('part', w.slots, w.slot) + strip('s-' + w.slot, w.list.map((p) => `<button class="it ${p.on ? 'on' : ''}" data-a="try" data-v="${p.id}"><i style="background:linear-gradient(135deg,${hex(p.sw[0])} 50%,${hex(p.sw[1])} 50%)"></i><b>${p.name}</b><em>${p.owned ? (p.on ? 'Wearing' : 'Owned') : ICON.coin + fmt(p.cost)}</em></button>`).join(''))
+  return chips('part', w.slots, w.slot) + strip('s-' + w.slot, w.list.map((p) => `<button class="it ${p.on ? 'on' : ''}" data-a="try" data-v="${p.id}"><i style="background:linear-gradient(135deg,${hex(p.sw[0])} 50%,${hex(p.sw[1])} 50%)"></i><b>${p.name}</b><em>${p.owned ? (p.on ? 'Wearing' : 'Owned') : ICON.coin + fmt(p.cost)}</em></button>`).join('')) + `<div class="dye">${dots('dye', w.dyes, w.dye)}</div>`
     + (w.pay ? `<button class="btn sm buy ${coins < w.pay ? 'off' : ''}" data-a="pay">${coins < w.pay ? 'You need ' : 'Buy what you try on '}${ICON.coin}${fmt(w.pay)}</button>` : '<p class="tip">Tap to try on. Drag the rider to turn.</p>');
 }
 /** the sponsor's line under the course, and the list to choose from */
 const dealLine = (d) => `<button class="deal" data-a="deals"><i style="background:${d ? d.col[0] : '#ffffff2e'};color:${d ? d.col[1] : '#fff'}">${d ? d.name[0] : '+'}</i><span><b>${d ? d.name : 'Choose a sponsor'}</b><small>${d ? `${d.goal} ${d.have}/${d.n}` : 'They pay for goals and give a perk'}</small></span><em>${d ? ICON.coin + fmt(d.pay) : ''}</em></button>`;
 const dealPanel = (l) => `<div class="deals">${l.map((d) => `<button class="deal ${d.on ? 'on' : ''}" data-a="sign" data-v="${d.id}"><i style="background:${d.col[0]};color:${d.col[1]}">${d.name[0]}</i><span><b>${d.name}</b><small>${d.perk}</small><small>${d.goal} ${d.have}/${d.n}</small></span><em>${ICON.coin}${fmt(d.pay)}</em></button>`).join('')}</div><button class="btn sm" data-a="deals">Back</button>`;
 export function menu(s) {
-  const c = s.course; let body = ''; const keep = {}; for (const e of root.querySelectorAll('#menu .strip')) keep[e.id] = e.scrollLeft;
+  const c = s.course; let body = ''; const keep = {}; for (const e of root.querySelectorAll('#menu .strip')) keep[e.id] = e.scrollLeft; for (const e of root.querySelectorAll('#menu .scroll')) keep[e.id] = e.scrollTop;
   const picker = (inner) => `<div class="sel"><button class="ib" data-a="step" data-v="-1" aria-label="Previous">${ICON.left}</button><div class="n">${inner}</div><button class="ib" data-a="step" data-v="1" aria-label="Next">${ICON.right}</button></div>`;
   if (s.tab === 'race' && s.deals.open) body = dealPanel(s.deals.list);
   else if (s.tab === 'race') body = chips('mode', s.modes.map((m) => [m.id, m.name]), s.mode) + picker(`<b>${c.name}</b><small>${c.locked ? `Finish top 3 on ${c.prev} to unlock` : `${s.modes.find((m) => m.id === s.mode).sub}`}</small>${c.locked ? '' : stars(c.stars)}<small>${c.best ? 'Best ' + clock(c.best) : `${c.sub} · ${(c.len / 1000).toFixed(1)} km`}${c.level && !c.locked ? ` · Rivals level ${c.level}` : ''}</small>`) + `<div class="dots">${s.dots.map((d) => `<i class="${d}"></i>`).join('')}</div>` + dealLine(s.deals.list.find((d) => d.on));
@@ -114,6 +115,7 @@ export function menu(s) {
   <div class="panel"><div class="tabs">${TABS.map(([k, n]) => `<button data-a="tab" data-v="${k}" class="${s.tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>${body}</div>
   <button class="btn go ${dressing ? 'mini' : ''}" data-a="play" ${c.locked ? 'disabled' : ''}>${c.locked ? ICON.lock + 'Locked' : 'Race'}</button>`;
   for (const e of root.querySelectorAll('#menu .strip')) { if (keep[e.id] != null) e.scrollLeft = keep[e.id]; else e.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }
+  for (const e of root.querySelectorAll('#menu .scroll')) e.scrollTop = keep[e.id] ?? 0;
 }
 /** the title over the winner's scene; a touch anywhere goes on to the results */
 export function win(title) { $('#win').innerHTML = `<h1>${title}</h1><small>Tap to continue</small>`; show('win'); }
