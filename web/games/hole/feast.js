@@ -9,7 +9,7 @@ export function initFeast(scene) {
   const c = document.createElement('canvas'); c.width = 4; c.height = 64; const g = c.getContext('2d');
   const gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, '#000'); gr.addColorStop(1, '#fff'); g.fillStyle = gr; g.fillRect(0, 0, 4, 64);
   const geo = new THREE.CylinderGeometry(1, 1, 1, 32, 1, true); geo.translate(0, 0.5, 0);
-  beam = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: '#ffd23f', alphaMap: new THREE.CanvasTexture(c), transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }), 3);
+  beam = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: '#ffd23f', alphaMap: new THREE.CanvasTexture(c), transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }), 3);
   beam.frustumCulled = false; beam.visible = false; beam.renderOrder = 4; scene.add(beam);
 }
 export function drawFeast(time, on) {

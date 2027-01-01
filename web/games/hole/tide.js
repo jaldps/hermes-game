@@ -65,10 +65,11 @@ export function trackObject(o) {
 function stepHoles(dt, holes, events, timeLeft) {
   let alive = 0;
   for (const h of holes) {
-    if (!h.alive) { h.wet = 0; continue; }
+    if (!h.alive) { h.wet = 0; h.inWater = false; continue; }
     alive++;
-    if (TD.kingUp) { h.wet = 0; continue; }
-    if (ringOf(h.x, h.z) <= TD.line + 0.5) { h.wet = Math.max(0, h.wet - dt * 3); h.wetStep = 0; continue; }
+    if (TD.kingUp) { h.wet = 0; h.inWater = false; continue; }
+    h.inWater = ringOf(h.x, h.z) > TD.line + 0.5;
+    if (!h.inWater) { h.wet = Math.max(0, h.wet - dt * 3); h.wetStep = 0; continue; }
     if (h.wet <= 0) events.push({ type: 'wet', hole: h });
     h.wet += dt;
     if (TD.standing && h.wet >= TIDE.DROWN) { sweep(h, events); alive--; continue; }

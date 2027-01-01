@@ -417,7 +417,7 @@ function frame(now) {
     boardT -= dt; if (boardT <= 0) { boardT = 0.25; window.__dbg.board++; G.sorted = H.updateBoard(holes, G.player, G.rules, G.left === 0 ? G.lastBiteWinner : null); H.setObjective(G.rules, G.left, aliveHoles()); }
     H.setTimer(G.roundT); H.setScore(G.player.score); H.setSize(G.player.level, G.player.progress);
     H.setTide(G.mode === 'play' ? TD.warnT : 0, G.mode !== 'play' ? -1 : TD.kingUp ? 0 : TD.line > TD.to ? 0 : nextSiren(), ringOf(G.player.x, G.player.z) > dryHalf());
-    H.setWet(G.mode === 'play' && G.player.alive ? G.player.wet : 0, TD.standing ? TIDE.DROWN : 0);
+    H.setWet(G.mode === 'play' && G.player.inWater ? Math.max(0.01, G.player.wet) : 0, TD.standing ? TIDE.DROWN : 0);
     H.setAim(updateAim(), G.player, R.camera);
     G.popT -= dt;
     if (G.popAcc > 0 && G.popT <= 0) {

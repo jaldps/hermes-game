@@ -115,7 +115,7 @@ export class Hole {
     this.level = o.level || 1; this.mass = 0; this.r = levelRadius(this.level); this.targetR = this.r;
     this.score = 0; this.eaten = 0; this.holesEaten = 0; this.combo = 0; this.lastEat = -9; this.alive = true; this.respawnT = 0;
     this.boostT = 0; this.invuln = 2.5; this.maxLevel = this.level; this.bestCombo = 0; this.ai = null; this.input = { x: 0, z: 0 };
-    this.wet = 0; this.wetStep = 0; this.outAt = 0; this.eliminated = false;
+    this.wet = 0; this.wetStep = 0; this.inWater = false; this.outAt = 0; this.eliminated = false;
     const old = wardrobe.findIndex(v => !!v.xray === this.isPlayer);
     if (old >= 0) { Object.assign(this, wardrobe.splice(old, 1)[0]); setRimSkin(this, o.skin); } else this.makeVisual(o.skin);
     scene.add(this.group); this._boosted = null;

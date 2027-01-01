@@ -192,7 +192,7 @@ export function showResults(sorted, player, pay, onDone, info = {}) {
   $('over').querySelector('.rhead').textContent = info.reason === 'last-bite' ? 'LAST BITE!' : info.reason === 'last-standing' ? 'LAST HOLE STANDING!' : info.reason === 'eliminated' ? 'ELIMINATED' : info.reason === 'empty' ? 'NO SURVIVORS' : info.reason === 'timeout' && info.title === 'Last Bite' ? 'TIME OUT: SCORE RESULT' : `${info.title || 'ROUND'} OVER`;
   $('rankTxt').textContent = '#' + rank;
   $('rankSub').textContent = info.reason === 'last-bite' && info.winner === player ? 'YOU ATE THE LAST BUILDING!' : info.reason === 'last-standing' && player.alive ? 'LAST ONE ALIVE!' : info.reason === 'empty' ? 'SCORE DECIDES' : rank === 1 ? 'CHAMPION!' : info.reason === 'timeout' && info.title === 'Last Bite' ? 'SCORE DECIDES THE RESULT' : rank <= 3 ? 'PODIUM!' : rank <= 5 ? 'NICE ROUND!' : 'KEEP GROWING!';
-  document.querySelector('.rank .crown').style.visibility = rank === 1 ? 'visible' : 'hidden';
+  document.querySelector('.rank .crown').style.display = rank === 1 ? '' : 'none';
   const stars = rank === 1 ? 3 : rank <= 3 ? 2 : 1;
   for (let i = 1; i <= 3; i++) { const el = $('st' + i); el.classList.remove('on'); setTimeout(() => { if (i <= stars) el.classList.add('on'); }, 350 + i * 220); }
   $('standings').innerHTML = sorted.slice(0, 5).concat(rank > 5 ? [player] : []).map((h) => {
