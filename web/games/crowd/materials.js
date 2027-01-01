@@ -12,6 +12,8 @@ export const U = {
   uAO: { value: null },
   uRoad: { value: new THREE.Color() }, uWalk: { value: new THREE.Color() }, uWalk2: { value: new THREE.Color() },
   uGrass: { value: new THREE.Color() }, uGrass2: { value: new THREE.Color() }, uPlazaA: { value: new THREE.Color() }, uPlazaB: { value: new THREE.Color() },
+  // crowds that must stay visible behind buildings: (x, y, z, radius), radius 0 = unused
+  uSee: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] },
   uRoof: { value: new THREE.Color() }, uLine: { value: new THREE.Color() }, uLineY: { value: new THREE.Color() },
 };
 export function setPalette(c) {
@@ -35,6 +37,25 @@ float fbm(vec2 p){ return vnoise(p)*.5 + vnoise(p*2.03+7.1)*.3 + vnoise(p*4.11+3
 float aaw(float x){ float w = fwidth(x); return min(w, 0.25); }
 float band(float x, float a, float b){ float w = aaw(x)*0.75 + 1e-4; return smoothstep(a-w,a+w,x) - smoothstep(b-w,b+w,x); }
 float box2(vec2 p, vec2 a, vec2 b){ return band(p.x,a.x,b.x)*band(p.y,a.y,b.y); }
+`;
+
+// Whatever hides a crowd from the camera dissolves into a screen-door pattern: each fragment asks which spot of the
+// street lies behind it, and fades if that spot is inside one of the uSee circles.
+const SEE = /* glsl */`
+uniform vec4 uSee[4];
+float seeHole(vec3 w){
+  float k = 0.0;
+  for (int i = 0; i < 4; i++) {
+    vec4 s = uSee[i]; if (s.w <= 0.0 || w.y < s.y + 1.7) continue;
+    float t = (cameraPosition.y - s.y) / max(cameraPosition.y - w.y, 0.5);
+    vec2 g = cameraPosition.xz + (w.xz - cameraPosition.xz) * t;
+    k = max(k, 1.0 - smoothstep(s.w * 0.72, s.w, length((g - s.xz) * vec2(1.0, 0.9))));
+  }
+  return k;
+}
+float bayer4(vec2 p){ vec2 a = floor(mod(p, 4.0)); vec2 h = floor(a * 0.5), l = mod(a, 2.0);
+  return (4.0 * mod(3.0*l.y + 2.0*l.x - 4.0*l.x*l.y, 4.0) + mod(3.0*h.y + 2.0*h.x - 4.0*h.x*h.y, 4.0) + 0.5) / 16.0; }
+void seeThrough(vec3 w){ float k = seeHole(w); if (k > 0.01 && bayer4(gl_FragCoord.xy) < k * 0.86) discard; }
 `;
 
 // ---------------- GROUND ----------------
@@ -331,10 +352,11 @@ function patch(mat, o) {
     if (o.kind === 'facade') post += 'vFac = fac; vFsz = fsz; vSty = fsty; vAO = fac.z > 0.5 ? 1.0 : mix(0.6, 1.0, smoothstep(0.0, 2.5, fac.y));\n';
     vs = vs.replace('#include <project_vertex>', '#include <project_vertex>\n' + post);
     let fdecl = COMMON + 'varying vec3 vHW; varying float vAO; varying float vUp; varying vec3 vOP;\n';
+    if (o.see) fdecl += SEE;
     if (o.kind === 'ground') fdecl += 'varying float vGK; varying vec4 vRT;\n' + GROUND_FN;
     if (o.kind === 'facade') fdecl += FACADE_FN;
     fs = fs.replace('#include <common>', '#include <common>\n' + fdecl);
-    fs = fs.replace('void main() {', 'void main() {\nfloat gRough = 0.85; float gMetal = 0.0; vec3 gEmis = vec3(0.0);\n');
+    fs = fs.replace('void main() {', 'void main() {\nfloat gRough = 0.85; float gMetal = 0.0; vec3 gEmis = vec3(0.0);\n' + (o.see ? 'seeThrough(vHW);\n' : ''));
     if (o.kind === 'ground') {
       fs = fs.replace('#include <color_fragment>', `
 {
@@ -363,10 +385,10 @@ function patch(mat, o) {
   return mat;
 }
 
-export function groundMaterial() { return patch(new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, envMapIntensity: 0.5 }), { kind: 'ground', aoH: 0.001, aoMin: 1 }); }
-export function facadeMaterial() { return patch(new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0, vertexColors: true, envMapIntensity: 0.6 }), { kind: 'facade' }); }
+export function groundMaterial(see = false) { return patch(new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, envMapIntensity: 0.5 }), { kind: 'ground', aoH: 0.001, aoMin: 1, see }); }
+export function facadeMaterial() { return patch(new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0, vertexColors: true, envMapIntensity: 0.6 }), { kind: 'facade', see: true }); }
 export function paintMaterial(o = {}) {
-  return patch(new THREE.MeshStandardMaterial({ roughness: o.rough ?? 0.7, metalness: o.metal ?? 0, vertexColors: true, envMapIntensity: o.env ?? 0.7 }), { kind: 'paint', wind: !!o.wind, aoH: o.aoH ?? 0.9, aoMin: o.aoMin ?? 0.65 });
+  return patch(new THREE.MeshStandardMaterial({ roughness: o.rough ?? 0.7, metalness: o.metal ?? 0, vertexColors: true, envMapIntensity: o.env ?? 0.7 }), { kind: 'paint', see: true, wind: !!o.wind, aoH: o.aoH ?? 0.9, aoMin: o.aoMin ?? 0.65 });
 }
 
 // ---------------- PEOPLE ----------------
@@ -411,7 +433,13 @@ mat3 rotX(float a){ float c = cos(a), s = sin(a); return mat3(1.,0.,0., 0.,c,s, 
 `;
     vs = vs.replace('#include <beginnormal_vertex>', `vec3 objectNormal; vec3 _Pp;\n{ ${pose} objectNormal = N; _Pp = P; }\n#ifdef USE_TANGENT\nvec3 objectTangent = vec3(1.0,0.0,0.0);\n#endif\n`);
     vs = vs.replace('#include <begin_vertex>', 'vec3 transformed = _Pp;\n');
-    vs = vs.replace('#include <color_vertex>', `vColor = vec4(color.rgb * iCol.rgb, 1.0); vFlash = iCol.w;`);
+    // iCol.w < 0 marks somebody nobody has recruited yet: everyday clothes, skin and dark hair instead of one team colour
+    vs = vs.replace('#include <color_vertex>', `vec3 pc = color.rgb * iCol.rgb;
+if (iCol.w < 0.0) {
+  if (limb > 4.5) pc = (position.y > 1.02 || position.z < -0.03) ? vec3(0.055, 0.038, 0.035) : vec3(0.62, 0.33, 0.2);
+  else if (limb > 0.5 && limb < 2.5) pc = color.rgb * vec3(0.06, 0.075, 0.13);
+}
+vColor = vec4(pc, 1.0); vFlash = max(iCol.w, 0.0);`);
     sh.vertexShader = vs;
     let fs = sh.fragmentShader;
     fs = fs.replace('#include <common>', '#include <common>\nvarying float vFlash;\n');
@@ -432,7 +460,7 @@ export function blobMaterial() {
   const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
   const tex = new THREE.CanvasTexture(c);
-  const m = new THREE.MeshBasicMaterial({ color: 0x1a2040, transparent: true, opacity: 0.32, depthWrite: false, alphaMap: tex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const m = new THREE.MeshBasicMaterial({ color: 0x1a2040, transparent: true, opacity: 0.4, depthWrite: false, alphaMap: tex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   m.customProgramCacheKey = () => 'crowd-blob';
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 iPos; attribute vec4 iAnim;\n')

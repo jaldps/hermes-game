@@ -17,17 +17,30 @@ GRID.HALF = GRID.SPAN / 2;
 
 export const SIM = {
   MAX: 3400,          // agent capacity
-  NEUTRAL0: 1500,     // neutrals at round start
+  NEUTRAL0: 2600,     // neutrals at round start
   R: 0.3,             // body radius
   SEP: 0.58,          // preferred spacing
   CONTACT: 0.66,      // team vs team contact distance
-  RECRUIT: 0.78,      // follower -> neutral recruit distance
+  RECRUIT: 0.9,       // follower -> neutral recruit distance
+  LEADER_RECRUIT: 1.7, // the leader waves people in from a little further away
+  GROUP: [5, 15],     // neutrals stand around in groups of this size
+  START_GROUPS: 2,    // groups placed close to every leader at the start
   LEADER_SPEED: 7.4,
   FOLLOW_SPEED: 8.6,
   NEUTRAL_SPEED: 1.3,
   STEP: 0.5,          // max climb per move
   ABSORB_T: 0.07,     // contact time before a rival member flips
 };
+
+// What each kind of rival likes. ratio: how much bigger it must be to attack; range: how far it chases (edge to edge);
+// caution: multiplies the distance at which it runs from bigger mobs; vulture: taste for mobs already in a fight.
+export const ROLES = {
+  hunter: { ratio: 1.15, range: 55, caution: 0.75, vulture: 1.5, pickup: 24, minChase: 18 },
+  gatherer: { ratio: 1.6, range: 14, caution: 1.3, vulture: 1, pickup: 18, minChase: 30 },
+  opportunist: { ratio: 1.25, range: 30, caution: 1, vulture: 3, pickup: 70, minChase: 12 },
+};
+// autoplay and the menu backdrop
+export const PRO = { react: 0.25, aware: 18, focus: 1, speed: 1, hunt: 1, grace: 0 };
 
 export const BOT_NAMES = ['Blaze', 'Mochi', 'Kingpin', 'Zara', 'Turbo', 'Nimbus', 'Pepper', 'Ozzy', 'Lulu', 'Rocco', 'Juno', 'Biscuit', 'Viper', 'Momo', 'Ace', 'Fizz', 'Gus', 'Tango'];
 // rival colours (player colour excluded at runtime)
@@ -57,7 +70,8 @@ export const HATS = [
 // Cities: layout seed + palette + light
 export const CITIES = [
   {
-    id: 'pastel', name: 'Pastel Bay', price: 0, bots: 7, botSkill: 0.6,
+    id: 'pastel', name: 'Pastel Bay', price: 0, bots: 7, roles: ['gatherer', 'gatherer', 'opportunist', 'gatherer', 'hunter', 'opportunist', 'gatherer'],
+    prof: { react: 0.7, aware: 9, focus: 0.45, speed: 0.86, hunt: 0.35, grace: 35 },
     sky: ['#9fd3ff', '#eaf6ff'], fog: '#d9ecf8', sun: '#fff1dc', sunI: 3.6, hemiSky: '#dcecff', hemiGround: '#c8b9a6', hemiI: 1.15, exposure: 1.0,
     sunDir: [-0.5, 0.78, 0.38],
     road: [0.66, 0.68, 0.74], walk: [0.93, 0.92, 0.9], walk2: [0.86, 0.87, 0.9], grass: [0.47, 0.78, 0.38], grass2: [0.62, 0.86, 0.42],
@@ -68,7 +82,8 @@ export const CITIES = [
     sat: 1.12, warm: [1.02, 1.0, 0.98],
   },
   {
-    id: 'sunset', name: 'Sunset Harbor', price: 600, bots: 8, botSkill: 0.75,
+    id: 'sunset', name: 'Sunset Harbor', price: 600, bots: 8, roles: ['gatherer', 'hunter', 'opportunist', 'gatherer', 'hunter', 'opportunist', 'gatherer', 'opportunist'],
+    prof: { react: 0.5, aware: 13, focus: 0.65, speed: 0.93, hunt: 0.8, grace: 20 },
     sky: ['#ff9f7a', '#ffe1b8'], fog: '#ffd6b8', sun: '#ffc48a', sunI: 3.9, hemiSky: '#ffd8c0', hemiGround: '#9a7aa0', hemiI: 1.0, exposure: 1.02,
     sunDir: [-0.75, 0.42, 0.25],
     road: [0.62, 0.6, 0.66], walk: [0.95, 0.88, 0.8], walk2: [0.9, 0.82, 0.76], grass: [0.52, 0.72, 0.32], grass2: [0.7, 0.8, 0.36],
@@ -79,7 +94,8 @@ export const CITIES = [
     sat: 1.1, warm: [1.05, 0.99, 0.94],
   },
   {
-    id: 'blossom', name: 'Blossom Hills', price: 1400, bots: 9, botSkill: 0.9,
+    id: 'blossom', name: 'Blossom Hills', price: 1400, bots: 9, roles: ['hunter', 'gatherer', 'opportunist', 'hunter', 'gatherer', 'opportunist', 'hunter', 'opportunist', 'gatherer'],
+    prof: { react: 0.3, aware: 17, focus: 0.85, speed: 1, hunt: 1.2, grace: 10 },
     sky: ['#b8c8ff', '#fbefff'], fog: '#efe4fa', sun: '#fff4f0', sunI: 3.4, hemiSky: '#efe2ff', hemiGround: '#c0b0b8', hemiI: 1.2, exposure: 1.0,
     sunDir: [0.45, 0.8, 0.42],
     road: [0.7, 0.68, 0.76], walk: [0.96, 0.93, 0.95], walk2: [0.9, 0.86, 0.92], grass: [0.5, 0.8, 0.5], grass2: [0.66, 0.88, 0.55],

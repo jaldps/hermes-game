@@ -1,15 +1,16 @@
 // Mob Rush — orchestration: menu / play / results, loop, input, hooks.
+// URL options: autoplay, scene, seed, warp, fixedstep, city, and lite=1 — the real game at Low quality, 0.6x resolution and
+// without antialiasing, for screenshot runs on machines without a GPU. Nothing is switched on by guessing the browser.
 import * as THREE from 'three';
 import { setOrientation, onBack, onPauseResume, goHome, params, vibrate as hostVibrate } from '../../shared/platform.js';
-import { ROUND_TIME, SKINS, HATS, CITIES, BOT_NAMES, TEAM_COLORS, GRID, SIM } from './config.js';
-import { seed as seedRng, rand, range, shuffle } from './rng.js';
+import { ROUND_TIME, SKINS, HATS, CITIES, } from './config.js';
+import { range } from './rng.js';
 import { initRender, frameCamera, resize, R, viewBounds, setupGrade, renderFrame, applyCityLook } from './render.js';
 import { U, setPalette } from './materials.js';
-import { buildWorld, W } from './world.js';
 import { buildCity } from './citymesh.js';
-import { A, teams, S, resetSim, addTeam, spawnNeutrals, seedFollowers, step, upkeep, standings, crowdRadius } from './sim.js';
+import { A, teams, S, seedFollowers, standings, crowdRadius } from './sim.js';
+import { RD, setupRound, tickWorld } from './round.js';
 import { initPeople, updatePeople, setupHats } from './people.js';
-import { makeBrain, updateBrain } from './ai.js';
 import { initOverlay, resizeOverlay, drawOverlay, addPop, clearPops } from './overlay.js';
 import { initFx, updateFx, sparkle, confetti, ring, resetFx } from './fx.js';
 import * as AU from './audio.js';
@@ -19,9 +20,8 @@ import { store } from './store.js';
 const $ = H.$;
 const Q = {
   autoplay: params.get('autoplay') === '1', scene: params.get('scene'), seed: parseInt(params.get('seed') || '0', 10) || (Date.now() % 100000),
-  fixed: params.get('fixedstep') === '1', warp: parseFloat(params.get('warp') || '0') || 0, city: params.get('city'),
+  fixed: params.get('fixedstep') === '1', warp: parseFloat(params.get('warp') || '0') || 0, city: params.get('city'), lite: params.get('lite') === '1',
 };
-const headless = navigator.webdriver === true;
 let userGesture = false;
 const vibrate = ms => { if (userGesture && !Q.autoplay) hostVibrate(ms); };
 for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, () => { userGesture = true; AU.unlock(); }, { capture: true });
@@ -37,32 +37,11 @@ function playerSkin() { return SKINS.find(s => s.id === store.skin) || SKINS[0];
 function buildRound(withPlayer, cityIdx) {
   G.cityIdx = cityIdx;
   const P = city();
-  seedRng(Q.seed + G.round * 7919);
-  buildWorld(P.id);
+  setupRound({ city: cityIdx, seed: Q.seed + G.round * 7919, lead: playerSkin().color, player: withPlayer ? { hex: playerSkin().color, hat: store.hat, bot: Q.autoplay } : null });
+  G.player = RD.player;
   buildCity(R.scene, P);
   applyCityLook(P); setPalette(P);
-  resetSim(); resetFx(); clearPops(); H.resetBoard(); H.clearFeed();
-  // Software-rendered headless screenshots need a small crowd; keep normal gameplay unchanged.
-  spawnNeutrals(headless ? 128 : SIM.NEUTRAL0);
-  const spots = W.leaderSpots.slice();
-  // choose well-separated spots
-  const chosen = [];
-  for (const s of spots) { if (chosen.every(c => Math.hypot(c[0] - s[0], c[1] - s[1]) > 60)) chosen.push(s); if (chosen.length >= P.bots + 1) break; }
-  for (const s of spots) { if (chosen.length >= P.bots + 1) break; if (!chosen.includes(s)) chosen.push(s); }
-  const pskin = playerSkin();
-  const cols = TEAM_COLORS.filter(c => c.toLowerCase() !== pskin.color.toLowerCase());
-  shuffle(cols);
-  const names = shuffle(BOT_NAMES.slice());
-  if (withPlayer) {
-    G.player = addTeam({ name: 'You', color: pskin.color, isPlayer: true, x: chosen[0][0], z: chosen[0][1], hat: store.hat });
-    if (Q.autoplay) G.player.ai = makeBrain(1.0);
-  } else G.player = null;
-  const nb = withPlayer ? P.bots : P.bots + 1;
-  for (let k = 0; k < nb; k++) {
-    const s = chosen[(withPlayer ? 1 : 0) + k];
-    const t = addTeam({ name: names[k], color: withPlayer ? cols[k % cols.length] : [pskin.color, ...cols][k % (cols.length + 1)], x: s[0], z: s[1] });
-    t.ai = makeBrain(Math.min(1, P.botSkill + range(-0.2, 0.15)));
-  }
+  resetFx(); clearPops(); H.resetBoard(); H.clearFeed();
   setupHats(R.scene);
   G.roundT = ROUND_TIME; G.lastTick = 99; G.streak = 0; G.milestone = 0; G.deadT = 0; G.popAcc = 0;
   G.round++;
@@ -103,18 +82,13 @@ function simStep(dt, fx) {
   U.uTime.value += dt;
   const frozen = G.mode === 'play' && G.countdown > 0;
   S.frozen = frozen;
-  for (const t of teams) {
-    if (!t.alive) { t.inX = 0; t.inZ = 0; continue; }
-    if (t.ai) updateBrain(t, dt);
-  }
   if (G.player && !G.player.ai && G.player.alive) {
     let x = inp.x, z = inp.z; const k = keyInput(); if (k) [x, z] = k;
     // screen-space drag -> world (camera yaw = 0: screen up = -z)
     G.player.inX = x; G.player.inZ = z;
     if (G.mode !== 'play') { G.player.inX = 0; G.player.inZ = 0; }
   }
-  step(dt);
-  upkeep(dt, G.mode === 'play' ? 1 - G.roundT / ROUND_TIME : 0.2);
+  RD.left = G.roundT; tickWorld(dt, G.mode === 'play');
   handleEvents(fx);
   if (G.mode === 'play' && !G.paused) {
     if (G.countdown > 0) {
@@ -147,7 +121,6 @@ function handleEvents(fx) {
         G.streak++; G.streakT = 0.6;
         if (e.from === -1) AU.sRecruit(G.streak); else AU.sAbsorb();
         if (Math.random() < 0.5) sparkle(e.x, e.y, e.z, t.hex);
-        if (e.from >= 0) addPop(e.x, e.y, e.z, '+1', t.hex);
       } else if (P && e.from === P.id) { AU.sLose(); if (Math.random() < 0.4) addPop(e.x, e.y, e.z, '-1', '#ff5d6c'); }
       else if (inView(e.x, e.z) && Math.random() < 0.15) sparkle(e.x, e.y, e.z, t.hex);
     } else if (e.type === 'elim') {
@@ -282,7 +255,7 @@ function togglePause(force) {
   refreshPause();
 }
 function refreshPause() { $('btnSound').textContent = 'SOUND: ' + (AU.isMuted() ? 'OFF' : 'ON'); $('btnQuality').textContent = 'QUALITY: ' + store.quality.toUpperCase(); }
-function fade(fn) { const f = $('fade'); f.classList.add('on'); setTimeout(() => { fn(); requestAnimationFrame(() => f.classList.remove('on')); }, headless ? 0 : 340); }
+function fade(fn) { const f = $('fade'); f.classList.add('on'); setTimeout(() => { fn(); requestAnimationFrame(() => f.classList.remove('on')); }, Q.lite ? 0 : 340); }
 
 // ---------------- skins ----------------
 let skinTab = 'color';
@@ -335,12 +308,11 @@ onBack(() => {
 let bgPaused = false;
 onPauseResume(() => { bgPaused = true; AU.pauseAudio(); if (G.mode === 'play' && !G.paused && !Q.autoplay) togglePause(true); }, () => { bgPaused = false; AU.resumeAudio(); });
 
+const LITE_PR = 0.6;
 function applyQuality() {
-  // Never let a stored High preference defeat the software-renderer safety path.
-  const q = headless ? 'low' : store.quality; R.quality = q;
-  R.pr = headless ? 0.5 : Math.min(window.devicePixelRatio || 1, q === 'low' ? 1.25 : 2); R.renderer.setPixelRatio(R.pr); resize();
+  const q = Q.lite ? 'low' : store.quality; R.quality = q;
+  R.pr = Q.lite ? LITE_PR : Math.min(window.devicePixelRatio || 1, q === 'low' ? 1.25 : 2); R.renderer.setPixelRatio(R.pr); resize();
   setupGrade(q === 'high');
-  R.renderer.shadowMap.type = q === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; R.renderer.shadowMap.needsUpdate = true;
 }
 
 // ---------------- camera ----------------
@@ -351,7 +323,8 @@ function frameNow(snap, dt = 1 / 60) {
     // follow the biggest crowd with a slow orbit
     let big = teams[0]; for (const t of teams) if (t.alive && t.count > big.count) big = t;
     const L = big.leader; menuYaw += dt * 0.06; R.yaw = Math.sin(menuYaw) * 0.5; R.pitch = 46;
-    frameCamera(A.x[L], 0, A.z[L] + 6, 34 + crowdRadius(big.count) * 2.2, dt, snap);
+    frameCamera(A.x[L], 0, A.z[L] - R.camD * 0.1, 30        // the mob sits in the gap between the logo and the buttons
+      + crowdRadius(big.count) * 2.2, dt, snap);
     return;
   }
   R.yaw = 0; R.pitch = 52;
@@ -360,6 +333,18 @@ function frameNow(snap, dt = 1 / 60) {
   if (G.mode === 'over' && G.stats) want *= 1.15;
   frameCamera(A.x[L], A.y[L] > 2 ? A.y[L] * 0.6 : 0, A.z[L], want, dt, snap);
 }
+
+// Keep the player and the closest rivals visible behind buildings (menu: the biggest crowds).
+const _near = [];
+function updateSee() {
+  const see = U.uSee.value, c = R.camTarget, P = G.player; let n = 0;
+  _near.length = 0;
+  for (const t of teams) if (t.alive) { t.camD = t === P ? -1 : Math.hypot(A.x[t.leader] - c.x, A.z[t.leader] - c.z); if (t.camD < R.camD * 0.7) _near.push(t); }
+  _near.sort(byCamD);
+  for (; n < see.length && n < _near.length; n++) { const L = _near[n].leader; see[n].set(A.x[L], A.y[L], A.z[L], crowdRadius(_near[n].count) * 1.15 + 2.2); }
+  for (; n < see.length; n++) see[n].w = 0;
+}
+const byCamD = (a, b) => a.camD - b.camD;
 
 // ---------------- loop ----------------
 function warp(sec) { const n = Math.round(sec * 30); for (let k = 0; k < n; k++) simStep(1 / 30, false); }
@@ -372,13 +357,13 @@ function loop(now) {
   if (bgPaused) return;
   let dt = Q.fixed ? 1 / 60 : Math.min(realDt, 1 / 30);
   const running = !(G.mode === 'play' && G.paused);
-  if (running) {
+  if (running && dt > 0) {
     if (dt > 1 / 45) { simStep(dt / 2, true); simStep(dt / 2, true); } else simStep(dt, true);
   }
   if (G.streakT > 0) { G.streakT -= realDt; if (G.streakT <= 0) G.streak = 0; }
   if (G.mode === 'over' && Q.autoplay) { G.autoRestart -= realDt; if (G.autoRestart <= 0) { G.mode = 'play'; buildRound(true, G.cityIdx); G.countdown = 0; warp(20); H.show('dead', false); frameNow(true); } }
   frameNow(false, realDt);
-  viewBounds(vb, 2); S.view = vb;
+  viewBounds(vb, 2); updateSee();
   updatePeople(vb, U.uTime.value);
   updateFx(realDt);
   // HUD
@@ -390,7 +375,7 @@ function loop(now) {
   drawOverlay(realDt, { labels: G.mode !== 'boot', safeTop: G.mode === 'menu' ? 40 : 150, safeBot: G.mode === 'menu' ? 260 : 90 });
   renderFrame();
   // adaptive resolution (real devices only)
-  if (!headless && store.quality === 'high') {
+  if (!Q.lite && store.quality === 'high') {
     if (realDt > 0.026) slowT += realDt; else slowT = Math.max(0, slowT - realDt * 0.5);
     if (slowT > 2.5 && R.pr > 1.1) { R.pr = Math.max(1, R.pr - 0.25); R.renderer.setPixelRatio(R.pr); resize(); setupGrade(true); slowT = 0; }
   }
@@ -398,13 +383,12 @@ function loop(now) {
 
 // ---------------- boot ----------------
 async function boot() {
-  const bootQuality = headless ? 'low' : store.quality;
+  const bootQuality = Q.lite ? 'low' : store.quality;
   window.__crowdPerf = [];
   const mark = (label, start) => window.__crowdPerf.push({ label, ms: Math.round(performance.now() - start) });
   let t = performance.now();
-  initRender($('gl'), bootQuality);
-  // Lower the software-renderer backbuffer, not the normal-quality scene, for snapshots.
-  if (headless) { R.renderer.setPixelRatio(0.5); resize(); }
+  initRender($('gl'), bootQuality, !Q.lite);
+  if (Q.lite) { R.pr = LITE_PR; R.renderer.setPixelRatio(R.pr); resize(); }
   mark('init-render', t);
   t = performance.now(); setupGrade(bootQuality === 'high'); mark('setup-grade', t);
   t = performance.now(); initOverlay($('ov')); initPeople(R.scene, bootQuality === 'low'); mark('init-people', t);
@@ -421,7 +405,7 @@ async function boot() {
     setScreen('hud'); H.show('hud', true); H.setKills(0);
     hintShown = false; H.show('hint', false);
     const w = Q.warp || (sc === "over" ? 70 : Q.autoplay ? 20 : 0);
-    if (w) { G.roundT = Math.max(1, ROUND_TIME - w); warp(w); }
+    if (w) warp(Math.min(w, ROUND_TIME - 1));
     if (sc === 'over') {
       if (!G.player.alive) G.player.alive = true;
       G.roundT = 0; G.mode = 'play'; endRoundPreview();

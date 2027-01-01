@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GRID, SIM } from './config.js';
 import { hAt, BLOCKED, W, HF_N, HF, makeField, computeField, fieldDir } from './world.js';
-import { rand, range } from './rng.js';
+import { rand, range, irange } from './rng.js';
 
 const N = SIM.MAX;
 export const A = {
@@ -17,18 +17,22 @@ export const A = {
   ct: new Float32Array(N), tch: new Uint8Array(N), ctT: new Int16Array(N).fill(-1),
   pend: new Int16Array(N).fill(-1), pendAt: new Float32Array(N),
   sx: new Float32Array(N), sz: new Float32Array(N),
+  tone: new Float32Array(N),                           // 0..1, fixed per person: shade and height
+  hx: new Float32Array(N), hz: new Float32Array(N),   // where a neutral's group hangs out
 };
 export const teams = [];
-export const S = { time: 0, neutral: 0, active: 0, events: [], fieldRR: 0, neutralTarget: SIM.NEUTRAL0, respawnAcc: 0, view: null, frozen: false };
+export const S = { time: 0, neutral: 0, active: 0, events: [], fieldRR: 0, neutralTarget: SIM.NEUTRAL0, respawnAcc: 0, groupN: 7, frozen: false };
 
 export function crowdRadius(count) { return 0.36 * Math.sqrt(Math.max(1, count)) + 0.6; }
+
+// strength in a fight (and how threatening a mob looks to the brains)
+export function power(t) { return t.count; }
 
 // ---------- setup ----------
 export function resetSim() {
   A.team.fill(-2); A.leader.fill(0); A.pend.fill(-1); A.ctT.fill(-1); A.ct.fill(0); A.hop.fill(0); A.flash.fill(0); A.fade.fill(0);
-  teams.length = 0; S.time = 0; S.events.length = 0; S.neutral = 0; S.respawnAcc = 0; S.fieldRR = 0;
+  teams.length = 0; S.time = 0; S.events.length = 0; S.neutral = 0; S.respawnAcc = 0; S.groupN = 7; S.fieldRR = 0; slotHint = 0;
 }
-function freeSlot() { for (let i = 0; i < N; i++) if (A.team[i] === -2) return i; return -1; }
 let slotHint = 0;
 function allocSlot() {
   for (let k = 0; k < N; k++) { const i = (slotHint + k) % N; if (A.team[i] === -2) { slotHint = i + 1; return i; } }
@@ -38,7 +42,7 @@ export function addTeam(o) {
   const id = teams.length;
   const i = allocSlot(); if (i < 0) return null;
   const t = { id, name: o.name, hex: o.color, color: new THREE.Color(o.color), isPlayer: !!o.isPlayer, leader: i, count: 1, alive: true, elimT: 0, killedBy: -1, kills: 0, recruits: 0, absorbed: 0, maxCount: 1,
-    field: makeField(), fieldT: -9, vx: 0, vz: 0, inX: 0, inZ: 0, hat: o.hat || 'none', ai: null, lastHit: -9, bubble: 0, rank: 0 };
+    field: makeField(), fieldT: -9, vx: 0, vz: 0, inX: 0, inZ: 0, hat: o.hat || 'none', ai: null, bubble: 0, rank: 0, speed: 1, fightT: -9 };
   teams.push(t);
   placeAgent(i, o.x, o.z); A.team[i] = id; A.leader[i] = 1; A.fade[i] = 0;
   return t;
@@ -46,27 +50,48 @@ export function addTeam(o) {
 function placeAgent(i, x, z) {
   A.x[i] = x; A.z[i] = z; A.y[i] = Math.max(0, hAt(x, z)); A.vx[i] = 0; A.vz[i] = 0;
   A.phase[i] = rand() * 6.28; A.yaw[i] = rand() * 6.28; A.run[i] = 0; A.hop[i] = 0; A.flash[i] = 0;
-  A.wang[i] = rand() * 6.28; A.wt[i] = range(0.5, 4); A.idle[i] = rand() < 0.25 ? 1 : 0; A.ct[i] = 0; A.ctT[i] = -1; A.pend[i] = -1; A.leader[i] = 0;
+  A.wang[i] = rand() * 6.28; A.tone[i] = A.wang[i] / 6.28; A.wt[i] = range(0.5, 4); A.idle[i] = rand() < 0.25 ? 1 : 0; A.ct[i] = 0; A.ctT[i] = -1; A.pend[i] = -1; A.leader[i] = 0;
 }
-export function spawnNeutral(avoid) {
-  const cells = W.spawnCells; if (!cells.length) return -1;
+// Ground the player can currently see, derived from the simulation (not the camera) so a seed replays the same anywhere.
+function inPlayerView(x, z) {
+  const t = teams[0]; if (!t || !t.isPlayer || !t.alive) return false;
+  const w = 24 + crowdRadius(t.count) * 2.9;
+  return Math.abs(x - A.x[t.leader]) < w * 0.6 && Math.abs(z - A.z[t.leader]) < w * 1.5;
+}
+function nearAnyCrowd(x, z) {
+  for (const t of teams) { if (!t.alive) continue; const r = crowdRadius(t.count) + 6; if ((A.x[t.leader] - x) ** 2 + (A.z[t.leader] - z) ** 2 < r * r) return true; }
+  return false;
+}
+const _c = [0, 0];
+// random spot on a walkable cell, optionally out of everybody's sight
+function pickCell(hidden) {
+  const cells = W.spawnCells; if (!cells.length) return false;
   for (let tries = 0; tries < 12; tries++) {
     const k = cells[(rand() * cells.length) | 0];
-    const x = -GRID.HALF + ((k % HF_N) + 0.5) * 0.5 + range(-0.4, 0.4), z = -GRID.HALF + (((k / HF_N) | 0) + 0.5) * 0.5 + range(-0.4, 0.4);
-    if (hAt(x, z) >= BLOCKED) continue;
-    if (avoid) {
-      let bad = false;
-      for (const t of teams) { if (!t.alive) continue; const L = t.leader; const r = crowdRadius(t.count) + 6; if ((A.x[L] - x) ** 2 + (A.z[L] - z) ** 2 < r * r) { bad = true; break; } }
-      if (!bad && S.view && x > S.view.x0 && x < S.view.x1 && z > S.view.z0 && z < S.view.z1) bad = true;
-      if (bad) continue;
-    }
-    const i = allocSlot(); if (i < 0) return -1;
-    placeAgent(i, x, z); A.team[i] = -1; A.fade[i] = avoid ? 1 : 0; S.neutral++;
-    return i;
+    _c[0] = -GRID.HALF + ((k % HF_N) + 0.5) * 0.5; _c[1] = -GRID.HALF + (((k / HF_N) | 0) + 0.5) * 0.5;
+    if (!hidden || !(nearAnyCrowd(_c[0], _c[1]) || inPlayerView(_c[0], _c[1]))) return true;
   }
-  return -1;
+  return false;
 }
-export function spawnNeutrals(n) { for (let k = 0; k < n; k++) spawnNeutral(false); }
+// a loose group of n neutrals around (x,z), all on the same level; returns how many found room
+function spawnGroup(x, z, n, fadeIn) {
+  const h0 = hAt(x, z), r = 0.55 * Math.sqrt(n) + 0.5; let made = 0;
+  for (let k = 0; k < n * 2 && made < n; k++) {
+    const a = rand() * 6.283, d = Math.sqrt(rand()) * r, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
+    if (Math.abs(hAt(px, pz) - h0) > 0.6) continue;
+    const i = allocSlot(); if (i < 0) return made;
+    placeAgent(i, px, pz); A.team[i] = -1; A.fade[i] = fadeIn ? 1 : 0; A.hx[i] = x; A.hz[i] = z; S.neutral++; made++;
+  }
+  return made;
+}
+export function spawnNeutrals(n) {
+  // everybody starts within a short run of somebody to recruit
+  for (const t of teams) for (let g = 0; g < SIM.START_GROUPS; g++) for (let tries = 0; tries < 10; tries++) {
+    const a = rand() * 6.283, d = range(7, 13), x = A.x[t.leader] + Math.cos(a) * d, z = A.z[t.leader] + Math.sin(a) * d;
+    if (hAt(x, z) < 1 && spawnGroup(x, z, 7, false)) break;
+  }
+  for (let guard = 0; S.neutral < n && guard < n; guard++) if (pickCell(false)) spawnGroup(_c[0], _c[1], Math.min(n - S.neutral, irange(SIM.GROUP[0], SIM.GROUP[1])), false);
+}
 // give a team followers immediately (used for warp/menus)
 export function seedFollowers(t, n) {
   const L = t.leader;
@@ -105,6 +130,20 @@ export function forNear(x, z, r, cb) {
   }
 }
 
+// closest neutral to (x,z), searched in growing squares; -1 if none within r
+export function nearestNeutral(x, z, r) {
+  const cx0 = ((x - G0) / CS) | 0, cz0 = ((z - G0) / CS) | 0, R = Math.ceil(r / CS); let best = -1, bd = r * r;
+  for (let q = 0; q <= R; q++) {
+    if (best >= 0 && (q - 1) * CS > Math.sqrt(bd)) break;
+    for (let dz = -q; dz <= q; dz++) for (let dx = -q; dx <= q; dx += (dz === -q || dz === q) ? 1 : 2 * q || 1) {
+      const cx = cx0 + dx, cz = cz0 + dz; if (cx < 0 || cz < 0 || cx >= GN || cz >= GN) continue;
+      const c = cz * GN + cx;
+      for (let k = cellStart[c]; k < cellStart[c + 1]; k++) { const i = cellItems[k]; if (A.team[i] !== -1) continue; const d = (A.x[i] - x) ** 2 + (A.z[i] - z) ** 2; if (d < bd) { bd = d; best = i; } }
+    }
+  }
+  return best;
+}
+
 // ---------- conversion ----------
 function convert(i, T, cause) {
   const old = A.team[i];
@@ -128,12 +167,28 @@ function eliminate(T, by) {
 }
 
 // ---------- step ----------
+function wave(T) {
+  const L = T.leader, x = A.x[L], z = A.z[L], r = SIM.LEADER_RECRUIT;
+  const c0 = Math.max(0, ((x - r - G0) / CS) | 0), c1 = Math.min(GN - 1, ((x + r - G0) / CS) | 0);
+  const r0 = Math.max(0, ((z - r - G0) / CS) | 0), r1 = Math.min(GN - 1, ((z + r - G0) / CS) | 0);
+  for (let cz = r0; cz <= r1; cz++) for (let cx = c0; cx <= c1; cx++) {
+    const c = cz * GN + cx;
+    for (let k = cellStart[c]; k < cellStart[c + 1]; k++) {
+      const i = cellItems[k]; if (A.team[i] !== -1 || A.pend[i] >= 0) continue;
+      if ((A.x[i] - x) ** 2 + (A.z[i] - z) ** 2 > r * r || Math.abs(A.y[i] - A.y[L]) > 0.9) continue;
+      A.pend[i] = T.id; A.pendAt[i] = S.time;
+    }
+  }
+}
 const _f = [0, 0];
 export function step(dt) {
+  if (!(dt > 0)) return;      // a zero-length step would divide by zero below and poison every position
   S.time += dt;
   buildHash();
   const SEP = SIM.SEP, SEP2 = SEP * SEP, CON2 = SIM.CONTACT ** 2, REC2 = SIM.RECRUIT ** 2;
   A.sx.fill(0); A.sz.fill(0);
+  // leaders wave in neutrals from a bit further than followers can touch
+  for (const T of teams) if (T.alive) wave(T);
   // neighbour pass
   for (let i = 0; i < N; i++) {
     const ti = A.team[i]; if (ti === -2) continue;
@@ -205,8 +260,8 @@ export function step(dt) {
     const t = A.team[i]; if (t === -2) continue;
     let dvx = 0, dvz = 0, acc = 8;
     if (A.leader[i]) {
-      const T = teams[t];
-      dvx = T.inX * LS; dvz = T.inZ * LS; acc = 14;
+      const T = teams[t], ls = LS * T.speed;
+      dvx = T.inX * ls; dvz = T.inZ * ls; acc = 14;
       if (S.frozen) { dvx = 0; dvz = 0; }
     } else if (t >= 0) {
       const T = teams[t]; const L = T.leader;
@@ -225,7 +280,9 @@ export function step(dt) {
     } else {
       // neutral wander
       A.wt[i] -= dt;
-      if (A.wt[i] <= 0) { A.wt[i] = range(1.5, 5); A.idle[i] = rand() < 0.3 ? 1 : 0; A.wang[i] += range(-1.6, 1.6); }
+      if (A.wt[i] <= 0) { A.wt[i] = range(1.5, 5); A.idle[i] = rand() < 0.45 ? 1 : 0; A.wang[i] += range(-1.6, 1.6);
+        // drift back to the group instead of spreading evenly over the city
+        const bx = A.hx[i] - A.x[i], bz = A.hz[i] - A.z[i]; if (bx * bx + bz * bz > 9) { A.idle[i] = 0; A.wang[i] = Math.atan2(bz, bx) + range(-0.4, 0.4); } }
       if (!A.idle[i]) { dvx = Math.cos(A.wang[i]) * SIM.NEUTRAL_SPEED; dvz = Math.sin(A.wang[i]) * SIM.NEUTRAL_SPEED; }
       acc = 3;
       if (A.fade[i] > 0) A.fade[i] = Math.max(0, A.fade[i] - dt * 1.5);
@@ -264,7 +321,7 @@ export function upkeep(dt, roundFrac) {
   S.active = active;
   if (S.neutral < S.neutralTarget && active < N - 50) {
     S.respawnAcc += dt * 14;
-    while (S.respawnAcc >= 1) { S.respawnAcc -= 1; spawnNeutral(true); }
+    if (S.respawnAcc >= S.groupN) { S.respawnAcc -= S.groupN; if (pickCell(true)) spawnGroup(_c[0], _c[1], S.groupN, true); S.groupN = irange(SIM.GROUP[0], SIM.GROUP[1]); }
   }
 }
 export function standings() {

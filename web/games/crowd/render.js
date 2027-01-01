@@ -4,9 +4,9 @@ import { GRID } from './config.js';
 
 export const R = { renderer: null, scene: null, camera: null, sun: null, hemi: null, pr: 1, quality: 'high', camD: 30, camTarget: new THREE.Vector3(), shake: 0, pitch: 52, yaw: 0, grade: false, gradeMat: null, sunDir: new THREE.Vector3(-0.5, 0.78, 0.38) };
 
-export function initRender(canvas, quality) {
-  // Multisample AA is costly on SwiftShader and blocks its first frame; keep it on real devices.
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality === 'low' && navigator.webdriver !== true, powerPreference: 'high-performance', stencil: false });
+export function initRender(canvas, quality, aa = true) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: aa && quality === 'low',     // High resolves its own multisampled target in the grade pass
+    powerPreference: 'high-performance', stencil: false });
   R.quality = quality;
   R.pr = Math.min(window.devicePixelRatio || 1, quality === 'low' ? 1.25 : 2);
   renderer.setPixelRatio(R.pr);
@@ -14,11 +14,11 @@ export function initRender(canvas, quality) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
-  // SwiftShader/headless and Low quality get a deliberately cheap first-frame path.
+  // Low quality (and ?lite=1) gets a deliberately cheap first-frame path.
   // Blob shadows are still rendered by the crowd shader, so disabling the expensive
   // directional shadow pass does not leave the people visually ungrounded.
   renderer.shadowMap.enabled = quality !== 'low';
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   R.renderer = renderer;
   const scene = new THREE.Scene(); R.scene = scene;
   scene.background = new THREE.Color('#d9ecf8');

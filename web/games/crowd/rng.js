@@ -1,6 +1,8 @@
 // Seeded RNG (mulberry32) — deterministic with ?seed=N
 let s = 1;
 export function seed(n) { s = (n >>> 0) || 1; }
+export const getState = () => s;
+export function setState(v) { s = v; }
 export function rand() {
   s |= 0; s = (s + 0x6D2B79F5) | 0;
   let t = Math.imul(s ^ (s >>> 15), 1 | s);

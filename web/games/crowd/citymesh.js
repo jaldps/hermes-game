@@ -5,7 +5,7 @@ import { GRID } from './config.js';
 import { W } from './world.js';
 import { U, groundMaterial, facadeMaterial, paintMaterial, GROUND } from './materials.js';
 import { prop as propGeo, GB } from './geom.js';
-import { rand, range, chance, pick } from './rng.js';
+import { range, chance, getState, setState } from './rng.js';
 
 const meshes = [];
 export function disposeCity(scene) { for (const m of meshes) { scene.remove(m); m.geometry.dispose(); if (m.material.dispose) m.material.dispose(); } meshes.length = 0; }
@@ -29,14 +29,11 @@ class MW {
 }
 
 export function buildCity(scene, P) {
-  disposeCity(scene);
-  if (navigator.webdriver === true) {
-    // Keep the game scene legible while avoiding the full software-rendered city mesh.
-    const g = new THREE.PlaneGeometry(GRID.SPAN + 2 * GRID.RING * GRID.PITCH + 200, GRID.SPAN + 2 * GRID.RING * GRID.PITCH + 200);
-    g.rotateX(-Math.PI / 2);
-    add(scene, new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#c6d7ca' })), false, false);
-    return;
-  }
+  const rng = getState();       // decoration must not change the match that follows from the same seed
+  disposeCity(scene); build(scene, P);
+  setState(rng);
+}
+function build(scene, P) {
   // ---- type texture
   const TN = W.TN; const td = new Uint8Array(TN * TN * 4);
   for (let k = 0; k < TN * TN; k++) { td[k * 4] = W.typeGrid[k]; td[k * 4 + 3] = 255; }
@@ -52,7 +49,7 @@ export function buildCity(scene, P) {
   }
   // ---- block slabs (curbs) + platform tops + ramps (ground material)
   {
-    const mw = new MW([['gk', 1], ['rtile', 4]]);
+    let mw = new MW([['gk', 1], ['rtile', 4]]);
     const C = GRID.CURB;
     const slab = (x0, z0, x1, z1, y0, y1, gk, rt, sides = true) => {
       const top = [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]];
@@ -66,6 +63,8 @@ export function buildCity(scene, P) {
       mw.quad([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], [-1, 0, 0], WHITE, { gk: [sgk], rtile: [0, 0, 0, 0] });
     };
     for (const b of W.blocks) slab(b.x0, b.z0, b.x1, b.z1, 0, C, 0);
+    add(scene, new THREE.Mesh(mw.build(), gm), true, true);
+    mw = new MW([['gk', 1], ['rtile', 4]]);      // raised decks go in their own mesh: they can hide people, the street cannot
     for (const p of W.platforms) slab(p.x0, p.z0, p.x1, p.z1, C, p.h, 1, null, false);
     // ramps: sloped top
     for (const r of W.ramps) {
@@ -80,7 +79,7 @@ export function buildCity(scene, P) {
       n.subVectors(bq, a).cross(new THREE.Vector3().subVectors(c, a)).normalize();
       mw.quad(pts, [n.x, n.y, n.z], WHITE, { gk: [2], rtile: rt });
     }
-    const m = new THREE.Mesh(mw.build(), gm); add(scene, m, true, true);
+    if (mw.v) add(scene, new THREE.Mesh(mw.build(), groundMaterial(true)), true, true);
   }
   // ---- buildings + platform walls (facade material)
   {
