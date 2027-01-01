@@ -1,6 +1,6 @@
 // The rules, with no graphics: the page, the automatic player and the tests in node all run this same file.
 // Axes: x = along the beach, d = out to sea (d grows away from the island). One call to step() = one tick.
-import { ISLAND, SEA, PLAYER, FISH, LUCK, SHARK, MOODS, statsOf } from './config.js';
+import { ISLAND, SEA, PLAYER, FISH, LUCK, SHARK, MOODS, WOOD, statsOf } from './config.js';
 import { makeRng } from './rng.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), TAU = Math.PI * 2;
@@ -13,7 +13,8 @@ export function shore(x, d) {
 
 export class Sim {
   /** levels: bought upgrades · mood: 'calm' | 'normal' | 'fierce' */
-  constructor({ seed = 1, levels, mood = 'normal' } = {}) {
+  constructor({ seed = 1, levels, mood = 'normal', world } = {}) {
+    this.world = world || { night: false, aware: 1, coins: 1 }; this.cond = undefined;
     this.rng = makeRng(seed); this.levels = levels; this.stats = statsOf(levels); this.mood = MOODS[mood];
     this.events = []; this.time = 0; this.place = 'shore';   // 'shore' | 'water' | 'eaten'
     this.me = { x: 0, d: -1.2, vx: 0, vd: 0, dir: 0, breath: this.stats.breath, tired: false, sprint: false, speed: 0 };
@@ -22,15 +23,17 @@ export class Sim {
     this.fish = []; FISH.forEach((f, k) => { for (let i = 0; i < f.n; i++) this.fish.push({ kind: k, x: 0, d: 0, dir: 0, v: 0, t: 0, flee: 0, lucky: false, gone: 0, hx: 0, hd: 0}); });
     this.fish.forEach((f, i) => this._home(f, i));
     this.shark = { state: 'none', x: 0, d: 0, dir: 0, v: 0, t: 0, fin: 0, sunk: 0, aim: 0, side: 1, bait: null, charges: 0 }; this.aware = 0;
-    this.baits = [];
+    this.baits = []; this.wood = Array.from({ length: WOOD.pieces }, () => ({ x: 0, d: 0, rot: 0, gone: 0 })); this.wood.forEach((w) => this._drift(w));
   }
-  setLevels(lv) { this.levels = lv; this.stats = statsOf(lv); this.me.breath = this.stats.breath; }
+  _drift(w) { const r = this.rng; w.x = r.range(-22, 22); w.rot = r.range(0, TAU); const out = r.range(...WOOD.band); let d = out; for (let j = 0; j < 12; j++) d += (out - shore(w.x, d)) * 0.8; w.d = d; w.gone = 0; }
+  setLevels(lv, cond = this.cond) { this.levels = lv; this.cond = cond; this.stats = statsOf(lv, cond); this.me.breath = this.stats.breath; }
   emit(type, data) { this.events.push({ type, ...data }); }
   get land() { return shore(this.me.x, this.me.d); }
 
   // ------------------------------------------------------------------ fish
   _home(f, i) {
     const F = FISH[f.kind], r = this.rng;
+    if (F.night && !this.world.night) { f.gone = 2; f.x = 999; f.hd = 0; return; }
     // a school shares its home: the first of each group picks it, the others stay around
     const base = F.school > 1 ? this.fish.findIndex((g) => g.kind === f.kind) : -1, lead = F.school > 1 ? this.fish[base + Math.floor((i - base) / F.school) * F.school] : f;
     f.leadRef = lead;
@@ -53,6 +56,7 @@ export class Sim {
       if (f.gone > 0) { f.gone -= dt; if (f.gone <= 0) this._home(f, i); continue; }
       if (this.fight && this.fight.fish === f) continue;
       const dx = f.x - m.x, dd = f.d - m.d, D = Math.hypot(dx, dd);
+      if (F.night && !this.world.night && D > 9) { f.gone = 2; continue; }
       // a fast swimmer scares them from farther away; drifting slowly gets you close
       if (wet && D < F.flee * clamp(0.35 + m.speed / 3.2, 0.35, 1.5) && f.flee <= 0) { f.flee = F.calm * r.range(0.6, 1); f.dir = Math.atan2(dx, dd) + r.range(-0.7, 0.7); }
       f.t -= dt;
@@ -70,7 +74,7 @@ export class Sim {
   }
   _take(f) {
     const F = FISH[f.kind], r = this.rng;
-    const coins = Math.max(1, Math.round(F.coins * r.range(0.75, 1.3) * this.stats.coins * (f.lucky ? LUCK.mult : 1)));
+    const coins = Math.max(1, Math.round(F.coins * r.range(0.75, 1.3) * this.stats.coins * this.world.coins * (f.lucky ? LUCK.mult : 1)));
     const it = { kind: f.kind, coins, lucky: f.lucky }; this.bag.push(it); this.out.caught++; f.gone = r.range(7, 12);
     this.emit('catch', { item: it, x: f.x, d: f.d, full: this.bag.length >= this.stats.bag });
   }
@@ -123,7 +127,7 @@ export class Sim {
       // what brings it: distance, the smell of the catch, splashing and fighting. Swimming against the current keeps your
       // own smell behind you, towards the island; with the current it runs ahead, out to where the sharks are
       const seaward = (m.x - ISLAND.cx) * this.current.x + (m.d - ISLAND.cd) * this.current.d, wind = seaward / Math.max(1, Math.hypot(m.x - ISLAND.cx, m.d - ISLAND.cd));
-      this.aware += dt * M.aware * (A.base + A.perMetre * Math.max(0, land) + A.perSmell * this.smell * (1 + 0.45 * wind) + (sprinting ? A.sprint : 0) + (this.fight ? A.fight : 0));
+      this.aware += dt * M.aware * this.world.aware * (A.base + A.perMetre * Math.max(0, land) + A.perSmell * this.smell * (1 + 0.45 * wind) + (sprinting ? A.sprint : 0) + (this.fight ? A.fight : 0));
       if (this.aware >= 1) {
         // it comes from the open sea, never from the beach side and never in view
         const out = Math.atan2(m.x - ISLAND.cx, m.d - ISLAND.cd), a = out + r.range(-0.9, 0.9);
@@ -210,6 +214,7 @@ export class Sim {
       this.out.time += dt; this.out.far = Math.max(this.out.far, land);
       if (land >= SEA.goal && !this.out.goal) { this.out.goal = true; this.emit('goal', {}); }
       this._grab(dt, inp);
+      for (const w of this.wood) { if (w.gone > 0) { w.gone -= dt; if (w.gone <= 0) { this._drift(w); if (Math.hypot(w.x - m.x, w.d - m.d) < 12) w.gone = 3; } continue; } w.x += c.x * 0.12 * dt; w.d += c.d * 0.12 * dt; if (shore(w.x, w.d) < 1.2) w.d += dt * 0.4; if (Math.hypot(w.x - m.x, w.d - m.d) < S.reach + 0.35) { w.gone = this.rng.range(25, 45); this.emit('wood', { x: w.x, d: w.d }); } }
       if (land <= 0 && this.out.time > 0.6) { this._ashore(); }
     }
     this._fish(dt); this._shark(dt, sprinting);
