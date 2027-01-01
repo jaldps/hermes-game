@@ -42,7 +42,7 @@ function planWorks(T, rr, block, out) {
 /** energy bolts {s, u, y}, sorted by s, never inside an obstacle */
 export function planItems(T, seed) {
   const R = mulberry(seed * 13 + 7), out = [];
-  for (let s = T.road ? 240 : 120, side = 1; s < T.finish - 40; s += (T.road ? 330 : 130) + R() * 40, side = -side) { frameAt(T, s, _f); const u = side * (_f.w / 2 - 0.8); if (!T.obstacles.some((o) => Math.abs(o.s - s) < 3 && Math.abs(o.u - u) < o.r + 0.8)) out.push({ s, u, y: groundAt(T, s, u) + 0.95 }); }
+  for (let s = T.road ? 240 : 120, side = 1; s < T.finish - 40; s += (T.road ? 330 : 130) + R() * 40, side = -side) { frameAt(T, s, _f); const u = side * (_f.w / 2 - 0.8); if (!(T.works || []).some((w) => w.side === side && s > w.s0 - 8 && s < w.s1 + 8) && !T.obstacles.some((o) => Math.abs(o.s - s) < 3 && Math.abs(o.u - u) < o.r + 0.8)) out.push({ s, u, y: groundAt(T, s, u) + 0.95 }); }
   return out;
 }
 

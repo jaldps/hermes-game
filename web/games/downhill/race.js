@@ -109,10 +109,10 @@ export class Race {
   setPace(r, dt = 1 / 60) {
     const p = this.player, B = PACK, base = this.course.pace * LEVEL.pace(this.level) * r.form, gap = r.s - p.s, end = this.T.finish - Math.max(p.s, r.s) < B.end, mine = r.foe === p || this.near === r;
     let f = 1; if (this.mode !== 'show' && !p.finished) {
-      const hi = r.front ? B.hi + this.level * B.hiL : B.chase, far = r.front ? B.far : B.farChase, k = end ? 0.3 : 1;
-      if (gap > hi) f = 1 - k * Math.min(B.ease, (gap - hi) * B.easeK) - (gap > far ? Math.min(0.17, (gap - far) * 0.002) : 0);
+      const hi = r.front ? B.hi + this.level * B.hiL : B.chase, far = r.front ? B.far : B.farChase, k = end ? 0.3 : 1, help = 1 + Math.max(0, 4 - this.level) * 0.15;   // the first levels wait a little more for a beginner
+      if (gap > hi) f = 1 - k * help * Math.min(B.ease, (gap - hi) * B.easeK) - (gap > far ? Math.min(0.17, (gap - far) * 0.002) : 0);
       else if (gap < (r.front ? B.lo : B.loChase)) f = 1 + k * Math.min(B.push, ((r.front ? B.lo : B.loChase) - gap) * B.pushK);
-      if (p.crashT > 0 && gap > -5) f *= B.wait;   // they look back, and ride on
+      if (p.crashT > 0 && gap > -5) f *= end ? B.waitEnd : B.wait;   // they look back, and ride on
     }
     let ahead = 1e9; for (const o of this.racers) if (o !== r && !o.out && !o.dnf && o.s > r.s) ahead = Math.min(ahead, o.s - r.s);
     r.effort += ((ahead < 60 ? 0.6 : 0) - r.effort) * Math.min(1, dt * 0.8); r.pace = base * f; r.push = Math.max(1, f);
