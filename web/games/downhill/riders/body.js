@@ -100,6 +100,12 @@ function seat(P, J) {
   const mid = own.filter((i) => Math.abs(P[i * 3]) < 0.035 && P[i * 3 + 2] < -0.02 && P[i * 3 + 1] > J.hips[1] - 0.03 - 0.05 * big), ring = own.filter((i) => Math.abs(P[i * 3]) > 0.03 && Math.abs(P[i * 3]) < 0.085 && P[i * 3 + 2] < -0.02);   // the middle line keeps level with both sides of it
   const level = mid.map((i) => { let t = 0, w = 0; for (const j of ring) { const d = (P[j * 3 + 1] - P[i * 3 + 1]) / 0.016, k = Math.exp(-d * d); t += P[j * 3 + 2] * k; w += k; } return w > 0.3 ? t / w : null; });
   mid.forEach((i, k) => { if (level[k] !== null) P[i * 3 + 2] += (level[k] + 0.002 - P[i * 3 + 2]) * s((0.035 - Math.abs(P[i * 3])) / 0.02) * s((P[i * 3 + 1] - J.hips[1] + 0.03 + 0.05 * big) / 0.03) * s((top + 0.02 - P[i * 3 + 1]) / 0.05); });
+  if (big > 0) {   // large figures: the points of the middle line lie folded over each other there; let them spread out like a stretched sheet between their neighbours
+    const Q = base('f'), hp = meta.f.J.hips[1], S = []; for (let i = 0; i < N; i++) if (scalp.KIND[i] === 1 && scalp.armW[i] < 0.05 && Math.abs(Q[i * 3]) < 0.06 && Q[i * 3 + 2] < -0.02 && Q[i * 3 + 1] > hp - 0.085 && Q[i * 3 + 1] < hp + 0.11) S.push(i);
+    const W = new Map(S.map((i) => [i, [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]]));
+    for (let it = 0; it < 160; it++) for (const i of S) for (let c = 0; c < 3; c++) { let t = 0; for (let e = NO[i]; e < NO[i + 1]; e++) { const n = W.get(NL[e]); t += n ? n[c] : P[NL[e] * 3 + c]; } W.get(i)[c] = t / (NO[i + 1] - NO[i]); }
+    const k = Math.min(1, big * 3); for (const [i, v] of W) for (let c = 0; c < 3; c++) P[i * 3 + c] += (v[c] - P[i * 3 + c]) * k;
+  }
 }
 
 /** men's legs were baked as one step: here the part above the knee or the one below it */
