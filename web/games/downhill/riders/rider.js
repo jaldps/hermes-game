@@ -143,7 +143,7 @@ export function buildRider(look, slot = 'p', o = {}) {
   const def = { ...src, id }, rig = new RideRig(realProps(def)), ctx = makeRealCtx(rig, def, colors);
   // women's clothes are cut straight on the rider; men's on a fixed body and then carried over
   const cut = g === 'f' ? id : cutBody(), cr = new RideRig(realProps({ ...def, id: cut })), cx = makeRealCtx(cr, { ...def, id: cut }, colors); cx.track = true; cr.exact = true;
-  cx.shoesId = shoes.id; cx.bare = BARE.has(top.id); cx.longLegs = LONG[bottom.id]; if (g === 'f') { cr.seat = seatOf(real); if (BARE.has(top.id)) cr.seat = { ...cr.seat, full: cr.seat.top, top: real.J.hips[1] + 0.04 }; }   // with a bare midriff the waistband lies on the skin
+  cx.shoesId = shoes.id; cx.bare = BARE.has(top.id); cx.longLegs = LONG[bottom.id]; if (g === 'f') { cr.seat = seatOf(real); if (BARE.has(top.id)) cr.seat = { ...cr.seat, full: cr.seat.top, top: real.J.hips[1] + 0.04 }; }  else cr.seat = seatOf(real);   // with a bare midriff the waistband lies on the skin
   const wear = (p, slot) => { cr.dye = dyeOf(p, look.dye?.[slot] | 0); cr.fab = p.fab; p.build(cx); };
   cr.lay = [cx.bare ? 0.013 : 0.006, 0]; wear(bottom, 'bottom'); if (cr.seat?.full) cr.seat.top = cr.seat.full; cr.lay = [0.034, 1]; wear(top, 'top'); cr.seat = null; wear(shoes, 'shoes');
   rig.hems = []; rig.eyeY = real.J.eyeL[1]; rig.parts.push(...transfer(cr.parts, cx.real, real, g === 'f', rig.hems)); ctx.covered.set(cx.covered); ctx.sunk = cx.sunk;
