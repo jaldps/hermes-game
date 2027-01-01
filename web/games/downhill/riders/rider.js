@@ -8,8 +8,8 @@ import { makeBody, cutBody, FACES } from './body.js';
 import { unfold } from './cards.js';
 import { transfer } from './transfer.js';
 import { gesture } from './victory.js';
-import { buildStyle, HAIR_COLORS, SKINS } from './hair.js';
-import { pieceOf, LONG, CLOSE, BARE } from './wardrobe.js';
+import { buildStyle, HAIR_COLORS, LIPS, SKINS } from './hair.js';
+import { pieceOf, dyeOf, LONG, CLOSE, BARE } from './wardrobe.js';
 
 const BI = Object.fromEntries(BONES.map((b, i) => [b, i])), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Qn = () => new THREE.Quaternion();
 /** the shared material darkens colours; the new clothes should look like their swatch */
@@ -53,12 +53,16 @@ function shade(g, hems, wide = 0.02, deep = 0.42, from = -1) {
   for (let i = 0; i < p.length; i += 3) { if (p[i + 1] < from) continue; let m = R; for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) for (let w = -1; w < 2; w++) for (const h of cells.get(key(p[i] + u * R, p[i + 1] + v * R, p[i + 2] + w * R)) ?? []) m = Math.min(m, Math.hypot(p[i] - h[0], p[i + 1] - h[1], p[i + 2] - h[2])); if (m < R) { const k = Math.exp(-((m / wide) ** 2)); c[i] *= 1 - deep * k; c[i + 1] *= 1 - (deep + 0.1) * k; c[i + 2] *= 1 - (deep + 0.13) * k; } }
 }
 class RideRig extends RigBuilder {
+  /** the colour a piece is dyed in, and what cloth it is: 0.1 denim, 0.2 leather, 0.3 knit, 0.4 pressed (no baked creases), kept in the fraction of aFx.x */
+  tone(c) { return this.dye && typeof c === 'number' ? this.dye(c) : c; }
+  weave(g, o) { const f = o?.fab ?? this.fab; if (f && this.exact) { const a = g.attributes.aFx.array; for (let i = 0; i < a.length; i += 2) if (a[i] < 0.5) a[i] = f; } return g; }
   addSkinned(d, color, o) {
+    color = this.tone(color);
     let map = d.uv; if (o?.fx && !map && d.pos.length === scalp.N * 3) { const s = unfold(d, o); d = s.d; o = s.o; map = d.uv; }
     const loose = o?.kind === 4 && d.hem?.length ? thin(d) : null;
-    const moved = this.seat ? hang(d, this.seat, this.lay, this.J) : null;
+    const moved = this.seat && !o?.loose ? hang(d, this.seat, this.lay, this.J) : null;
     const r = super.addSkinned(d, this.exact ? exact(color) : color, o);
-    if (moved?.length) { const n = r.attributes.normal.array; for (const [i, e, gx, gy] of moved) { const l = Math.hypot(gx, gy, 1), m = [gx / l, gy / l, -1 / l].map((v, c) => n[i * 3 + c] * (1 - e) + v * e), q = Math.hypot(...m) || 1; for (let c = 0; c < 3; c++) n[i * 3 + c] = m[c] / q; } }
+    this.weave(r, o); if (moved?.length) { const n = r.attributes.normal.array; for (const [i, e, gx, gy] of moved) { const l = Math.hypot(gx, gy, 1), m = [gx / l, gy / l, -1 / l].map((v, c) => n[i * 3 + c] * (1 - e) + v * e), q = Math.hypot(...m) || 1; for (let c = 0; c < 3; c++) n[i * 3 + c] = m[c] / q; } }
     if (o?.kind === 4 || o?.fx?.[0] === 4) { const e = this.eyeY - 0.02; this.hairAt ??= []; for (let i = 0; i < d.pos.length; i += 3) if (d.pos[i + 1] > e) this.hairAt.push([d.pos[i], d.pos[i + 1], d.pos[i + 2]]); }
     else if (map && this.hems) { shade(r, this.hems); if (this.hairAt) shade(r, this.hairAt, 0.011, 0.5, this.eyeY + 0.005); }   // the hairline: roots darken the skin
     if (map) r.setAttribute('aUv', new THREE.BufferAttribute(map, 2));
@@ -66,7 +70,7 @@ class RideRig extends RigBuilder {
     if (d.src) { r.userData.src = d.src; r.userData.hem = d.hem; r.userData.rim = d.rim; } return r; }
   build(m) { for (const g of this.parts) if (!g.attributes.aUv) g.setAttribute('aUv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); return super.build(m); }
   add(bone, geo, color, o = {}) {
-    if (this.exact && !o.seen) return this.add(bone, geo, exact(color), { ...o, seen: 1 });
+    if (this.exact && !o.seen) return this.weave(this.add(bone, geo, exact(this.tone(color)), { ...o, seen: 1 }), o);
     if (bone === 'hips' && !o.bind) { geo.computeBoundingBox(); const T = this.J.thighL[1]; if (geo.boundingBox.min.y < T - 0.12) return super.add(bone, geo, color, { ...o, bind: (x, y) => { const w = Math.min(1, Math.max(0, (T + 0.02 - y) / 0.16)), side = Math.min(1, Math.abs(x) / 0.05); return ['hips', x >= 0 ? 'thighL' : 'thighR', w * (0.55 + 0.45 * side)]; } }); }
     return super.add(bone, geo, color, o);
   }
@@ -93,7 +97,7 @@ function riderMaterial(look) {
       if (aFx.x > 3.5) { float hd = max(0., uEye.y - .02 - position.y), hs = uWind.y * hd * sin(uWind.z * 7. + position.y * 9. + position.x * 5.); transformed.z -= uWind.x * hd * hd; transformed.x += hs; transformed.z += hs * .5; }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSeen;').replace('#include <color_fragment>', 'if (uSeen < 1. && fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584)))) > uSeen) discard;\n#include <color_fragment>');
   };
-  m.customProgramCacheKey = () => 'ridge-rider-v5'; return m;
+  m.customProgramCacheKey = () => 'ridge-rider-v6'; return m;
 }
 
 /** Two extra joints per hand (fingers, thumb), so that a hand can close around the handlebar. The points of the hand are told apart by where they lie. */
@@ -119,15 +123,16 @@ function knuckles({ mesh, bones }, J) {
 export function buildRider(look, slot = 'p', o = {}) {
   const g = look.g, part = (s) => pieceOf(g, s, look[s]), top = part('top'), bottom = part('bottom'), shoes = part('shoes'), id = 'rider:' + slot; makeBody(id, g, look.body, look.face, CLOSE.has(top.id));
   const real = bodyOf(id), src = PEOPLE[FACES[g][0]], who = PEOPLE[FACES[g][look.face]] ?? src, face = who.palette, hc = HAIR_COLORS[look.color] ?? HAIR_COLORS[0];
-  const colors = { skin: skinTone(SKINS[look.skin] ?? face.skin), eyes: face.eyes, lips: face.lips ?? 0xc04050, shadow: face.shadow ?? face.lips ?? 0x8a3a4a, hair: hc[1], hair2: hc[2], streak: 0, brow: hc[3], gold: 0xf2c14e, stubble: g === 'm' ? face.stubble : 0, platform: 0.024 };
+  const colors = { skin: skinTone(SKINS[look.skin] ?? face.skin), eyes: face.eyes, lips: face.lips ?? 0xc04050, shadow: face.shadow ?? face.lips ?? 0x8a3a4a, hair: hc[1], hair2: hc[2], streak: 0, brow: hc[3], gold: 0xf2c14e, stubble: g === 'm' ? face.stubble : 0, platform: shoes.lift ?? 0.024 };
   const def = { ...src, id }, rig = new RideRig(realProps(def)), ctx = makeRealCtx(rig, def, colors);
   // women's clothes are cut straight on the rider; men's on a fixed body and then carried over
   const cut = g === 'f' ? id : cutBody(), cr = new RideRig(realProps({ ...def, id: cut })), cx = makeRealCtx(cr, { ...def, id: cut }, colors); cx.track = true; cr.exact = true;
-  cx.shoesId = shoes.id; cx.longLegs = LONG[bottom.id]; if (g === 'f') { cr.seat = seatOf(real); if (BARE.has(top.id)) cr.seat = { ...cr.seat, full: cr.seat.top, top: real.J.hips[1] + 0.04 }; }   // with a bare midriff the waistband lies on the skin
-  cr.lay = [0.013, 0]; bottom.build(cx); if (cr.seat?.full) cr.seat.top = cr.seat.full; cr.lay = [0.03, 1]; top.build(cx); cr.seat = null; shoes.build(cx);
+  cx.shoesId = shoes.id; cx.bare = BARE.has(top.id); cx.longLegs = LONG[bottom.id]; if (g === 'f') { cr.seat = seatOf(real); if (BARE.has(top.id)) cr.seat = { ...cr.seat, full: cr.seat.top, top: real.J.hips[1] + 0.04 }; }   // with a bare midriff the waistband lies on the skin
+  const wear = (p, slot) => { cr.dye = dyeOf(p, look.dye?.[slot] | 0); cr.fab = p.fab; p.build(cx); };
+  cr.lay = [0.013, 0]; wear(bottom, 'bottom'); if (cr.seat?.full) cr.seat.top = cr.seat.full; cr.lay = [0.03, 1]; wear(top, 'top'); cr.seat = null; wear(shoes, 'shoes');
   rig.hems = []; rig.eyeY = real.J.eyeL[1]; rig.parts.push(...transfer(cr.parts, cx.real, real, g === 'f', rig.hems)); ctx.covered.set(cx.covered);
-  buildStyle(ctx, g, look.hair); buildSkin(ctx);
-  const mat = riderMaterial({ eye: real.J.eyeL, mouth: mouthOf(id), iris: colors.eyes, lip: colors.lips, brow: colors.brow ?? colors.hair, shadow: colors.shadow, fem: g === 'f', J: real.J, stubble: colors.stubble ? 0.4 : 0, photo: who.photo ? who.id : null, brows: who.photo === 2, dark: lum(colors.skin) < 0.32, style: ctx.style });
+  buildStyle(ctx, g, look.hair, { len: real.s.hairL, vol: real.s.hairV }); buildSkin(ctx);
+  const mat = riderMaterial({ eye: real.J.eyeL, mouth: mouthOf(id), iris: colors.eyes, lip: LIPS[look.lips] ?? colors.lips, paint: LIPS[look.lips] !== undefined, eyeK: real.look.eye, browY: real.look.brow, hair: colors.hair, brow: colors.brow ?? colors.hair, shadow: colors.shadow, fem: g === 'f', J: real.J, stubble: colors.stubble ? 0.4 : 0, photo: who.photo ? who.id : null, brows: who.photo === 2, dark: lum(colors.skin) < 0.32, style: ctx.style });
   const parts = rig.build(mat); knuckles(parts, real.J); return new Rider(parts, real, colors.platform, g, o);
 }
 
