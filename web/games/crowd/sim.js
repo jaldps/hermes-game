@@ -33,7 +33,7 @@ export function power(t) { return t.count * (t.horn > 0 ? 1.6 : 1) * (t.high ? H
 // ---------- setup ----------
 export function resetSim() {
   A.team.fill(-2); A.leader.fill(0); A.pend.fill(-1); A.ctT.fill(-1); A.ct.fill(0); A.hop.fill(0); A.cool.fill(0); A.px.fill(0); A.pz.fill(0); A.flash.fill(0); A.fade.fill(0);
-  teams.length = 0; S.time = 0; S.events.length = 0; S.neutral = 0; S.respawnAcc = 0; S.groupN = 7; S.fieldRR = 0; slotHint = 0;
+  teams.length = 0; S.time = 0; S.events.length = 0; S.neutral = 0; S.respawnAcc = 0; S.groupN = 7; S.fieldRR = 0; slotHint = 0; tick = 0;
 }
 let slotHint = 0;
 function allocSlot() {
@@ -45,14 +45,14 @@ export function addTeam(o) {
   const i = allocSlot(); if (i < 0) return null;
   const t = { id, name: o.name, hex: o.color, color: new THREE.Color(o.color), isPlayer: !!o.isPlayer, leader: i, count: 1, alive: true, elimT: 0, killedBy: -1, kills: 0, recruits: 0, absorbed: 0, maxCount: 1,
     field: makeField(), fieldT: -9, vx: 0, vz: 0, inX: 0, inZ: 0, hat: o.hat || 'none', ai: null, bubble: 0, rank: 0, speed: 1, powers: 0, lost: 0, whistle: 0, shoes: 0, horn: 0, high: false, rush: false, pow: 1,
-    foe: -1, fightT: -9, fightX: 0, fightZ: 0 };
+    foe: -1, foeT: -9, fightT: -9, fightX: 0, fightZ: 0 };
   teams.push(t);
   placeAgent(i, o.x, o.z); A.team[i] = id; A.leader[i] = 1; A.fade[i] = 0;
   return t;
 }
 function placeAgent(i, x, z) {
   A.x[i] = x; A.z[i] = z; A.y[i] = Math.max(0, hAt(x, z)); A.vx[i] = 0; A.vz[i] = 0;
-  A.phase[i] = rand() * 6.28; A.yaw[i] = rand() * 6.28; A.run[i] = 0; A.hop[i] = 0; A.flash[i] = 0;
+  A.phase[i] = rand() * 6.28; A.yaw[i] = rand() * 6.28 - 3.14; A.run[i] = 0; A.hop[i] = 0; A.flash[i] = 0;
   A.wang[i] = rand() * 6.28; A.tone[i] = A.wang[i] / 6.28; A.wt[i] = range(0.5, 4); A.idle[i] = rand() < 0.25 ? 1 : 0; A.ct[i] = 0; A.ctT[i] = -1; A.pend[i] = -1; A.leader[i] = 0; A.cool[i] = 0;
 }
 // Ground the player can currently see, derived from the simulation (not the camera) so a seed replays the same anywhere.
@@ -198,21 +198,24 @@ function prepareTeams() {
     // running at a weaker mob gives a small burst, so a chase can actually end
     if (a.alive && b.alive && r < 0.87 && !a.rush) {
       const dx = A.x[b.leader] - A.x[a.leader], dz = A.z[b.leader] - A.z[a.leader], d = Math.hypot(dx, dz);
-      if (d - crowdRadius(a.count) - crowdRadius(b.count) < 9 && dx * a.inX + dz * a.inZ > d * 0.6) a.rush = true;
+      if (d - crowdRadius(a.count) - crowdRadius(b.count) < 12 && dx * a.inX + dz * a.inZ > d * 0.6) a.rush = true;
     }
   }
 }
 function fight(i, j, ti, tj) {
   const Ti = teams[ti], Tj = teams[tj];
-  if (Ti.foe !== tj || Tj.foe !== ti || S.time - Ti.fightT > 2.5) S.events.push({ type: 'clash', a: ti, b: tj, x: A.x[i], z: A.z[i], y: A.y[i] });
-  Ti.foe = tj; Tj.foe = ti; Ti.fightT = Tj.fightT = S.time; Ti.fightX = Tj.fightX = A.x[i]; Ti.fightZ = Tj.fightZ = A.z[i];
+  if (S.time - Ti.fightT > 2.5 || S.time - Tj.fightT > 2.5) S.events.push({ type: 'clash', a: ti, b: tj, x: A.x[i], z: A.z[i], y: A.y[i] });
+  // in a three-way fight stay with the same opponent, so the tug-of-war bar does not flicker
+  if (Ti.foe === tj || S.time - Ti.foeT > 0.4) { Ti.foe = tj; Ti.foeT = S.time; }
+  if (Tj.foe === ti || S.time - Tj.foeT > 0.4) { Tj.foe = ti; Tj.foeT = S.time; }
+  Ti.fightT = Tj.fightT = S.time; Ti.fightX = Tj.fightX = A.x[i]; Ti.fightZ = Tj.fightZ = A.z[i];
   hurt(i, ti, tj); hurt(j, tj, ti);
 }
 function hurt(i, own, foe) {
   const rate = (A.leader[i] ? fall : flip)[own * MT + foe]; if (rate === 0 || A.tch[i]) return;
   A.ct[i] += stepDt * rate; A.tch[i] = 1; A.ctT[i] = foe;
 }
-let stepDt = 1 / 60;
+let stepDt = 1 / 60, tick = 0;
 function wave(T) {
   const L = T.leader, x = A.x[L], z = A.z[L], r = T.whistle > 0 ? 3.4 : SIM.LEADER_RECRUIT;
   const c0 = Math.max(0, ((x - r - G0) / CS) | 0), c1 = Math.min(GN - 1, ((x + r - G0) / CS) | 0);
@@ -235,9 +238,11 @@ export function step(dt) {
   A.sx.fill(0); A.sz.fill(0);
   // leaders wave in neutrals from a bit further than followers can touch
   for (const T of teams) if (T.alive) wave(T);
-  // neighbour pass
+  // neighbour pass. Mob members look at everybody; neutrals only keep apart from each other, and a third of them per step
+  tick = (tick + 1) % 3;
   for (let i = 0; i < N; i++) {
-    const ti = A.team[i]; if (ti === -2) continue;
+    const ti = A.team[i]; if (ti === -2 || (ti === -1 && i % 3 !== tick)) continue;
+    const gain = ti === -1 ? 2.2 : 1;
     const xi = A.x[i], zi = A.z[i], yi = A.y[i];
     const c = cellOf[i]; const cx = c % GN, cz = (c / GN) | 0;
     for (let dz = -1; dz <= 1; dz++) {
@@ -246,15 +251,13 @@ export function step(dt) {
         const rx = cx + dx; if (rx < 0 || rx >= GN) continue;
         const cc = rz * GN + rx;
         for (let k = cellStart[cc]; k < cellStart[cc + 1]; k++) {
-          const j = cellItems[k]; if (j <= i) continue;
+          const j = cellItems[k], tj = A.team[j]; if (ti === -1 ? (tj !== -1 || j <= i) : (tj >= 0 && j <= i)) continue;
           const ddx = A.x[j] - xi, ddz = A.z[j] - zi; const d2 = ddx * ddx + ddz * ddz;
           if (d2 > 0.62 && d2 > REC2) continue;
           if (Math.abs(A.y[j] - yi) > 0.9) continue;     // different levels (roof vs street)
-          const tj = A.team[j];
           // interactions
           if (ti !== tj) {
-            if (ti === -1 && tj >= 0) { if (d2 < REC2 && A.pend[i] < 0 && teams[tj].alive && A.cool[i] <= S.time) A.pend[i] = tj, A.pendAt[i] = S.time; }
-            else if (tj === -1 && ti >= 0) { if (d2 < REC2 && A.pend[j] < 0 && teams[ti].alive && A.cool[j] <= S.time) A.pend[j] = ti, A.pendAt[j] = S.time; }
+            if (tj === -1 && ti >= 0) { if (d2 < REC2 && A.pend[j] < 0 && teams[ti].alive && A.cool[j] <= S.time) A.pend[j] = ti, A.pendAt[j] = S.time; }
             else if (ti >= 0 && tj >= 0 && d2 < CON2) {
               const Ti = teams[ti], Tj = teams[tj];
               if (Ti.alive && Tj.alive) fight(i, j, ti, tj);
@@ -264,7 +267,7 @@ export function step(dt) {
           }
           // separation (positional): leader ignores own followers' push
           if (d2 < SEP2 && d2 > 1e-6) {
-            const d = Math.sqrt(d2); const ov = (SEP - d) / d * 0.5;
+            const d = Math.sqrt(d2); const ov = (SEP - d) / d * 0.5 * gain;
             let wi = 0.5, wj = 0.5;
             if (A.leader[i] && ti === tj) { wi = 0; wj = 1; } else if (A.leader[j] && ti === tj) { wi = 1; wj = 0; }
             else if (A.leader[i]) { wi = 0.15; wj = 0.85; } else if (A.leader[j]) { wi = 0.85; wj = 0.15; }
@@ -304,7 +307,7 @@ export function step(dt) {
     const t = A.team[i]; if (t === -2) continue;
     let dvx = 0, dvz = 0, acc = 8;
     if (A.leader[i]) {
-      const T = teams[t], ls = LS * T.speed * (T.shoes > 0 ? 1.35 : T.rush ? 1.1 : 1);
+      const T = teams[t], ls = LS * T.speed * (T.shoes > 0 ? 1.35 : T.rush ? 1.16 : 1);
       dvx = T.inX * ls; dvz = T.inZ * ls; acc = 14;
       if (S.frozen) { dvx = 0; dvz = 0; }
     } else if (t >= 0) {
@@ -339,7 +342,7 @@ export function step(dt) {
     const k = Math.min(1, dt * acc);
     A.vx[i] += (dvx - A.vx[i]) * k; A.vz[i] += (dvz - A.vz[i]) * k;
     // integrate with collision (separation displacement clamped)
-    let sxi = A.sx[i], szi = A.sz[i]; const sl = Math.hypot(sxi, szi); if (sl > 0.25) { sxi *= 0.25 / sl; szi *= 0.25 / sl; }
+    let sxi = A.sx[i], szi = A.sz[i]; const sl = Math.sqrt(sxi * sxi + szi * szi); if (sl > 0.25) { sxi *= 0.25 / sl; szi *= 0.25 / sl; }
     let mx = A.vx[i] * dt + sxi * 0.9 + A.px[i], mz = A.vz[i] * dt + szi * 0.9 + A.pz[i]; A.px[i] = 0; A.pz[i] = 0;
     const x0 = A.x[i], z0 = A.z[i]; const hc = hAt(x0, z0);
     let blocked = false;
@@ -351,10 +354,10 @@ export function step(dt) {
     const hg = hAt(A.x[i], A.z[i]); const hy = hg >= BLOCKED ? A.y[i] : hg;
     if (hy > A.y[i]) A.y[i] = hy; else A.y[i] = Math.max(hy, A.y[i] - dt * 9);
     // anim
-    const sp = Math.hypot(mx, mz) / dt;
+    const sp = Math.sqrt(mx * mx + mz * mz) / dt;
     A.phase[i] += sp * dt * 3.4;
     A.run[i] += (Math.min(1, sp / 6.5) - A.run[i]) * Math.min(1, dt * 8);
-    if (sp > 0.3) { const ty = Math.atan2(mx, mz); let dy = ty - A.yaw[i]; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); A.yaw[i] += dy * Math.min(1, dt * 10); }
+    if (sp > 0.3) { const ty = Math.atan2(mx, mz); let dy = ty - A.yaw[i]; if (dy > Math.PI) dy -= 2 * Math.PI; else if (dy < -Math.PI) dy += 2 * Math.PI; A.yaw[i] += dy * Math.min(1, dt * 10); if (A.yaw[i] > Math.PI) A.yaw[i] -= 2 * Math.PI; else if (A.yaw[i] < -Math.PI) A.yaw[i] += 2 * Math.PI; }
     if (A.hop[i] > 0) A.hop[i] = Math.max(0, A.hop[i] - dt * 3.2);
     if (A.flash[i] > 0) A.flash[i] = Math.max(0, A.flash[i] - dt * 3.5);
   }

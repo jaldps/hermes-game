@@ -1,27 +1,31 @@
 // Mob Rush — orchestration: menu / play / results, loop, input, hooks.
-// URL options: autoplay, scene, seed, warp, fixedstep, city, and lite=1 — the real game at Low quality, 0.6x resolution and
+// URL options: autoplay, scene, seed, warp, fixedstep, city, mode (classic, last, trial),
+// challenge (1-24) and lite=1 — the real game at Low quality, 0.6x resolution and
 // without antialiasing, for screenshot runs on machines without a GPU. Nothing is switched on by guessing the browser.
 import * as THREE from 'three';
 import { setOrientation, onBack, onPauseResume, goHome, params, vibrate as hostVibrate } from '../../shared/platform.js';
-import { ROUND_TIME, SKINS, HATS, CITIES, POWERS } from './config.js';
+import { ROUND_TIME, SKINS, HATS, CITIES, POWERS, MODES } from './config.js';
 import { range } from './rng.js';
 import { initRender, frameCamera, resize, R, viewBounds, setupGrade, renderFrame, applyCityLook } from './render.js';
 import { U, setPalette } from './materials.js';
 import { buildCity } from './citymesh.js';
 import { A, teams, S, seedFollowers, standings, crowdRadius } from './sim.js';
-import { RD, setupRound, tickWorld, tickRound } from './round.js';
+import { RD, setupRound, tickWorld, tickRound, goalValue } from './round.js';
 import { initPeople, updatePeople, setupHats } from './people.js';
 import { initOverlay, resizeOverlay, drawOverlay, addPop, clearPops } from './overlay.js';
 import { initFx, updateFx, sparkle, confetti, ring, resetFx } from './fx.js';
 import { initLive, updateLive } from './live.js';
 import * as AU from './audio.js';
 import * as H from './hud.js';
+import { svg } from './icons.js';
 import { store } from './store.js';
+import { CHALLENGES, goalText, goalLabel, readMissions, applyMissions, missionText } from './quests.js';
 
 const $ = H.$;
 const Q = {
   autoplay: params.get('autoplay') === '1', scene: params.get('scene'), seed: parseInt(params.get('seed') || '0', 10) || (Date.now() % 100000),
-  fixed: params.get('fixedstep') === '1', warp: parseFloat(params.get('warp') || '0') || 0, city: params.get('city'), lite: params.get('lite') === '1',
+  fixed: params.get('fixedstep') === '1', warp: parseFloat(params.get('warp') || '0') || 0, city: params.get('city'),
+  mode: MODES.some(m => m.id === params.get('mode')) ? params.get('mode') : null, challenge: CHALLENGES[parseInt(params.get('challenge') || '0', 10) - 1] || null, lite: params.get('lite') === '1',
 };
 let userGesture = false;
 const vibrate = ms => { if (userGesture && !Q.autoplay) hostVibrate(ms); };
@@ -35,15 +39,15 @@ const MILESTONES = [25, 50, 100, 200, 300, 500, 750, 1000, 1500, 2000];
 // ---------------- world ----------------
 function city() { return CITIES[G.cityIdx]; }
 function playerSkin() { return SKINS.find(s => s.id === store.skin) || SKINS[0]; }
-function buildRound(withPlayer, cityIdx) {
+function buildRound(withPlayer, cityIdx, challenge = null) {
   G.cityIdx = cityIdx;
   const P = city();
-  setupRound({ city: cityIdx, seed: Q.seed + G.round * 7919, lead: playerSkin().color, player: withPlayer ? { hex: playerSkin().color, hat: store.hat, bot: Q.autoplay } : null });
+  setupRound({ city: cityIdx, mode: withPlayer ? Q.mode || store.mode : 'classic', challenge, seed: Q.seed + G.round * 7919, lead: playerSkin().color, player: withPlayer ? { hex: playerSkin().color, hat: store.hat, bot: Q.autoplay } : null });
   G.player = RD.player;
   buildCity(R.scene, P);
   applyCityLook(P); setPalette(P);
   resetFx(); clearPops(); H.resetBoard(); H.clearFeed();
-  setupHats(R.scene);
+  setupHats(R.scene); H.show('board', teams.length > 1);
   G.roundT = RD.left; G.lastTick = 99; G.streak = 0; G.milestone = 0; G.deadT = 0; G.popAcc = 0;
   G.round++;
 }
@@ -184,8 +188,9 @@ function fightFx(P) {
   if (S.time < sparkT - 1) sparkT = auraT = 0;     // the clock restarted
   const spark = S.time > sparkT; if (spark) sparkT = S.time + 0.07;
   for (const t of teams) {
-    if (!t.alive || S.time - t.fightT > 0.12 || t.foe < t.id) continue;      // each pair once
-    const o = teams[t.foe], mine = t === P || o === P;
+    if (!t.alive || S.time - t.fightT > 0.12 || t.foe < 0) continue;
+    const o = teams[t.foe]; if (o.foe === t.id && o.id < t.id) continue;      // each pair once
+    const mine = t === P || o === P;
     if (spark && (mine || inView(t.fightX, t.fightZ))) sparkle(t.fightX, 0, t.fightZ, Math.random() < 0.5 ? t.hex : o.hex);
     if (mine) { R.shake = Math.max(R.shake, 0.22); AU.sBattle(P.pow / (t.pow + o.pow)); }
   }
@@ -201,8 +206,8 @@ function duelHud(P) {
 
 // ---------------- flow ----------------
 function setScreen(name) {
-  for (const s of ['menu', 'skins', 'pause', 'over']) H.show(s, s === name);
-  H.show('hud', G.mode === 'play' && name !== 'menu' && name !== 'over' && name !== 'skins');
+  for (const s of ['menu', 'skins', 'goals', 'pause', 'over']) H.show(s, s === name);
+  H.show('hud', G.mode === 'play' && name !== 'menu' && name !== 'over' && name !== 'skins' && name !== 'goals');
 }
 function startMenu() {
   G.mode = 'menu'; G.paused = false;
@@ -211,13 +216,17 @@ function startMenu() {
   // give bots a head start so the backdrop shows crowds
   for (const t of teams) seedFollowers(t, Math.floor(range(30, 140)));
   warp(4);
-  setScreen('menu'); refreshMenu();
+  setScreen('menu'); refreshMenu(); placeMenuMob();
   AU.stopMusic();
 }
 function refreshMenu() {
   const c = CITIES[G.menuCity]; const owned = store.cities.includes(c.id);
-  H.cityCard(c, owned, store.coins); H.setCoins(store.coins);
-  $('bestTxt').textContent = store.best;
+  const mode = Q.mode || store.mode;
+  H.cityCard(c, owned, store.coins, mode); H.setCoins(store.coins);
+  H.modeTabs(mode, id => { AU.sClick(); Q.mode = null; store.mode = id; refreshMenu(); });
+  $('modeTag').textContent = MODES.find(m => m.id === mode).tag;
+  $('bestLbl').textContent = mode === 'last' ? 'WINS' : mode === 'trial' ? 'BEST TIME' : 'BEST';
+  $('bestTxt').textContent = mode === 'last' ? store.bestLast : mode === 'trial' ? (store.bestTrial ? clock(store.bestTrial) : '--') : store.best;
 }
 function switchMenuCity(d) {
   AU.sClick();
@@ -226,6 +235,7 @@ function switchMenuCity(d) {
   if (store.cities.includes(c.id)) store.city = c.id;
   fade(() => { buildRound(false, G.menuCity); for (const t of teams) seedFollowers(t, Math.floor(range(30, 140))); warp(3); refreshMenu(); });
 }
+const clock = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
 function startPlay() {
   const c = CITIES[G.menuCity];
   if (!store.cities.includes(c.id)) {
@@ -233,17 +243,33 @@ function startPlay() {
     else { AU.sLose(); return; }
     return;
   }
+  startRound(G.menuCity, null);
+}
+let starting = false;
+function startRound(cityIdx, challenge) {
+  if (starting) return; starting = true;
   AU.sClick();
   fade(() => {
+    starting = false;
     G.mode = 'play'; G.paused = false;
-    buildRound(true, G.menuCity);
+    buildRound(true, cityIdx, challenge);
     G.countdown = Q.autoplay || Q.scene === 'play' ? 0 : 2.4;
     setScreen('hud'); H.show('hud', true); H.show('dead', false);
-    hintShown = !Q.autoplay; H.show('hint', hintShown); $('hint').style.opacity = '1';
-    H.setKills(0);
+    hintShown = !Q.autoplay && !challenge && RD.mode.id === 'classic'; H.show('hint', hintShown); $('hint').style.opacity = '1';
+    H.setKills(0); goalHud();
+    if (challenge) H.toast('goal', challenge.name.toUpperCase(), goalText(challenge), '#ffd23f');
+    else if (RD.mode.id !== 'classic') H.toast('goal', RD.mode.name, RD.mode.tag, '#ffd23f');
     AU.startMusic();
     frameNow(true);
   });
+}
+// the pill under the clock: challenge progress, who is about to drop out, or the time trial target
+function goalHud() {
+  const ch = RD.challenge, P = G.player; if (!P) return;
+  if (RD.mode.id === 'last') { const l = RD.last, me = l === P && P.alive; H.setGoal('goal', me ? 'YOU ARE LAST!' : l ? `LAST: ${l.name} ${l.count}` : 'LAST ONE WINS', me); }
+  else if (RD.mode.id === 'trial') H.setGoal('goal', `GATHER ${Math.min(P.maxCount, RD.mode.target)}/${RD.mode.target}`);
+  else if (ch) H.setGoal('goal', ch.n ? `${goalLabel(ch)} ${Math.min(goalValue(), ch.n)}/${ch.n}` : goalLabel(ch), ch.goal === 'rank' && RD.t > 8 && P.rank > ch.top);
+  else H.setGoal('goal', '');
 }
 function endRound(fx, died) {
   if (G.mode !== 'play') return;
@@ -251,29 +277,45 @@ function endRound(fx, died) {
   const list = standings(); const P = G.player;
   G.sorted = list;
   const rank = P.rank, alive = P.alive;
+  const mode = RD.mode.id, ch = RD.challenge, won = !!RD.result && RD.result.win && !died;
   const stars = !alive ? (rank <= 3 ? 1 : 0) : rank === 1 ? 3 : rank <= 3 ? 2 : rank <= 5 ? 1 : 0;
-  const coins = Math.floor(P.maxCount / 6) + [80, 50, 35, 20, 12, 8, 5, 3, 2, 1][rank - 1] + P.kills * 15;
-  G.stats = { rank, stars, coins, crowd: alive ? P.count : 0, max: P.maxCount, rec: P.recruits, kills: P.kills, died };
+  const idx = ch ? CHALLENGES.indexOf(ch) : -1, first = won && idx >= store.challenges;
+  let coins;
+  if (ch) coins = won ? (first ? ch.reward : 15) : Math.floor(P.maxCount / 20);
+  else if (mode === 'trial') coins = won ? 40 + Math.max(0, Math.round((120 - RD.t) / 2)) : Math.floor(P.maxCount / 10);
+  else coins = Math.floor(P.maxCount / 10) + [80, 50, 35, 20, 12, 8, 5, 3, 2, 1][rank - 1] + P.kills * 10;
+  G.stats = { rank, stars, coins, crowd: alive ? P.count : 0, max: P.maxCount, rec: P.recruits, kills: P.kills, died, won, mode, ch, first, time: RD.t, record: false, missions: [] };
+  H.show('duel', false);
   if (Q.autoplay) { G.autoRestart = 3.5; H.show('dead', false); return; }
-  store.coins += coins; store.played += 1; if (rank === 1 && alive) store.wins += 1;
-  if (P.maxCount > store.best) store.best = P.maxCount;
+  // records, one per mode; challenges keep their own progress
+  if (first) store.challenges = idx + 1;
+  if (!ch && mode === 'classic' && P.maxCount > store.best) { G.stats.record = store.best > 0; store.best = P.maxCount; }
+  if (!ch && mode === 'last' && won) store.bestLast += 1;
+  if (!ch && mode === 'trial' && won && (!store.bestTrial || RD.t < store.bestTrial)) { G.stats.record = store.bestTrial > 0; store.bestTrial = Math.round(RD.t * 10) / 10; }
+  const ms = readMissions(store.missions), podium = !ch && mode !== 'trial' && alive && rank <= 3;
+  G.stats.missions = applyMissions(ms, { recruit: P.recruits, ko: P.kills, power: P.powers, peak: P.maxCount, steal: P.absorbed, podium: podium ? 1 : 0, whole: alive ? 1 : 0 });
+  store.missions = ms;
+  let paid = 0; for (const m of G.stats.missions) if (m.done) paid += m.pay;
+  store.coins += coins + paid; store.played += 1; if (rank === 1 && alive && mode !== 'trial') store.wins += 1;
   AU.stopMusic();
   setTimeout(() => showResults(), died ? 200 : 900);
-  if (!died && fx) H.banner(rank === 1 ? 'YOU WIN!' : "TIME'S UP!");
+  if (!died && fx) H.banner(ch ? (won ? 'GOAL!' : "TIME'S UP!") : mode === 'trial' ? (won ? 'DONE!' : "TIME'S UP!") : mode === 'last' ? (won ? 'LAST ONE STANDING!' : '') : rank === 1 ? 'YOU WIN!' : "TIME'S UP!");
 }
 function showResults() {
-  const st = G.stats; const P = G.player;
+  const st = G.stats; const P = G.player, ch = st.ch, trial = st.mode === 'trial';
   H.show('dead', false);
-  $('overHead').textContent = st.died ? 'ABSORBED!' : (st.rank === 1 ? 'VICTORY!' : "TIME'S UP!");
-  $('medal').innerHTML = H.medalSVG(st.rank);
-  $('rRank').textContent = '#' + st.rank;
-  $('rSub').textContent = st.rank === 1 ? (st.died ? 'SO CLOSE!' : 'CHAMPION!') : st.rank <= 3 ? 'GREAT RUN!' : st.died ? 'TRY AGAIN!' : 'NICE TRY!';
-  for (let k = 1; k <= 3; k++) { const el = $('st' + k); el.classList.remove('on'); if (k <= st.stars) setTimeout(() => { el.classList.add('on'); AU.sCoin(k); }, 300 + k * 260); }
-  let h = '';
-  for (const t of G.sorted.slice(0, 6)) h += `<div class="s${t === P ? ' me' : ''}${t.alive ? '' : ' dead'}"><span class="n">${t.rank}</span><span class="d" style="background:${t.hex}"></span><span class="nm">${t.isPlayer ? 'You' : t.name}</span><span class="sc">${t.alive ? t.count : 'KO'}</span></div>`;
-  if (!G.sorted.slice(0, 6).includes(P)) h += `<div class="s me${P.alive ? '' : ' dead'}"><span class="n">${P.rank}</span><span class="d" style="background:${P.hex}"></span><span class="nm">You</span><span class="sc">${P.alive ? P.count : 'KO'}</span></div>`;
-  $('standings').innerHTML = h;
+  $('overHead').textContent = ch ? (st.won ? 'CHALLENGE COMPLETE!' : st.died ? 'ABSORBED!' : 'NOT THIS TIME') : trial ? (st.won ? 'TIME TRIAL' : "TIME'S UP!") : st.mode === 'last' ? (st.won ? 'LAST ONE STANDING!' : 'YOU ARE OUT!') : st.died ? 'ABSORBED!' : (st.rank === 1 ? 'VICTORY!' : "TIME'S UP!");
+  $('medal').innerHTML = ch || trial ? H.medalSVG(st.won ? 1 : 4, ch ? CHALLENGES.indexOf(ch) + 1 : '') : H.medalSVG(st.rank);
+  $('rRank').textContent = ch ? (st.won ? 'DONE!' : ch.n ? `${Math.min(goalValue(), ch.n)}/${ch.n}` : '#' + st.rank) : trial ? clock(st.time) : '#' + st.rank;
+  $('rSub').textContent = ch ? goalText(ch) : trial ? (st.record ? 'NEW RECORD!' : st.won ? 'BEST ' + clock(store.bestTrial || st.time) : `${st.max} of ${RD.mode.target} people`) : st.record ? 'BIGGEST MOB EVER!' : st.rank === 1 ? (st.died ? 'SO CLOSE!' : 'CHAMPION!') : st.rank <= 3 ? 'GREAT RUN!' : st.died ? 'TRY AGAIN!' : 'NICE TRY!';
+  H.show('stars', !ch && !trial);
+  for (let k = 1; k <= 3; k++) { const el = $('st' + k); el.classList.remove('on'); if (k <= st.stars && !ch && !trial) setTimeout(() => { el.classList.add('on'); AU.sCoin(k); }, 300 + k * 260); }
+  // top four, or top three and the player
+  const row = t => `<div class="s${t === P ? ' me' : ''}${t.alive ? '' : ' dead'}"><span class="n">${t.rank}</span><span class="d" style="background:${t.hex}"></span><span class="nm">${t.isPlayer ? 'You' : t.name}</span><span class="sc">${t.alive ? t.count : 'OUT'}</span></div>`;
+  const top = G.sorted.slice(0, 4); if (!top.includes(P)) top[3] = P;
+  $('standings').innerHTML = trial ? '' : top.map(row).join('');
   $('rsCrowd').textContent = st.crowd; $('rsMax').textContent = st.max; $('rsRec').textContent = st.rec; $('rsKills').textContent = st.kills;
+  H.missionRows($('rMissions'), st.missions); if (st.missions.some(m => m.done)) setTimeout(() => AU.sMilestone(), 1000);
   // count-up coins
   const el = $('rsCoins'); let v = 0; const tgt = st.coins; const t0 = performance.now();
   const tick = () => { const u = Math.min(1, (performance.now() - t0) / 900); v = Math.round(tgt * (1 - Math.pow(1 - u, 3))); el.textContent = v; if (u < 1) requestAnimationFrame(tick); };
@@ -283,16 +325,23 @@ function showResults() {
     .filter(s => !s.own).sort((a, b) => a.price - b.price)[0];
   if (next) { const pct = Math.min(100, store.coins / next.price * 100); $('nextUnlock').innerHTML = `${store.coins >= next.price ? 'READY TO UNLOCK' : 'NEXT UNLOCK'}: ${next.name.toUpperCase()} ${next.kind === 'city' ? '(CITY)' : next.kind === 'hat' ? '(HAT)' : '(COLOR)'} · ${store.coins}/${next.price}<div class="bar"><i style="width:${pct}%"></i></div>`; }
   else $('nextUnlock').textContent = 'EVERYTHING UNLOCKED!';
+  $('btnAgain').textContent = ch ? (st.won ? (CHALLENGES.indexOf(ch) + 1 < CHALLENGES.length ? 'NEXT' : 'GOALS') : 'RETRY') : 'PLAY AGAIN';
   setScreen('over'); H.show('hud', false);
-  AU.sFanfare(st.rank <= 3 && !st.died);
-  if (st.rank === 1 && !st.died) confetti(A.x[P.leader], 0, A.z[P.leader], P.hex, 150);
+  AU.sFanfare(ch || trial ? st.won : st.rank <= 3 && !st.died);
+  if ((ch || trial ? st.won : st.rank === 1) && !st.died) confetti(A.x[P.leader], 0, A.z[P.leader], P.hex, 150);
 }
 function togglePause(force) {
   if (G.mode !== 'play') return;
   G.paused = force ?? !G.paused;
   H.show('pause', G.paused);
+  pauseInfo(G.paused);
   if (G.paused) { AU.stopMusic(); inp.active = false; joy.classList.remove('on'); } else AU.startMusic();
   refreshPause();
+}
+function pauseInfo(on) {
+  const el = $('pauseInfo'); if (!on) { el.innerHTML = ''; return; }
+  const ch = RD.challenge; el.innerHTML = `<div class="note">${ch ? goalText(ch) : RD.mode.tag}</div><div class="missions"></div>`;
+  H.missionRows(el.lastChild, readMissions(store.missions).list.map(m => ({ text: missionText(m), before: m.have, have: m.have, goal: m.goal })));
 }
 function refreshPause() { $('btnSound').textContent = 'SOUND: ' + (AU.isMuted() ? 'OFF' : 'ON'); $('btnQuality').textContent = 'QUALITY: ' + store.quality.toUpperCase(); }
 function fade(fn) { const f = $('fade'); f.classList.add('on'); setTimeout(() => { fn(); requestAnimationFrame(() => f.classList.remove('on')); }, Q.lite ? 0 : 340); }
@@ -322,6 +371,23 @@ function pickSkin(id) {
   renderSkins();
 }
 
+// ---------------- goals ----------------
+let chSel = 0;
+function openGoals(tab = 'ch') { AU.sClick(); chSel = Math.min(store.challenges, CHALLENGES.length - 1); renderGoals(tab); setScreen('goals'); }
+function renderGoals(tab) {
+  H.setCoins(store.coins); $('tabCh').classList.toggle('on', tab === 'ch'); $('tabMi').classList.toggle('on', tab === 'mi'); H.show('chPane', tab === 'ch'); H.show('miPane', tab === 'mi');
+  if (tab === 'mi') {
+    $('miPane').innerHTML = readMissions(store.missions).list.map(m => `<div class="big"><div class="t"><span>${missionText(m)}</span><em><span class="coin"></span>${m.pay}</em></div><div class="mi"><i style="transform:scaleX(${m.have / m.goal})"></i><span></span><b>${m.have}/${m.goal}</b></div></div>`).join('') + '<div class="note">Every round counts, in any mode and city.</div>';
+    return;
+  }
+  const beaten = store.challenges;
+  $('chGrid').innerHTML = CHALLENGES.map((c, i) => `<button data-i="${i}" class="${i < beaten ? 'done' : i === beaten ? 'now' : ''}${i === chSel ? ' sel' : ''}">${i < beaten ? svg('check') : i > beaten ? svg('lock') : i + 1}</button>`).join('');
+  for (const b of $('chGrid').children) b.onclick = () => { AU.sClick(); chSel = +b.dataset.i; renderGoals('ch'); };
+  const c = CHALLENGES[chSel];
+  $('chCard').innerHTML = `<div class="n"><span>${chSel + 1}. ${c.name}</span><em><span class="coin"></span>${chSel < beaten ? 15 : c.reward}</em></div><div class="g">${goalText(c)}</div><div class="c">${CITIES[c.city].name}${c.start ? ` · you start with ${c.start}` : ''}</div>`;
+  const open = chSel <= beaten; $('btnChPlay').textContent = open ? 'PLAY' : `BEAT No. ${beaten + 1} FIRST`; $('btnChPlay').style.opacity = open ? '' : '.55';
+}
+
 // ---------------- buttons ----------------
 const tap = (id, fn) => $(id).addEventListener('click', e => { e.stopPropagation(); fn(); });
 tap('btnPlay', startPlay);
@@ -329,18 +395,27 @@ tap('cityPrev', () => switchMenuCity(-1)); tap('cityNext', () => switchMenuCity(
 tap('btnSkins', openSkins);
 tap('btnSkinsBack', () => { AU.sClick(); setScreen('menu'); refreshMenu(); });
 tap('tabCol', () => { skinTab = 'color'; AU.sClick(); renderSkins(); }); tap('tabHat', () => { skinTab = 'hat'; AU.sClick(); renderSkins(); });
+tap('btnGoals', () => openGoals()); tap('btnGoalsBack', () => { AU.sClick(); setScreen('menu'); refreshMenu(); });
+tap('tabCh', () => { AU.sClick(); renderGoals('ch'); }); tap('tabMi', () => { AU.sClick(); renderGoals('mi'); });
+tap('btnChPlay', () => { if (chSel > store.challenges) { AU.sLose(); return; } startRound(CHALLENGES[chSel].city, CHALLENGES[chSel]); });
 tap('btnHome', () => goHome());
-tap('btnSettings', () => { AU.sClick(); G.paused = false; H.show('pause', true); $('pauseTitle').textContent = 'SETTINGS'; $('btnResume').textContent = 'CLOSE'; H.show('btnQuit', false); refreshPause(); });
+tap('btnSettings', () => { AU.sClick(); G.paused = false; H.show('pause', true); $('pauseTitle').textContent = 'SETTINGS'; $('btnResume').textContent = 'CLOSE'; H.show('btnQuit', false); pauseInfo(false); refreshPause(); });
 tap('btnPause', () => { AU.sClick(); $('pauseTitle').textContent = 'PAUSED'; $('btnResume').textContent = 'RESUME'; H.show('btnQuit', true); togglePause(true); });
 tap('btnResume', () => { AU.sClick(); if (G.mode === 'play') togglePause(false); else H.show('pause', false); });
 tap('btnSound', () => { AU.setMuted(!AU.isMuted()); AU.sClick(); refreshPause(); });
 tap('btnQuality', () => { store.quality = store.quality === 'high' ? 'low' : 'high'; applyQuality(); refreshPause(); AU.sClick(); });
 tap('btnQuit', () => { AU.sClick(); G.paused = false; H.show('pause', false); fade(startMenu); });
 tap('btnMenu2', () => { AU.sClick(); fade(startMenu); });
-tap('btnAgain', () => { AU.sClick(); G.menuCity = G.cityIdx; startPlay(); });
+tap('btnAgain', () => {
+  const st = G.stats, ch = st && st.ch;
+  if (!ch) { startRound(G.cityIdx, null); return; }
+  const next = CHALLENGES[CHALLENGES.indexOf(ch) + (st.won ? 1 : 0)];
+  if (next) startRound(next.city, next); else fade(() => { startMenu(); openGoals(); });
+});
 onBack(() => {
   if (!$('pause').classList.contains('hidden')) { if (G.mode === 'play') togglePause(false); else H.show('pause', false); return true; }
   if (G.mode === 'play') { $('pauseTitle').textContent = 'PAUSED'; $('btnResume').textContent = 'RESUME'; H.show('btnQuit', true); togglePause(true); return true; }
+  if (!$('goals').classList.contains('hidden')) { setScreen('menu'); refreshMenu(); return true; }
   if (!$('skins').classList.contains('hidden')) { setScreen('menu'); refreshMenu(); return true; }
   if (G.mode === 'over') { fade(startMenu); return true; }
   return false;
@@ -357,13 +432,15 @@ function applyQuality() {
 
 // ---------------- camera ----------------
 const vb = { x0: 0, x1: 0, z0: 0, z1: 0 };
-let menuYaw = 0;
+let menuYaw = 0, menuShift = 0.1;
+// how far above the mob to aim so that it lands between the tag line and the mode tabs on any screen
+function placeMenuMob() { const a = $('modeTag').getBoundingClientRect().bottom, b = $('modes').getBoundingClientRect().top; if (b > a) menuShift = ((a * 0.35 + b * 0.65) / window.innerHeight - 0.5) * 0.96; }
 function frameNow(snap, dt = 1 / 60) {
   if (G.mode === 'menu') {
     // follow the biggest crowd with a slow orbit
     let big = teams[0]; for (const t of teams) if (t.alive && t.count > big.count) big = t;
     const L = big.leader; menuYaw += dt * 0.06; R.yaw = Math.sin(menuYaw) * 0.5; R.pitch = 46;
-    frameCamera(A.x[L], 0, A.z[L] - R.camD * 0.1, 30        // the mob sits in the gap between the logo and the buttons
+    frameCamera(A.x[L], 0, A.z[L] - R.camD * menuShift, 30        // the mob sits in the gap between the logo and the buttons
       + crowdRadius(big.count) * 2.2, dt, snap);
     return;
   }
@@ -402,7 +479,7 @@ function loop(now) {
     if (dt > 1 / 45) { simStep(dt / 2, true); simStep(dt / 2, true); } else simStep(dt, true);
   }
   if (G.streakT > 0) { G.streakT -= realDt; if (G.streakT <= 0) G.streak = 0; }
-  if (G.mode === 'over' && Q.autoplay) { G.autoRestart -= realDt; if (G.autoRestart <= 0) { G.mode = 'play'; buildRound(true, G.cityIdx); G.countdown = 0; warp(20); H.show('dead', false); frameNow(true); } }
+  if (G.mode === 'over' && Q.autoplay) { G.autoRestart -= realDt; if (G.autoRestart <= 0) { G.mode = 'play'; buildRound(true, G.cityIdx, Q.challenge); G.countdown = 0; warp(20); H.show('dead', false); frameNow(true); } }
   frameNow(false, realDt);
   viewBounds(vb, 2); updateSee();
   updatePeople(vb, U.uTime.value);
@@ -412,7 +489,7 @@ function loop(now) {
     const list = standings(); const P = G.player;
     H.updateBoard(list, P); H.setTime(G.roundT);
     if (P) H.setCount(P.alive ? P.count : 0, P.rank, P.hex);
-    duelHud(P); H.setPowers(P && P.alive ? P : null);
+    duelHud(P); goalHud(); H.setPowers(P && P.alive ? P : null);
   }
   drawOverlay(realDt, { labels: G.mode !== 'boot', powers: G.mode === 'play', safeTop: G.mode === 'menu' ? 40 : 150, safeBot: G.mode === 'menu' ? 260 : 90 });
   renderFrame();
@@ -435,7 +512,7 @@ async function boot() {
   t = performance.now(); setupGrade(bootQuality === 'high'); mark('setup-grade', t);
   t = performance.now(); initOverlay($('ov')); initPeople(R.scene, bootQuality === 'low'); mark('init-people', t);
   t = performance.now(); initFx(R.scene); initLive(R.scene); mark('init-fx', t);
-  window.addEventListener('resize', () => { resize(); resizeOverlay(); if (R.grade) setupGrade(true); });
+  window.addEventListener('resize', () => { resize(); resizeOverlay(); if (G.mode === 'menu') placeMenuMob(); if (R.grade) setupGrade(true); });
   try { await document.fonts.ready; } catch (e) {}
   H.setCoins(store.coins); AU.setMuted(AU.isMuted());
   if (Q.city) { const i = CITIES.findIndex(c => c.id === Q.city); if (i >= 0) { store.city = CITIES[i].id; } }
@@ -443,25 +520,22 @@ async function boot() {
   if (sc === 'play' || sc === 'over') {
     G.menuCity = Math.max(0, CITIES.findIndex(c => c.id === (Q.city || store.city)));
     if (!store.cities.includes(CITIES[G.menuCity].id)) G.menuCity = Q.city ? G.menuCity : 0;
-    G.mode = 'play'; buildRound(true, G.menuCity); G.countdown = 0;
+    if (Q.challenge) G.menuCity = Q.challenge.city;
+    const auto = Q.autoplay; if (sc === 'over') Q.autoplay = true;       // results preview: a bot plays and nothing is saved
+    G.mode = 'play'; buildRound(true, G.menuCity, Q.challenge); G.countdown = 0;
     setScreen('hud'); H.show('hud', true); H.setKills(0);
     hintShown = false; H.show('hint', false);
     const w = Q.warp || (sc === "over" ? 70 : Q.autoplay ? 20 : 0);
     if (w) warp(Math.min(w, ROUND_TIME - 1));
-    if (sc === 'over') {
-      if (!G.player.alive) G.player.alive = true;
-      G.roundT = 0; G.mode = 'play'; endRoundPreview();
-    }
+    if (sc === 'over') { endRoundPreview(); Q.autoplay = auto; }
   } else startMenu();
   frameNow(true);
   requestAnimationFrame(t => { last = t; loop(t); });
 }
-// results preview for ?scene=over (does not touch persistence)
 function endRoundPreview() {
-  G.mode = 'over';
-  const list = standings(); const P = G.player; G.sorted = list;
-  const rank = P.rank; const stars = rank === 1 ? 3 : rank <= 3 ? 2 : rank <= 5 ? 1 : 0;
-  G.stats = { rank, stars, coins: Math.floor(P.maxCount / 6) + [80, 50, 35, 20, 12, 8, 5, 3, 2, 1][rank - 1] + P.kills * 15, crowd: P.count, max: P.maxCount, rec: P.recruits, kills: P.kills, died: false };
+  if (!RD.result) RD.result = { win: G.player.alive && standings()[0] === G.player, died: !G.player.alive };
+  G.mode = 'play'; endRound(false, RD.result.died);
+  G.stats.missions = applyMissions(readMissions(null), { recruit: G.stats.rec, ko: G.stats.kills, power: G.player.powers });
   showResults();
 }
 boot();
