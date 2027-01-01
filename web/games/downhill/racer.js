@@ -460,7 +460,7 @@ export class Racer {
   /** rivals between the lens and the player turn see-through */
   setFade(o) {
     if (this.fade === o) return; this.fade = o;
-    this.rider.setSeen(o < 1 ? 0.35 : 1); for (const m of this.bike.mats) { m.opacity = o; const t = o < 1; if (m.transparent !== t) { m.transparent = t; m.needsUpdate = true; } }
+    this.rider.setSeen(o < 1 ? 0.24 : 1); for (const m of this.bike.mats) { m.opacity = o; const t = o < 1; if (m.transparent !== t) { m.transparent = t; m.needsUpdate = true; } }
   }
   dispose(scene) {
     if (!this.bike) return; this.arm?.removeFromParent(); this.arm = null; scene.remove(this.bikeRoot); scene.remove(this.riderRoot); this.rider.setSeen(1); this.rider.mesh.removeFromParent();   // riders are kept for the next race
