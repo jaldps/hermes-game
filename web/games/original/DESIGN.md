@@ -57,13 +57,24 @@ Why C wins:
 
 Orientation: **landscape** (side-scrolling flight; lots of horizon for layered depth).
 
+### Rules that must stay true
+- What is drawn is what collides: no render-only offsets on birds. Solid rocks are dark with a lit rim;
+  anything pale and misty (arch legs, roost trees) is a farther plane and never collides.
+- Each sky has one rule of its own, shown early in the leg: warm air (I), echoes (II), lightning and squalls (III),
+  mill wash (IV), dark opened by light (V). Lessons are told once (`store.js` `told`, `seenBolt`).
+- Twin rings are the reason to split: both must be crossed within 0.75 s.
+- The journey ends at the Great Tree with the birds alive. Every other sky ends at a way-tree whose lanterns show
+  the stars earned there.
+
 ### Systems
 - World units: screen height = 100. Camera scrolls at 30 -> 48 u/s. Leg = 2000 u (~55 s); 5 legs ≈ 4.5 min.
 - Rendering: Canvas2D, about 10 parallax layers generated procedurally per biome with crossfades.
   Per-layer mist gradients, a sun-side rim light on gameplay silhouettes (clip and offset fill), a
   low-res glow buffer composited additively (fake bloom), a low-res foreground layer upscaled (fake
   DOF), film grain, vignette, weather particles.
-- Score = distance + motes x 10 x combo multiplier + bonuses. Stars from leg reached and flock saved.
+- Score = distance + motes x 10 x combo multiplier + bonuses. Sky stars from birds that cross (1/20/36), flight stars
+  from skies flown (1/3) and 20 birds brought home. Sky stars unlock ribbons (5/10/15).
 - Progression: legs unlock as you reach them (start from any unlocked leg); four flock species unlock
-  with lifetime light (Starlings, Swallows, Paper Cranes, Lantern Moths).
+  with lifetime light (0/1,000/5,000/16,000; `owned` keeps what older saves had) and fly differently (`TRAITS`).
+- Modes: Journey, Today's sky (seed = local date, always from I) and Zen (no dangers, no score, no light).
 - Settings: sound, music, haptics, quality.

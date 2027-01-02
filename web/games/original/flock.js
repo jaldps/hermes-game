@@ -1,7 +1,7 @@
 // The murmuration: formation-spring boids with curl-noise swirl, separation, obstacle squeeze,
 // two-group split, a ribboned lead bird, and hawks that hunt stragglers.
 import { noise2, clamp, lerp, hash1 } from './util.js';
-import { sdf, HIT, boltAt, WATER_Y, isWaterAt } from './level.js';
+import { sdf, HIT, boltAt, isWaterAt, airAt } from './level.js';
 
 export const F = {
   birds: [], anchors: [mkAnchor(), mkAnchor()], targets: [{ x: 70, y: 45 }, { x: 70, y: 45 }],
@@ -9,12 +9,25 @@ export const F = {
   invuln: false, maxAlive: 0, lost: 0,
 };
 function mkAnchor() { return { x: 70, y: 45, vx: 0, vy: 0 }; }
-const RIB = 34;
+const RIB = 34, MAX_BIRDS = 120;
+// How open the formation flies. What is drawn is exactly what is simulated.
+const SEP = 2.4;
+// The four species fly differently. K, C: how fast the flock answers the finger; bk: how fast each bird follows;
+// open: looseness; reach: distance from which lights drift in; shield: bumps each bird survives; start: birds more or fewer.
+export const TRAITS = [
+  { K: 46, C: 12.5, bk: 1, open: 1.25, reach: 0, shield: 0, start: 0 },
+  { K: 84, C: 16.5, bk: 1.4, open: 1.02, reach: 0, shield: 0, start: -4 },
+  { K: 34, C: 11, bk: 0.9, open: 1.4, reach: 0, shield: 1, start: -8 },
+  { K: 44, C: 12.5, bk: 1, open: 1.25, reach: 17, shield: 0, start: -4 },
+];
+let TR = TRAITS[0];
+export function setTraits(i) { TR = TRAITS[i] || TRAITS[0]; F.tr = TR; }
+export const TIGHT = 7.2; // neighbour radius: birds this close count as "together" for hawks
 
 function newBird(x, y, rng) {
   const a = rng() * 6.283, r = Math.sqrt(rng());
   return { x, y, vx: 0, vy: 0, ox: Math.cos(a) * r, oy: Math.sin(a) * r, g: 0, alive: true, die: 0, ph: rng() * 6.28,
-    fs: 13 + rng() * 6, k: 2.6 + rng() * 2.2, sz: 0.85 + rng() * 0.3, nb: 0, isLead: false, rot: 0, spin: 0, glide: 0, sx: 0, sy: 0 };
+    fs: 13 + rng() * 6, k: 2.6 + rng() * 2.2, sz: 0.85 + rng() * 0.3, nb: 0, isLead: false, rot: 0, spin: 0, glide: 0, sx: 0, sy: 0, safe: 0, cause: '', perch: -1, landed: false, rd: 0, shield: TR.shield };
 }
 
 export function resetFlock(n, camX, rng) {
@@ -32,15 +45,18 @@ function setLead(b) {
   F.lead = b;
 }
 export function addBirds(n, x, y, rng, camSpeed) {
-  for (let i = 0; i < n; i++) { const b = newBird(x, y, rng); b.x = x + (rng() - 0.5) * 3; b.y = y - rng() * 2; b.vx = camSpeed * 0.6; b.vy = -12 - rng() * 10; b.k = 1.5; b.g = F.split ? nearestGroup(b) : 0; F.birds.push(b); }
+  n = Math.min(n, MAX_BIRDS - F.alive);
+  for (let i = 0; i < n; i++) { const b = newBird(x, y, rng); b.x = x + (rng() - 0.5) * 3; b.y = y - rng() * 2; b.vx = camSpeed * 0.6; b.vy = -12 - rng() * 10; b.k = 1.5; b.safe = 1.4; b.g = F.split ? nearestGroup(b) : 0; F.birds.push(b); }
 }
 function nearestGroup(b) {
   const A = F.anchors; return (Math.hypot(b.y - A[0].y, 0) < Math.hypot(b.y - A[1].y, 0)) ? 0 : 1;
 }
-export function startSplit() {
+// dir: where the second finger landed (-1 above, 1 below). The flock parts at once, upper half and lower half.
+export function startSplit(dir = 1) {
   if (F.split) return; F.split = true; F.locked = false;
-  const A0 = F.anchors[0], A1 = F.anchors[1]; A1.x = A0.x; A1.y = A0.y; A1.vx = A0.vx; A1.vy = A0.vy;
-  F.targets[1].x = F.targets[0].x; F.targets[1].y = F.targets[0].y;
+  const A0 = F.anchors[0], A1 = F.anchors[1], T0 = F.targets[0], T1 = F.targets[1], off = F.radius * 0.95 + 4;
+  A1.x = A0.x; A1.y = A0.y; A1.vx = A0.vx; A1.vy = A0.vy; T1.x = T0.x;
+  const mid = clamp(T0.y, 6 + off, 92 - off); T1.y = mid + off * dir; T0.y = mid - off * dir;
 }
 export function endSplit(keep = 0) {
   if (!F.split) return; F.split = false;
@@ -55,8 +71,9 @@ export function updateFlock(dt, t, camX, speed, W, cb) {
   for (let g = 0; g < 2; g++) {
     const T = F.targets[g], a = A[g];
     T.x = clamp(T.x, 18, W * 0.62); T.y = clamp(T.y, 6, 92);
-    const K = 46, C = 12.5;
-    a.vx += ((T.x - a.x) * K - a.vx * C) * dt; a.vy += ((T.y - a.y) * K - a.vy * C) * dt;
+    const K = TR.K, C = TR.C, w = airAt(camX + a.x, a.y);
+    a.vx += ((T.x + w.x - a.x) * K - a.vx * C) * dt; a.vy += ((T.y + w.y - a.y) * K - a.vy * C) * dt;
+    if (a.y > 94) { a.y = 94; a.vy = 0; }
     a.x += a.vx * dt; a.y += a.vy * dt;
   }
   // group assignment during a fresh split
@@ -79,10 +96,10 @@ export function updateFlock(dt, t, camX, speed, W, cb) {
     const a = B[i]; if (!a.alive) continue;
     for (let j = i + 1; j < B.length; j++) {
       const b = B[j]; if (!b.alive) continue;
-      const dx = a.x - b.x, dy = a.y - b.y; if (dx > 6 || dx < -6) continue;
+      const dx = a.x - b.x, dy = a.y - b.y; if (dx > TIGHT || dx < -TIGHT) continue;
       const d2 = dx * dx + dy * dy;
-      if (d2 < 36) { a.nb++; b.nb++;
-        if (d2 < 3.6 && d2 > 1e-4) { const d = Math.sqrt(d2), f = (1.9 - d) / d * 22; a.sx += dx * f; a.sy += dy * f; b.sx -= dx * f; b.sy -= dy * f; }
+      if (d2 < TIGHT * TIGHT) { a.nb++; b.nb++;
+        if (d2 < SEP * SEP && d2 > 1e-4) { const d = Math.sqrt(d2), f = (SEP - d) / d * 22; a.sx += dx * f; a.sy += dy * f; b.sx -= dx * f; b.sy -= dy * f; }
       }
     }
   }
@@ -98,9 +115,10 @@ export function updateFlock(dt, t, camX, speed, W, cb) {
     let ox = (b.ox - mx * 0.9 + nxo), oy = (b.oy - my * 0.9 + nyo);
     if (b.isLead) { ox = b.ox; oy = b.oy; }
     // stretch along motion (stream), squash across
-    const tx = camX + a.x + ox * R * 1.3 - a.vx * 0.07 * (1 + b.ox) , ty = a.y + oy * R * 0.82 - a.vy * 0.05 * (1 + b.ox * 0.5);
-    let ax = (tx - b.x) * b.k * 3.2 - (b.vx - speed - a.vx) * 2.4 + b.sx;
-    let ay = (ty - b.y) * b.k * 3.2 - (b.vy - a.vy) * 2.4 + b.sy;
+    const tx = camX + a.x + ox * R * 1.3 * TR.open - a.vx * 0.07 * (1 + b.ox) , ty = a.y + oy * R * 0.82 * TR.open - a.vy * 0.05 * (1 + b.ox * 0.5);
+    const bk = b.k * 3.2 * TR.bk;
+    let ax = (tx - b.x) * bk - (b.vx - speed - a.vx) * 2.4 + b.sx;
+    let ay = (ty - b.y) * bk - (b.vy - a.vy) * 2.4 + b.sy;
     if (b.k < 2.6) b.k += dt * 0.8; // newly recruited birds ease in
     // obstacle squeeze: sample slightly ahead
     const d = sdf(b.x + b.vx * 0.1, b.y + b.vy * 0.1, 8);
@@ -116,10 +134,12 @@ export function updateFlock(dt, t, camX, speed, W, cb) {
     b.ph += dt * b.fs * (1 + Math.max(0, climb) * 0.6) * (1 - b.glide * 0.85);
     cx += b.x; cy += b.y;
     // collisions
-    if (!F.invuln) {
+    if (b.safe > 0) b.safe -= dt; // a bird that has just taken off cannot be hurt yet
+    if (!F.invuln && b.safe <= 0) {
       const dd = sdf(b.x, b.y, 2);
       const bolt = boltAt(b.x, b.y);
-      if (dd < -0.15 || bolt) kill(b, bolt ? 'bolt' : (HIT.o ? HIT.o.kind : (isWaterAt(b.x) ? 'water' : 'ground')), cb);
+      if (dd < -0.15 && !bolt && b.shield > 0) { b.shield--; b.safe = 0.8; b.vx += HIT.nx * 26; b.vy += HIT.ny * 26; cb && cb.onGraze && cb.onGraze(b); }
+      else if (dd < -0.15 || bolt) kill(b, bolt ? 'bolt' : (HIT.o ? HIT.o.kind : (isWaterAt(b.x) ? 'water' : 'ground')), cb);
     } else {
       const dd = sdf(b.x, b.y, 2); if (dd < 0.3) { b.x += HIT.nx * (0.3 - dd); b.y += HIT.ny * (0.3 - dd); }
     }
@@ -127,21 +147,50 @@ export function updateFlock(dt, t, camX, speed, W, cb) {
   if (n) { F.cx = cx / n; F.cy = cy / n; }
   // remove long-dead birds
   for (let i = B.length - 1; i >= 0; i--) if (!B[i].alive && B[i].die > 2.5) B.splice(i, 1);
-  // ribbon follows the lead bird
-  const L = F.lead;
-  if (L) {
-    const R = F.ribbon; R[0].x = L.x - 0.9; R[0].y = L.y + 0.1;
-    for (let i = 1; i < R.length; i++) {
-      const p = R[i], q = R[i - 1]; p.y += Math.sin(t * 5 + i * 0.45) * 0.05; p.y += 3 * dt; // slight droop
-      const dx = p.x - q.x, dy = p.y - q.y, l = Math.hypot(dx, dy) || 1, seg = 0.78;
-      p.x = q.x + dx / l * seg; p.y = q.y + dy / l * seg;
-    }
+  ribbonTick(dt, t);
+}
+function ribbonTick(dt, t) { // the ribbon follows the lead bird, and hangs when it has landed
+  const L = F.lead; if (!L) return;
+  const R = F.ribbon; R[0].x = L.x - 0.9; R[0].y = L.y + 0.1;
+  for (let i = 1; i < R.length; i++) {
+    const p = R[i], q = R[i - 1]; p.y += Math.sin(t * 5 + i * 0.45) * 0.05; p.y += (L.landed ? 16 : 3) * dt; // slight droop
+    const dx = p.x - q.x, dy = p.y - q.y, l = Math.hypot(dx, dy) || 1, seg = 0.78;
+    p.x = q.x + dx / l * seg; p.y = q.y + dy / l * seg;
   }
 }
 
+// ---------------- arrival: the flock swirls around the Great Tree and settles, bird by bird ----------------
+export function beginRoost() {
+  let i = 0; endSplit(0);
+  const order = F.birds.filter(b => b.alive).sort((a, b) => a.ox - b.ox);
+  for (const b of order) { b.perch = i; b.landed = false; b.rd = b.isLead ? 2.2 : 2.6 + i * Math.min(0.11, 4 / order.length); i++; }
+}
+// (tx, ty) = heart of the crown; perch(i, out) gives the landing spot
+export function updateRoost(dt, t, tx, ty, perch, cb) {
+  let n = 0, cx = 0, cy = 0;
+  for (const b of F.birds) {
+    if (!b.alive) { b.die += dt; b.vy += 60 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.rot += b.spin * dt; continue; }
+    n++; cx += b.x; cy += b.y;
+    if (b.landed) continue;
+    b.rd -= dt;
+    let gx, gy, k, damp;
+    if (b.rd > 0) { // one wide, tilted turn around the crown
+      const a = t * 1.5 + b.ox * 0.9 + Math.sin(b.ph * 0.05 + b.fs) * 0.25, r = 27 + b.oy * 13; gx = tx + Math.cos(a) * r * 1.25; gy = ty + Math.sin(a) * r * 0.5 + b.oy * 9 + Math.sin(t * 2 + b.fs) * 2; k = 7; damp = 3.2;
+    } else { perch(b.perch, _pp); gx = _pp.x; gy = _pp.y; k = 16; damp = 6.5; }
+    b.vx += ((gx - b.x) * k - b.vx * damp) * dt; b.vy += ((gy - b.y) * k - b.vy * damp) * dt;
+    const sp = Math.hypot(b.vx, b.vy); if (sp > 62) { b.vx *= 62 / sp; b.vy *= 62 / sp; }
+    b.x += b.vx * dt; b.y += b.vy * dt; b.glide = lerp(b.glide, 0, dt * 4); b.ph += dt * b.fs * 1.1;
+    if (b.rd <= 0 && Math.abs(gx - b.x) < 0.5 && Math.abs(gy - b.y) < 0.5) { b.x = gx; b.y = gy; b.vx = b.vy = 0; b.landed = true; cb.onLand(b); }
+  }
+  F.alive = n; if (n) { F.cx = cx / n; F.cy = cy / n; }
+  ribbonTick(dt, t);
+}
+const _pp = { x: 0, y: 0 };
+export function endRoost(speed) { for (const b of F.birds) { b.landed = false; b.perch = -1; b.safe = 2.2; b.k = 1.4; b.vx = speed * 0.5; b.vy = -14; } }
+
 export function kill(b, cause, cb) {
   if (!b.alive) return;
-  b.alive = false; b.die = 0; b.spin = (Math.random() - 0.5) * 18; b.vy = Math.min(b.vy, 0) - 8; b.vx *= 0.5;
+  b.alive = false; b.die = 0; b.cause = cause; b.spin = (Math.random() - 0.5) * 18; b.vy = Math.min(b.vy, 0) - 8; b.vx *= 0.5;
   F.lost++;
   if (b.isLead) {
     b.isLead = false;
