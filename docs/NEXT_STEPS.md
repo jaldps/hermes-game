@@ -99,3 +99,10 @@ Also from the builder's own list: the dotted look on faded buildings up close, b
 - Test on a real mid-range Android phone: 60 fps target, orientation switching, audio unlock on first touch,
   pause/resume, back button in every screen.
 - Rebuild `dist/ClearplayArcade.apk`.
+
+## Signing updates
+
+Since version 1.3 the app has a fixed signing key that lives only on the owner's computer (`~/.clearplay-arcade`, never in this public
+repository). Certificate SHA-256 starts with `a3e352e9`. Builds made elsewhere carry a debug key and cannot update an app signed with the
+fixed one. To release: raise `versionCode` in `android/app/build.gradle` and the version at the bottom of `web/index.html`, build, push,
+then on the owner's computer download `dist/ClearplayArcade.apk`, sign it with `apksigner` (v2 and v3 schemes) and check the certificate.
