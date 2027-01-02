@@ -290,7 +290,7 @@ function endRound(fx, died) {
   H.show('duel', false);
   if (Q.autoplay) { G.autoRestart = 3.5; H.show('dead', false); return; }
   // records, one per mode; challenges keep their own progress
-  if (first) store.challenges = idx + 1;
+  if (first) { store.challenges = idx + 1; store.chMiss = 0; } else if (ch && !won && idx === store.challenges) store.chMiss = Math.min(3, store.chMiss + 1);
   if (!ch && mode === 'classic' && P.maxCount > store.best) { G.stats.record = store.best > 0; store.best = P.maxCount; }
   if (!ch && mode === 'last' && won) store.bestLast += 1;
   if (!ch && mode === 'trial' && won && (!store.bestTrial || RD.t < store.bestTrial)) { G.stats.record = store.bestTrial > 0; store.bestTrial = Math.round(RD.t * 10) / 10; }
@@ -375,6 +375,8 @@ function pickSkin(id) {
 
 // ---------------- goals ----------------
 let chSel = 0;
+/** last challenge that can be played: after three misses the next one opens too, so a hard one never blocks the way */
+const reach = () => store.challenges + (store.chMiss >= 3 ? 1 : 0);
 function openGoals(tab = 'ch') { AU.sClick(); chSel = Math.min(store.challenges, CHALLENGES.length - 1); renderGoals(tab); setScreen('goals'); }
 function renderGoals(tab) {
   H.setCoins(store.coins); $('tabCh').classList.toggle('on', tab === 'ch'); $('tabMi').classList.toggle('on', tab === 'mi'); H.show('chPane', tab === 'ch'); H.show('miPane', tab === 'mi');
@@ -383,11 +385,11 @@ function renderGoals(tab) {
     return;
   }
   const beaten = store.challenges;
-  $('chGrid').innerHTML = CHALLENGES.map((c, i) => `<button data-i="${i}" class="${i < beaten ? 'done' : i === beaten ? 'now' : ''}${i === chSel ? ' sel' : ''}">${i < beaten ? svg('check') : i > beaten ? svg('lock') : i + 1}</button>`).join('');
+  $('chGrid').innerHTML = CHALLENGES.map((c, i) => `<button data-i="${i}" class="${i < beaten ? 'done' : i <= reach() ? 'now' : ''}${i === chSel ? ' sel' : ''}">${i < beaten ? svg('check') : i > reach() ? svg('lock') : i + 1}</button>`).join('');
   for (const b of $('chGrid').children) b.onclick = () => { AU.sClick(); chSel = +b.dataset.i; renderGoals('ch'); };
   const c = CHALLENGES[chSel];
   $('chCard').innerHTML = `<div class="n"><span>${chSel + 1}. ${c.name}</span><em><span class="coin"></span>${chSel < beaten ? 15 : c.reward}</em></div><div class="g">${goalText(c)}</div><div class="c">${CITIES[c.city].name}${c.start ? ` · you start with ${c.start}` : ''}</div>`;
-  const open = chSel <= beaten; $('btnChPlay').textContent = open ? 'PLAY' : `BEAT No. ${beaten + 1} FIRST`; $('btnChPlay').style.opacity = open ? '' : '.55';
+  const open = chSel <= reach(); $('btnChPlay').textContent = open ? 'PLAY' : `BEAT No. ${beaten + 1} FIRST`; $('btnChPlay').style.opacity = open ? '' : '.55';
 }
 
 // ---------------- buttons ----------------
@@ -399,7 +401,7 @@ tap('btnSkinsBack', () => { AU.sClick(); setScreen('menu'); refreshMenu(); });
 tap('tabCol', () => { skinTab = 'color'; AU.sClick(); renderSkins(); }); tap('tabHat', () => { skinTab = 'hat'; AU.sClick(); renderSkins(); });
 tap('btnGoals', () => openGoals()); tap('btnGoalsBack', () => { AU.sClick(); setScreen('menu'); refreshMenu(); });
 tap('tabCh', () => { AU.sClick(); renderGoals('ch'); }); tap('tabMi', () => { AU.sClick(); renderGoals('mi'); });
-tap('btnChPlay', () => { if (chSel > store.challenges) { AU.sLose(); return; } startRound(CHALLENGES[chSel].city, CHALLENGES[chSel]); });
+tap('btnChPlay', () => { if (chSel > reach()) { AU.sLose(); return; } startRound(CHALLENGES[chSel].city, CHALLENGES[chSel]); });
 tap('btnHome', () => goHome());
 tap('btnSettings', () => { AU.sClick(); G.paused = false; H.show('pause', true); $('pauseTitle').textContent = 'SETTINGS'; $('btnResume').textContent = 'CLOSE'; H.show('btnQuit', false); pauseInfo(false); refreshPause(); });
 tap('btnPause', () => { AU.sClick(); $('pauseTitle').textContent = 'PAUSED'; $('btnResume').textContent = 'RESUME'; H.show('btnQuit', true); togglePause(true); });

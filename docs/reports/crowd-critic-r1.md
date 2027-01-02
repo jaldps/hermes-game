@@ -198,3 +198,9 @@ Simulados con el jugador ordenado, de 4 a 8 intentos cada uno: la mayoría se su
 ### Sin comprobar
 
 Fluidez y temperatura en un móvil real, los sonidos nuevos de oído, una ronda entera jugada por una persona y la dificultad real de los retos.
+
+### Ajustes tras la revisión de la sesión principal
+
+- Sunset Harbor era un salto demasiado brusco. Con rivales algo más lentos y menos cazadores, el jugador casual simulado gana 4 de 24 rondas (antes 1 de 16) y el aplicado 6 de 12 (antes 7 de 16). Muestras pequeñas.
+- Blossom Hills también se suavizó un poco; no se volvió a medir.
+- Retos: tras tres intentos fallidos en el siguiente reto se abre también el que viene después, para que uno difícil no bloquee el resto.

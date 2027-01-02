@@ -99,8 +99,8 @@ export const CITIES = [
   },
   {
     id: 'sunset', name: 'Sunset Harbor', price: 600, rule: 'canals', ruleTxt: 'Canals: fight for the bridges',
-    blocks: { park: 4, plaza: 6, deck: 4, lot: 9, hill: 0 }, tall: 0.7, bots: 8, roles: ['gatherer', 'hunter', 'opportunist', 'gatherer', 'hunter', 'opportunist', 'gatherer', 'opportunist'],
-    prof: { react: 0.6, aware: 10, focus: 0.45, speed: 0.89, hunt: 0.6, grace: 25 },
+    blocks: { park: 4, plaza: 6, deck: 4, lot: 9, hill: 0 }, tall: 0.7, bots: 8, roles: ['gatherer', 'hunter', 'gatherer', 'opportunist', 'gatherer', 'gatherer', 'opportunist', 'gatherer'],
+    prof: { react: 0.7, aware: 8.5, focus: 0.3, speed: 0.84, hunt: 0.42, grace: 30 },
     sky: ['#ff9f7a', '#ffe1b8'], fog: '#ffd6b8', sun: '#ffc48a', sunI: 3.9, hemiSky: '#ffd8c0', hemiGround: '#9a7aa0', hemiI: 1.0, exposure: 1.02,
     sunDir: [-0.75, 0.42, 0.25],
     road: [0.62, 0.6, 0.66], walk: [0.95, 0.88, 0.8], walk2: [0.9, 0.82, 0.76], grass: [0.52, 0.72, 0.32], grass2: [0.7, 0.8, 0.36],
@@ -113,7 +113,7 @@ export const CITIES = [
   {
     id: 'blossom', roofs: ['#e07f9d', '#7f97cf', '#d9806a', '#9a83c9', '#5fa8a0'], name: 'Blossom Hills', price: 1400, rule: 'hills', ruleTxt: 'High ground wins fights',
     blocks: { park: 6, plaza: 3, deck: 0, lot: 2, hill: 15 }, tall: 0.55, bots: 9, roles: ['hunter', 'gatherer', 'opportunist', 'hunter', 'gatherer', 'opportunist', 'hunter', 'opportunist', 'gatherer'],
-    prof: { react: 0.45, aware: 13, focus: 0.55, speed: 0.92, hunt: 0.9, grace: 18 },
+    prof: { react: 0.5, aware: 12, focus: 0.5, speed: 0.9, hunt: 0.75, grace: 22 },
     sky: ['#b8c8ff', '#fbefff'], fog: '#efe4fa', sun: '#fff4f0', sunI: 3.4, hemiSky: '#efe2ff', hemiGround: '#c0b0b8', hemiI: 1.2, exposure: 1.0,
     sunDir: [0.45, 0.8, 0.42],
     road: [0.7, 0.68, 0.76], walk: [0.96, 0.93, 0.95], walk2: [0.9, 0.86, 0.92], grass: [0.5, 0.8, 0.5], grass2: [0.66, 0.88, 0.55],
