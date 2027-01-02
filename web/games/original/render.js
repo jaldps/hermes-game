@@ -5,6 +5,7 @@ import { drawSky, drawClouds, drawLayer, drawHaze } from './backdrop.js';
 import { glowPush, glowFlush, glowClear } from './glow.js';
 import { LV, floorY, WATER_Y, isWaterAt, BOLT_TELE, BOLT_SHOW, BOLT_LIVE, BOLT_HW } from './level.js';
 import { F, HAWKS } from './flock.js';
+import { drawTree } from './trees.js';
 import { drawFx, drawWeather, LANT } from './fx.js';
 
 let cv, c, fgCv, fgC, vigCv, grainPat, grainCv;
@@ -58,10 +59,14 @@ export function drawFrame(P, G) {
   // ---- gameplay layer (with screen shake) ----
   c.setTransform(1, 0, 0, 1, V.shakeX * s, V.shakeY * s);
   const camX = V.camX;
+  for (const o of LV.trees) drawTree(c, V, P, o, camX);
   for (const o of LV.obs) drawObstacle(o, P, camX);
   drawFloor(P, camX);
   drawBolts(P, camX, 0);
+  drawAir(P, camX);
   drawStrays(P, camX);
+  if (P.moon > 0.02) drawDark(P, camX, G);
+  drawRings(P, camX);
   drawMotes(P, camX);
   drawTouchRings(P, G);
   drawRibbon(P, camX);
@@ -339,16 +344,84 @@ function drawMast(b, P, x, ch) {
 // ---------- motes, strays ----------
 function drawMotes(P, camX) {
   const s = V.s, t = V.t;
+  let asleep = false;
   c.fillStyle = '#fffdf2';
   c.beginPath();
   for (const m of LV.motes) {
     if (!m.alive) continue;
     const x = m.x - camX; if (x < -5 || x > V.W + 5) continue;
+    if (m.echo && !m.echo.awake) { asleep = true; continue; }
     const y = m.y + Math.sin(t * 2 + m.ph) * 0.6, pu = 0.8 + 0.2 * Math.sin(t * 5 + m.ph);
-    glowPush(x, y, 1.7 * pu, 0.95);
-    const r = 0.42 * s * pu; c.moveTo(x * s + r, y * s); c.arc(x * s, y * s, r, 0, 6.283);
+    glowPush(x, y, (m.echo ? 2.5 : 1.7) * pu, 0.95);
+    const r = (m.echo ? 0.62 : 0.42) * s * pu; c.moveTo(x * s + r, y * s); c.arc(x * s, y * s, r, 0, 6.283);
   }
   c.fill();
+  if (!asleep) return; // echoes not answered yet: empty rings
+  c.strokeStyle = css(P.mote, 0.6); c.lineWidth = Math.max(1, 0.2 * s); c.beginPath();
+  for (const m of LV.motes) if (m.alive && m.echo && !m.echo.awake) { const x = (m.x - camX) * s, y = m.y * s, r = (0.95 + 0.12 * Math.sin(t * 3 + m.ph)) * s; c.moveTo(x + r, y); c.arc(x, y, r, 0, 6.283); }
+  c.stroke();
+}
+// Moving air, drawn as streaks that travel with it: rising over the dunes, sideways in a squall, curling behind a mill.
+function streak(x0, y0, x1, y1, bend, k, w) { // one tapered stroke, k = life 0..1
+  const s = V.s, mx = (x0 + x1) / 2 + bend * (y1 - y0) * 0.5, my = (y0 + y1) / 2 - bend * (x1 - x0) * 0.5;
+  let nx = -(y1 - y0), ny = x1 - x0; const l = Math.hypot(nx, ny) || 1, h = w * Math.sin(k * Math.PI); nx = nx / l * h; ny = ny / l * h;
+  c.moveTo(x0 * s, y0 * s); c.quadraticCurveTo((mx + nx) * s, (my + ny) * s, x1 * s, y1 * s); c.quadraticCurveTo((mx - nx) * s, (my - ny) * s, x0 * s, y0 * s);
+}
+function drawAir(P, camX) {
+  const t = V.t;
+  for (const a of LV.air) {
+    const x0 = a.x0 - camX, x1 = a.x1 - camX; if (x1 < 0 || x0 > V.W) continue;
+    if (a.kind === 'thermal') {
+      const g = c.createLinearGradient(x0 * V.s, 0, x1 * V.s, 0);
+      g.addColorStop(0, css(P.sun, 0)); g.addColorStop(0.5, css(P.sun, 0.17)); g.addColorStop(1, css(P.sun, 0)); c.fillStyle = g; c.fillRect(x0 * V.s, 0, (x1 - x0) * V.s, V.h);
+    }
+    c.fillStyle = css(a.kind === 'gust' ? P.cap : P.sun, a.kind === 'gust' ? 0.5 : 0.55); c.beginPath();
+    const n = a.kind === 'gust' ? 26 : a.kind === 'thermal' ? 12 : 11;
+    for (let i = 0; i < n; i++) {
+      const r0 = hash1(i, a.seed), r1 = hash1(i, a.seed + 1), k = (t * (a.kind === 'gust' ? 0.9 : 0.5) * (0.8 + r1 * 0.5) + r0) % 1;
+      if (a.kind === 'thermal') { const x = x0 + 4 + r1 * (x1 - x0 - 8) + Math.sin(t * 0.9 + i) * 1.2, y = 88 - k * 84; streak(x, y, x + Math.sin(i + t) * 2, y - 13, (i % 2 ? 0.3 : -0.3), k, 0.42); }
+      else if (a.kind === 'gust') { const x = x0 + r1 * (x1 - x0) + a.dir * k * 40 - a.dir * 20, y = 8 + hash1(i, a.seed + 2) * 78, e = clamp((x - x0) / 14, 0, 1) * clamp((x1 - x) / 14, 0, 1); streak(x, y, x + a.dir * 19 * e, y + Math.sin(i) * 2, 0.08, k, 0.34 * e); }
+      else { const x = x0 + 3 + r1 * (x1 - x0 - 8), y = a.cy + (r0 - 0.5) * a.r * 1.4 + a.dir * (k - 0.5) * 20; streak(x, y, x + 2.5, y + a.dir * 9, 0.35 * a.dir, k, 0.4); }
+    }
+    c.fill();
+  }
+}
+// Linked rings: hoops of light, a thread between them. They brighten as they are crossed.
+function drawRings(P, camX) {
+  const s = V.s, t = V.t;
+  for (const r of LV.rings) {
+    const x = r.x - camX; if (x < -12 || x > V.W + 12 || r.done === 2) continue;
+    const X = x * s, lit = r.done === 1;
+    c.lineCap = 'round';
+    c.strokeStyle = css(P.mote, lit ? 0.5 : 0.28); c.lineWidth = Math.max(1, 0.2 * s); c.beginPath();
+    for (let y = r.ys[0] + r.r + 1; y < r.ys[1] - r.r; y += 2.6) { const q = (y + t * 5) % 2.6, yy = y - q + 2.6, w = Math.sin(yy * 0.2 + t) * 0.6; c.moveTo((x + w) * s, yy * s); c.lineTo((x + w) * s, (yy + 1) * s); }
+    c.stroke();
+    for (let k = 0; k < 2; k++) {
+      const y = r.ys[k], on = lit || r.got[k], pu = 1 + 0.04 * Math.sin(t * 4 + k * 3), ry = r.r * pu * s, rx = ry * 0.34;
+      c.strokeStyle = css(P.near, 0.55); c.lineWidth = 1.5 * s; c.beginPath(); c.ellipse(X, y * s, rx, ry, 0, 0, 6.283); c.stroke();
+      c.strokeStyle = on ? '#fffdf2' : css(P.mote, 0.95); c.lineWidth = (on ? 1.05 : 0.8) * s; c.beginPath(); c.ellipse(X, y * s, rx, ry, 0, 0, 6.283); c.stroke();
+      for (let i = 0; i < 8; i++) { const a = i * 0.7854 + t * 0.9 * (k ? -1 : 1); glowPush(x + Math.cos(a) * rx / s, y + Math.sin(a) * ry / s, on ? 2.3 : 1.35, on ? 0.9 : 0.6); }
+    }
+  }
+}
+// Night on the peaks: the dark closes in, and every light (caught or not) opens it again.
+let dkCv = null, dkC = null, holeSpr = null;
+function hole(x, y, r, a) { const k = dkCv.height / 100, R = r * k; dkC.globalAlpha = a; dkC.drawImage(holeSpr, x * k - R, y * k - R, R * 2, R * 2); }
+function drawDark(P, camX, G) {
+  if (!dkCv) {
+    dkCv = document.createElement('canvas'); dkC = dkCv.getContext('2d');
+    holeSpr = document.createElement('canvas'); holeSpr.width = holeSpr.height = 64; const g = holeSpr.getContext('2d'), rg = g.createRadialGradient(32, 32, 4, 32, 32, 32);
+    rg.addColorStop(0, '#000'); rg.addColorStop(0.45, 'rgba(0,0,0,.85)'); rg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = rg; g.fillRect(0, 0, 64, 64);
+  }
+  const dw = Math.max(2, V.w >> 3), dh = Math.max(2, V.h >> 3); if (dkCv.width !== dw || dkCv.height !== dh) { dkCv.width = dw; dkCv.height = dh; }
+  dkC.globalCompositeOperation = 'source-over'; dkC.globalAlpha = 1; dkC.clearRect(0, 0, dw, dh); dkC.fillStyle = 'rgba(3,6,22,1)'; dkC.fillRect(0, 0, dw, dh);
+  dkC.globalCompositeOperation = 'destination-out';
+  const r = 34 + 40 * (G.lamp || 0);
+  if (F.split) for (let g = 0; g < 2; g++) { const a = F.anchors[g]; hole(a.x + G.camX - camX + 6, a.y, r * 0.85, 1); } else hole(F.cx - camX + 10, F.cy, r, 1);
+  for (const m of LV.motes) { if (!m.alive) continue; const x = m.x - camX; if (x > -10 && x < V.W + 10) hole(x, m.y, 15, 0.62); }
+  for (const q of LV.rings) { const x = q.x - camX; if (x > -20 && x < V.W + 20) { hole(x, q.ys[0], 22, 0.8); hole(x, q.ys[1], 22, 0.8); } }
+  hole(P.sunX * V.W, P.sunY * 100, 30, 0.6);
+  c.globalAlpha = 0.64 * P.moon; c.imageSmoothingEnabled = true; c.drawImage(dkCv, 0, 0, V.w, V.h); c.globalAlpha = 1;
 }
 function drawStrays(P, camX) {
   const s = V.s, t = V.t;
@@ -373,16 +446,45 @@ let _x = 0, _y = 0, _ca = 1, _sa = 0, _L = 1, _m = 1; // _m = -1 mirrors vertica
 function M(lx, ly) { ly *= _m; c.moveTo(_x + (lx * _ca - ly * _sa) * _L, _y + (lx * _sa + ly * _ca) * _L); }
 function T(lx, ly) { ly *= _m; c.lineTo(_x + (lx * _ca - ly * _sa) * _L, _y + (lx * _sa + ly * _ca) * _L); }
 function birdPath(x, y, ang, wing, L) {
-  _x = x; _y = y; _ca = Math.cos(ang); _sa = Math.sin(ang); _L = L; _m = 1;
+  _x = x; _y = y; _ca = Math.cos(ang); _sa = Math.sin(ang); _L = L; _m = _ca < 0 ? -1 : 1;
   const wy = -1.25 * wing, wx = -0.25 + Math.abs(wing) * 0.05;
-  M(1.0, 0.02); T(0.62, -0.2); T(0.2, -0.14); T(wx + 0.1, wy * 0.6 - 0.1); T(wx - 0.25, wy); T(-0.22, -0.08);
-  T(-0.72, -0.1); T(-1.08, -0.3); T(-0.86, 0.02); T(-1.08, 0.26); T(-0.6, 0.14); T(0.3, 0.2);
+  if (SPECIES === 1) { // swallow: sickle wings, long forked tail
+    M(0.95, 0.0); T(0.62, -0.17); T(0.3, -0.13); T(0.22, wy * 0.5 - 0.06); T(-0.2, wy * 0.95); T(-0.85, wy * 1.22); T(-0.38, wy * 0.72); T(-0.16, wy * 0.3 - 0.03); T(-0.2, -0.07);
+    T(-0.72, -0.1); T(-1.75, -0.44); T(-0.96, 0.02); T(-1.7, 0.36); T(-0.62, 0.12); T(0.3, 0.17);
+  } else if (SPECIES === 2) { // paper crane: folded neck, straight creased wings, pointed tail
+    M(1.5, -0.42); T(1.12, -0.56); T(0.98, -0.5); T(0.42, -0.06); T(0.34, wy * 0.5 - 0.08); T(0.06, wy * 1.18); T(-0.44, wy * 1.1); T(-0.34, -0.08); T(-1.42, -0.5); T(-0.56, 0.16); T(0.02, 0.34); T(0.5, 0.18); T(1.06, -0.34);
+  } else if (SPECIES === 3) { // moth: two broad scalloped wings above, two small below, feathered antennae
+    const w = 0.55 + 0.45 * wing, h = -1.5 * w, l = 0.85 * (0.7 + 0.3 * w);
+    M(0.62, 0.0); T(1.02, -0.42); T(0.94, -0.46); T(0.48, -0.16); T(0.3, -0.16); T(0.62, h * 0.55 - 0.1); T(0.7, h * 0.95 - 0.1); T(0.42, h - 0.14); T(-0.1, h * 0.92 - 0.1); T(-0.58, h * 0.66 - 0.06); T(-0.66, h * 0.42); T(-0.16, -0.08);
+    T(-0.95, h * 0.16 + 0.02); T(-1.12, 0.16); T(-1.04, l * 0.55); T(-0.7, l * 0.86); T(-0.34, l * 0.7); T(-0.06, 0.16); T(0.36, 0.14);
+  } else {
+    M(1.0, 0.02); T(0.62, -0.2); T(0.2, -0.14); T(wx + 0.1, wy * 0.6 - 0.1); T(wx - 0.25, wy); T(-0.22, -0.08);
+    T(-0.72, -0.1); T(-1.08, -0.3); T(-0.86, 0.02); T(-1.08, 0.26); T(-0.6, 0.14); T(0.3, 0.2);
+  }
+  c.closePath();
+}
+const ICON_COL = ['#2a1433', '#22306b', '#f6f1e8', '#ffcf8a'];
+// species portrait for the flock panel, drawn with the very shapes that fly
+export function speciesIcon(canvas, i) {
+  const g = canvas.getContext('2d'), c0 = c, s0 = SPECIES; c = g; SPECIES = i;
+  if (i === 3) { g.shadowColor = '#ffb050'; g.shadowBlur = 18; }
+  const P5 = [[108, 62, 38, -0.12, 0.8], [46, 34, 21, -0.2, -0.5], [164, 30, 20, -0.05, 0.5], [40, 88, 17, -0.1, 0.9], [170, 90, 18, -0.22, -0.7]];
+  for (const q of P5) { g.fillStyle = ICON_COL[i]; g.globalAlpha = q[2] > 30 ? 1 : 0.62; g.beginPath(); birdPath(q[0], q[1], q[3], q[4], q[2]); g.strokeStyle = 'rgba(255,240,220,.55)'; g.lineWidth = 2.4; g.lineJoin = 'round'; g.stroke(); g.fill(); }
+  c = c0; SPECIES = s0;
+}
+// a bird at rest: upright, folded wing, tail down; now and then it bobs its head
+function perchPath(x, y, L, ph) {
+  const d = Math.sin(ph * 3.1) > 0 ? 1 : -1, bob = Math.max(0, Math.sin(V.t * 2.2 + ph)) * 0.05;
+  _x = x; _y = y; _ca = 1; _sa = 0; _L = L * 0.72; _m = 1;
+  M(0.62 * d, -0.92 - bob); T(0.4 * d, -1.04 - bob); T(0.2 * d, -1.0 - bob); T(0.04 * d, -0.78); T(-0.16 * d, -0.44); T(-0.5 * d, 0.0); T(-0.86 * d, 0.5);
+  T(-0.7 * d, 0.56); T(-0.3 * d, 0.2); T(0.06 * d, 0.1); T(0.3 * d, -0.14); T(0.4 * d, -0.5); T(0.4 * d, -0.8 - bob);
   c.closePath();
 }
 function wingOf(b) { const w = Math.sin(b.ph); return b.glide > 0.5 ? lerp(w, 0.15, b.glide) : w; }
-function angOf(b) { return clamp(Math.atan2(b.vy, Math.max(10, b.vx)), -0.8, 0.8); }
+function angOf(b) { return b.perch >= 0 ? Math.atan2(b.vy, b.vx) : clamp(Math.atan2(b.vy, Math.max(10, b.vx)), -0.8, 0.8); }
 
-export let SPECIES = 0; export function setSpecies(i) { SPECIES = i; }
+let SPECIES = 0; export function setSpecies(i) { SPECIES = i; }
+let ribbonCol = [232, 72, 60]; export function setRibbon(col) { ribbonCol = col; }
 function drawBirds(P, camX) {
   const s = V.s;
   const night = P.stars > 0.6;
@@ -396,25 +498,30 @@ function drawBirds(P, camX) {
   }
   // species tint
   let col = P.bird;
-  if (SPECIES === 2) { mix(P.bird, [250, 246, 238], 0.75, _a); col = _a; }
-  else if (SPECIES === 3) { mix(P.bird, [255, 210, 140], 0.6, _a); col = _a; }
+  if (SPECIES === 2) { mix(P.bird, [255, 251, 243], 0.9, _a); col = _a; }
+  else if (SPECIES === 3) { mix(P.bird, [255, 206, 130], 0.85, _a); col = _a; }
   else if (SPECIES === 1) { mix(P.bird, [30, 40, 90], 0.35, _a); col = _a; }
   // Depth: a third of the flock flies a little farther away (small, hazy), the rest near (larger, crisp).
   // Positions are never altered: every bird is drawn exactly where it can collide.
-  const big = SPECIES === 2 ? 1.15 : 1, lw = Math.max(0.8, 0.2 * s);
-  mix(col, P.fog, 0.34, _d);
+  const big = SPECIES === 2 ? 1.08 : SPECIES === 3 ? 0.86 : 1, lw = Math.max(0.8, 0.2 * s);
+  const pale = col[0] + col[1] + col[2] > 420, edge = pale ? P.near : P.rim; // pale birds get a dark edge, dark birds a lit one
+  mix(col, P.fog, pale ? 0.45 : 0.34, _d);
   for (let far = 1; far >= 0; far--) {
     c.fillStyle = far ? css(_d) : css(col);
-    c.beginPath();
+    c.strokeStyle = css(edge, far ? 0.3 : pale ? 0.75 : 0.6); c.lineWidth = lw; c.lineJoin = 'round';
+    c.beginPath(); let q = 0;
     for (const b of F.birds) {
       if (b.isLead || !b.alive || (b.sz < 0.95 ? 1 : 0) !== far) continue;
       const x = (b.x - camX) * s, y = b.y * s;
       if (x < -20 || x > V.w + 20) continue;
-      birdPath(x, y, angOf(b), wingOf(b), (far ? 2.35 : 3.0) * s * b.sz * big);
+      const L = (far ? 2.35 : 3.0) * s * b.sz * big;
+      // small batches, so overlapping birds keep their own outline and can be counted
+      if (++q > 6) { q = 1; c.stroke(); c.fill(); c.beginPath(); }
+      if (b.landed) { perchPath(x, y, L, b.ph); continue; }
+      birdPath(x, y, angOf(b), wingOf(b), L);
       if ((night || SPECIES === 3) && (b.ox * 7 | 0) % 3 === 0) glowPush(b.x - camX, b.y, 0.9, 0.35, SPECIES === 3 ? LANT : null);
     }
     // A fine sun-side edge keeps the swarm legible across both bright skies and dark silhouettes.
-    c.strokeStyle = css(P.rim, far ? 0.3 : 0.6); c.lineWidth = lw; c.lineJoin = 'round';
     c.stroke(); c.fill();
   }
   // fallen birds fade on their own; the living never do
@@ -430,7 +537,7 @@ function drawBirds(P, camX) {
   if (Lb && Lb.alive) {
     const x = (Lb.x - camX) * s, y = Lb.y * s;
     mix([255, 247, 236], P.rim, 0.25, _b);
-    c.fillStyle = css(_b); c.beginPath(); birdPath(x, y, angOf(Lb), wingOf(Lb), 3.7 * s);
+    c.fillStyle = css(_b); c.beginPath(); if (Lb.landed) perchPath(x, y, 3.7 * s, Lb.ph); else birdPath(x, y, angOf(Lb), wingOf(Lb), 3.7 * s);
     c.strokeStyle = css(P.rim, 0.78); c.lineWidth = Math.max(1, 0.3 * s); c.lineJoin = 'round'; c.stroke(); c.fill();
     glowPush(Lb.x - camX, Lb.y, 3.0, 0.42);
   }
@@ -438,7 +545,7 @@ function drawBirds(P, camX) {
 function drawRibbon(P, camX) {
   const R = F.ribbon, s = V.s, t = V.t; if (!F.lead || !F.lead.alive || R.length < 2) return;
   const len = Math.min(R.length, Math.round(10 + (F.ribbonLen || 0)));
-  c.fillStyle = '#e8483c';
+  c.fillStyle = css(ribbonCol);
   c.beginPath();
   // two edges of a tapered strip with flutter
   for (let pass = 0; pass < 2; pass++) {
@@ -452,7 +559,7 @@ function drawRibbon(P, camX) {
     }
   }
   c.closePath(); c.fill();
-  if (P.stars > 0.5 || P.lantern > 0.5) for (let i = 0; i < len; i += 4) glowPush(R[i].x - camX, R[i].y, 0.9, 0.25, [255, 90, 70]);
+  if (P.stars > 0.5 || P.lantern > 0.5) for (let i = 0; i < len; i += 4) glowPush(R[i].x - camX, R[i].y, 0.9, 0.25, ribbonCol);
 }
 const HAWK_L = 6.8; // body half-length in world units: well over twice a flock bird
 function hawkAt(x, y, ang, L) { _x = x; _y = y; _ca = Math.cos(ang); _sa = Math.sin(ang); _L = L; _m = _ca < 0 ? -1 : 1; }

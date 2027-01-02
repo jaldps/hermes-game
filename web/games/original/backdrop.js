@@ -200,10 +200,14 @@ export function drawSky(c, V, P) {
   rg.addColorStop(0, css(P.glow, 0.55)); rg.addColorStop(0.25, css(P.glow, 0.2)); rg.addColorStop(1, css(P.glow, 0));
   c.fillStyle = rg; c.fillRect(sx - sr * 9, sy - sr * 9, sr * 18, sr * 18);
   c.globalCompositeOperation = 'source-over';
-  c.fillStyle = css(P.sun, 0.96 - P.rain * 0.35); c.beginPath(); c.arc(sx, sy, sr, 0, 6.283); c.fill();
-  if (P.moon > 0.05) { // crescent: overlay a sky-coloured disk
-    mix(P.skyTop, P.skyMid, 0.35, _c1); c.fillStyle = css(_c1, P.moon); c.beginPath(); c.arc(sx + sr * 0.42, sy - sr * 0.28, sr * 0.88, 0, 6.283); c.fill();
-  }
+  c.fillStyle = css(P.sun, 0.96 - P.rain * 0.35); c.beginPath();
+  if (P.moon > 0.05) { // a true crescent: only the lit limb is painted, the sky shows through the rest
+    const k = P.moon, a0 = -0.59 + 1.05, a1 = -0.59 - 1.05 + 6.283; // limb tips, seen from the centre
+    c.arc(sx, sy, sr, a0, a1); const ix = sx + sr * 0.5 * k, iy = sy - sr * 0.335 * k, r2 = Math.hypot(sx + Math.cos(a0) * sr - ix, sy + Math.sin(a0) * sr - iy);
+    c.arc(ix, iy, r2, Math.atan2(sy + Math.sin(a1) * sr - iy, sx + Math.cos(a1) * sr - ix), Math.atan2(sy + Math.sin(a0) * sr - iy, sx + Math.cos(a0) * sr - ix), true); c.closePath(); c.fill();
+    if (k < 1) { c.globalAlpha = 1 - k; c.beginPath(); c.arc(sx, sy, sr, 0, 6.283); c.fill(); c.globalAlpha = 1; }
+    c.fillStyle = css(P.sun, 0.07 * k); c.beginPath(); c.arc(sx, sy, sr, 0, 6.283); c.fill(); // earthshine
+  } else { c.arc(sx, sy, sr, 0, 6.283); c.fill(); }
   // god rays (soft wedges)
   if (P.rain < 0.6) {
     c.save(); c.globalCompositeOperation = 'lighter'; c.translate(sx, sy);

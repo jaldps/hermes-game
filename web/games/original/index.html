@@ -39,11 +39,14 @@
   <div class="mleft">
     <div class="logo" id="logo"><span>M</span><span>U</span><span>R</span><span>M</span><span>U</span><span>R</span></div>
     <div class="tagline">a migration through five skies</div>
+    <div class="modes" role="tablist">
+      <button id="m_journey">Journey</button><button id="m_daily">Today's sky</button><button id="m_zen">Zen</button>
+    </div>
     <button id="btnPlay" class="playbtn"><span>FLY</span></button>
-    <div class="best">BEST <b id="bestTxt">0</b><span class="ministars" id="bestStars"></span></div>
+    <div class="best"><span id="bestLbl">BEST</span> <b id="bestTxt">0</b><span class="ministars" id="bestStars"></span><span id="homeTxt"></span></div>
   </div>
   <div class="mright">
-    <div class="sectlbl">START FROM</div>
+    <div class="sectlbl" id="startLbl">START FROM</div>
     <div id="legCards"></div>
     <button id="btnSpecies" class="ghostbtn"><svg viewBox="0 0 32 20" class="birdico"><path d="M31 6c-3 0-5 1-7 3-2-5-6-8-11-8 3 2 5 5 5 8-3-2-8-3-12-1 3 0 6 2 7 4-3 1-6 3-8 6 6-1 11-2 15-5 4 1 8 0 11-7z"/></svg><span id="speciesName">Starlings</span></button>
   </div>
@@ -54,7 +57,10 @@
   <div class="panel wide">
     <div class="phead">YOUR FLOCK</div>
     <div id="speciesGrid"></div>
-    <button id="btnSpeciesBack" class="playbtn small"><span>DONE</span></button>
+    <div class="sprow">
+      <div class="ribbons"><div class="sectlbl" id="ribLbl">RIBBON</div><div id="ribbonRow"></div></div>
+      <button id="btnSpeciesBack" class="playbtn small"><span>DONE</span></button>
+    </div>
   </div>
 </div>
 
@@ -71,6 +77,21 @@
       <button class="tog" id="tQuality"><span>High quality</span><b></b></button>
     </div>
     <button id="btnQuit" class="ghostbtn center">Quit to title</button>
+  </div>
+</div>
+
+<!-- ARRIVAL -->
+<div id="arrive" class="screen hidden">
+  <div class="acol">
+    <div class="akick" id="aKick">THE GREAT TREE</div>
+    <div class="atitle">Home</div>
+    <div class="stars small"><i id="as1"></i><i id="as2"></i><i id="as3"></i></div>
+    <div class="aline" id="aBirds"></div>
+    <div class="aline soft" id="aLost"></div>
+    <div class="abtns">
+      <button id="btnRest" class="playbtn small"><span>REST HERE</span></button>
+      <button id="btnFlyOn" class="ghostbtn">Fly on</button>
+    </div>
   </div>
 </div>
 
@@ -92,7 +113,7 @@
         <div><b id="rsStrays">0</b><span>strays joined</span></div>
         <div><b id="rsMax">0</b><span>largest flock</span></div>
         <div><b id="rsThread">0</b><span>perfect threads</span></div>
-        <div><b id="rsHawk">0</b><span>hawks deterred</span></div>
+        <div><b id="rsHawk">0</b><span id="rsHawkLbl">hawks deterred</span></div>
       </div>
       <div class="unlock hidden" id="rUnlock"></div>
       <div class="rbtns">

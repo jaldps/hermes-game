@@ -1,7 +1,7 @@
 // Procedural audio: generative ambient pads per leg, wind bed, and tactile synth SFX.
 // Mote pickups play notes of the current chord, so a good line plays the melody.
 let ctx = null, master, musicBus, sfxBus, verb, verbIn, delay, windGain, windFilt, comp;
-let musicOn = true, sfxOn = true, started = false, nextChordT = 0, chordIdx = 0, leg = 0, arpT = 0, noteStep = 0;
+let musicOn = true, sfxOn = true, started = false, nextChordT = 0, chordIdx = 0, leg = 0, arpT = 0, flapT = 0, layer = 0;
 const ST = { muted: false };
 
 // chord progressions (MIDI) per leg; scale = notes for melodies
@@ -59,6 +59,10 @@ function pad(notes, t, dur) {
     lp.connect(g); g.connect(musicBus); g.connect(verbIn);
   }
 }
+function bass(m, t) {
+  const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.value = mtof(m);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09, t + 0.04); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.8); o.connect(g); g.connect(musicBus); o.start(t); o.stop(t + 1.9);
+}
 function pluck(m, t, vol = 0.06, bus = null) {
   const o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain();
   o.type = 'sine'; o2.type = 'triangle'; o.frequency.value = mtof(m); o2.frequency.value = mtof(m) * 2.001;
@@ -69,13 +73,23 @@ function pluck(m, t, vol = 0.06, bus = null) {
 }
 
 // called every frame
-export function tickAudio(dt, speed, playing) {
+// flock = birds alive, climb = upward speed of the flock: both shape the music and the wings
+export function tickAudio(dt, speed, playing, flock = 24, climb = 0) {
   if (!ctx || ctx.state !== 'running') return;
   const now = ctx.currentTime;
   if (windGain) { windGain.gain.setTargetAtTime(playing ? 0.05 + speed * 0.0016 : 0.03, now, 0.5); windFilt.frequency.setTargetAtTime(300 + speed * 12, now, 0.5); }
+  // instruments join as the flock grows: pad alone, then bass (12+), plucked strings (24+), high bells (40+)
+  layer = flock >= 40 ? 3 : flock >= 24 ? 2 : flock >= 12 ? 1 : 0;
+  if (playing && flock > 0) {
+    flapT -= dt * (1 + Math.max(0, climb) * 0.05);
+    if (flapT <= 0) { flapT = 0.3; noiseBurst(now, 0.13, 420 + Math.random() * 160, 0.018 + Math.min(0.05, flock * 0.0009) + Math.min(0.03, Math.max(0, climb) * 0.0015), 'bandpass', 240); }
+  }
   if (now > nextChordT - 0.2) {
-    const pr = PROG[leg]; const ch = pr.chords[chordIdx % pr.chords.length];
-    pad(ch, Math.max(now, nextChordT), 7.6); chordIdx++; nextChordT = Math.max(now, nextChordT) + 8;
+    const pr = PROG[leg]; const ch = pr.chords[chordIdx % pr.chords.length], t0 = Math.max(now, nextChordT);
+    if (layer >= 1) for (let i = 0; i < 4; i++) bass(ch[0] - (ch[0] > 44 ? 12 : 0), t0 + i * 2);
+    if (layer >= 2) for (let i = 0; i < 16; i++) pluck(ch[1 + (i * 2 + (i >> 2)) % 4], t0 + i * 0.5 + 0.02, i % 4 ? 0.014 : 0.022);
+    if (layer >= 3) for (let i = 0; i < 4; i++) pluck(ch[2 + i % 3] + 24, t0 + i * 2 + 1.25, 0.012);
+    pad(ch, t0, 7.6); chordIdx++; nextChordT = Math.max(now, nextChordT) + 8;
   }
   arpT -= dt;
   if (arpT <= 0) { // sparse generative melody
@@ -85,10 +99,10 @@ export function tickAudio(dt, speed, playing) {
 }
 
 // ---------- SFX ----------
-export function sMote(combo) {
-  if (!ctx) return; const t = ctx.currentTime; const sc = PROG[leg].scale;
-  noteStep = (noteStep + 1 + (Math.random() < 0.3 ? 1 : 0)) % sc.length;
-  const m = sc[Math.min(sc.length - 1, (noteStep + Math.min(4, combo)) % sc.length)];
+// the height of a light is its pitch: flying the same line always plays the same tune
+export function noteAt(y) { const sc = PROG[leg].scale; return sc[Math.max(0, Math.min(sc.length - 1, Math.round((84 - y) / 70 * (sc.length - 1))))]; }
+export function sMote(y) {
+  if (!ctx) return; const t = ctx.currentTime, m = noteAt(y);
   pluck(m, t, 0.07, sfxBus);
   const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = mtof(m + 24); env(g, t, 0.002, 0.02, 0.25); o.connect(g); g.connect(sfxBus); o.start(t); o.stop(t + 0.3);
 }
@@ -113,6 +127,9 @@ export function sScreech() {
   const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 28; lg.gain.value = 90; lfo.connect(lg); lg.connect(o.frequency);
   env(g, t, 0.02, 0.07, 0.6); o.connect(bp); bp.connect(g); g.connect(sfxBus); g.connect(verbIn); o.start(t); lfo.start(t); o.stop(t + 0.7); lfo.stop(t + 0.7);
 }
+export function sLand(y) { if (!ctx) return; pluck(noteAt(y) - 12, ctx.currentTime, 0.05, sfxBus); }
+export function sRing(k) { if (!ctx) return; const t = ctx.currentTime, sc = PROG[leg].scale; pluck(sc[k ? 2 : 6], t, 0.07, sfxBus); pluck(sc[k ? 2 : 6] + 12, t + 0.05, 0.04, sfxBus); }
+export function sEcho() { if (!ctx) return; const t = ctx.currentTime, sc = PROG[leg].scale; for (let i = 0; i < 3; i++) { pluck(sc[4], t + i * 0.26, 0.07 / (i + 1), sfxBus); pluck(sc[6], t + 0.1 + i * 0.26, 0.06 / (i + 1), sfxBus); } }
 export function sDeter() { if (!ctx) return; const t = ctx.currentTime; [0, 4, 7, 12].forEach((k, i) => pluck(PROG[leg].scale[2] + k, t + i * 0.06, 0.05, sfxBus)); }
 export function sThunder() { if (!ctx) return; const t = ctx.currentTime; noiseBurst(t, 2.2, 300, 0.5, 'lowpass'); noiseBurst(t, 0.15, 3000, 0.25, 'highpass'); }
 export function sCrackle() { if (!ctx) return; const t = ctx.currentTime; for (let i = 0; i < 5; i++) noiseBurst(t + i * 0.22 + Math.random() * 0.1, 0.05, 5000, 0.04, 'highpass'); }

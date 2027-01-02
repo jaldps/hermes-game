@@ -1,6 +1,7 @@
 // DOM UI: HUD, banners, hints, popups, title, species, settings, results.
 import { LEGS, LEG_LEN } from './palette.js';
-import { S, SPECIES, HOME_BIRDS } from './store.js';
+import { S, SPECIES, HOME_BIRDS, RIBBONS, skyStars } from './store.js';
+import { speciesIcon } from './render.js';
 import { css, mix } from './util.js';
 
 export const $ = id => document.getElementById(id);
@@ -23,6 +24,7 @@ export function hud(G, F, P) {
   const acc = css(P.mote);
   if (acc !== lastAcc) { document.documentElement.style.setProperty('--acc', acc); lastAcc = acc; }
 }
+export function hudKind(kind) { $('hud').classList.toggle('zen', kind === 'zen'); }
 export function resetHud() { lastScore = lastFlock = lastMult = lastLeg = -1; }
 
 let bannerT = 0;
@@ -35,12 +37,15 @@ const ICONS = {
   split: `<svg viewBox="0 0 44 40"><g class="hand2a"><path d="M9 14V6a2 2 0 0 1 4 0v6l4.6 1a2.4 2.4 0 0 1 2 2.7L19 22a3 3 0 0 1-3 2.6h-4.6a3 3 0 0 1-2.4-1.2l-4-5a1.8 1.8 0 0 1 2.7-2.3z" fill="#fff"/></g><g class="hand2b"><path d="M29 26v-8a2 2 0 0 1 4 0v6l4.6 1a2.4 2.4 0 0 1 2 2.7L39 34a3 3 0 0 1-3 2.6h-4.6a3 3 0 0 1-2.4-1.2l-4-5a1.8 1.8 0 0 1 2.7-2.3z" fill="#fff"/></g></svg>`,
   hawk: `<svg viewBox="0 0 40 40"><path d="M4 20c6-6 12-8 16-3 4-5 10-3 16 3-5-1-9 0-12 4l-4 6-4-6c-3-4-7-5-12-4z" fill="#fff"/></svg>`,
   bolt: `<svg viewBox="0 0 40 40"><path class="zap" d="M22 3 11 21h7l-3 16 14-20h-8z" fill="#fff"/></svg>`,
+  air: `<svg viewBox="0 0 40 40"><g class="gust" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M5 15h19a4.6 4.6 0 1 0-4.4-6"/><path d="M5 21.5h27"/><path d="M5 28h15a4.2 4.2 0 1 1-4 5.5"/></g></svg>`,
+  note: `<svg viewBox="0 0 40 40"><g class="zap"><circle cx="20" cy="20" r="6" fill="#fff"/><circle cx="20" cy="20" r="12" fill="none" stroke="#fff" stroke-width="2" opacity=".6"/></g></svg>`,
 };
 let hintT = 0;
 export function hint(kind, text, dur = 3800) {
   $('hintIco').innerHTML = ICONS[kind] || ''; $('hintTxt').textContent = text;
   const h = $('hint'); h.classList.toggle('up', kind === 'bolt'); h.classList.add('show'); clearTimeout(hintT); hintT = setTimeout(() => h.classList.remove('show'), dur);
 }
+export const hintBusy = () => $('hint').classList.contains('show') || $('banner').classList.contains('show');
 export function hideHint() { $('hint').classList.remove('show'); }
 
 let popN = 0;
@@ -92,33 +97,52 @@ function paintCard(cv, L) {
   g.fillStyle = css(c.bird); for (let i = 0; i < 14; i++) { const x = w * 0.3 + Math.sin(i * 2.3) * 22 + i * 2, y = h * 0.35 + Math.cos(i * 1.7) * 12; g.fillRect(x, y, 3, 1.6); }
 }
 
+// ---------- title: modes ----------
+export function modes(mode, o) {
+  for (const m of ['journey', 'daily', 'zen']) $('m_' + m).classList.toggle('sel', m === mode);
+  $('bestLbl').textContent = mode === 'daily' ? 'BEST TODAY' : mode === 'zen' ? 'NO DANGERS · NO SCORE' : 'BEST';
+  show('bestTxt', mode !== 'zen'); show('bestStars', mode === 'journey'); show('homeTxt', mode === 'journey' && o.home > 0);
+  $('bestTxt').textContent = o.best.toLocaleString('en-US'); $('homeTxt').textContent = o.home.toLocaleString('en-US') + ' BIRDS HOME';
+  $('startLbl').textContent = mode === 'daily' ? o.day + ' · one sky for everyone today' : 'START FROM';
+  $('legCards').classList.toggle('fixed', mode === 'daily');
+}
+
+// ---------- arrival ----------
+export function arrival(o) {
+  $('aBirds').textContent = o.birds + (o.birds === 1 ? ' bird came home' : ' birds came home');
+  $('aLost').textContent = o.zen ? 'nowhere to hurry' : o.lost ? o.lost + ' fell along the way' : 'not one was lost';
+  ['as1', 'as2', 'as3'].forEach((id, i) => $(id).classList.toggle('on', i < o.stars)); $('as1').parentNode.classList.toggle('hidden', !!o.zen);
+  show('arrive', true);
+}
+
 // ---------- species ----------
 export function buildSpecies(onPick) {
   const grid = $('speciesGrid'); grid.innerHTML = '';
   SPECIES.forEach((sp, i) => {
     const d = document.createElement('div'); d.className = 'sp';
-    const cv = document.createElement('canvas'); cv.width = 200; cv.height = 120; drawSpeciesIcon(cv, i); d.appendChild(cv);
-    d.insertAdjacentHTML('beforeend', `<div class="nm">${sp.name}</div><div class="req">${sp.need ? sp.need.toLocaleString('en-US') + ' light' : 'Default'}</div>`);
+    const cv = document.createElement('canvas'); cv.width = 200; cv.height = 112; speciesIcon(cv, i); d.appendChild(cv);
+    d.insertAdjacentHTML('beforeend', `<div class="nm">${sp.name}</div><div class="tr">${sp.trait}</div><div class="req"></div>`);
     d.onclick = () => onPick(i);
     grid.appendChild(d);
+  });
+}
+export function buildRibbons(onPick) {
+  const row = $('ribbonRow'); row.innerHTML = '';
+  RIBBONS.forEach((r, i) => {
+    const d = document.createElement('button'); d.className = 'rib'; d.style.color = css(r.col);
+    d.innerHTML = '<svg viewBox="0 0 44 26"><path d="M2 9c7-8 13-6 19 0s12 8 21-1l-3 9c-8 8-14 5-20 0S8 12 4 18z" fill="currentColor"/></svg><span></span>';
+    d.onclick = () => onPick(i); row.appendChild(d);
   });
   refreshSpecies();
 }
 export function refreshSpecies() {
-  $('speciesGrid').querySelectorAll('.sp').forEach((d, i) => { const lock = S.light < SPECIES[i].need; d.classList.toggle('locked', lock); d.classList.toggle('sel', i === S.species); d.querySelector('.req').textContent = lock ? (SPECIES[i].need.toLocaleString('en-US') + ' light') : (i === S.species ? 'Flying' : 'Unlocked'); });
+  $('speciesGrid').querySelectorAll('.sp').forEach((d, i) => {
+    const lock = !S.owned.includes(i); d.classList.toggle('locked', lock); d.classList.toggle('sel', i === S.species);
+    d.querySelector('.req').textContent = lock ? S.light.toLocaleString('en-US') + ' / ' + SPECIES[i].need.toLocaleString('en-US') + ' light' : (i === S.species ? 'Flying' : 'Unlocked');
+  });
+  const st = skyStars(); $('ribLbl').textContent = 'RIBBON · ' + st + ' / 15 SKY STARS';
+  $('ribbonRow').querySelectorAll('.rib').forEach((d, i) => { const lock = st < RIBBONS[i].need; d.classList.toggle('locked', lock); d.classList.toggle('sel', i === S.ribbon); d.querySelector('span').textContent = lock ? '★ ' + RIBBONS[i].need : RIBBONS[i].name; });
   $('speciesName').textContent = SPECIES[S.species].name;
-}
-function drawSpeciesIcon(cv, i) {
-  const g = cv.getContext('2d'); const cols = ['#2a1433', '#1d2550', '#f6f1e8', '#ffcf8a'];
-  g.fillStyle = cols[i];
-  if (i === 3) { g.shadowColor = '#ffb050'; g.shadowBlur = 16; }
-  for (let k = 0; k < 9; k++) {
-    const x = 40 + (k % 3) * 50 + Math.sin(k * 3) * 10, y = 25 + Math.floor(k / 3) * 32 + Math.cos(k * 2) * 6, s = k === 4 ? 1.4 : 1, wv = Math.sin(k * 1.9);
-    g.beginPath(); g.moveTo(x + 14 * s, y); g.lineTo(x + 8 * s, y - 3 * s); g.lineTo(x + 2 * s, y - 2 * s); g.lineTo(x - 5 * s, y - 16 * s * wv); g.lineTo(x - 4 * s, y - 1 * s);
-    if (i === 1) { g.lineTo(x - 18 * s, y - 6 * s); g.lineTo(x - 12 * s, y + 0.5 * s); g.lineTo(x - 18 * s, y + 6 * s); }
-    else { g.lineTo(x - 11 * s, y - 2 * s); g.lineTo(x - 15 * s, y - 4 * s); g.lineTo(x - 12 * s, y + 1 * s); g.lineTo(x - 15 * s, y + 4 * s); }
-    g.lineTo(x - 7 * s, y + 3 * s); g.lineTo(x + 5 * s, y + 3 * s); g.closePath(); g.fill();
-  }
 }
 
 // ---------- settings toggles ----------
@@ -129,15 +153,17 @@ export function refreshToggles() {
 
 // ---------- results ----------
 export function results(R) {
-  $('rKicker').textContent = R.arrived ? 'ARRIVAL' : 'THE FLOCK RESTS';
-  const L = LEGS[R.leg % 5];
-  $('rLeg').textContent = (R.arrived ? 'Beyond the Great Tree · ' : 'Reached ') + (R.leg >= 5 ? '∞' : L.roman) + ' · ' + L.name;
+  const L = LEGS[R.leg % 5], zen = R.kind === 'zen', rest = R.home > 0;
+  $('rKicker').textContent = zen ? 'A QUIET FLIGHT' : rest ? 'JOURNEY COMPLETE' : 'THE FLOCK RESTS';
+  $('rLeg').textContent = (R.kind === 'daily' ? "Today's sky, " + R.today + ' · ' : '') + (rest ? R.home + (R.home === 1 ? ' bird home' : ' birds home') : 'Reached ' + (R.leg >= 5 ? '∞' : L.roman) + ' · ' + L.name);
+  $('st1').parentNode.classList.toggle('hidden', zen); show('rGoal', !zen); show('rScore', !zen);
   ['st1', 'st2', 'st3'].forEach((id, i) => $(id).classList.toggle('on', i < R.stars));
   $('rGoal').textContent = R.goal || ['Cross one whole sky for the first star', 'Cross three skies in one flight for the second star', `Bring ${HOME_BIRDS} birds to the Great Tree for the third star`, 'A perfect migration'][R.stars];
   $('rScore').textContent = R.score.toLocaleString('en-US');
   show('rNew', R.newBest);
   $('rsDist').textContent = Math.floor(R.dist / 10).toLocaleString('en-US') + ' km';
   $('rsLight').textContent = R.light; $('rsStrays').textContent = R.strays; $('rsMax').textContent = R.maxFlock;
-  $('rsThread').textContent = R.threads; $('rsHawk').textContent = R.deterred;
+  $('rsThread').textContent = R.threads;
+  const tw = R.twins > 0 || zen; $('rsHawk').textContent = tw ? R.twins : R.deterred; $('rsHawkLbl').textContent = tw ? 'twin rings' : 'hawks deterred';
   const u = $('rUnlock'); if (R.unlock) { u.textContent = R.unlock; u.classList.remove('hidden'); } else u.classList.add('hidden');
 }

@@ -27,11 +27,11 @@ export function floorY(x) {
 export function isWaterAt(x) { const sb = styleBlendX(x); return (sb[2] < 0.5 ? sb[0] : sb[1]) === 'coast'; }
 
 // ---------------- state ----------------
-export const LV = { obs: [], motes: [], strays: [], bolts: [], spawnX: 0, rng: mulberry32(1), tutorialSplit: false, firstBolt: false, count: 0 };
+export const LV = { obs: [], motes: [], strays: [], bolts: [], trees: [], rings: [], air: [], spawnX: 0, rng: mulberry32(1), tutorialSplit: false, firstBolt: false, count: 0 };
 
 export function resetLevel(seed, startX) {
-  LV.obs.length = 0; LV.motes.length = 0; LV.strays.length = 0; LV.bolts.length = 0;
-  LV.rng = mulberry32(seed * 7919 + 13); LV.spawnX = startX + 150; LV.count = 0; LV.tutorialSplit = false; LV.firstBolt = false;
+  LV.obs.length = 0; LV.motes.length = 0; LV.strays.length = 0; LV.bolts.length = 0; LV.trees.length = 0; LV.rings.length = 0; LV.air.length = 0; LV.nextTree = Math.floor(startX / LEG_LEN) + 1;
+  LV.rng = mulberry32(seed * 7919 + 13); LV.spawnX = startX + 150; LV.count = 0; LV.tutorialSplit = false; LV.firstBolt = false; LV.last = '';
 }
 
 // ---------------- polygon builders ----------------
@@ -153,6 +153,7 @@ function addTrees(o, x, y, hw, st, seed) {
   for (let i = 0; i < n; i++) o.deco.push({ k: kind, x: x + (hash1(i, seed + 20) - 0.5) * hw * 1.4, y: y + 0.6, s: 0.55 + hash1(i, seed + 21) * 0.45 });
 }
 
+const RING_R = 7.5;
 // ---------------- content helpers ----------------
 function moteArc(x0, y0, x1, y1, lift, n) {
   for (let i = 0; i < n; i++) { const t = n === 1 ? 0.5 : i / (n - 1); LV.motes.push({ x: lerp(x0, x1, t), y: lerp(y0, y1, t) - Math.sin(t * Math.PI) * lift, alive: true, ph: Math.random() * 6.28, f: 0 }); }
@@ -163,26 +164,37 @@ function moteLine(x0, y, x1, n, wave = 0) {
 function addStrays(x, y, n) { LV.strays.push({ x, y, n, taken: false, t: 0, ph: Math.random() * 6 }); }
 
 // ---------------- director ----------------
+export const WAY_X = 62, GREAT_X = 170;
 export function difficulty(x) { const li = Math.floor(x / LEG_LEN); return Math.min(1.4, li * 0.2 + (x / LEG_LEN - li) * 0.16); }
 
 export function spawnAhead(camX, W) {
   const R = LV.rng;
+  // a roost tree marks the end of every sky; the fifth is the Great Tree
+  while (LV.nextTree * LEG_LEN < camX + W + 140) {
+    const n = LV.nextTree++, great = n % 5 === 0, x = n * LEG_LEN + (great ? GREAT_X : WAY_X), y = great ? floorY(x) + 2 : Math.min(floorY(x), 91) + 1;
+    LV.trees.push({ x, y, leg: n - 1, great, seed: great ? 11 : 3 + (n % 5), H: great ? 74 : 44, lamps: great ? -1 : 0, glow: 0 });
+    if (!great) addStrays(x + 2, y - 44 * 0.62, 4);
+  }
   while (LV.spawnX < camX + W + 70) {
     const x = LV.spawnX, sb = styleBlendX(x), st = sb[2] > 0.5 ? sb[1] : sb[0];
     const D = difficulty(x), li = Math.floor(x / LEG_LEN), f = x / LEG_LEN - li;
     LV.count++;
-    // leg transition: a breather with a mote river
-    if (f > 0.93 || f < 0.03) { moteLine(x, 40 + R() * 20, x + 50, 9, 6); LV.spawnX += 70; continue; }
+    // leg transition: a breather with a mote river (the last sky ends in a longer clearing, for the arrival)
+    const last = li % 5 === 4, first = li > 0 && li % 5 === 0;
+    if (f > (last ? 0.9 : 0.93) || f < (first ? 0.14 : 0.055)) { if (!(first && f < 0.14)) moteLine(x, 40 + R() * 20, x + 50, 9, 6); LV.spawnX += 70; continue; }
     const seed = (x * 13) | 0;
     let w = pattern(st, x, D, R, seed, li);
     LV.spawnX += w + lerp(34, 22, Math.min(1, D)) + R() * 16;
   }
   // cull
-  const cut = camX - 40;
+  const cut = camX - 110; // the title screen frames the flock far to the right, so keep what is behind it
   while (LV.obs.length && LV.obs[0].maxX < cut && LV.obs[0].type !== 'bolt') LV.obs.shift();
   for (let i = LV.obs.length - 1; i >= 0; i--) if (LV.obs[i].maxX < cut) LV.obs.splice(i, 1);
   for (let i = LV.motes.length - 1; i >= 0; i--) if (LV.motes[i].x < cut) LV.motes.splice(i, 1);
   for (let i = LV.strays.length - 1; i >= 0; i--) if (LV.strays[i].x < cut && (LV.strays[i].taken ? LV.strays[i].t > 3 : true)) LV.strays.splice(i, 1);
+  for (let i = LV.trees.length - 1; i >= 0; i--) if (LV.trees[i].x < cut - 60) LV.trees.splice(i, 1);
+  for (let i = LV.rings.length - 1; i >= 0; i--) if (LV.rings[i].x < cut) LV.rings.splice(i, 1);
+  for (let i = LV.air.length - 1; i >= 0; i--) if (LV.air[i].x1 < cut) LV.air.splice(i, 1);
   for (let i = LV.bolts.length - 1; i >= 0; i--) if (LV.bolts[i].x < cut) LV.bolts.splice(i, 1);
 }
 
@@ -192,11 +204,13 @@ function pattern(st, x, D, R, seed, li) {
   let tot = 0; for (const p of pool) tot += p[1] + (p[2] || 0) * D;
   let r = R() * tot, pick = pool[0][0];
   for (const p of pool) { r -= p[1] + (p[2] || 0) * D; if (r <= 0) { pick = p[0]; break; } }
+  if (pick === LV.last) { const k = pool.findIndex(p => p[0] === pick); pick = pool[(k + 1 + (R() * (pool.length - 1) | 0)) % pool.length][0]; } // never the same thing twice in a row
   // the first split pillar in a run is a guided tutorial moment
-  if (!LV.tutorialSplit && LV.count > 3 && li === 0) { pick = 'island'; LV.tutorialSplit = true; }
+  if (!LV.tutorialSplit && LV.count > 3 && li === 0) { pick = 'twins'; LV.tutorialSplit = true; }
   // the first lightning of a run always comes alone, in open air, so it can be read and learned
   const lesson = st === 'coast' && !LV.firstBolt && x / LEG_LEN - li > 0.15;
   if (lesson) pick = 'bolt'; else if (pick === 'bolt' && !LV.firstBolt) pick = 'river';
+  LV.last = pick;
   const fl = floorY(x);
   switch (pick) {
     case 'spire': {
@@ -267,6 +281,8 @@ function pattern(st, x, D, R, seed, li) {
       const tower = mkPoly(pts, 'tower', { st });
       O.push(tower);
       O.push({ type: 'blade', kind: 'windmill', x: tx, y: cy, r: rr, n: 4, ang: R() * 6, spd: lerp(0.7, 1.3, R()) * (1 + D * 0.4), thick: 1.1, minX: tx - rr, maxX: tx + rr });
+      const dir = R() < 0.5 ? -1 : 1; O[O.length - 1].spd *= dir; // the sails drag the air behind the mill up or down
+      LV.air.push({ kind: 'wash', x0: tx - 2, x1: tx + 40, cy, r: rr + 6, dir: -dir, seed });
       moteArc(x, cy - rr - 8, x + 28, cy - rr - 8, 5, 6);
       return 28;
     }
@@ -299,6 +315,27 @@ function pattern(st, x, D, R, seed, li) {
       moteLine(x, lerp(30, 60, R()), x0 + n * 24 + (lesson ? 30 : 0), n * 3 + 2, 10);
       return n * 24 + (lesson ? 96 : 14);
     }
+    case 'twins': { // two linked rings, one high and one low, around an island: made to be flown with the flock split
+      const y0 = lerp(20, 25, R()), y1 = Math.min(lerp(71, 75, R()), fl - 11), w = lerp(14, 18, R()), cx = x + 34;
+      O.push(island(st, cx - 2, 42, w, seed));
+      LV.rings.push({ x: cx, ys: [y0, y1], r: RING_R, hit: [0, 0], got: [false, false], done: 0, t: 0 });
+      moteLine(cx - 30, y0, cx - 5, 4); moteLine(cx - 30, y1, cx - 5, 4); moteLine(cx + 5, y0, cx + 22, 3); moteLine(cx + 5, y1, cx + 22, 3);
+      return 62;
+    }
+    case 'thermal': { // dunes: a column of warm air lifts the flock past a chain of lights
+      const x0 = x + 4, x1 = x + 32; LV.air.push({ kind: 'thermal', x0, x1, seed });
+      for (let i = 0; i < 8; i++) LV.motes.push({ x: lerp(x0 + 2, x1 + 16, i / 7), y: lerp(64, 20, smooth(0, 1, i / 7)), alive: true, ph: i * 0.6, f: 0 });
+      return 56;
+    }
+    case 'echo': { // canyon: catch the call and the far wall answers with lights worth double
+      const y = lerp(26, 42, R()), up = R() < 0.5, ya = up ? y : 98 - y, yb = up ? 98 - y : y, g = { got: 0, need: 4, awake: false, x: x + 74, y: yb };
+      for (let i = 0; i < 6; i++) LV.motes.push({ x: x + i * 7, y: ya + Math.sin(i / 5 * Math.PI) * (up ? -5 : 5), alive: true, ph: i * 0.6, f: 0, call: g });
+      for (let i = 0; i < 6; i++) LV.motes.push({ x: x + 58 + i * 7, y: yb + Math.sin(i / 5 * Math.PI) * (up ? 5 : -5), alive: true, ph: i * 0.6, f: 0, echo: g });
+      return 96;
+    }
+    case 'gust': { // coast: a squall that pushes the flock while the rocks and the lightning keep coming
+      LV.air.push({ kind: 'gust', x0: x - 10, x1: x + 120, dir: R() < 0.5 ? -1 : 1, seed }); return 4;
+    }
     case 'river': {
       const y = lerp(28, 66, R()); moteLine(x, y, x + 50, 10, 9);
       if (R() < 0.6) addStrays(x + 25, fl - 0.3, 4 + (R() * 4 | 0));
@@ -309,11 +346,11 @@ function pattern(st, x, D, R, seed, li) {
 }
 // [pattern, base weight, weight added per difficulty]
 const POOLS = {
-  dunes: [['spire', 3], ['arch', 3], ['island', 1.5], ['balloon', 2], ['field', 1, 1], ['gate', 0.5, 2], ['river', 1.2]],
-  canyon: [['mesa', 3], ['gate', 2, 2], ['hang', 2, 1], ['arch', 2], ['field', 1.5, 1], ['spire', 1.5], ['island', 1], ['river', 0.8]],
-  coast: [['stacks', 3], ['bolt', 2, 1.5], ['gate', 1.5, 1.5], ['arch', 1.5], ['island', 1], ['spire', 1.5], ['river', 0.8]],
-  valley: [['windmill', 2.5], ['lanterns', 2.5], ['spire', 2], ['island', 2], ['gate', 1, 1.5], ['hang', 1], ['river', 0.8]],
-  peaks: [['spire', 3], ['hang', 2.5, 1], ['gate', 2, 2], ['field', 1.5, 1], ['island', 1.5], ['arch', 1], ['river', 0.6]],
+  dunes: [['spire', 3], ['arch', 3], ['island', 1.5], ['balloon', 2], ['field', 1, 1], ['gate', 0.5, 2], ['river', 0.8], ['thermal', 2], ['twins', 1.3]],
+  canyon: [['mesa', 3], ['gate', 2, 2], ['hang', 2, 1], ['arch', 2], ['field', 1.5, 1], ['spire', 1.5], ['island', 0.6], ['river', 0.5], ['echo', 2.2], ['twins', 1.3]],
+  coast: [['stacks', 3], ['bolt', 2, 1.5], ['gate', 1.5, 1.5], ['arch', 1.5], ['island', 0.6], ['spire', 1.5], ['river', 0.8], ['gust', 1.6], ['twins', 1.2]],
+  valley: [['windmill', 2.5], ['lanterns', 2.5], ['spire', 2], ['island', 2], ['gate', 1, 1.5], ['hang', 1], ['river', 0.8], ['twins', 1.4]],
+  peaks: [['spire', 3], ['hang', 2.5, 1], ['gate', 2, 2], ['field', 1.5, 1], ['island', 1], ['arch', 1], ['river', 0.6], ['twins', 1.4]],
 };
 
 // ---------------- dynamic update ----------------
@@ -330,6 +367,20 @@ export function updateLevel(dt, t, camX, W, speed, audio) {
     else if (b.st === 2) { b.t += dt; if (b.t > BOLT_SHOW) { b.st = 3; b.t = 0; } }
     else if (b.st === 3) b.t += dt;
   }
+}
+
+// Moving air: how far (world units) the air at x,y carries a flock that holds its course. Each sky has its own.
+export const AIR = { x: 0, y: 0 };
+export function airAt(x, y) {
+  AIR.x = AIR.y = 0;
+  for (const a of LV.air) {
+    if (x < a.x0 || x > a.x1) continue;
+    const e = smooth(a.x0, a.x0 + 12, x) * (1 - smooth(a.x1 - 12, a.x1, x));
+    if (a.kind === 'thermal') AIR.y -= 15 * e * smooth(8, 22, y);
+    else if (a.kind === 'gust') { AIR.x += a.dir * 15 * e; AIR.y += Math.sin(x * 0.09) * 2.5 * e; }
+    else if (a.kind === 'wash') AIR.y += a.dir * 11 * e * (1 - smooth(a.r * 0.6, a.r * 1.5, Math.abs(y - a.cy)));
+  }
+  return AIR;
 }
 
 // ---------------- signed distance query ----------------
@@ -364,8 +415,8 @@ export function sdf(px, py, margin = 12) {
     } else if (o.type === 'blade') {
       d = 1e9;
       for (let k = 0; k < o.n; k++) {
-        const a = o.ang + k * 6.2832 / o.n, ex = o.x + Math.cos(a) * o.r, ey = o.y + Math.sin(a) * o.r;
-        const dd = segDist(px, py, o.x, o.y, ex, ey, _cp) - o.thick;
+        const a = o.ang + k * 6.2832 / o.n, ca = Math.cos(a), sa = Math.sin(a), qx = o.x - sa * 0.65, qy = o.y + ca * 0.65; // centre line of spar + sail, as drawn
+        const dd = segDist(px, py, qx, qy, qx + ca * (o.r - 0.6), qy + sa * (o.r - 0.6), _cp) - 0.85;
         if (dd < d) { d = dd; const l = Math.hypot(px - _cp[0], py - _cp[1]) || 1; nx = (px - _cp[0]) / l; ny = (py - _cp[1]) / l; }
       }
     } else if (o.type === 'line') {
