@@ -1,5 +1,6 @@
 // DOM HUD + screens.
-import { SKINS, HATS, CITIES } from './config.js';
+import { CITIES, POWERS, MODES } from './config.js';
+import { svg } from './icons.js';
 const $ = id => document.getElementById(id);
 export { $ };
 
@@ -37,6 +38,32 @@ export function feed(html) {
   while (f.children.length > 3) f.lastChild.remove();
   setTimeout(() => { d.style.transition = 'opacity .4s'; d.style.opacity = '0'; setTimeout(() => d.remove(), 450); }, 2600);
 }
+let toastT = 0;
+export function toast(icon, title, text, color) {
+  const t = $('toast'); t.innerHTML = `${svg(icon)}<div><b>${title}</b><span>${text}</span></div>`; t.style.setProperty('--c', color); t.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200);
+}
+// running power-ups with a shrinking bar; the chips are rebuilt only when the set changes
+let fxKey = '';
+export function setPowers(t) {
+  let key = ''; if (t) for (const k in POWERS) if (t[k] > 0) key += k + ' ';
+  if (key !== fxKey) {
+    fxKey = key; let h = ''; for (const k in POWERS) if (key.includes(k)) h += `<div class="f" style="--c:${POWERS[k].color}">${svg(k)}${POWERS[k].name}<i data-k="${k}"></i></div>`;
+    $('fxbar').innerHTML = h;
+  }
+  if (key) for (const el of $('fxbar').getElementsByTagName('i')) el.style.transform = `scaleX(${(t[el.dataset.k] / POWERS[el.dataset.k].time).toFixed(3)})`;
+}
+// tug-of-war bar while the player fights
+let duelKey = '';
+export function setDuel(me, foe, share) {
+  const key = foe ? foe.id + ':' + me.count + ':' + foe.count + ':' + Math.round(share * 50) : '';
+  if (key === duelKey) return; const fresh = duelKey.split(':')[0] !== key.split(':')[0]; duelKey = key;
+  if (fresh) show('duel', !!foe); if (!foe) return;
+  $('duelMe').textContent = me.count; $('duelFoe').textContent = foe.count; $('duelBar').style.width = (share * 100).toFixed(0) + '%';
+  const t = share > 0.62 ? 'SWALLOW THEM!' : share > 0.52 ? 'KEEP PUSHING!' : share > 0.45 ? 'CLASH!' : 'RUN!';
+  if ($('duelTxt').textContent !== t) $('duelTxt').textContent = t;
+  if (fresh) { $('duelMe').style.color = $('duelBar').style.background = me.hex; $('duelFoe').style.color = foe.hex; $('duelBar').parentNode.style.background = foe.hex; }
+}
 export function clearFeed() { $('feed').innerHTML = ''; }
 export function countPop(t) { const c = $('count'); c.textContent = t; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
 export function show(id, on) { $(id).classList.toggle('hidden', !on); }
@@ -59,17 +86,33 @@ export function personSVG(color, hat) {
   <circle cx="28" cy="17" r="8" fill="${color}" stroke="#1b2140" stroke-width="1.8"/><circle cx="25" cy="15" r="2.2" fill="rgba(255,255,255,.55)"/>
   ${hat ? hats[hat] || '' : ''}</svg>`;
 }
-export function medalSVG(rank) {
+export function medalSVG(rank, label = rank) {
   const c = rank === 1 ? ['#ffe36a', '#f2a900', '#c47f00'] : rank === 2 ? ['#f1f4fa', '#b8c2d6', '#8794ad'] : rank === 3 ? ['#ffc28a', '#d9822b', '#a85a14'] : ['#dfe5f2', '#aab4c8', '#7d88a0'];
   return `<svg viewBox="0 0 96 96"><path d="M30 4h14l8 30H38z" fill="#ff5d6c"/><path d="M66 4H52l-8 30h14z" fill="#3aa0ff"/>
   <circle cx="48" cy="58" r="32" fill="${c[2]}"/><circle cx="48" cy="56" r="30" fill="${c[1]}"/><circle cx="48" cy="56" r="23" fill="${c[0]}" stroke="${c[2]}" stroke-width="2"/>
-  <text x="48" y="66" text-anchor="middle" font-family="Lilita One" font-size="28" fill="${c[2]}">${rank <= 3 ? rank : rank}</text>
+  <text x="48" y="66" text-anchor="middle" font-family="Lilita One" font-size="28" fill="${c[2]}">${label}</text>
   <path d="M30 40a24 24 0 0 1 14-8" stroke="rgba(255,255,255,.7)" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`;
 }
-export function cityCard(city, owned, coins) {
+export function cityCard(city, owned, coins, mode) {
   $('cityName').textContent = city.name;
   const sel = document.querySelector('.citysel');
   sel.classList.toggle('locked', !owned);
-  $('cityInfo').innerHTML = owned ? `${city.bots} rivals · ${['Easy', 'Medium', 'Hard'][CITIES.indexOf(city)]}` : `LOCKED · <span class="coin"></span>${city.price}${coins >= city.price ? ' — TAP PLAY TO BUY' : ''}`;
+  const who = mode === 'trial' ? 'No rivals' : `${city.bots} rivals · ${['Easy', 'Medium', 'Hard'][CITIES.indexOf(city)]}`;
+  $('cityInfo').innerHTML = (owned ? `<div class="cinfo">${who}</div>` : `<div class="cinfo">LOCKED · <span class="coin"></span>${city.price}${coins >= city.price ? ' — TAP TO BUY' : ''}</div>`) + `<div class="crule">${city.ruleTxt}</div>`;
   $('btnPlay').textContent = owned ? 'PLAY' : (coins >= city.price ? 'UNLOCK' : 'LOCKED');
+}
+export function modeTabs(mode, pick) {
+  $('modes').innerHTML = MODES.map(m => `<button data-id="${m.id}" class="${m.id === mode ? 'on' : ''}">${m.name}</button>`).join('');
+  for (const b of $('modes').children) b.onclick = () => pick(b.dataset.id);
+}
+// small status pill next to the KO counter
+let goalKey = '';
+export function setGoal(icon, text, bad = false) {
+  const key = text + bad; if (key === goalKey) return; goalKey = key;
+  show('goal', !!text); $('goal').classList.toggle('bad', bad); if (text) $('goal').innerHTML = svg(icon) + text;
+}
+// rows: { text, before, have, goal, done, pay }; the bars grow from `before` to `have`
+export function missionRows(el, rows) {
+  el.innerHTML = rows.map(m => `<div class="mi${m.done ? ' done' : ''}"><i style="transform:scaleX(${m.before / m.goal})"></i><span>${m.text}</span><b>${m.done ? `<span class="coin"></span>+${m.pay}` : m.have + '/' + m.goal}</b></div>`).join('');
+  requestAnimationFrame(() => requestAnimationFrame(() => { [...el.querySelectorAll('i')].forEach((i, k) => { i.style.transform = `scaleX(${rows[k].have / rows[k].goal})`; }); }));
 }

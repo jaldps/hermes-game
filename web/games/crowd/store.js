@@ -12,6 +12,12 @@ export const store = {
   get cities() { return get('cities', ['pastel']); }, set cities(v) { set('cities', v); },
   get city() { return get('city', 'pastel'); }, set city(v) { set('city', v); },
   get quality() { return get('quality', 'high'); }, set quality(v) { set('quality', v); },
+  get mode() { return get('mode', 'classic'); }, set mode(v) { set('mode', v); },
+  get bestLast() { return get('bestLast', 0); }, set bestLast(v) { set('bestLast', v); },       // Last Mob wins
+  get bestTrial() { return get('bestTrial', 0); }, set bestTrial(v) { set('bestTrial', v); },   // fastest time trial, seconds
+  get chMiss() { return get('chMiss', 0); }, set chMiss(v) { set('chMiss', v); },   // misses in a row at the next challenge: three open the one after it
+  get challenges() { return get('challenges', 0); }, set challenges(v) { set('challenges', v); }, // how many are beaten, in order
+  get missions() { return get('missions', null); }, set missions(v) { set('missions', v); },
   get played() { return get('played', 0); }, set played(v) { set('played', v); },
   get wins() { return get('wins', 0); }, set wins(v) { set('wins', v); },
 };

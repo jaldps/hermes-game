@@ -12,6 +12,9 @@ export const U = {
   uAO: { value: null },
   uRoad: { value: new THREE.Color() }, uWalk: { value: new THREE.Color() }, uWalk2: { value: new THREE.Color() },
   uGrass: { value: new THREE.Color() }, uGrass2: { value: new THREE.Color() }, uPlazaA: { value: new THREE.Color() }, uPlazaB: { value: new THREE.Color() },
+  uCanal: { value: new THREE.Vector2(-1, -1) },      // ground-grid index of the canal columns/rows, -1 = none
+  // crowds that must stay visible behind buildings: (x, y, z, radius), radius 0 = unused
+  uSee: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] },
   uRoof: { value: new THREE.Color() }, uLine: { value: new THREE.Color() }, uLineY: { value: new THREE.Color() },
 };
 export function setPalette(c) {
@@ -37,9 +40,29 @@ float band(float x, float a, float b){ float w = aaw(x)*0.75 + 1e-4; return smoo
 float box2(vec2 p, vec2 a, vec2 b){ return band(p.x,a.x,b.x)*band(p.y,a.y,b.y); }
 `;
 
+// Whatever hides a crowd from the camera dissolves into a screen-door pattern: each fragment asks which spot of the
+// street lies behind it, and fades if that spot is inside one of the uSee circles.
+const SEE = /* glsl */`
+uniform vec4 uSee[4];
+float seeHole(vec3 w){
+  float k = 0.0;
+  for (int i = 0; i < 4; i++) {
+    vec4 s = uSee[i]; if (s.w <= 0.0 || w.y < s.y + 1.7) continue;
+    float t = (cameraPosition.y - s.y) / max(cameraPosition.y - w.y, 0.5);
+    vec2 g = cameraPosition.xz + (w.xz - cameraPosition.xz) * t;
+    k = max(k, 1.0 - smoothstep(s.w * 0.72, s.w, length((g - s.xz) * vec2(1.0, 0.9))));
+  }
+  return k;
+}
+float bayer4(vec2 p){ vec2 a = floor(mod(p, 4.0)); vec2 h = floor(a * 0.5), l = mod(a, 2.0);
+  return (4.0 * mod(3.0*l.y + 2.0*l.x - 4.0*l.x*l.y, 4.0) + mod(3.0*h.y + 2.0*h.x - 4.0*h.x*h.y, 4.0) + 0.5) / 16.0; }
+void seeThrough(vec3 w){ float k = seeHole(w); if (k > 0.01 && bayer4(gl_FragCoord.xy) < k * 0.86) discard; }
+`;
+
 // ---------------- GROUND ----------------
 const GROUND_FN = /* glsl */`
 uniform sampler2D uTypes; uniform sampler2D uAO;
+uniform vec2 uCanal;
 uniform vec3 uRoad, uWalk, uWalk2, uGrass, uGrass2, uPlazaA, uPlazaB, uRoof, uLine, uLineY;
 #define PITCH ${f(GRID.PITCH)}
 #define ROADW ${f(GRID.ROAD)}
@@ -126,7 +149,48 @@ vec3 rampCol(vec4 rt){
   vec3 haz = mix(vec3(0.16,0.16,0.18), vec3(1.0,0.78,0.15), step(0.5, fract(rt.x*0.7)));
   return mix(c, haz, clamp(edge, 0., 1.));
 }
+// Canal: the street plane stays flat, and the view ray is followed down to a water level below it. Rays that leave the
+// channel on the way show the quay wall instead, so the water really looks sunk.
+float gWater = 0.0;
+vec3 canal(vec2 p, vec2 l, bool cx, bool cz){
+  const float DEEP = 1.25;
+  vec3 v = normalize(vec3(p.x, 0.0, p.y) - cameraPosition); vec2 d = v.xz / max(-v.y, 0.2) * DEEP;
+  float s = 1.0; float along = 0.0;
+  if (cx && !cz) { float e = d.x > 0.0 ? (ROADW - l.x) / d.x : -l.x / min(d.x, -1e-4); if (e < s) { s = e; along = p.y + d.y*e; } }
+  if (cz && !cx) { float e = d.y > 0.0 ? (ROADW - l.y) / d.y : -l.y / min(d.y, -1e-4); if (e < s) { s = e; along = p.x + d.x*e; } }
+  if (s < 1.0) {                       // quay wall: stone courses, wet near the water
+    float h = s*DEEP; float row = floor(h/0.42);
+    float j = fract(along/1.3 + 0.5*mod(row, 2.0));
+    vec3 c = uWalk*vec3(0.74, 0.70, 0.68);
+    c *= 0.84 + 0.16*smoothstep(0.0, 0.05, min(min(j, 1.-j)*1.3, min(fract(h/0.42), 1.-fract(h/0.42))*0.42));
+    c *= 0.94 + 0.1*hash12(vec2(floor(along/1.3 + 0.5*mod(row, 2.0)), row));
+    return c * mix(1.0, 0.55, smoothstep(0.75, 1.25, h));
+  }
+  vec2 q = p + d; vec2 lq = l + d; gWater = 1.0;
+  vec2 f = vec2(uTime*0.25, uTime*0.17);
+  float n = vnoise(q*0.55 + f) + 0.5*vnoise(q*1.3 - f*1.7);
+  vec3 c = mix(vec3(0.10, 0.36, 0.47), vec3(0.24, 0.60, 0.64), smoothstep(0.35, 1.15, n));
+  float g = abs(vnoise(q*vec2(0.9, 1.5) + f*2.2) - 0.5);
+  c += vec3(1.0, 0.86, 0.66) * (1.0 - smoothstep(0.0, 0.035, g)) * 0.28;      // light lines
+  float e = 1e3; if (!cz) e = min(lq.x, ROADW - lq.x); if (!cx) e = min(e, min(lq.y, ROADW - lq.y));
+  c = mix(c, vec3(0.86, 0.95, 0.95), (1.0 - smoothstep(0.1, 0.3, e + 0.14*sin(uTime*1.2 + (q.x + q.y)*1.1)))*0.6);
+  c *= 0.72 + 0.28*smoothstep(0.0, 1.6, e);
+  return c;
+}
+vec3 stoneWall(vec2 a){       // a = (along, metres below the top)
+  if (a.y < 0.2) return vec3(0.93, 0.89, 0.88) * (0.94 + 0.06*smoothstep(0.0, 0.06, fract(a.x/1.1)));
+  float row = floor(a.y/0.45); float u = a.x/0.95 + 0.37*row; float j = fract(u), k = fract(a.y/0.45);
+  vec3 c = mix(vec3(0.70, 0.66, 0.70), vec3(0.80, 0.75, 0.77), hash12(vec2(floor(u), row)));
+  return c * (0.72 + 0.28*smoothstep(0.0, 0.07, min(min(j, 1.-j)*0.95, min(k, 1.-k)*0.45)));
+}
 vec3 groundColor(vec2 p, float up, float wy, float gk, vec4 rt){
+  if (gk > 4.5) return stoneWall(rt.xy);
+  if (gk > 3.5) {                      // terrace lawn with gravel paths to the stairs; rt = (x, z, size) from the block centre
+    vec2 q = abs(rt.xy); vec3 c = grass(p);
+    float path = clamp(band(q.x, -1.0, 1.5) + band(q.y, -1.0, 1.5) + band(max(q.x, q.y), rt.z - 2.6, rt.z - 1.2), 0., 1.);
+    c = mix(c, mix(vec3(0.95, 0.89, 0.84), vec3(0.90, 0.82, 0.78), vnoise(p*5.0)), path);
+    return c;
+  }
   if (gk > 0.5 && gk < 1.5) return rooftop(p, rt);
   if (gk > 1.5 && gk < 2.5) return rampCol(rt);
   vec2 g = p - vec2(GX0);
@@ -139,6 +203,8 @@ vec3 groundColor(vec2 p, float up, float wy, float gk, vec4 rt){
     vec3 c = uWalk * 0.92 * (0.92 + 0.08*vnoise(p*3.0));
     return c * mix(0.72, 1.0, clamp(wy / CURB, 0., 1.));
   }
+  bool wx = rx && abs(cell.x - uCanal.x) < 0.5, wz = rz && abs(cell.y - uCanal.y) < 0.5;
+  if (wx || wz) return canal(p, l, wx, wz);
   if (rx || rz) return road(p, l, rx, rz);
   vec2 bl = l - ROADW;
   float e = min(min(bl.x, bl.y), min(BLOCKW-bl.x, BLOCKW-bl.y));
@@ -331,10 +397,11 @@ function patch(mat, o) {
     if (o.kind === 'facade') post += 'vFac = fac; vFsz = fsz; vSty = fsty; vAO = fac.z > 0.5 ? 1.0 : mix(0.6, 1.0, smoothstep(0.0, 2.5, fac.y));\n';
     vs = vs.replace('#include <project_vertex>', '#include <project_vertex>\n' + post);
     let fdecl = COMMON + 'varying vec3 vHW; varying float vAO; varying float vUp; varying vec3 vOP;\n';
+    if (o.see) fdecl += SEE;
     if (o.kind === 'ground') fdecl += 'varying float vGK; varying vec4 vRT;\n' + GROUND_FN;
     if (o.kind === 'facade') fdecl += FACADE_FN;
     fs = fs.replace('#include <common>', '#include <common>\n' + fdecl);
-    fs = fs.replace('void main() {', 'void main() {\nfloat gRough = 0.85; float gMetal = 0.0; vec3 gEmis = vec3(0.0);\n');
+    fs = fs.replace('void main() {', 'void main() {\nfloat gRough = 0.85; float gMetal = 0.0; vec3 gEmis = vec3(0.0);\n' + (o.see ? 'seeThrough(vHW);\n' : ''));
     if (o.kind === 'ground') {
       fs = fs.replace('#include <color_fragment>', `
 {
@@ -346,7 +413,7 @@ function patch(mat, o) {
     ao = 1.0 - 0.42*a;
   }
   diffuseColor.rgb = pow(max(gc, vec3(0.0)), vec3(2.2)) * ao;
-  gRough = 0.88;
+  gRough = mix(0.88, 0.16, gWater);
 }`);
     } else if (o.kind === 'facade') {
       fs = fs.replace('#include <color_fragment>', '#include <color_fragment>\n{ vec3 fc; facade(pow(diffuseColor.rgb, vec3(1.0/2.2)), fc, gRough, gMetal, gEmis); diffuseColor.rgb = pow(max(fc, vec3(0.0)), vec3(2.2)) * vAO; gEmis = pow(gEmis, vec3(2.2)); }\n');
@@ -363,10 +430,10 @@ function patch(mat, o) {
   return mat;
 }
 
-export function groundMaterial() { return patch(new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, envMapIntensity: 0.5 }), { kind: 'ground', aoH: 0.001, aoMin: 1 }); }
-export function facadeMaterial() { return patch(new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0, vertexColors: true, envMapIntensity: 0.6 }), { kind: 'facade' }); }
+export function groundMaterial(see = false) { return patch(new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, envMapIntensity: 0.5 }), { kind: 'ground', aoH: 0.001, aoMin: 1, see }); }
+export function facadeMaterial() { return patch(new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0, vertexColors: true, envMapIntensity: 0.6 }), { kind: 'facade', see: true }); }
 export function paintMaterial(o = {}) {
-  return patch(new THREE.MeshStandardMaterial({ roughness: o.rough ?? 0.7, metalness: o.metal ?? 0, vertexColors: true, envMapIntensity: o.env ?? 0.7 }), { kind: 'paint', wind: !!o.wind, aoH: o.aoH ?? 0.9, aoMin: o.aoMin ?? 0.65 });
+  return patch(new THREE.MeshStandardMaterial({ roughness: o.rough ?? 0.7, metalness: o.metal ?? 0, vertexColors: true, envMapIntensity: o.env ?? 0.7 }), { kind: 'paint', see: o.see ?? true, wind: !!o.wind, aoH: o.aoH ?? 0.9, aoMin: o.aoMin ?? 0.65 });
 }
 
 // ---------------- PEOPLE ----------------
@@ -411,7 +478,13 @@ mat3 rotX(float a){ float c = cos(a), s = sin(a); return mat3(1.,0.,0., 0.,c,s, 
 `;
     vs = vs.replace('#include <beginnormal_vertex>', `vec3 objectNormal; vec3 _Pp;\n{ ${pose} objectNormal = N; _Pp = P; }\n#ifdef USE_TANGENT\nvec3 objectTangent = vec3(1.0,0.0,0.0);\n#endif\n`);
     vs = vs.replace('#include <begin_vertex>', 'vec3 transformed = _Pp;\n');
-    vs = vs.replace('#include <color_vertex>', `vColor = vec4(color.rgb * iCol.rgb, 1.0); vFlash = iCol.w;`);
+    // iCol.w < 0 marks somebody nobody has recruited yet: everyday clothes, skin and dark hair instead of one team colour
+    vs = vs.replace('#include <color_vertex>', `vec3 pc = color.rgb * iCol.rgb;
+if (iCol.w < 0.0) {
+  if (limb > 4.5) pc = (position.y > 1.02 || position.z < -0.03) ? vec3(0.055, 0.038, 0.035) : vec3(0.62, 0.33, 0.2);
+  else if (limb > 0.5 && limb < 2.5) pc = color.rgb * vec3(0.06, 0.075, 0.13);
+}
+vColor = vec4(pc, 1.0); vFlash = max(iCol.w, 0.0);`);
     sh.vertexShader = vs;
     let fs = sh.fragmentShader;
     fs = fs.replace('#include <common>', '#include <common>\nvarying float vFlash;\n');
@@ -432,7 +505,7 @@ export function blobMaterial() {
   const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
   const tex = new THREE.CanvasTexture(c);
-  const m = new THREE.MeshBasicMaterial({ color: 0x1a2040, transparent: true, opacity: 0.32, depthWrite: false, alphaMap: tex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const m = new THREE.MeshBasicMaterial({ color: 0x1a2040, transparent: true, opacity: 0.4, depthWrite: false, alphaMap: tex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   m.customProgramCacheKey = () => 'crowd-blob';
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 iPos; attribute vec4 iAnim;\n')
