@@ -202,5 +202,5 @@ Fluidez y temperatura en un móvil real, los sonidos nuevos de oído, una ronda 
 ### Ajustes tras la revisión de la sesión principal
 
 - Sunset Harbor era un salto demasiado brusco. Con rivales algo más lentos y menos cazadores, el jugador casual simulado gana 4 de 24 rondas (antes 1 de 16) y el aplicado 6 de 12 (antes 7 de 16). Muestras pequeñas.
-- Blossom Hills también se suavizó un poco; no se volvió a medir.
+- Blossom Hills también se suavizó un poco: el aplicado gana 10 de 35 (29 %) y el bueno 5 de 11. El plan pedía 35 % para el aplicado.
 - Retos: tras tres intentos fallidos en el siguiente reto se abre también el que viene después, para que uno difícil no bloquee el resto.
