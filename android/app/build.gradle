@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
   namespace 'com.clearplay.arcade'
   compileSdk 35
-  defaultConfig { applicationId 'com.clearplay.arcade'; minSdk 26; targetSdk 35; versionCode 3; versionName "1.2" }
+  defaultConfig { applicationId 'com.clearplay.arcade'; minSdk 26; targetSdk 35; versionCode 4; versionName "1.3" }
   sourceSets { main { assets.srcDirs = ['../../web'] } }
   aaptOptions { noCompress 'js','html','css','json','png','jpg','webp','ogg','mp3','glb','bin' }
   // The fixed key comes from outside the repository (tools/signing-key.sh); without it the build falls back to this machine's debug key.
