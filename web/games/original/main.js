@@ -4,7 +4,7 @@ import { mulberry32, clamp, lerp } from './util.js';
 import { LEGS, LEG_LEN, updatePalette, P } from './palette.js';
 import { LV, resetLevel, spawnAhead, updateLevel, difficulty, WATER_Y } from './level.js';
 import { F, resetFlock, updateFlock, addBirds, startSplit, endSplit, setTraits, beginRoost, updateRoost, endRoost, HAWKS, resetHawks, spawnHawk, updateHawks } from './flock.js';
-import { initRender, resize, drawFrame, V, setSpecies, setRibbon } from './render.js';
+import { initRender, resize, adaptResolution, drawFrame, V, setSpecies, setRibbon } from './render.js';
 import { resetFx, updateFx, feathers, sparks, splash, ring } from './fx.js';
 import * as A from './audio.js';
 import { botThink, resetBot } from './bot.js';
@@ -375,7 +375,7 @@ UI.$('pause').addEventListener('click', e => { if (e.target.id === 'pause' && G.
 tap('tSound', () => { S.sound = !S.sound; A.setMuted(!S.sound); persist('sound'); UI.refreshToggles(); });
 tap('tMusic', () => { S.music = !S.music; A.setMusic(S.music); persist('music'); UI.refreshToggles(); });
 tap('tHaptics', () => { S.haptics = !S.haptics; persist('haptics'); UI.refreshToggles(); });
-tap('tQuality', () => { S.quality = S.quality ? 0 : 1; V.quality = S.quality; persist('quality'); resize(); UI.refreshToggles(); });
+tap('tQuality', () => { S.quality = S.quality ? 0 : 1; V.quality = S.quality; V.res = 1; persist('quality'); resize(); UI.refreshToggles(); });
 UI.buildLegCards(i => { if (S.mode === 'daily') return; if (i > S.legs) { UI.popup('Reach ' + LEGS[i].name + ' to start here', 0.75, 0.62); return; } S.startLeg = i; persist('startLeg'); UI.refreshLegCards(); A.sUI(); toMenuKeep(); });
 UI.buildSpecies(i => { if (!S.owned.includes(i)) return; S.species = i; persist('species'); setSpecies(i); setTraits(i); UI.refreshSpecies(); A.sUI(); if (G.mode === 'menu') toMenuKeep(); });
 UI.buildRibbons(i => { if (skyStars() < RIBBONS[i].need) return; S.ribbon = i; persist('ribbon'); setRibbon(RIBBONS[i].col); UI.refreshSpecies(); A.sUI(); });
@@ -400,6 +400,7 @@ function frame(now) {
   const raw = Math.max(0, (now - last) / 1000); last = now;
   fpsAcc += raw; fpsN++; if (fpsAcc > 0.5) { window.__fps = Math.round(fpsN / fpsAcc); fpsAcc = 0; fpsN = 0; }
   if (G.bg) return;
+  if (!Q.fixed && !Q.autoplay && (G.mode === 'play' || G.mode === 'menu')) adaptResolution(raw);
   const dt = Q.fixed ? 1 / 60 : Math.min(raw, 1 / 30);
   if (G.mode !== 'paused' && G.mode !== 'over') sim(dt);
   else if (G.mode === 'over') { G.t += dt * 0.3; V.t = G.t; }

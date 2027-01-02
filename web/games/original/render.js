@@ -9,7 +9,7 @@ import { drawTree } from './trees.js';
 import { drawFx, drawWeather, LANT } from './fx.js';
 
 let cv, c, fgCv, fgC, vigCv, grainPat, grainCv;
-export const V = { w: 0, h: 0, s: 1, camX: 0, t: 0, W: 200, dpr: 1, shakeX: 0, shakeY: 0, quality: 1 };
+export const V = { w: 0, h: 0, s: 1, camX: 0, t: 0, W: 200, dpr: 1, shakeX: 0, shakeY: 0, quality: 1, res: 1 };
 
 export function initRender(canvas) {
   cv = canvas; c = cv.getContext('2d', { alpha: false });
@@ -21,7 +21,7 @@ export function initRender(canvas) {
   resize();
 }
 export function resize() {
-  const dpr = Math.min(window.devicePixelRatio || 1, V.quality ? 2 : 1.25);
+  const cap = Math.min(window.devicePixelRatio || 1, V.quality ? 2 : 1.25), dpr = Math.max(Math.min(1, cap), cap * V.res);
   const w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
   cv.width = w; cv.height = h; V.w = w; V.h = h; V.dpr = dpr;
   // world: 100 units tall; in portrait we still show 100 units tall (narrow view) so gameplay is the same vertically
@@ -31,6 +31,15 @@ export function resize() {
   const vg = vigCv.getContext('2d'); const rg = vg.createRadialGradient(128, 128, 60, 128, 128, 182);
   rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(1, 'rgba(10,0,25,0.42)'); vg.fillStyle = rg; vg.fillRect(0, 0, 256, 256);
   grainPat = c.createPattern(grainCv, 'repeat');
+}
+
+// If frames keep arriving late, lower the drawing resolution a step (never below one pixel per CSS pixel).
+let slowT = 0, slowN = 0;
+export function adaptResolution(raw) {
+  if (raw > 0.25) return; slowT += raw; slowN++;
+  if (slowT < 1.5) return;
+  const ms = slowT / slowN * 1000; slowT = slowN = 0;
+  if (ms > 21 && V.res > 0.5 && V.dpr > 1) { V.res -= 0.15; resize(); }
 }
 
 const _a = [0, 0, 0], _b = [0, 0, 0], _d = [0, 0, 0], _e = [0, 0, 0];
@@ -375,12 +384,12 @@ function drawAir(P, camX) {
       const g = c.createLinearGradient(x0 * V.s, 0, x1 * V.s, 0);
       g.addColorStop(0, css(P.sun, 0)); g.addColorStop(0.5, css(P.sun, 0.17)); g.addColorStop(1, css(P.sun, 0)); c.fillStyle = g; c.fillRect(x0 * V.s, 0, (x1 - x0) * V.s, V.h);
     }
-    c.fillStyle = css(a.kind === 'gust' ? P.cap : P.sun, a.kind === 'gust' ? 0.5 : 0.55); c.beginPath();
+    c.fillStyle = css(a.kind === 'gust' ? P.cap : P.sun, a.kind === 'gust' ? 0.85 : 0.55); c.beginPath();
     const n = a.kind === 'gust' ? 26 : a.kind === 'thermal' ? 12 : 11;
     for (let i = 0; i < n; i++) {
       const r0 = hash1(i, a.seed), r1 = hash1(i, a.seed + 1), k = (t * (a.kind === 'gust' ? 0.9 : 0.5) * (0.8 + r1 * 0.5) + r0) % 1;
       if (a.kind === 'thermal') { const x = x0 + 4 + r1 * (x1 - x0 - 8) + Math.sin(t * 0.9 + i) * 1.2, y = 88 - k * 84; streak(x, y, x + Math.sin(i + t) * 2, y - 13, (i % 2 ? 0.3 : -0.3), k, 0.42); }
-      else if (a.kind === 'gust') { const x = x0 + r1 * (x1 - x0) + a.dir * k * 40 - a.dir * 20, y = 8 + hash1(i, a.seed + 2) * 78, e = clamp((x - x0) / 14, 0, 1) * clamp((x1 - x) / 14, 0, 1); streak(x, y, x + a.dir * 19 * e, y + Math.sin(i) * 2, 0.08, k, 0.34 * e); }
+      else if (a.kind === 'gust') { const x = x0 + r1 * (x1 - x0) + a.dir * k * 40 - a.dir * 20, y = 8 + hash1(i, a.seed + 2) * 78, e = clamp((x - x0) / 14, 0, 1) * clamp((x1 - x) / 14, 0, 1); streak(x, y, x + a.dir * 19 * e, y + Math.sin(i) * 2, 0.08, k, 0.5 * e); }
       else { const x = x0 + 3 + r1 * (x1 - x0 - 8), y = a.cy + (r0 - 0.5) * a.r * 1.4 + a.dir * (k - 0.5) * 20; streak(x, y, x + 2.5, y + a.dir * 9, 0.35 * a.dir, k, 0.4); }
     }
     c.fill();

@@ -185,7 +185,7 @@ svg{display:block}
 @media (max-width:700px) and (orientation:landscape){
   #menu{padding-left:calc(24px + var(--sl));padding-right:calc(18px + var(--sr))}.lcard{width:52px;height:74px}#legCards{gap:6px}.modes button{padding:0 11px;font-size:11px}
   .sp{width:132px}.panel.wide{padding-left:16px;padding-right:16px}.rib{width:58px}
-  .rkicker{font-size:17px;letter-spacing:.24em}.rcol + .rcol::before{left:-14px}.results{gap:26px!important;padding-left:24px;padding-right:20px}}
+  .rkicker{font-size:15px;letter-spacing:.2em;margin-left:.2em}.rcol + .rcol::before{left:-14px}.results{gap:26px!important;padding-left:24px;padding-right:20px}}
 /* portrait fallback: stack menu */
 @media (orientation:portrait){
   #menu{flex-direction:column;justify-content:center;gap:28px;align-items:center;padding-left:20px;padding-right:20px}
@@ -193,7 +193,7 @@ svg{display:block}
   #speciesGrid{grid-template-columns:repeat(2,1fr)}.sprow{flex-direction:column;align-items:center;gap:14px}.panel.wide{padding-left:14px;padding-right:14px}.rib{width:64px}
   #arrive{align-items:flex-end;justify-content:center;padding:0 16px calc(40px + var(--sb));background:linear-gradient(0deg,rgba(20,8,40,.6),rgba(20,8,40,0) 60%)}.acol{align-items:center}
   .lcard{width:58px}#legCards{gap:8px}
-  .results{flex-direction:column;gap:16px;padding:22px 18px}.rcol + .rcol::before{display:none}
+  .rkicker{font-size:17px;letter-spacing:.2em;margin-left:.2em}.results{flex-direction:column;gap:16px;padding:22px 18px}.rcol + .rcol::before{display:none}
   #legbar{top:calc(64px + var(--st))}
 }
 @media (max-height:380px) and (orientation:landscape){.logo{font-size:clamp(38px,6.2vw,52px)}#menu .playbtn{margin-top:13px;height:50px}.modes{margin-top:13px}.best{margin-top:12px}.panel.wide{gap:10px;padding-top:12px;padding-bottom:12px}.sp{padding:7px 6px}.sp canvas{height:48px;width:86px}.phead{font-size:18px}.results{gap:28px;padding:14px 22px}.rscore{font-size:42px}.rcol{gap:6px}.panel{padding-top:16px;padding-bottom:16px}}

@@ -162,7 +162,7 @@ export function results(R) {
   $('rScore').textContent = R.score.toLocaleString('en-US');
   show('rNew', R.newBest);
   $('rsDist').textContent = Math.floor(R.dist / 10).toLocaleString('en-US') + ' km';
-  $('rsLight').textContent = R.light; $('rsStrays').textContent = R.strays; $('rsMax').textContent = R.maxFlock;
+  $('rsLight').textContent = zen ? '–' : R.light; $('rsStrays').textContent = R.strays; $('rsMax').textContent = R.maxFlock;
   $('rsThread').textContent = R.threads;
   const tw = R.twins > 0 || zen; $('rsHawk').textContent = tw ? R.twins : R.deterred; $('rsHawkLbl').textContent = tw ? 'twin rings' : 'hawks deterred';
   const u = $('rUnlock'); if (R.unlock) { u.textContent = R.unlock; u.classList.remove('hidden'); } else u.classList.add('hidden');

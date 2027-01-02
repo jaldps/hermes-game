@@ -14,9 +14,9 @@ export const S = {
 export function persist(...keys) { for (const k of keys) save(k, S[k]); }
 export const SPECIES = [
   { name: 'Starlings', need: 0, trait: 'Steady and many' },
-  { name: 'Swallows', need: 600, trait: 'Turn in a blink, fly tight' },
-  { name: 'Paper Cranes', need: 3000, trait: 'Each one survives a bump' },
-  { name: 'Lantern Moths', need: 9000, trait: 'Lights drift towards them' },
+  { name: 'Swallows', need: 1000, trait: 'Turn in a blink, fly tight' },
+  { name: 'Paper Cranes', need: 5000, trait: 'Each one survives a bump' },
+  { name: 'Lantern Moths', need: 16000, trait: 'Lights drift towards them' },
 ];
 // Lifetime light unlocks species. Saves from before the goals were raised keep everything they had earned.
 const OLD_NEED = [0, 300, 900, 2000];
@@ -36,6 +36,6 @@ export const skyStars = () => S.legStars.reduce((a, b) => a + b, 0);
 if (!RIBBONS[S.ribbon] || skyStars() < RIBBONS[S.ribbon].need) S.ribbon = 0;
 
 // Stars. A sky is rated by the birds that cross it; a flight by the skies flown in it and the birds brought home.
-export const LEG_BIRDS = [1, 16, 28], HOME_BIRDS = 15;
+export const LEG_BIRDS = [1, 20, 36], HOME_BIRDS = 20;
 export const legStarsFor = birds => (birds >= LEG_BIRDS[2] ? 3 : birds >= LEG_BIRDS[1] ? 2 : birds >= LEG_BIRDS[0] ? 1 : 0);
 export function flightStars(legsFlown, home) { return legsFlown >= 3 ? (home >= HOME_BIRDS ? 3 : 2) : legsFlown >= 1 ? 1 : 0; }

@@ -31,7 +31,7 @@ export const LV = { obs: [], motes: [], strays: [], bolts: [], trees: [], rings:
 
 export function resetLevel(seed, startX) {
   LV.obs.length = 0; LV.motes.length = 0; LV.strays.length = 0; LV.bolts.length = 0; LV.trees.length = 0; LV.rings.length = 0; LV.air.length = 0; LV.nextTree = Math.floor(startX / LEG_LEN) + 1;
-  LV.rng = mulberry32(seed * 7919 + 13); LV.spawnX = startX + 150; LV.count = 0; LV.tutorialSplit = false; LV.firstBolt = false; LV.last = '';
+  LV.rng = mulberry32(seed * 7919 + 13); LV.spawnX = startX + 150; LV.count = 0; LV.tutorialSplit = false; LV.firstBolt = false; LV.last = ''; LV.sig = -1;
 }
 
 // ---------------- polygon builders ----------------
@@ -153,7 +153,7 @@ function addTrees(o, x, y, hw, st, seed) {
   for (let i = 0; i < n; i++) o.deco.push({ k: kind, x: x + (hash1(i, seed + 20) - 0.5) * hw * 1.4, y: y + 0.6, s: 0.55 + hash1(i, seed + 21) * 0.45 });
 }
 
-const RING_R = 7.5;
+const RING_R = 7.5, SIGNATURE = { dunes: 'thermal', canyon: 'echo', coast: 'gust', valley: 'windmill' };
 // ---------------- content helpers ----------------
 function moteArc(x0, y0, x1, y1, lift, n) {
   for (let i = 0; i < n; i++) { const t = n === 1 ? 0.5 : i / (n - 1); LV.motes.push({ x: lerp(x0, x1, t), y: lerp(y0, y1, t) - Math.sin(t * Math.PI) * lift, alive: true, ph: Math.random() * 6.28, f: 0 }); }
@@ -207,9 +207,12 @@ function pattern(st, x, D, R, seed, li) {
   if (pick === LV.last) { const k = pool.findIndex(p => p[0] === pick); pick = pool[(k + 1 + (R() * (pool.length - 1) | 0)) % pool.length][0]; } // never the same thing twice in a row
   // the first split pillar in a run is a guided tutorial moment
   if (!LV.tutorialSplit && LV.count > 3 && li === 0) { pick = 'twins'; LV.tutorialSplit = true; }
+  else if (pick === 'twins' && !LV.tutorialSplit && li === 0) pick = 'river';
   // the first lightning of a run always comes alone, in open air, so it can be read and learned
   const lesson = st === 'coast' && !LV.firstBolt && x / LEG_LEN - li > 0.15;
   if (lesson) pick = 'bolt'; else if (pick === 'bolt' && !LV.firstBolt) pick = 'river';
+  // every sky shows its own rule at least once, early on
+  if (!lesson && LV.sig !== li && x / LEG_LEN - li > 0.24 && SIGNATURE[st]) { pick = SIGNATURE[st]; LV.sig = li; }
   LV.last = pick;
   const fl = floorY(x);
   switch (pick) {
@@ -235,8 +238,8 @@ function pattern(st, x, D, R, seed, li) {
     }
     case 'arch': {
       const w = lerp(30, 40, R()), holeTop = lerp(fl - 46, fl - 34, R()), top = holeTop - lerp(9, 14, R());
-      O.push(arch(st, x + w / 2, w, top, holeTop, seed));
-      moteLine(x - 10, (holeTop + fl) / 2 - 2, x + w + 10, 7);
+      const ar = arch(st, x + w / 2, w, top, holeTop, seed); O.push(ar);
+      moteLine(x - 10, (ar.legTop + fl) / 2, x + w + 10, 7); // the lights lead through the middle of the opening
       if (R() < 0.6) addStrays(x + w / 2 + (R() - 0.5) * 8, top - 1.2, 4 + (R() * 4 | 0));
       return w + 6;
     }
