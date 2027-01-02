@@ -369,11 +369,11 @@ function drawStrays(P, camX) {
 }
 
 // ---------- birds ----------
-let _x = 0, _y = 0, _ca = 1, _sa = 0, _L = 1;
-function M(lx, ly) { c.moveTo(_x + (lx * _ca - ly * _sa) * _L, _y + (lx * _sa + ly * _ca) * _L); }
-function T(lx, ly) { c.lineTo(_x + (lx * _ca - ly * _sa) * _L, _y + (lx * _sa + ly * _ca) * _L); }
+let _x = 0, _y = 0, _ca = 1, _sa = 0, _L = 1, _m = 1; // _m = -1 mirrors vertically (flying left)
+function M(lx, ly) { ly *= _m; c.moveTo(_x + (lx * _ca - ly * _sa) * _L, _y + (lx * _sa + ly * _ca) * _L); }
+function T(lx, ly) { ly *= _m; c.lineTo(_x + (lx * _ca - ly * _sa) * _L, _y + (lx * _sa + ly * _ca) * _L); }
 function birdPath(x, y, ang, wing, L) {
-  _x = x; _y = y; _ca = Math.cos(ang); _sa = Math.sin(ang); _L = L;
+  _x = x; _y = y; _ca = Math.cos(ang); _sa = Math.sin(ang); _L = L; _m = 1;
   const wy = -1.25 * wing, wx = -0.25 + Math.abs(wing) * 0.05;
   M(1.0, 0.02); T(0.62, -0.2); T(0.2, -0.14); T(wx + 0.1, wy * 0.6 - 0.1); T(wx - 0.25, wy); T(-0.22, -0.08);
   T(-0.72, -0.1); T(-1.08, -0.3); T(-0.86, 0.02); T(-1.08, 0.26); T(-0.6, 0.14); T(0.3, 0.2);
@@ -454,31 +454,47 @@ function drawRibbon(P, camX) {
   c.closePath(); c.fill();
   if (P.stars > 0.5 || P.lantern > 0.5) for (let i = 0; i < len; i += 4) glowPush(R[i].x - camX, R[i].y, 0.9, 0.25, [255, 90, 70]);
 }
+const HAWK_L = 6.8; // body half-length in world units: well over twice a flock bird
+function hawkAt(x, y, ang, L) { _x = x; _y = y; _ca = Math.cos(ang); _sa = Math.sin(ang); _L = L; _m = _ca < 0 ? -1 : 1; }
+// one broad wing with fingered primaries; w = lift (-1..1), k = size, ox = root offset
+function hawkWing(w, k, ox) {
+  const Y = -1.55 * w * k, r = v => ox + v * k;
+  M(r(0.42), -0.08); T(r(0.5), Y * 0.34 - 0.06); T(r(0.34), Y * 0.66); T(r(0.02), Y * 0.9); T(r(-0.5), Y * 1.02);
+  T(r(-0.34), Y * 0.88); T(r(-0.72), Y * 0.9); T(r(-0.48), Y * 0.74); T(r(-0.82), Y * 0.7); T(r(-0.54), Y * 0.56); T(r(-0.74), Y * 0.46); T(r(-0.46), Y * 0.3 - 0.04); T(r(-0.4), -0.04);
+  c.closePath();
+}
+function hawkBody() { // hooked head, deep chest, trailing legs, fanned tail
+  M(1.02, -0.02); T(0.9, -0.2); T(0.7, -0.26); T(0.48, -0.2); T(0.1, -0.2); T(-0.5, -0.12); T(-1.15, -0.34); T(-1.28, -0.16); T(-1.22, 0.0); T(-1.3, 0.14); T(-1.12, 0.26);
+  T(-0.5, 0.12); T(-0.28, 0.2); T(-0.46, 0.36); T(-0.3, 0.34); T(-0.26, 0.44); T(-0.08, 0.26); T(0.3, 0.24); T(0.7, 0.12); T(0.86, 0.1); T(0.98, 0.2); c.closePath();
+}
 function drawHawks(P, camX) {
   const s = V.s, t = V.t;
   for (const h of HAWKS) {
     const x = (h.x - camX) * s, y = h.y * s;
     if (h.st === 'warn') {
+      // its shadow sweeps across the sky ahead of the dive
+      const k = clamp(h.t / 1.3, 0, 1), sh = Math.sin(k * Math.PI);
+      hawkAt(V.w * (1.08 - 0.72 * k), (h.y * 0.5 + 16 + 10 * k) * s, Math.PI - 0.12, (11 + 4 * k) * s);
+      c.fillStyle = css(P.near, 0.34 * sh); c.beginPath(); hawkWing(0.8 + 0.1 * Math.sin(t * 5), 1, 0); hawkWing(-0.5, 0.8, 0.1); hawkBody(); c.fill();
       // edge warning badge
-      const bx = V.w - 4.5 * s, by = clamp(y, 8 * s, V.h - 8 * s), pu = 1 + 0.15 * Math.sin(t * 14);
-      c.fillStyle = `rgba(255,80,60,${(0.25 + 0.2 * Math.sin(t * 14)).toFixed(3)})`; c.beginPath(); c.arc(bx, by, 3.6 * s * pu, 0, 6.283); c.fill();
-      c.fillStyle = 'rgba(255,245,235,0.95)'; c.beginPath(); c.arc(bx, by, 2.5 * s, 0, 6.283); c.fill();
-      c.fillStyle = '#3a1020'; c.beginPath(); hawkPath(bx, by, Math.PI, Math.sin(t * 10), 1.2 * s); c.fill();
+      const bx = V.w - 5.5 * s, by = clamp(y, 24 * s, V.h - 10 * s), pu = 1 + 0.15 * Math.sin(t * 14);
+      c.fillStyle = `rgba(255,80,60,${(0.3 + 0.2 * Math.sin(t * 14)).toFixed(3)})`; c.beginPath(); c.arc(bx, by, 4.8 * s * pu, 0, 6.283); c.fill();
+      c.fillStyle = 'rgba(255,245,235,0.95)'; c.beginPath(); c.arc(bx, by, 3.6 * s, 0, 6.283); c.fill();
+      hawkAt(bx - 0.2 * s, by + 0.9 * s, Math.PI, 2.2 * s); c.fillStyle = '#3a1020'; c.beginPath(); hawkWing(0.75 + 0.35 * Math.sin(t * 10), 1, 0); hawkBody(); c.fill();
       continue;
     }
-    mix(P.near, [0, 0, 0], 0.3, _a); c.fillStyle = css(_a);
-    const ang = Math.atan2(h.vy, h.vx - (V.speed || 30) * 0.3);
-    c.beginPath(); hawkPath(x, y, ang, Math.sin(h.ph) * (h.st === 'dive' ? 0.35 : 1), 2.6 * s); c.fill();
-    // eye glint
-    c.fillStyle = '#ffcf6a'; c.beginPath(); c.arc(x + Math.cos(ang) * 1.9 * s, y + Math.sin(ang) * 1.9 * s - 0.2 * s, 0.22 * s, 0, 6.283); c.fill();
+    const wing = h.st === 'dive' ? 0.62 + 0.14 * Math.sin(h.ph * 2) : 0.25 + Math.sin(h.ph) * 0.75;
+    hawkAt(x, y, Math.atan2(h.vy, h.vx - (V.speed || 30)), HAWK_L * s);
+    mix(P.near, [0, 0, 0], 0.35, _a); mix(_a, P.fog, 0.3, _b); mix(_a, P.fog, 0.45, _d);
+    c.strokeStyle = css(P.rim, 0.55); c.lineWidth = Math.max(1, 0.3 * s); c.lineJoin = 'round';
+    c.fillStyle = css(_b); c.beginPath(); hawkWing(wing * 0.9 + 0.08, 0.86, 0.2); c.fill(); // far wing
+    c.fillStyle = css(_a); c.beginPath(); hawkBody(); hawkWing(wing, 1, 0); c.stroke(); c.fill();
+    // barred tail, wing coverts
+    c.fillStyle = css(_d); c.beginPath();
+    M(-0.92, -0.25); T(-1.0, -0.28); T(-0.98, 0.2); T(-0.9, 0.17); c.closePath(); M(-0.72, -0.18); T(-0.78, -0.2); T(-0.77, 0.15); T(-0.71, 0.14); c.closePath();
+    const Y = -1.55 * wing; M(0.3, Y * 0.3 - 0.06); T(0.2, Y * 0.58); T(-0.3, Y * 0.8); T(-0.28, Y * 0.68); T(0.08, Y * 0.48); T(0.16, Y * 0.28 - 0.06); c.closePath(); c.fill();
+    c.fillStyle = '#ffcf6a'; c.beginPath(); M(0.9, -0.08); T(1.06, 0.0); T(1.0, 0.18); T(0.88, 0.07); c.closePath(); M(0.76, -0.19); T(0.84, -0.12); T(0.74, -0.1); c.closePath(); c.fill();
   }
-}
-function hawkPath(x, y, ang, wing, L) {
-  _x = x; _y = y; _ca = Math.cos(ang); _sa = Math.sin(ang); _L = L;
-  const wy = -1.5 * wing;
-  M(1.0, 0.05); T(0.82, -0.12); T(0.6, -0.16); T(0.25, -0.12); T(0.05, wy * 0.55); T(-0.35, wy); T(-0.42, wy * 0.85);
-  T(-0.5, wy * 0.6); T(-0.3, -0.05); T(-0.95, -0.12); T(-1.05, 0.12); T(-0.3, 0.16); T(0.5, 0.18); T(0.95, 0.15);
-  c.closePath();
 }
 function drawTouchRings(P, G) {
   if (!G.touching) return;

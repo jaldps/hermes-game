@@ -19,7 +19,7 @@
   <button id="btnPause" class="iconbtn" aria-label="Pause"><svg viewBox="0 0 24 24"><rect x="7" y="5.5" width="3.2" height="13" rx="1.2"/><rect x="13.8" y="5.5" width="3.2" height="13" rx="1.2"/></svg></button>
   <div id="legbar">
     <div id="legName"><span id="legRoman">I</span><span class="dot">·</span><span id="legTitle">Dawn Dunes</span></div>
-    <div id="legTrack"><i></i><i></i><i></i><i></i><i></i><b id="legFill"></b><em id="legDot"></em></div>
+    <div id="legTrack"><i></i><i></i><i></i><i></i><i></i><b id="legFill"></b><em id="legDot"></em><svg id="legHome" viewBox="0 0 20 20"><path d="M10 1.5a5.6 5.6 0 0 1 5.3 3.9 4.3 4.3 0 0 1-.9 8.5h-3.2V19H8.8v-5.1H5.6a4.3 4.3 0 0 1-.9-8.5A5.6 5.6 0 0 1 10 1.5z"/></svg></div>
   </div>
   <div id="scorebox">
     <div id="scoreTxt">0</div>
@@ -40,7 +40,7 @@
     <div class="logo" id="logo"><span>M</span><span>U</span><span>R</span><span>M</span><span>U</span><span>R</span></div>
     <div class="tagline">a migration through five skies</div>
     <button id="btnPlay" class="playbtn"><span>FLY</span></button>
-    <div class="best">BEST <b id="bestTxt">0</b></div>
+    <div class="best">BEST <b id="bestTxt">0</b><span class="ministars" id="bestStars"></span></div>
   </div>
   <div class="mright">
     <div class="sectlbl">START FROM</div>
@@ -61,6 +61,7 @@
 <!-- PAUSE / SETTINGS -->
 <div id="pause" class="screen hidden">
   <div class="panel">
+    <button id="btnPauseClose" class="iconbtn closebtn" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6.7 5.3 12 10.6l5.3-5.3 1.4 1.4-5.3 5.3 5.3 5.3-1.4 1.4-5.3-5.3-5.3 5.3-1.4-1.4 5.3-5.3-5.3-5.3z"/></svg></button>
     <div class="phead" id="pauseTitle">PAUSED</div>
     <button id="btnResume" class="playbtn small"><span>RESUME</span></button>
     <div class="toggles">
@@ -76,23 +77,28 @@
 <!-- RESULTS -->
 <div id="over" class="screen hidden">
   <div class="panel results">
-    <div class="rkicker" id="rKicker">THE FLOCK RESTS</div>
-    <div class="rleg" id="rLeg">Reached II · Amber Canyon</div>
-    <div class="stars"><i id="st1"></i><i id="st2"></i><i id="st3"></i></div>
-    <div class="rscore" id="rScore">0</div>
-    <div class="newbest hidden" id="rNew">NEW BEST</div>
-    <div class="rstats">
-      <div><b id="rsDist">0</b><span>distance</span></div>
-      <div><b id="rsLight">0</b><span>light</span></div>
-      <div><b id="rsStrays">0</b><span>strays joined</span></div>
-      <div><b id="rsMax">0</b><span>largest flock</span></div>
-      <div><b id="rsThread">0</b><span>perfect threads</span></div>
-      <div><b id="rsHawk">0</b><span>hawks deterred</span></div>
+    <div class="rcol">
+      <div class="rkicker" id="rKicker">THE FLOCK RESTS</div>
+      <div class="rleg" id="rLeg">Reached II · Amber Canyon</div>
+      <div class="stars"><i id="st1"></i><i id="st2"></i><i id="st3"></i></div>
+      <div class="rgoal" id="rGoal"></div>
+      <div class="rscore" id="rScore">0</div>
+      <div class="newbest hidden" id="rNew">NEW BEST</div>
     </div>
-    <div class="unlock hidden" id="rUnlock"></div>
-    <div class="rbtns">
-      <button id="btnMenu2" class="ghostbtn">Title</button>
-      <button id="btnAgain" class="playbtn small"><span>FLY AGAIN</span></button>
+    <div class="rcol">
+      <div class="rstats">
+        <div><b id="rsDist">0</b><span>distance</span></div>
+        <div><b id="rsLight">0</b><span>light</span></div>
+        <div><b id="rsStrays">0</b><span>strays joined</span></div>
+        <div><b id="rsMax">0</b><span>largest flock</span></div>
+        <div><b id="rsThread">0</b><span>perfect threads</span></div>
+        <div><b id="rsHawk">0</b><span>hawks deterred</span></div>
+      </div>
+      <div class="unlock hidden" id="rUnlock"></div>
+      <div class="rbtns">
+        <button id="btnMenu2" class="ghostbtn">Title</button>
+        <button id="btnAgain" class="playbtn small"><span>FLY AGAIN</span></button>
+      </div>
     </div>
   </div>
 </div>

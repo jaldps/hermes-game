@@ -1,6 +1,6 @@
 // DOM UI: HUD, banners, hints, popups, title, species, settings, results.
 import { LEGS, LEG_LEN } from './palette.js';
-import { S, SPECIES } from './store.js';
+import { S, SPECIES, HOME_BIRDS } from './store.js';
 import { css, mix } from './util.js';
 
 export const $ = id => document.getElementById(id);
@@ -16,11 +16,10 @@ export function hud(G, F, P) {
   const li = P.leg, f = P.legF;
   if (li !== lastLeg) {
     const L = LEGS[li % 5]; $('legRoman').textContent = li >= 5 ? '∞' : L.roman; $('legTitle').textContent = L.name; lastLeg = li;
-    const dots = $('legTrack').querySelectorAll('i'); dots.forEach((d, i) => d.classList.toggle('done', i <= (li % 5) || li >= 5));
+    const dots = $('legTrack').querySelectorAll('i'); dots.forEach((d, i) => d.classList.toggle('done', i <= (li % 5)));
   }
-  const k = ((li % 5) + Math.min(1, f)) / 5; // position along the 5-leg track (dots sit at 0,.25,.5,.75,1 -> map legs)
-  const pos = Math.min(1, ((li % 5) + f) / 4.0);
-  $('legFill').style.width = (Math.min(1, pos) * 100) + '%'; $('legDot').style.left = (Math.min(1, pos) * 100) + '%';
+  const pos = ((li % 5) + Math.min(1, f)) / 5 * 100; // dots mark where each sky begins, the tree is the end
+  $('legFill').style.width = pos + '%'; $('legDot').style.left = pos + '%';
   const acc = css(P.mote);
   if (acc !== lastAcc) { document.documentElement.style.setProperty('--acc', acc); lastAcc = acc; }
 }
@@ -52,6 +51,7 @@ export function popup(text, xFrac, yFrac, cls = '') {
   pops.appendChild(d); setTimeout(() => { d.remove(); popN--; }, 1100);
 }
 
+const starRow = n => [0, 1, 2].map(i => `<i${i < n ? ' class="on"' : ''}></i>`).join('');
 // ---------- title: leg cards ----------
 export function buildLegCards(onPick) {
   const wrap = $('legCards'); wrap.innerHTML = '';
@@ -60,13 +60,15 @@ export function buildLegCards(onPick) {
     const cv = document.createElement('canvas'); cv.width = 124; cv.height = 168; d.appendChild(cv);
     paintCard(cv, L);
     const rn = document.createElement('div'); rn.className = 'rn'; rn.textContent = L.roman; d.appendChild(rn);
+    d.insertAdjacentHTML('beforeend', '<div class="ministars"></div>');
     d.onclick = () => onPick(i);
     wrap.appendChild(d);
   });
   refreshLegCards();
 }
 export function refreshLegCards() {
-  $('legCards').querySelectorAll('.lcard').forEach((d, i) => { d.classList.toggle('locked', i > S.legs); d.classList.toggle('sel', i === S.startLeg); });
+  $('legCards').querySelectorAll('.lcard').forEach((d, i) => { d.classList.toggle('locked', i > S.legs); d.classList.toggle('sel', i === S.startLeg); d.querySelector('.ministars').innerHTML = starRow(S.legStars[i]); });
+  $('bestStars').innerHTML = S.stars ? starRow(S.stars) : '';
 }
 function paintCard(cv, L) {
   const g = cv.getContext('2d'), w = cv.width, h = cv.height, c = L.c;
@@ -129,8 +131,9 @@ export function refreshToggles() {
 export function results(R) {
   $('rKicker').textContent = R.arrived ? 'ARRIVAL' : 'THE FLOCK RESTS';
   const L = LEGS[R.leg % 5];
-  $('rLeg').textContent = (R.arrived ? 'Flew all five skies · ' : 'Reached ') + (R.leg >= 5 ? '∞' : L.roman) + ' · ' + L.name;
+  $('rLeg').textContent = (R.arrived ? 'Beyond the Great Tree · ' : 'Reached ') + (R.leg >= 5 ? '∞' : L.roman) + ' · ' + L.name;
   ['st1', 'st2', 'st3'].forEach((id, i) => $(id).classList.toggle('on', i < R.stars));
+  $('rGoal').textContent = R.goal || ['Cross one whole sky for the first star', 'Cross three skies in one flight for the second star', `Bring ${HOME_BIRDS} birds to the Great Tree for the third star`, 'A perfect migration'][R.stars];
   $('rScore').textContent = R.score.toLocaleString('en-US');
   show('rNew', R.newBest);
   $('rsDist').textContent = Math.floor(R.dist / 10).toLocaleString('en-US') + ' km';

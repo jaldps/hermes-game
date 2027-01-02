@@ -8,7 +8,7 @@ import { initRender, resize, drawFrame, V, setSpecies } from './render.js';
 import { resetFx, updateFx, feathers, sparks, splash, ring } from './fx.js';
 import * as A from './audio.js';
 import { botThink, resetBot } from './bot.js';
-import { S, persist, SPECIES } from './store.js';
+import { S, persist, SPECIES, legStarsFor, flightStars } from './store.js';
 import * as UI from './ui.js';
 
 const Q = {
@@ -23,7 +23,7 @@ const G = {
   flash: 0, hurt: 0, shake: 0, touching: false, hawkT: 8, overT: 0, legSeen: 0, arrived: false, rng: mulberry32(1), bot: false, paused: false,
   deathSfxT: 0, vibT: 0, autoRestart: 0, menuBot: true, lastLegIdx: 0, hintSplitShown: false, hintHawkShown: false, splitHintT: 0,
 };
-window.__game = G; G.F = F; G.LV = LV; G.V = V; // test hooks (G.step is added at boot)
+window.__game = G; G.F = F; G.LV = LV; G.V = V; G.HAWKS = HAWKS; // test hooks (G.step is added at boot)
 
 const vibrate = ms => { if (S.haptics && !G.bot && userGesture) hostVibrate(ms); };
 let userGesture = false;
@@ -36,6 +36,7 @@ function newRun(opts = {}) {
   G.camX = leg * LEG_LEN + (leg > 0 ? 40 : 0); G.startX = G.camX;
   G.score = 0; G.dist = 0; G.mult = 1; G.streak = 0; G.light = 0; G.strays = 0; G.threads = 0; G.deterred = 0;
   G.flash = 0; G.hurt = 0; G.shake = 0; G.hawkT = 9; G.overT = 0; G.arrived = false; G.lastLegIdx = leg; G.t = 0;
+  G.legsFlown = 0; G.home = 0; G.legs0 = S.legs;
   G.speed = speedAt(G.camX);
   resetLevel(seed, G.camX); resetFx(); resetHawks(); resetBot();
   resetFlock(opts.birds || (24 + leg * 4), G.camX, G.rng);
@@ -68,18 +69,17 @@ function endRun() {
   G.mode = 'over';
   const legReached = Math.floor(G.camX / LEG_LEN);
   const score = Math.floor(G.score + G.dist);
-  const legsFlown = Math.floor((G.camX - Math.floor(G.startX / LEG_LEN) * LEG_LEN) / LEG_LEN);
-  const completed = legReached; // absolute legs completed
-  const stars = (completed >= 5 ? 3 : completed >= 3 ? 2 : completed >= 1 ? 1 : 0);
+  const stars = G.testScene ? 2 : flightStars(G.legsFlown, G.home);
   let newBest = false, unlock = '';
   if (!G.bot && !G.testScene) {
     if (score > S.best) { S.best = score; newBest = true; }
     const before = S.light; S.light += G.light;
     for (const sp of SPECIES) if (before < sp.need && S.light >= sp.need) unlock = 'Unlocked · ' + sp.name;
-    if (Math.min(4, legReached) > S.legs) { S.legs = Math.min(4, legReached); if (!unlock) unlock = 'New start point · ' + LEGS[S.legs].name; }
-    persist('best', 'light', 'legs');
+    if (S.legs > G.legs0) { const n = 'New start point · ' + LEGS[S.legs].name; unlock = unlock ? unlock + '  ·  ' + n.slice(4) : n; }
+    if (stars > S.stars) S.stars = stars;
+    persist('best', 'light', 'stars');
   } else if (G.testScene) { newBest = true; unlock = 'Unlocked · Swallows'; }
-  UI.results({ arrived: G.arrived, leg: Math.min(legReached, 5), stars: Math.max(stars, G.testScene ? 2 : 0), score, newBest, dist: G.dist, light: G.light, strays: G.strays, maxFlock: F.maxAlive, threads: G.threads, deterred: G.deterred, unlock });
+  UI.results({ arrived: G.arrived, leg: Math.min(legReached, 5), stars, score, newBest, dist: G.dist, light: G.light, strays: G.strays, maxFlock: F.maxAlive, threads: G.threads, deterred: G.deterred, unlock });
   UI.show('hud', false); UI.show('over', true);
   A.sOver();
 }
@@ -101,9 +101,11 @@ const cb = {
     G.deterred++; G.score += 150; A.sDeter(); popupWorld('HAWK SCATTERED  +150', h.x, h.y - 5, 'gold');
   },
 };
+// Render-only framing: keeps the flock near the visual centre. Everything placed on screen must use it.
+function frameX() { return G.camX - Math.min(22, V.W * 0.13); }
 function popupWorld(text, x, y, cls) {
   if (G.mode !== 'play') return;
-  UI.popup(text, clamp((x - G.camX) / V.W, 0.06, 0.94), clamp(y / 100, 0.12, 0.9), cls);
+  UI.popup(text, clamp((x - frameX()) / V.W, 0.1, 0.9), clamp(y / 100, 0.12, 0.9), cls);
 }
 
 function sim(dt) {
@@ -174,7 +176,8 @@ function sim(dt) {
   // legs
   const legIdx = Math.floor(G.camX / LEG_LEN);
   if (legIdx > G.lastLegIdx) {
-    G.lastLegIdx = legIdx;
+    const flown = (legIdx - 1) % 5, ls = legStarsFor(F.alive); G.lastLegIdx = legIdx;
+    if (G.mode === 'play' && F.alive) { G.legsFlown++; if (!G.bot && ls > S.legStars[flown]) { S.legStars[flown] = ls; persist('legStars'); } }
     A.setLeg(legIdx);
     if (G.mode === 'play') {
       const L = LEGS[legIdx % 5];
@@ -266,12 +269,14 @@ function firstGesture() {
 
 // ---------------- menus ----------------
 function pause() { if (G.mode !== 'play') return; G.mode = 'paused'; UI.$('pauseTitle').textContent = 'PAUSED'; UI.$('btnResume').classList.remove('hidden'); UI.$('btnQuit').classList.remove('hidden'); UI.refreshToggles(); UI.show('pause', true); A.suspendAudio(); }
-function resume() { if (G.mode !== 'paused') return; G.mode = 'play'; UI.show('pause', false); A.resumeAudio(); ptrs.clear(); G.touching = false; }
+function resume() { if (G.mode !== 'paused') return; G.mode = 'play'; UI.show('pause', false); A.resumeAudio(); ptrs.clear(); endSplit(0); G.touching = false; }
 function settingsFromMenu() { G.settingsFromMenu = true; UI.$('pauseTitle').textContent = 'SETTINGS'; UI.$('btnResume').classList.add('hidden'); UI.$('btnQuit').classList.add('hidden'); UI.refreshToggles(); UI.show('pause', true); }
 const tap = (id, fn) => UI.$(id).addEventListener('click', e => { firstGesture(); A.sUI(); fn(e); });
 tap('btnPlay', () => fade(() => startPlay(S.startLeg)));
 tap('btnPause', pause);
 tap('btnResume', resume);
+const closePanel = () => { if (G.mode === 'paused') resume(); else { UI.show('pause', false); G.settingsFromMenu = false; } };
+tap('btnPauseClose', closePanel);
 tap('btnQuit', () => { UI.show('pause', false); fade(toMenu); });
 tap('btnAgain', () => fade(() => startPlay(S.startLeg)));
 tap('btnMenu2', () => fade(toMenu));
@@ -279,7 +284,7 @@ tap('btnHome', () => goHome());
 tap('btnSettings', settingsFromMenu);
 tap('btnSpecies', () => { UI.refreshSpecies(); UI.show('species', true); });
 tap('btnSpeciesBack', () => UI.show('species', false));
-UI.$('pause').addEventListener('click', e => { if (e.target.id === 'pause' && G.settingsFromMenu && G.mode === 'menu') { UI.show('pause', false); G.settingsFromMenu = false; } });
+UI.$('pause').addEventListener('click', e => { if (e.target.id === 'pause' && G.mode === 'menu') closePanel(); });
 tap('tSound', () => { S.sound = !S.sound; A.setMuted(!S.sound); persist('sound'); UI.refreshToggles(); });
 tap('tMusic', () => { S.music = !S.music; A.setMusic(S.music); persist('music'); UI.refreshToggles(); });
 tap('tHaptics', () => { S.haptics = !S.haptics; persist('haptics'); UI.refreshToggles(); });
@@ -311,9 +316,7 @@ function frame(now) {
   if (G.mode !== 'paused' && G.mode !== 'over') sim(dt);
   else if (G.mode === 'over') { G.t += dt * 0.3; V.t = G.t; }
   // camera + shake
-  // Keep the player's flock near the visual center, with the HUD clear above it.
-  // The gameplay simulation still uses G.camX; this is a render-only framing offset.
-  V.camX = G.camX - Math.min(22, V.W * 0.13); V.speed = G.speed;
+  V.camX = frameX(); V.speed = G.speed;
   const sh = G.shake * G.shake * 0.8; V.shakeX = (Math.random() - 0.5) * sh; V.shakeY = (Math.random() - 0.5) * sh;
   updatePalette(G.camX + V.W * 0.25, G.flash);
   const t0 = performance.now(); drawFrame(P, G); window.__drawMs = Math.round(performance.now() - t0);
@@ -333,7 +336,7 @@ if (Q.autoplay) {
 else if (Q.scene === 'over') {
   newRun({ leg: Q.leg !== null ? Q.leg : 1, bot: true, birds: 40 }); G.mode = 'play'; G.testScene = true;
   for (let t = 0; t < 30; t += 1 / 30) sim(1 / 30);
-  G.score += 1800; G.light += 64; G.strays += 17; G.threads += 2; G.deterred += 1;
+  G.score += 1800; G.light += 64; G.strays += 17; G.deterred += 1;
   endRun();
 } else { toMenu(); }
 if (Q.warp > 0) { const st = 1 / 30; for (let t = 0; t < Q.warp; t += st) sim(st); }
